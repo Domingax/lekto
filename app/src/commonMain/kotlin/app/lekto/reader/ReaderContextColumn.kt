@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 
@@ -34,8 +35,12 @@ class ReaderContext(
      * The lookup to show: in the column at 1100 dp and above, over the page below
      * it. A plain class, not a data class: a composable lambda has no value
      * equality, so a `copy` would compare two different lambdas as different.
+     *
+     * [origin] is the reader's focus, so a panel that closes can hand focus back
+     * to the page it was raised from.
      */
-    val panel: @Composable (modifier: Modifier, inColumn: Boolean) -> Unit = { _, _ -> },
+    val panel: @Composable (modifier: Modifier, inColumn: Boolean, origin: FocusRequester) -> Unit =
+        { _, _, _ -> },
 )
 
 /**
@@ -48,12 +53,14 @@ class ReaderContext(
  * whichever shape the reader is using. A book with one chapter (or a text file)
  * has no list, and the column says so rather than standing empty.
  */
+@Suppress("LongParameterList") // The list, its place, its choice, the context and the focus it returns to.
 @Composable
 internal fun ReaderContextColumn(
     entries: List<ReaderChapterEntry>,
     current: ReaderChapterEntry?,
     onChoose: (ReaderChapterEntry) -> Unit,
     context: ReaderContext,
+    origin: FocusRequester,
 ) {
     Row(
         modifier = Modifier
@@ -67,7 +74,7 @@ internal fun ReaderContextColumn(
         // the lookup panel agree on where the column's edge is.
         Box(Modifier.weight(1f).fillMaxHeight()) {
             if (context.isLookupOpen) {
-                context.panel(Modifier.fillMaxSize(), true)
+                context.panel(Modifier.fillMaxSize(), true, origin)
             } else {
                 ChapterList(entries = entries, current = current, onChoose = onChoose)
             }

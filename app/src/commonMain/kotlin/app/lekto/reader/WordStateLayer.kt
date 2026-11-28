@@ -51,11 +51,16 @@ internal class WordPressInput(val onPress: State<(Offset?) -> Unit>, val press: 
  * page turn ([pageStart] changes) starts the new page clean.
  *
  * [enabled] is the page's own rule — a panel above the page owns the surface —
- * and [liftPx] is how far a lookup has raised the text, so the word is found
+ * and [liftPx] reports how far a lookup has raised the text, so the word is found
  * where it is drawn, not where it was paginated (issue #338).
  */
 @Composable
-internal fun rememberWordPress(pageTap: PageTap, pageStart: Int, enabled: Boolean, liftPx: Float): WordPressInput {
+internal fun rememberWordPress(
+    pageTap: PageTap,
+    pageStart: Int,
+    enabled: Boolean,
+    liftPx: () -> Float,
+): WordPressInput {
     val reduceMotion = LocalReduceMotion.current
     val scheme = MaterialTheme.colorScheme
     val pressInk = remember(scheme) { FeedbackInk.of(scheme).press(scheme.onBackground) }
@@ -80,7 +85,7 @@ internal fun rememberWordPress(pageTap: PageTap, pageStart: Int, enabled: Boolea
         val word = if (enabled && position != null) {
             // The text is lifted with the page, so the finger's coordinates are
             // that much lower than the word's.
-            pageTap.wordUnder(Offset(position.x, position.y + liftPx))
+            pageTap.wordUnder(Offset(position.x, position.y + liftPx()))
         } else {
             null
         }

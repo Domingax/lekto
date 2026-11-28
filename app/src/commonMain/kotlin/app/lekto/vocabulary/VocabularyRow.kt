@@ -12,8 +12,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -65,17 +68,19 @@ internal val MASTERY_DOT_GAP = 6.dp
 internal fun VocabularyRow(
     entry: VocabularyEntry,
     onDelete: (VocabularyEntry) -> Unit,
-    onOpen: (VocabularyEntry) -> Unit,
+    onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
     val texts = LocalAppTexts.current
+    val focus = remember { FocusRequester() }
     Column {
         DeletingRow(
             delete = DeleteAction(tag = vocabularyDeleteTag(entry.key), onDelete = { onDelete(entry) }),
             verticalAlignment = Alignment.Top,
         ) { content ->
             Pressable(
-                onClick = { onOpen(entry) },
+                onClick = { onOpen(entry, focus) },
                 modifier = content
+                    .focusRequester(focus)
                     .testTag(vocabularyRowTag(entry.key))
                     .semantics {
                         customActions = listOf(
@@ -88,22 +93,28 @@ internal fun VocabularyRow(
                 role = Role.Button,
                 onClickLabel = texts[TextKey.CHANGE_LEVEL],
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
-                    WordLine(entry)
-                    entry.translation?.let { translation ->
-                        Text(translation, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    entry.contextSentence?.let { sentence ->
-                        Text(
-                            text = sentence,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                RowContent(entry)
             }
         }
         HorizontalDivider(thickness = HAIRLINE_THICKNESS, color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** The row's words: the word and its level, the translation and the sentence it came from. */
+@Composable
+private fun RowContent(entry: VocabularyEntry) {
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+        WordLine(entry)
+        entry.translation?.let { translation ->
+            Text(translation, style = MaterialTheme.typography.bodyMedium)
+        }
+        entry.contextSentence?.let { sentence ->
+            Text(
+                text = sentence,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

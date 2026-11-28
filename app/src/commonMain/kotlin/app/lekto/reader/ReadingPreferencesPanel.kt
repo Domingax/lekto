@@ -1,14 +1,10 @@
 package app.lekto.reader
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,8 +13,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.lekto.core.reading.ReadingFace
@@ -29,7 +25,10 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ChipFrame
 import app.lekto.ui.ChoiceChip
+import app.lekto.ui.DockedPanel
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.LocalSheetDismiss
+import app.lekto.ui.Pressable
 import app.lekto.ui.handCursor
 import app.lekto.ui.swallowTaps
 
@@ -69,29 +68,34 @@ internal fun readerMarginTag(margin: ReadingMargin): String = "reader-margin-${m
  * The leading is deliberately absent: it follows the size, so the reader has one
  * control for it rather than two that fight each other (ADR-0035).
  */
+@Suppress("LongParameterList") // The preferences, their change, the exit, the modifier, the intent and the origin.
 @Composable
 internal fun ReadingPreferencesPanel(
     preferences: ReadingPreferences,
     onChange: (ReadingPreferences) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
 ) {
-    val theme = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth().testTag(READING_PREFERENCES_PANEL_TAG).swallowTaps(),
-        color = theme.surface,
-        border = BorderStroke(HAIRLINE_THICKNESS, theme.outline),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsidePanel),
-            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+    DockedPanel(open = open, onDismiss = onDismiss, modifier = modifier, origin = origin) {
+        val theme = MaterialTheme.colorScheme
+        Surface(
+            modifier = Modifier.fillMaxWidth().testTag(READING_PREFERENCES_PANEL_TAG).swallowTaps(),
+            color = theme.surface,
+            border = BorderStroke(HAIRLINE_THICKNESS, theme.outline),
         ) {
-            SheetHeader(onDismiss)
-            FaceRow(preferences, onChange)
-            SizeRow(preferences, onChange)
-            MarginRow(preferences, onChange)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsidePanel),
+                verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+            ) {
+                SheetHeader(LocalSheetDismiss.current)
+                FaceRow(preferences, onChange)
+                SizeRow(preferences, onChange)
+                MarginRow(preferences, onChange)
+            }
         }
     }
 }
@@ -212,19 +216,10 @@ private fun StepChip(
     modifier: Modifier = Modifier,
 ) {
     val theme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .heightIn(min = LektoSpacing.TouchTarget)
-            .handCursor(enabled)
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
+    Pressable(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = description },
+        enabled = enabled,
     ) {
         ChipFrame(selected = false) {
             Text(
