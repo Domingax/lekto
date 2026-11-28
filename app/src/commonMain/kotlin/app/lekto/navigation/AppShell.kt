@@ -109,29 +109,41 @@ private const val CURRENT_ICON_SCALE = 1.04f
  * current section and its label names the icon (docs/design.md §9).
  */
 @Composable
+@Suppress("LongParameterList") // The section, its tap, the frame, the base's travel and the screen are independent.
 internal fun AppShell(
     current: ShellSection,
     onSelect: (ShellSection) -> Unit,
     modifier: Modifier = Modifier,
+    contentOffset: () -> Float = { 0f },
     content: @Composable () -> Unit,
 ) {
     val navigation = ShellNavigation(current, onSelect)
+    val screenModifier = Modifier.screenOffset(contentOffset)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
         if (width >= ShellRailBreakpoint) {
             Row(Modifier.fillMaxSize()) {
                 ShellRail(navigation)
                 VerticalDivider(color = MaterialTheme.colorScheme.outline)
-                Box(Modifier.fillMaxHeight().weight(1f).testTag(SHELL_SCREEN_TAG)) { content() }
+                Box(Modifier.fillMaxHeight().weight(1f).then(screenModifier).testTag(SHELL_SCREEN_TAG)) { content() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(1f).testTag(SHELL_SCREEN_TAG)) { content() }
+                Box(Modifier.fillMaxWidth().weight(1f).then(screenModifier).testTag(SHELL_SCREEN_TAG)) { content() }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 ShellBar(navigation, width)
             }
         }
     }
+}
+
+/**
+ * The base's travel behind a screen that covers the shell: a share of the screen
+ * area's width, read in the layer phase so an animation never recomposes the
+ * screen. The bar is not inside this area, so it keeps its place (issue #336).
+ */
+private fun Modifier.screenOffset(offset: () -> Float): Modifier = graphicsLayer {
+    translationX = -offset() * size.width
 }
 
 /**

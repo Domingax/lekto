@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import app.lekto.core.book.Book
 import app.lekto.core.book.ReadingState
+import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -46,6 +47,7 @@ import app.lekto.ui.Pressable
 import app.lekto.ui.SearchField
 import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
+import app.lekto.ui.sectionTitle
 
 /** The test tag on the Library's search field (issue #173). */
 internal const val LIBRARY_SEARCH_TAG: String = "library-search"
@@ -440,7 +442,7 @@ private fun LibraryHeader(hasRows: Boolean, importing: Boolean, onImport: () -> 
         Text(
             text = texts[TextKey.LIBRARY],
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.testTag(LIBRARY_TITLE_TAG),
+            modifier = Modifier.testTag(LIBRARY_TITLE_TAG).sectionTitle(ShellSection.LIBRARY),
         )
         // An empty shelf's action is the filled button in the empty state, so the
         // header does not repeat it; while a transfer runs, the word is disabled

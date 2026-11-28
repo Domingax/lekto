@@ -44,7 +44,9 @@ import app.lekto.ui.CardDelete
 import app.lekto.ui.DeleteAction
 import app.lekto.ui.DeletingRow
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.Pressable
+import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
@@ -144,11 +146,17 @@ private fun BookCardFrame(
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focus = LocalFocusReturn.current
+    val cardKey = libraryRowTag(book.id)
     Pressable(
-        onClick = { actions.onOpen(book) },
+        onClick = {
+            focus?.opened(cardKey)
+            actions.onOpen(book)
+        },
         modifier = modifier
             .fillMaxWidth()
-            .testTag(libraryRowTag(book.id))
+            .testTag(cardKey)
+            .focusReturnOrigin(cardKey)
             .hoverable(interaction)
             .background(theme.surface, LektoRadii.Surface)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)

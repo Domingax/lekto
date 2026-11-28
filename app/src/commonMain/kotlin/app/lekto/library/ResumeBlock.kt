@@ -46,7 +46,9 @@ import app.lekto.ui.DeleteAction
 import app.lekto.ui.DeletingRow
 import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.Pressable
+import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.touchClient
 
 /** The test tag on the resume block, so a UI test can read it apart from the shelf. */
@@ -126,13 +128,20 @@ private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, m
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focus = LocalFocusReturn.current
+    val blockKey = libraryResumeBlockTag(book.id)
+    val open = {
+        focus?.opened(blockKey)
+        controls.actions.onOpen(book)
+    }
     Pressable(
-        onClick = { controls.actions.onOpen(book) },
+        onClick = open,
         modifier = modifier
             .fillMaxWidth()
             .background(theme.surface, LektoRadii.Surface)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
             .hoverable(interaction)
+            .focusReturnOrigin(blockKey)
             .padding(LektoSpacing.InsidePanel),
         shape = LektoRadii.Surface,
         ripple = false,
@@ -140,7 +149,7 @@ private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, m
     ) {
         Column(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth()) {
-                BlockFacts(book, facts, controls.actions)
+                BlockFacts(book, facts, open)
                 // A thumb swipes the card; a mouse gets the row's hover trash, which
                 // is the only way a pointer can reach the delete (issue #288).
                 if (!touchClient && hovered) {
@@ -178,14 +187,14 @@ private fun BlockSnippet(snippet: String) {
  * reaches the book in one stop.
  */
 @Composable
-private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookCardActions) {
+private fun BlockFacts(book: Book, facts: ResumeFacts, onOpen: () -> Unit) {
     val texts = LocalAppTexts.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 onClick(label = texts[TextKey.RESUME]) {
-                    actions.onOpen(book)
+                    onOpen()
                     true
                 }
             }
@@ -196,7 +205,7 @@ private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookCardActions)
             BlockTexts(book, facts)
         }
         FilledAction(
-            onClick = { actions.onOpen(book) },
+            onClick = onOpen,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = LektoSpacing.InsidePanel)

@@ -21,12 +21,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import app.lekto.APP_VERSION
+import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.Pressable
+import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.rowHover
+import app.lekto.ui.sectionTitle
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -240,11 +244,16 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 private fun IndexRow(row: IndexEntry) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focus = LocalFocusReturn.current
     Pressable(
-        onClick = row.onClick,
+        onClick = {
+            focus?.opened(row.tag)
+            row.onClick()
+        },
         modifier = Modifier
             .fillMaxWidth()
             .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+            .focusReturnOrigin(row.tag)
             .semantics(mergeDescendants = true) {}
             .testTag(row.tag),
         role = Role.Button,
@@ -278,6 +287,6 @@ private fun Header() {
     Text(
         text = LocalAppTexts.current[TextKey.SETTINGS],
         style = MaterialTheme.typography.headlineMedium,
-        modifier = Modifier.testTag(SETTINGS_TITLE_TAG),
+        modifier = Modifier.testTag(SETTINGS_TITLE_TAG).sectionTitle(ShellSection.SETTINGS),
     )
 }
