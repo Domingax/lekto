@@ -252,7 +252,7 @@ class ReaderContextColumnTest {
                 ),
                 context = ReaderContext(
                     isLookupOpen = lookupOpen,
-                    panel = { _, inColumn ->
+                    panel = { _, inColumn, _ ->
                         FakeLookup(inColumn = inColumn, onClose = { lookupOpen = false })
                     },
                 ),

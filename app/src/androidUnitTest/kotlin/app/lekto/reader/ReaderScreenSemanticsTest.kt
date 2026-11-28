@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -28,11 +32,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
+import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.text.BlockKind
 import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TextRun
 import app.lekto.core.vocabulary.BookWords
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.theme.LektoMotion
 import app.lekto.theme.LocalReduceMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -93,6 +99,12 @@ class ReaderScreenSemanticsTest {
          * least one word link.
          */
         const val CHROME_BUTTONS = 4
+
+        /** A sheet covering the page's foot, in the pixels the reader measures its lift against. */
+        const val LONG_LOOKUP_HEIGHT_PX = 500
+
+        /** A sheet over the page's foot that a word on the first line already clears. */
+        const val SHORT_LOOKUP_HEIGHT_PX = 420
 
         /** One short line, so the page has blank space below it for a centre tap. */
         val SHORT_CHAPTER = ReaderText(
@@ -495,6 +507,51 @@ class ReaderScreenSemanticsTest {
         assertTrue("turning to page two must report a non-zero character offset", reported > 0)
     }
 
+    @Test
+    fun `a long lookup lifts the page over its entrance without repaginating`() {
+        var selected by mutableStateOf<IntRange?>(null)
+        var overlay by mutableStateOf(0)
+        compose.setContent { Reader(renderer, selectedRange = selected, overlayHeightPx = overlay) }
+        compose.awaitPage()
+        val wordsBefore = compose.pageWords()
+        val progressBefore = compose.progressPercent()
+        val before = compose.onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+
+        selected = compose.wordRangeOnPage(lastLine = compose.lastLineOfPage(), chapter = LONG_CHAPTER)
+        overlay = LONG_LOOKUP_HEIGHT_PX
+        compose.mainClock.autoAdvance = false
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
+        compose.mainClock.advanceTimeByFrame()
+        val after = compose.onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+
+        assertTrue("the page must lift under the lookup", after.top.value < before.top.value)
+        assertEquals(wordsBefore, compose.pageWords())
+        assertEquals(progressBefore, compose.progressPercent())
+    }
+
+    @Test
+    fun `a short lookup does not move the page`() {
+        var selected by mutableStateOf<IntRange?>(null)
+        var overlay by mutableStateOf(0)
+        compose.setContent { Reader(renderer, selectedRange = selected, overlayHeightPx = overlay) }
+        compose.awaitPage()
+        val before = compose.onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+
+        selected = compose.wordRangeOnPage(lastLine = 0, chapter = LONG_CHAPTER)
+        overlay = SHORT_LOOKUP_HEIGHT_PX
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals(
+            before.top.value,
+            compose.onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot().top.value,
+            1f,
+        )
+    }
+
     @Composable
     @Suppress("LongParameterList") // The reader's inputs are the test's knobs; a bundle would only hide them.
     private fun Reader(
@@ -503,6 +560,8 @@ class ReaderScreenSemanticsTest {
         initialOffset: Int = 0,
         initiallyFinished: Boolean = false,
         bookWords: BookWords? = null,
+        selectedRange: IntRange? = null,
+        overlayHeightPx: Int = 0,
         onBack: () -> Unit = {},
         onPositionChange: (Int) -> Unit = {},
         onWordTap: (WordTap) -> Unit = {},
@@ -513,7 +572,7 @@ class ReaderScreenSemanticsTest {
     ) {
         MaterialTheme {
             ReaderScreen(
-                document = ReaderDocument(chapter, renderer, initialOffset),
+                document = ReaderDocument(chapter, renderer, initialOffset, selectedRange = selectedRange),
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
                 actions = ReaderActions(
                     onWordTap = onWordTap,
@@ -524,6 +583,7 @@ class ReaderScreenSemanticsTest {
                     onMarkUnfinished = onMarkUnfinished,
                     onSeeWords = onSeeWords,
                 ),
+                overlayHeightPx = overlayHeightPx,
                 initiallyFinished = initiallyFinished,
                 bookWords = bookWords,
             )
@@ -589,6 +649,59 @@ private fun ComposeTestRule.textLineBounds(): List<Rect> {
             bottom = layout.getLineBottom(line),
         )
     }
+}
+
+/** Waits until the page's text has been laid out, so its semantics actions are ready. */
+private fun ComposeTestRule.awaitPage() {
+    waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+        onAllNodesWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNodes().isNotEmpty()
+    }
+    waitForIdle()
+}
+
+/** The words the page shows, so a lift cannot pass by repaginating it. */
+private fun ComposeTestRule.pageWords(): String = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+    .config[SemanticsProperties.Text]
+    .joinToString(" ") { line -> line.text }
+
+/** The page's last line index with content, so a lift test can pick a word under a sheet. */
+private fun ComposeTestRule.lastLineOfPage(): Int {
+    val layout = textLayout()
+    return (layout.lineCount - 1 downTo 0).first { line ->
+        layout.getLineEnd(line) > layout.getLineStart(line)
+    }
+}
+
+/**
+ * The chapter range of the first word on [lastLine] of the page. The page's text
+ * is a slice of the chapter's built text, so the slice's index names the page's
+ * start and the word's local index becomes a chapter offset.
+ */
+private fun ComposeTestRule.wordRangeOnPage(lastLine: Int, chapter: ReaderText): IntRange {
+    val layout = textLayout()
+    val shown = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+        .config[SemanticsProperties.Text]
+        .joinToString("") { line -> line.text }
+    val lineStart = layout.getLineStart(lastLine)
+    val first = (lineStart until layout.getLineEnd(lastLine)).firstOrNull { index -> !shown[index].isWhitespace() }
+    val word = layout.getWordBoundary(first ?: lineStart)
+    val chapterText = buildChapterText(
+        chapter,
+        ReaderStyles.of(ReadingPreferences.DEFAULT, MasteryPalette.Light),
+    ).text
+    val pageStart = chapterText.indexOf(shown)
+    check(pageStart >= 0) { "the page's text is not a slice of the chapter" }
+    return (pageStart + word.start)..(pageStart + word.end)
+}
+
+/** The page's measured text layout, through the semantics action the reader exposes. */
+private fun ComposeTestRule.textLayout(): TextLayoutResult {
+    val results = mutableListOf<TextLayoutResult>()
+    onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(results)
+    return results.firstOrNull() ?: error("the page's text has not been laid out")
 }
 
 /** The **Reading progress** the position line shows, as a whole percentage. */

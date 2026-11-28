@@ -475,7 +475,7 @@ class VocabularyScreenSemanticsTest {
                     onClearSearch = onClearSearch,
                     onClearBook = onClearBook,
                     onDelete = onDelete,
-                    onOpen = onOpen,
+                    onOpen = { entry, _ -> onOpen(entry) },
                 ),
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
             )

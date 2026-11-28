@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -61,7 +60,6 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.contentColorOn
-import app.lekto.ui.DismissScrim
 import app.lekto.ui.FilledAction
 import app.lekto.ui.SelectablePressable
 import app.lekto.ui.TextAction
@@ -229,11 +227,10 @@ fun GuideScreen(
                 GuideStage.LEVEL -> LevelBeat(beat)
             }
         }
-        if (state.stage == GuideStage.TAP && state.lookupOpen) {
-            // The reader's own outside-tap seam: behind the sheet, over the page, so
-            // a tap that is not on the sheet closes it and reaches nothing else.
-            DismissScrim(onDismiss = actions.onDismissLookup)
-            TapSheet(beat, state.tapped, translationLanguage)
+        if (state.stage == GuideStage.TAP && state.tapped != null) {
+            // The reader's own sheet, including its scrim: a tap that is not on
+            // the sheet closes it and reaches nothing else.
+            TapSheet(beat, state.tapped, translationLanguage, open = state.lookupOpen)
         }
     }
 }
@@ -492,7 +489,7 @@ private fun ColumnScope.TapBeat(beat: GuideBeat) {
 
 /** The real sheet over the tap screen, for the word the reader tapped and the sample's answer. */
 @Composable
-private fun BoxScope.TapSheet(beat: GuideBeat, note: GuideNote?, translationLanguage: String?) {
+private fun TapSheet(beat: GuideBeat, note: GuideNote?, translationLanguage: String?, open: Boolean) {
     val sample = beat.state.sample ?: return
     if (note == null) return
     val lookup = remember(sample, note, translationLanguage) { guideLookup(sample, note, translationLanguage) }
@@ -516,7 +513,8 @@ private fun BoxScope.TapSheet(beat: GuideBeat, note: GuideNote?, translationLang
         ),
         context = note.context,
         onOpenSettings = beat.actions.onOpenSettings,
-        modifier = Modifier.align(Alignment.BottomCenter),
+        modifier = Modifier.fillMaxSize(),
+        open = open,
     )
 }
 
