@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -39,9 +41,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.TextLayoutResult
@@ -56,6 +55,8 @@ import app.lekto.core.vocabulary.BookWords
 import app.lekto.navigation.PlatformBackHandler
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
+import app.lekto.theme.LocalReduceMotion
+import app.lekto.theme.MotionPolicy
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.ui.DismissScrim
@@ -156,9 +157,7 @@ fun ReaderScreen(
     // recomposes the text and repaginates at once, the way a Reader level change
     // recolours it.
     val theme = MaterialTheme.colorScheme
-    val styles = remember(document.preferences, theme) {
-        ReaderStyles.of(document.preferences, MasteryPalette.of(theme), theme.onBackground)
-    }
+    val styles = remember(document.preferences, theme) { ReaderStyles.of(document.preferences, theme) }
     val entries = remember(document.text) { document.text.chapterEntries() }
     val chapterStarts = remember(document.text) { document.text.chapterStartOffsets() }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -530,6 +529,16 @@ internal class ReaderState(
     var anchor by mutableStateOf(initialOffset)
         private set
 
+    /**
+     * The last page turn the reader asked for, or `null` when the page moved for
+     * another reason — opening, resuming, a reflow or a chapter jump — so the page
+     * only animates the turns it owns (issue #338, `docs/design.md` §8).
+     */
+    var turn by mutableStateOf<PageTurn?>(null)
+        private set
+
+    private var turns = 0
+
     private var pages: List<ReaderPage> = emptyList()
     private var textLength: Int = 0
     private var opened = false
@@ -583,7 +592,8 @@ internal class ReaderState(
      * Moves to the page before. Inside a chapter it is already measured, so the
      * anchor lands on its first character; across a boundary the window holds
      * nothing before the chapter start, so the anchor steps just behind it and
-     * the pager measures the chapter before (ADR-0040).
+     * the pager measures the chapter before (ADR-0040). A move is recorded as a
+     * backward turn so the entering page animates from the leading edge.
      */
     fun previous() {
         val current = page ?: return
@@ -591,7 +601,9 @@ internal class ReaderState(
         when {
             before != null && before.end == current.start -> moveTo(before.start)
             current.start > 0 -> moveTo(current.start - 1)
+            else -> return
         }
+        turned(forward = false)
     }
 
     /**
@@ -602,7 +614,18 @@ internal class ReaderState(
      */
     fun next() {
         val current = page ?: return
-        if (current.end >= textLength) openEnd() else moveTo(current.end)
+        if (current.end >= textLength) {
+            openEnd()
+        } else {
+            moveTo(current.end)
+            turned(forward = true)
+        }
+    }
+
+    /** Records an explicit turn, with the direction the reader is travelling. */
+    private fun turned(forward: Boolean) {
+        turns += 1
+        turn = PageTurn(turns, forward)
     }
 
     /** Raises the full-screen end state. */
@@ -652,11 +675,13 @@ internal class ReaderState(
     /**
      * Moves to [offset] — a chapter's first block — and saves it at once, so
      * **Last read** moves and the target is shown without waiting for the book to
-     * be counted (ADR-0037, ADR-0040).
+     * be counted (ADR-0037, ADR-0040). A jump is not a page turn, so it draws the
+     * page at rest rather than sliding it in (issue #338).
      */
     fun jumpTo(offset: Int) {
         chaptersVisible = false
         preferencesVisible = false
+        turn = null
         moveTo(offset)
     }
 
@@ -716,13 +741,12 @@ private fun ColumnScope.ReaderPage(
         visibleBottomPx = visibleBottomPx,
         gapPx = with(density) { GAP_ABOVE_PANEL.toPx() },
     )
-    val latestTap = rememberUpdatedState(
-        readerSurfaceTap(
-            page = PageTap(marginPx, tokens, layout, state.page?.start ?: 0, chapterText.text, onWordTap),
-            enabled = dismissOverlay == null,
-            liftPx = liftPx,
-        ),
-    )
+    // The word under the finger answers with its own state layer, drawn behind
+    // the text over 140 ms (docs/design.md §2.3).
+    val pageTap = PageTap(marginPx, tokens, layout, pageStart, chapterText.text, onWordTap)
+    val latestTap = rememberUpdatedState(readerSurfaceTap(pageTap, enabled = dismissOverlay == null, liftPx))
+    val press = rememberWordPress(pageTap, pageStart, enabled = dismissOverlay == null, liftPx)
+    val turn = rememberPageTurn(state.turn, MotionPolicy(LocalReduceMotion.current), state.page, state.anchor)
     val latestSwipe = rememberUpdatedState<(PageSwipe) -> Unit> { swipe ->
         when (swipe) {
             PageSwipe.PREVIOUS -> state.previous()
@@ -740,7 +764,7 @@ private fun ColumnScope.ReaderPage(
             // A tap that is not on a word does nothing: page turns are the
             // swipe and the two chevrons, so reaching for the text is safe.
             .readerSwipeInput(enabled = dismissOverlay == null, onSwipe = latestSwipe)
-            .readerTapInput(latestTap)
+            .readerTapInput(latestTap, press.onPress)
             .phraseSelectionInput(
                 words = { latestTokens.value?.words.orEmpty() },
                 layout = { layout },
@@ -763,6 +787,9 @@ private fun ColumnScope.ReaderPage(
             },
             horizontalMargin = styles.horizontalMargin,
             liftPx = liftPx,
+            layout = layout,
+            press = press.press,
+            turn = turn,
             onPrevious = state::previous,
             onNext = state::next,
         ) { result -> layout = result }
@@ -811,6 +838,9 @@ private fun PageText(
     imageRefs: List<ImageRef>,
     horizontalMargin: Dp,
     liftPx: Float,
+    layout: TextLayoutResult?,
+    press: WordPress?,
+    turn: State<PageTurnFrame>,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onLayout: (TextLayoutResult) -> Unit,
@@ -824,6 +854,12 @@ private fun PageText(
             .padding(horizontal = horizontalMargin),
     ) {
         if (tokens != null) {
+            // The touched word's state layer sits in the text's own plane, behind
+            // it, so it is lifted and turned with the words and can never move a
+            // line (docs/design.md §2.3).
+            if (layout != null && press != null) {
+                WordStateLayer(layout, press)
+            }
             SelectionContainer {
                 Text(
                     text = tokens.text,
@@ -831,19 +867,18 @@ private fun PageText(
                     inlineContent = inlineContent,
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer {
+                            val frame = turn.value
+                            translationX = frame.translation.toPx()
+                            alpha = frame.alpha
+                        }
                         .testTag(READER_PAGE_TEXT_TAG)
-                        .semantics {
-                            customActions = listOf(
-                                CustomAccessibilityAction(texts[TextKey.PREVIOUS_PAGE]) {
-                                    onPrevious()
-                                    true
-                                },
-                                CustomAccessibilityAction(texts[TextKey.NEXT_PAGE]) {
-                                    onNext()
-                                    true
-                                },
-                            )
-                        },
+                        .pageTurnActions(
+                            previous = texts[TextKey.PREVIOUS_PAGE],
+                            next = texts[TextKey.NEXT_PAGE],
+                            onPrevious = onPrevious,
+                            onNext = onNext,
+                        ),
                     onTextLayout = onLayout,
                 )
             }
@@ -888,10 +923,7 @@ private fun readerSurfaceTap(page: PageTap, enabled: Boolean, liftPx: Float): (O
     // word up.
     if (enabled) {
         // The text is lifted with the page, so its layout coordinates are that much lower.
-        val local = Offset(position.x, position.y + liftPx)
-        wordAt(local, page.marginPx, page.tokens?.words.orEmpty(), page.layout)?.let { word ->
-            page.onWordTap(wordTapOf(word, page.pageStart, page.chapterText))
-        }
+        page.lookupAt(Offset(position.x, position.y + liftPx))?.let(page.onWordTap)
     }
 }
 

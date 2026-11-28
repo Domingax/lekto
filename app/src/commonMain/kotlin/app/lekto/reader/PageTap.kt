@@ -24,19 +24,42 @@ internal class PageTap(
     val pageStart: Int,
     val chapterText: String,
     val onWordTap: (WordTap) -> Unit,
-)
+) {
+    /**
+     * The page-local word at [position], or `null` when the position is not on a
+     * word. [position] is in the page's own coordinates, so the caller applies the
+     * page's lift first when a lookup has raised it.
+     */
+    fun wordUnder(position: Offset): WordToken? = wordAt(position, marginPx, tokens?.words.orEmpty(), layout)
+
+    /** The lookup a tap at [position] opens, or `null` when it misses every word. */
+    fun lookupAt(position: Offset): WordTap? =
+        wordUnder(position)?.let { word -> wordTapOf(word, pageStart, chapterText) }
+}
 
 /**
  * Taps on the page: the **initial** pass sees them before the text's selection
  * container consumes them, so a tap that lands on a word opens its lookup
  * wherever it lands. The page itself has no tap zones — a tap that misses every
  * word does nothing, so reaching for the text never turns a page (issue #243).
+ *
+ * [onPress] reports the finger's contact so the touched word can answer at once
+ * (issue #338, `docs/design.md` §2.3): its [Offset] on the down, and `null` when
+ * the finger lifts or the gesture becomes a drag (movement past touch slop) or a
+ * long press, so a swipe, a phrase selection and a cancelled gesture all take the
+ * state layer away. Only the page can turn that position into a word, because
+ * only it knows how far a lookup has lifted the text.
  */
-internal fun Modifier.readerTapInput(onTap: State<(Offset) -> Unit>): Modifier = pointerInput(Unit) {
+internal fun Modifier.readerTapInput(
+    onTap: State<(Offset) -> Unit>,
+    onPress: State<(Offset?) -> Unit>? = null,
+): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val up = awaitTapUp(down, viewConfiguration.touchSlop) ?: return@awaitEachGesture
-        if (up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+        onPress?.value?.invoke(down.position)
+        val up = awaitTapUp(down, viewConfiguration.touchSlop)
+        onPress?.value?.invoke(null)
+        if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
             onTap.value(down.position)
         }
     }

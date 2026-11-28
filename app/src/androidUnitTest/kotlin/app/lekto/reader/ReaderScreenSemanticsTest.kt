@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +33,7 @@ import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TextRun
 import app.lekto.core.vocabulary.BookWords
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.theme.LocalReduceMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -131,6 +134,106 @@ class ReaderScreenSemanticsTest {
         val word = tapped
         assertNotNull("a tap on a word must ask for its lookup", word)
         assertEquals("On", word!!.token.surface)
+    }
+
+    /**
+     * The word's state layer (issue #338; docs/design.md §2.3): a finger down on a
+     * word draws the press ink and its ring behind the text, and the page does not
+     * pay for it with a layout pass. The rects and the page index are read before
+     * and after the down, so a repagination would fail this test.
+     */
+    @Test
+    fun aDownOnAWordPaintsItsStateLayerWithoutMovingTheText() {
+        var tapped: WordTap? = null
+        compose.setContent { Reader(renderer, onWordTap = { tap -> tapped = tap }) }
+        compose.onNodeWithText("On the quiet evening", substring = true).assertIsDisplayed()
+        val start = compose.firstWordCentre()
+        val linesBefore = compose.textLineBounds()
+        val textBefore = compose.onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode().boundsInRoot
+        val progressBefore = compose.progressPercent()
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(start) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertExists()
+        assertEquals(
+            "the state layer must not re-annotate or repaginate the page",
+            linesBefore,
+            compose.textLineBounds(),
+        )
+        assertEquals(textBefore, compose.onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode().boundsInRoot)
+        assertEquals("the page index does not change under the finger", progressBefore, compose.progressPercent())
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { tapped != null }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+        assertEquals("the same word is opened", "On", tapped!!.token.surface)
+    }
+
+    /**
+     * A drag is not a press (issue #338): the moment the finger moves past touch
+     * slop the state layer goes, no lookup opens, and the page does not turn. A
+     * later swipe turns the page and leaves no wash behind.
+     */
+    @Test
+    fun aDragPastTouchSlopTakesTheWashAwayAndTurnsNoPage() {
+        var tapped: WordTap? = null
+        compose.setContent { Reader(renderer, onWordTap = { tap -> tapped = tap }) }
+        val start = compose.firstWordCentre()
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(start) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertExists()
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { moveTo(start + Offset(0f, 120f)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+        compose.waitForIdle()
+        assertNull("a drag is not a tap", tapped)
+        assertEquals("a vertical drag turns no page", 0, compose.progressPercent())
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertTrue("the swipe still turns the page", compose.progressPercent() > 0)
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapThatMissesAWordPaintsNoStateLayer() {
+        compose.setContent { Reader(renderer, chapter = SHORT_CHAPTER) }
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(center) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+    }
+
+    /**
+     * Reduced motion keeps the ink as a still tint — the press answer is feedback,
+     * not movement — while the page turn drops its slide (docs/design.md §8, §9).
+     * The slide's absence is pinned by the desktop `PageTurnTest`.
+     */
+    @Test
+    fun reducedMotionStillPaintsTheWordAsAStillTint() {
+        compose.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                Reader(renderer)
+            }
+        }
+        val start = compose.firstWordCentre()
+
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(start) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertExists()
+        compose.onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
     }
 
     /**
@@ -468,6 +571,24 @@ private fun ComposeTestRule.firstWordPoint(): Offset {
         origin.x - page.left + (start.left + last.right) / 2f,
         origin.y - page.top + start.top + start.height / 2f,
     )
+}
+
+/** Every line's bounds in the page's own text, so a test can prove the layout did not move. */
+private fun ComposeTestRule.textLineBounds(): List<Rect> {
+    val results = mutableListOf<TextLayoutResult>()
+    onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(results)
+    val layout = results.firstOrNull() ?: error("the page's text has not been laid out")
+    return (0 until layout.lineCount).map { line ->
+        Rect(
+            left = layout.getLineLeft(line),
+            top = layout.getLineTop(line),
+            right = layout.getLineRight(line),
+            bottom = layout.getLineBottom(line),
+        )
+    }
 }
 
 /** The **Reading progress** the position line shows, as a whole percentage. */

@@ -322,8 +322,8 @@ private fun Set<InlineStyle>.fontSizeOf(bodySize: TextUnit): TextUnit = when {
  * selected, its wash. Highlighted words (levels 0–3) get a colour span and an
  * underline; a known word (level 4) gets neither, so it reads as normal text. A
  * word inside the [selected] range is additionally washed with
- * [selectionHighlight], so a tapped word — or every word of a selected phrase —
- * stays visible behind the open lookup panel.
+ * [ReaderStyles.selectedWash], so a tapped word — or every word of a selected
+ * phrase — stays visible behind the open lookup panel.
  *
  * The word carries **no link**: a link per word is ~55 ms of text layout on
  * Android, paid on every page turn, so the page hit-tests the tap instead
@@ -338,7 +338,7 @@ private class WordWriter(
         val colour = level.readerColorOr(styles.body.color, styles.mastery)
         val decoration = level.readerDecoration()
         val washed = selected != null && word.start >= selected.first && word.end <= selected.last
-        val background = if (washed) selectionHighlight(styles.body.color) else Color.Unspecified
+        val background = if (washed) styles.selectedWash else Color.Unspecified
         builder.addStyle(
             SpanStyle(color = colour, textDecoration = decoration, background = background),
             word.start,
