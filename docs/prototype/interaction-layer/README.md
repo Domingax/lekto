@@ -6,8 +6,8 @@ dismiss, pushed screens with parallax, a card shelf, a state layer for the reade
 announcements and a scroll edge.
 
 **They are throwaway.** The prototype answers questions; it does not ship. What comes out of it
-is the decision, and the decision lives in `docs/adr/0053-touch-answers-a-finger.md` and
-`docs/design.md`, with the implementation tracked by epic
+is the decision, and the decision lives on `main` in `docs/adr/0053-touch-answers-a-finger.md`
+and `docs/design.md`, with the implementation tracked by epic
 [#331](https://github.com/Domingax/lekto/issues/331) and its tickets.
 
 They live on the throwaway branch `prototype/interaction-layer`, out of `main`, the same way
