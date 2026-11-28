@@ -283,7 +283,9 @@ class LibraryResumeBlockSemanticsTest {
             LibraryScreen(
                 state = state,
                 actions = LibraryActions(onOpen = onOpen, onDelete = onDelete),
-                modifier = Modifier.size(width = 360.dp, height = 640.dp),
+                // Tall enough for the block and both groups, so this lane can
+                // compare their order in one frame rather than scrolling between.
+                modifier = Modifier.size(width = 360.dp, height = 1000.dp),
                 covers = covers,
                 snippets = snippets,
             )
