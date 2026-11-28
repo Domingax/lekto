@@ -112,18 +112,18 @@ private val SHEET_HEIGHT = 640.dp
 private const val MID_EXIT_FRAMES = 4
 
 /** A bar where a line of text would be: its height and the share of the width it takes. */
-private data class LineBar(val height: Dp, val share: Float)
+private data class SheetBar(val height: Dp, val share: Float)
 
 private val PAGE_LINE_SHARES = listOf(
     0.94f, 0.9f, 0.52f, 0.96f, 0.88f, 0.94f, 0.62f, 0.9f, 0.93f, 0.48f,
     0.95f, 0.9f, 0.94f, 0.88f, 0.6f, 0.96f, 0.9f, 0.93f, 0.86f, 0.72f,
 )
 
-private val TITLE_BAR = LineBar(height = 22.dp, share = 0.44f)
-private val BODY_BAR = LineBar(height = 10.dp, share = 0.82f)
-private val SHORT_BODY_BAR = LineBar(height = 10.dp, share = 0.6f)
-private val LABEL_BAR = LineBar(height = 8.dp, share = 0.14f)
-private val CHIP_LABEL_BAR = LineBar(height = 9.dp, share = 0.45f)
+private val TITLE_BAR = SheetBar(height = 22.dp, share = 0.44f)
+private val BODY_BAR = SheetBar(height = 10.dp, share = 0.82f)
+private val SHORT_BODY_BAR = SheetBar(height = 10.dp, share = 0.6f)
+private val LABEL_BAR = SheetBar(height = 8.dp, share = 0.14f)
+private val CHIP_LABEL_BAR = SheetBar(height = 9.dp, share = 0.45f)
 
 /** The page behind the sheet, then the production host over it. */
 @Composable
@@ -148,7 +148,7 @@ private fun PageBehind() {
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
     ) {
         PAGE_LINE_SHARES.forEach { share ->
-            Bar(theme.onBackground, LineBar(height = 10.dp, share = share))
+            Bar(theme.onBackground, SheetBar(height = 10.dp, share = share))
         }
     }
 }
@@ -197,6 +197,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.SheetBody() {
 
 /** A bar where a line of text would be. */
 @Composable
-private fun Bar(colour: Color, bar: LineBar, modifier: Modifier = Modifier) {
+private fun Bar(colour: Color, bar: SheetBar, modifier: Modifier = Modifier) {
     Box((modifier.then(Modifier.fillMaxWidth(bar.share))).height(bar.height).background(colour, LektoRadii.Control))
 }

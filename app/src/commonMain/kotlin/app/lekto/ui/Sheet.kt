@@ -506,18 +506,21 @@ internal fun DockedPanel(
     val policy = MotionPolicy(LocalReduceMotion.current)
     val panelFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var opened by remember { mutableStateOf(open) }
     val dismiss = rememberDismissRequest(open) {
         if (origin != null) origin.requestFocus() else focusManager.clearFocus()
         onDismiss()
     }
     LaunchedEffect(open) {
         if (open) {
+            opened = true
             withFrameNanos { }
             panelFocus.requestFocus()
             withFrameNanos { }
             focusManager.moveFocus(FocusDirection.Next)
-        } else if (origin != null) {
-            origin.requestFocus()
+        } else if (opened) {
+            opened = false
+            if (origin != null) origin.requestFocus() else focusManager.clearFocus()
         }
     }
     CompositionLocalProvider(LocalSheetDismiss provides dismiss) {
