@@ -5,7 +5,10 @@ changes a screen next — a person or an agent — and it is the reference the c
 
 The mockups this document records are on the `prototype/visual-identity` branch, under
 `docs/prototype/visual-identity/`; each image answers one question and is named after it. They
-are throwaway; the decisions are here.
+are throwaway; the decisions are here. The interaction layer's prototype is on
+`prototype/interaction-layer`, under `docs/prototype/interaction-layer/`, with the same rule: it
+is a primary source, not product code. The decision it answers is
+[ADR-0053](adr/0053-touch-answers-a-finger.md).
 
 ## 1. The identity in one line
 
@@ -89,9 +92,12 @@ ramps live in one file, so switching is a local change.
 
 ### 2.3 The selected word
 
-The word the reader just touched carries a wash of the theme's **ink at 14 %**, not a colour of
-its own: nothing new enters the screen, and the level's colour still reads through. 24 % is the
-ceiling at which the level stops reading through.
+The word under the finger takes a **state layer**, not a ripple: a 140 ms wash of the theme's ink
+plus a 2 dp ring, so the tap lands on a word rather than a rectangle. Once its lookup is open it
+keeps a wash of the ink at **14 % on Light, 15 % on Sepia and 18 % on Dark** — not a colour of its
+own: nothing new enters the screen, and the level's colour still reads through. 24 % is the ceiling
+at which the level stops reading through. The ring is what says the target is the word, not the
+line; the wash is the same ink the rest of the app uses for a press.
 
 ### 2.4 The two exceptions
 
@@ -146,13 +152,15 @@ The scale actually used, and nothing else:
   panels, sections), 16 dp for anything that is a dialogue, and the app mark's tile at 22 % of
   its size. A panel anchored to a screen edge is square: it joins the edge rather than floating
   above it, and the lookup sheet is square like the **Aa** panel (§7.3).
-- **No shadows.** A card is separated by a surface tone and a hairline border; a panel by a
-  surface tone and a 1 dp rule. Material's elevation, and the tonal lift that comes with it, is
-  what makes an app look like a template.
+- **No shadow at rest.** A card is separated by a surface tone and a hairline border; a panel by a
+  surface tone and a 1 dp rule. Material's ambient elevation, and the tonal lift that comes with
+  it, is what makes an app look like a template. A card or a filled control carries a
+  **transient** shadow only while the finger is on it — `0 6dp 16dp` at 10 % ink — and a sheet
+  carries one only while it is dragged; nothing keeps a shadow once the touch ends (§8).
 - **Spacing** is 4 dp based: 4 inside a label pair, 6–8 between related lines, 12–14 between rows,
   16–20 inside a panel, 20–24 at a screen's edges, 24–48 between a screen's blocks.
-- **Touch targets** are at least 48 × 48 dp on Android, which is why a list row is never shorter
-  than 48 dp even when its content is two lines of small text.
+- **Touch targets** are at least 48 × 48 dp on Android, which is why a list row or a card is never
+  shorter than 48 dp even when its content is two lines of small text.
 
 ## 5. Icons
 
@@ -214,6 +222,10 @@ Three sections, and no fourth:
 | **Vocabulary** | the words the reader saved | `bookmark` |
 | **Settings** | everything else: appearance, languages, provider, vault | `settings` |
 
+- **The current section is a pill.** On a phone the bottom bar carries a 64 × 32 wash of the theme's
+  ink under the current item, sliding to it over 320 ms; the icon lifts by 1 dp and scales to 1.04
+  as it becomes current. The desktop rail keeps its selected ink rather than a pill, and both shapes
+  answer a press with the same wash (§8).
 - **Import is not a section.** It is the Library's action, written as a word beside the title, and
   as a filled button in the empty state. A tab that opens a file picker is not a place.
 - **The reader leaves the shell** and is full-screen. Its chrome is two bands, 48 dp and 64 dp,
@@ -245,42 +257,44 @@ Each screen below is one row of what it shows, and one note on what it must not 
 
 ### 7.1 Library
 
-`Library` (serif) · `Import` (word) · `Search` · filter chips · rows · bottom navigation.
+`Library` (serif) · `Import` (word) · `Search` · filter chips · cards · bottom navigation.
 
-A row is a **plate** (44 × 60) — the book's **Cover** when it has one, its language vignette
-otherwise — the title, a line of `Author · 28 %`, and a **3 dp progress rule**. Rows are parted by
-**rhythm alone** — no rule between two books: the plates are the shelf's columns, and a divider
-saws through them. **Covers are shown.** An EPUB's cover image is extracted at import and kept
-as a **Derived asset** — device-local and never synced — and the row paints it in the plate; a
-book without one is never a hole. **The typographic vignette stays the mandatory fallback**: a
-TXT never carries art, and an EPUB whose cover is undeclared, SVG or corrupt keeps its language
-plaque. The file name is not on the row: it survives in import errors and the delete
-confirmation, where it identifies a file rather than a book.
+A card is a **plate** (56 × 76) — the book's **Cover** when it has one, its language vignette
+otherwise — the title, a line of `Author · 28 %`, a **3 dp progress rule** and a trailing
+`chevron-right`. It sits on the surface tone at 12 dp with a **hairline**; the plates are no longer
+columns, so no divider saws between two books. On a phone the shelf is a single column; on a wider
+window it is an adaptive grid of at least 300 dp per card, and the **Resume block** and the group
+headings span it. **Covers are shown.** An EPUB's cover image is extracted at import and kept as a
+**Derived asset** — device-local and never synced — and the card paints it in the plate; a book
+without one is never a hole. **The typographic vignette stays the mandatory fallback**: a TXT never
+carries art, and an EPUB whose cover is undeclared, SVG or corrupt keeps its language plaque. The
+file name is not on the card: it survives in import errors and the delete confirmation, where it
+identifies a file rather than a book.
 
 An EPUB's **Author** is read at import from its package document — the book's creator,
 never an editor or illustrator, and never the `file-as` sort key — and travels on the
 book's record beside the title, so a surface can name it without re-opening the
-original. The row's line leads with it: `Author · 28 %`. A TXT has no author, and
+original. The card's line leads with it: `Author · 28 %`. A TXT has no author, and
 neither does a book that names none, so its line is the state alone (`28 %`), with
 no leading separator and no placeholder word. The format is where a file came from,
-not what a reader chooses a book by, so it leaves the row.
+not what a reader chooses a book by, so it leaves the card.
 
-The **Sample book** leads the shelf while it exists: one row above the vault's books, the same plate
-with the language vignette and a small outlined `Sample` mark beside its title, and never more than
-one. It is a **Derived asset** beside the vault, not a book in it, so it is in no count, export or
-sync. Opening it is a normal reading session; the search and the filter narrow the vault's books
-under it and never hide it. A thumb swipes it and a pointer gets its trash, exactly like a book's
-row; both only ask. The confirmation says its files go and the reader's own books and words stay,
-and once removed it never returns, whatever a later build ships.
+The **Sample book** leads the shelf while it exists: one card above the vault's books, the same
+plate with the language vignette and a small outlined `Sample` mark beside its title, and never
+more than one. It is a **Derived asset** beside the vault, not a book in it, so it is in no count,
+export or sync. Opening it is a normal reading session; the search and the filter narrow the
+vault's books under it and never hide it. A thumb swipes it and a pointer gets its trash, exactly
+like a book's card; both only ask. The confirmation says its files go and the reader's own books
+and words stay, and once removed it never returns, whatever a later build ships.
 
-A book is deleted **from its row or from its block**, and never from a red word that sits on every
-book. On a touch screen a swipe from the trailing edge uncovers `Delete`; with a mouse, the row's
+A book is deleted **from its card or from its block**, and never from a red word that sits on every
+book. On a touch screen a swipe from the trailing edge uncovers `Delete`; with a mouse, the card's
 wash and a trash appear when it is hovered, and a drag does nothing — the gesture is the thumb's
-idiom, not the pointer's. The **Resume block** deletes the same way: a thumb swipes it, and a mouse gets the
-row's trash in its corner on hover, because a pointer has no swipe. Neither path deletes anything
-by itself: both open the confirmation (§8), because there is no undo. The row exposes the same
-action to a screen reader as an accessibility action, and the block's trash is its own labelled
-control.
+idiom, not the pointer's. The **Resume block** deletes the same way: a thumb swipes it, and a mouse
+gets the block's trash in its corner on hover, because a pointer has no swipe. Neither path deletes
+anything by itself: both open the confirmation (§8), because there is no undo. The card exposes
+the same action to a screen reader as an accessibility action, and the block's trash is its own
+labelled control.
 
 **Reading progress** is where the reader is now, not the furthest point reached: the share of the
 book's rendered text before the **Reading position**, rounded down, so a book on its last page
@@ -308,7 +322,7 @@ the line only while a snippet exists.
 
 The `Search` field sits under the title, always visible, and hides while the vault holds no book.
 It matches the title alone — a case- and accent-insensitive substring of the trimmed query —
-because a book found by a string its row does not show, its file name or its language, reads as a
+because a book found by a string its card does not show, its file name or its language, reads as a
 mistake (#173). An empty query leaves the list exactly as it is. A non-empty query flattens it: no
 **Resume block** and no group heading, every match by title. The query is **view state** too: it is
 cleared on leaving the Library, survives backgrounding, and never reaches the **Vault**.
@@ -325,7 +339,7 @@ The most recently read unfinished book leads in a **Resume block**, under the se
 filter chips because it obeys them. One card on the theme's surface tone holds it: the cover in its
 own ratio, never cropped, with the language plaque as the fallback where a book has none; the title,
 then the **Author** — the author's line is absent when the book names none; `Chapter N · 28 %`, with
-the row's own 3 dp rule under it at the width of the text column, the number and the rule stating the
+the card's own 3 dp rule under it at the width of the text column, the number and the rule stating the
 same percentage; a filled `Resume`, the only filled control on the screen; a hairline; then the first
 **Paragraph** at the saved position in the reading serif, roman and unquoted, on two lines — not a
 citation, but the page the reader is about to read. Each missing piece drops on its own: no snippet
@@ -338,22 +352,22 @@ when the filter excludes `In progress`.
 After the block come the remaining recently read unfinished books under `In progress`, most recent
 first, then `Other books`, every other listed book by title. `Continue reading` is no heading any
 more: the block says it. Both headings are the serif section title, and the gap between the groups
-is wider than between two rows, so the shelf says where "read recently" ends. A shelf with no
+is wider than between two cards, so the shelf says where "read recently" ends. A shelf with no
 reading history is one list by title, and carries neither heading. A finished book is never the
 block or in the leading group, even if it was the last book read, because that group is for books
 the reader can continue (ADR-0038). The leading group is hidden when it is empty. A query narrows
 the shelf in one more step, not instead of the filter: the two apply together, so a book the filter
 hides stays hidden by a query that matches it, and `Show all books` clears both (#173, #200).
 
-**States**: the shelf has one row per vault book and, while it exists, the **Sample book** above
+**States**: the shelf has one card per vault book and, while it exists, the **Sample book** above
 them. A vault with no book but a sample says what to do in one sentence and leads with the sample
-row; `Import` stays the header's word, because there is a shelf to add to, so the action is not
-repeated. A shelf with no row at all is the empty state: it says what to do and carries its one
+card; `Import` stays the header's word, because there is a shelf to add to, so the action is not
+repeated. A shelf with no card at all is the empty state: it says what to do and carries its one
 filled action. A materialisation that failed leaves that empty state under one line saying what
-could not be written, never a row pointing at files that are not there. A Library whose filter
+could not be written, never a card pointing at files that are not there. A Library whose filter
 matches nothing says why — "All your books are finished." with `Show all books`, or "No books in
 this state." with the same action — and a search with no match names the query back and offers to
-clear it or show all books. Loading shows **skeleton rows**, never the empty message; a failed
+clear it or show all books. Loading shows **skeleton cards**, never the empty message; a failed
 import is a bordered block in the list, with a way to dismiss it.
 
 ### 7.2 Reader
@@ -387,6 +401,7 @@ They stand down while a panel or the end state is open, so the keys stay theirs.
 The chapter list is a bottom sheet over the page on a phone, up to about 60 % of the height, and
 the reserved context column on desktop (§6). It keeps the book's hierarchy, highlights the current
 chapter and scrolls it into view. It closes on a choice, a tap outside, its Close action, or Back.
+It rises over 380 ms and leaves over 240 ms, and returns focus to the control that opened it (§8).
 The lookup panel and the chapter list are never open together. In the column the list is always
 there, so the position is a label — except while a word or phrase is shown, when tapping it returns
 the column to the list rather than making the reader close the word first. A column choice jumps
@@ -433,8 +448,9 @@ the **Reading progress** do not move, and the top of the page is clipped for as 
 open — a transient state, not a new page. A panel, not an outlined card: square where it joins the
 bottom edge like the **Aa** panel, the surface tone and a hairline inset to the content, and a drag
 handle marks where it was raised from — dragging it down closes the sheet, the gesture the handle
-promises. On desktop it is the context column instead, and closing the word returns the column to
-the chapter list. There the footer's state line stands above its chips rather than beside them: five
+promises. It rises over 380 ms and leaves over 240 ms, the timer its unmount waits for; focus moves
+into it and returns to the word that opened it. On desktop it is the context column instead, and
+closing the word returns the column to the chapter list. There the footer's state line stands above its chips rather than beside them: five
 chips leave no room for it in the column.
 
 A **word**: the word in the serif, the **Lemma** it resolved to when the touched form is an
@@ -503,7 +519,7 @@ on one line; idle, the column says what it is for. Below that, the panel is the 
 from the bottom edge. The column is reserved rather than overlaid, so opening a word never narrows
 the list under the reader's eye.
 
-**Delete never sits on the row as a red word.** A row deletes the way a Library row does (§7.1): a
+**Delete never sits on the row as a red word.** A row deletes the way a Library card does (§7.1): a
 swipe from the trailing edge on a touch screen, and a muted-ink trash on the row's first line when a
 mouse hovers it. Neither path deletes anything: both open the one confirmation, and red belongs to
 the act, not to the row — the plate a swipe uncovers and the dialogue's confirm (§2.4). A list with
@@ -597,7 +613,7 @@ proportions — there is nothing to keep in step. The layer's paper rim (§5) is
 off the Light paper: on the Dark paper the foot is ink on ink, and the rim is the edge that separates
 them. A dark theme that flashes white has a bug, not a style.
 
-The first frame is **the guide** when the device has not seen it and the **Vault** holds no book, and the shell's Library otherwise. The gate reads two local facts, not a network answer: the `guide.json` progress document and the vault's listing, so the decision is made before the first frame and no skeleton stands in front of it. A device that has seen the guide — or that already has a book, even a device upgraded from a build before the guide existed — opens on the shell with the Library's rows in skeleton, never a bare logo: the wait is a local vault read, and a screen shown for 40 ms is a flicker, which reads as slowness. No animation, no tagline, no artificial delay.
+The first frame is **the guide** when the device has not seen it and the **Vault** holds no book, and the shell's Library otherwise. The gate reads two local facts, not a network answer: the `guide.json` progress document and the vault's listing, so the decision is made before the first frame and no skeleton stands in front of it. A device that has seen the guide — or that already has a book, even a device upgraded from a build before the guide existed — opens on the shell with the Library's cards in skeleton, never a bare logo: the wait is a local vault read, and a screen shown for 40 ms is a flicker, which reads as slowness. No launch animation, no tagline, no artificial delay.
 
 ### 7.8 First launch
 
@@ -607,7 +623,7 @@ The guide is a **first session**, not front matter: four screens the reader walk
 2. **The page, in two beats.** The sample's best paragraph for the band in an embedded page block — the one whose coloured words cover the most distinct **Mastery level**s, so the page can show one word per level — the reader's own word layer, underline and retained layout, inside the guide's frame and without the reader's page turns, **Aa** panel or chapter chrome — with **no colour at all** first — `Here is a page as you are used to reading it.` — then the same paragraph painted from the sample's own band map at **A1**, so the demonstration carries the most colour: `The more you know, the less colour`, with its one line `Lekto colours words according to how well you know your target language.` Four notes follow, one per highlighted **Mastery level**: the level's chip and number, the word, the level's name and the sample's meaning in the reader's **Translation language**, centred between the page and the way forward so the gap above and the gap below them are the same. A level the sample's paragraph does not colour has no note rather than an invented one. This screen promises no gesture; the notes carry the chips as labels, so nothing invites a tap it cannot answer. No download card sits on this screen.
 3. **The tap.** The reader's **real** lookup sheet, raised over the same page only when the reader taps a word the sample's glossary answers — the demonstrated word carries the selection wash as the natural target, but any glossed word answers and a tap on empty space does nothing. Its meanings come from the sample's glossary, so it answers before any **Dictionary pack** is installed, and the screen's supporting line promises the vocabulary the save feeds. The header carries the word, its part of speech, its pronunciation and the sentence it was tapped in; the footer is the same `Not saved` / `Saved · <level>` line the reader has. One tap on a level saves that word to the real **Vocabulary** and recolours it on the page at once; level 4 reads as normal ink with no highlight. Closing the sheet writes nothing, and a tap outside it dismisses it through the reader's own outside-tap seam.
 4. **Your reading level.** The same embedded page above the six CEFR bands, each with its one line — *Beginner — simple sentences.*, … *Mastery — everything.* — and the chosen one washed with an ink rule. It is the **only** screen that carries the band, and it carries it as the reader's **Reader level**. **A1 is the standing choice from entry**: the page colours at A1, so the selected treatment tells the truth, and `Start reading` writes A1 through the **Languages** surface's own action unless the reader tapped another band, which then becomes the selected and written one. The preview takes whatever the heading, the six bands and the bottom bar leave, so a taller screen shows more of the sample's coloured words, and the action anchors the very bottom in the same place as every other beat's way forward; the whole screen fits one phone without scrolling. `Skip` still writes nothing.
-5. **The arrival.** The shell's own shelf, with the sample as its first row and the **Sample** mark, and the first-run sentence above it. The shelf says nothing about the download: its home is the language question, and the **Languages** surface owns its state from then on. Until a **Reader level** exists, the shelf carries `Your reading level is not set yet. Settings ▸ Languages.`; the line goes the moment the level does, from this guide, the Languages surface or a sync.
+5. **The arrival.** The shell's own shelf, with the sample as its first card and the **Sample** mark, and the first-run sentence above it. The shelf says nothing about the download: its home is the language question, and the **Languages** surface owns its state from then on. Until a **Reader level** exists, the shelf carries `Your reading level is not set yet. Settings ▸ Languages.`; the line goes the moment the level does, from this guide, the Languages surface or a sync.
 
 **`Skip` sits on every screen**, at the trailing edge of the step bar, and it does not merely close: it lands on the shelf, records the guide as completed, leaves the sample coloured at the default band and the level undeclared. Every screen after the first carries a back chevron at the head of that bar, and a left-to-right swipe or the left arrow does the same; a leftward swipe does nothing, a swipe never advances, and the question — with no previous step — ignores both. On Android the system Back is still `Skip`, on desktop `Escape` is, and the two arrow keys page both directions. The guide opens **once**: a device that has not completed it and whose vault holds no book gets the five screens; a device that has completed it, or that already has a book, gets the `Guide` row in Settings ▸ Application. The document records completion only, so an unfinished guide starts over on the next launch. The Settings row replays from the language question, and the answer replaces the device's sample so the shelf follows the demonstration.
 
@@ -621,7 +637,7 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 | Saving a word | the word's colour changes in the page. No toast |
 | Finishing a book | the end panel confirms it. No toast |
 | Importing | an inline progress bar in the Library |
-| Loading a list | skeleton rows, never the empty message |
+| Loading a list | skeleton rows or cards, never the empty message |
 | Empty | a sentence saying what to do, and the action |
 | All books finished | "All your books are finished." and a way to show them |
 | No books in this state | "No books in this state." and a way to show all books |
@@ -630,13 +646,60 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 | Failure | a block where the action was, with a way to dismiss it |
 | Deleting anything | a confirmation, because there is no undo |
 
-Every clickable surface shows the pointing hand on desktop; a disabled control keeps the
-arrow. A list row also carries a wash of the theme's ink at **5 %** while the pointer rests on it —
-the surface under the mouse is the one it is about — and its row action appears there (§7.1).
-The wash is a **rounded band inset from the row's edges** — 8 dp corners, reaching 10 dp past the
-content — so it reads as the target under the pointer rather than a highlighted table cell, and the
-text keeps air on every side. Nothing moves and nothing else changes: hover is a hint, not an
-animation. `HandCursor.kt` (§10) is the one modifier that asks for the hand.
+**Touch answers.** Every press gets the same three answers, and they are the interaction layer's
+whole vocabulary:
+
+- an **ink wash** from the point touched — 10 % of the ink on Light, 12 % on Sepia, 14 % on
+  Dark — opening over 460 ms and fading as it reaches the far corner;
+- a **press-in** to `0.972` over 90 ms, released over 260 ms with a slight overshoot;
+- a **transient shadow** under a card or a filled control — `0 6dp 16dp` at 10 % ink — only while
+  the finger is down. Nothing keeps a shadow once the touch ends.
+
+A control keeps a 48 dp target and a focus ring for a keyboard; a primary action may carry a
+native haptic tick. A disabled control does none of it. Nothing is clickable without an answer, and nothing
+moves at rest.
+
+**A pointer is not a thumb.** On desktop a surface shows the pointing hand; a list row or a card
+carries a wash of the theme's ink at **5.5 % on Light, 6 % on Sepia and 7 % on Dark** while the
+pointer rests on it — the surface under the mouse is the one it is about — and its action appears
+there (§7.1). The wash is a **rounded band inset from the row's or card's edges** — 8 dp corners,
+reaching 10 dp past the content — so it reads as the target under the pointer rather than a
+highlighted table cell, and the text keeps air on every side. Hover is a hint, not an animation. A
+press with a mouse still presses. `HandCursor.kt` (§10) is the one modifier that asks for the hand.
+
+**The word is the exception** (§2.3): it takes the state layer, not the ripple — a 140 ms wash and
+a 2 dp ring, then the selected wash once its sheet is up.
+
+**An overlay sheet** — the lookup and the chapter list — rises over 380 ms and leaves over 240 ms,
+the same 240 ms its unmount waits for, so a panel is never disposed mid-flight. It carries a scrim
+of the theme's ink at 28 % that fades with it, drags down to dismiss, closes on a tap outside,
+`Escape` and Back, and takes focus in and hands it back. The lookup's page lifts by just enough to
+clear the word, and is not repaginated. **The Aa panel** is docked rather than overlaid: it shares
+the 380/240 ms and the focus contract, but it has no scrim and does not drag; the page clips under
+it.
+
+**A pushed screen** enters over 300 ms from the trailing edge with the base at 8 % parallax; a pop
+reverses it, and a section switch or a `replace` crosses over. The base layer is inert while the
+screen is pushed, so neither a tap nor a keyboard nor a screen reader can reach behind it. Focus
+moves to the back control and returns to the row or card that opened the screen; when it has
+disappeared — marking a book finished removes its card — the section title takes it.
+
+**A page turns** over 300 ms with a 22 px slide; only the entering page moves.
+
+**Reduced motion.** The platform's setting is honoured. Travel, scale and shadow are dropped —
+including the 0.972 press-in, the page slide and the sheet lift — and the ink wash stays as a
+**still** tint under the finger, because that is feedback rather than movement. Nothing becomes
+unreachable, and every panel still appears. A desktop window has no standard setting, so it stays
+on the full motion unless the platform exposes one.
+
+**Announcements.** Screen changes, level writes, theme changes, page turns and a finished book
+each write one short sentence to a polite live region. The message carries a counter, so the same
+words twice still re-announce. There is no visual duplicate and no toast.
+
+**The scroll edge.** Headers carry no permanent divider. Once the visible scroller moves past
+2 px, a 1 px rule fades in under the bar and fades out at the top again; it is re-read on every
+navigation, so a rule never survives a move it did not earn. The reader is paginated, not
+scrolled, so it has no scroll edge.
 
 Nothing blocks the reading: an error never becomes a full-screen alert, and no state ever hides
 the page behind it.
@@ -659,12 +722,27 @@ the page behind it.
   in `sp` so the two multiply.
 - On desktop, the page is **never covered**: the context column is reserved, so opening the panel
   does not reflow the text and does not move the reader's eye.
+- **Focus follows the screen.** Opening a pushed screen moves focus to its back control; closing
+  returns it to the row or card that opened it, or to the section title when that origin is gone.
+  The layer behind a pushed screen is inert to focus, pointer and screen reader.
+- **One polite live region** announces a screen change, a level write, a theme change, a page turn
+  and a finished book; repeated identical words carry a counter so they re-announce.
+- **Reduced motion** drops travel, scale and shadow and keeps the ink wash as a still tint; every
+  action remains reachable.
+- **A wash is measured**, not guessed: interface ink on the press, hover and selected washes clears
+  its bar on each paper, and the selected word stays under the 24 % ceiling (§2.3).
 
 ## 10. Where this lives in code
 
 - Tokens and `LektoTheme` — `app/src/commonMain/kotlin/app/lekto/theme/`: the three
-  `ColorScheme`s, `LektoTypography`, `LektoRadii`, `LektoShapes` and `LektoSpacing`, and the
-  composable every screen is wrapped in.
+  `ColorScheme`s, `LektoTypography`, `LektoRadii`, `LektoShapes`, `LektoSpacing`, `LektoMotion`
+  (durations and curves) and `FeedbackInk` (the press, hover and selected washes per paper), and
+  the composable every screen is wrapped in.
+- The interaction layer — `app/src/commonMain/kotlin/app/lekto/ui/`: `Pressable.kt` (the one press
+  primitive), `FilledAction.kt` (the filled counterpart of `TextAction`), `Haptics.kt` (the
+  platform tick), `Sheet.kt` (the panel host), `ScreenHost.kt` (push/pop), `FocusReturn.kt` (the
+  focus contract), `Announcements.kt` (the live region) and `ScrollEdge.kt` (the 1 dp rule).
+  `PlainClickable.kt` is retired.
 - The mastery ramps — one file, three ramps (§2.2).
 - The desktop's figures — `app/src/commonMain/kotlin/app/lekto/theme/DesktopLayout.kt`: the width at
   which a window has room to spare (`WIDE_WINDOW_BREAKPOINT`, 1100 dp) and the reserved column's
@@ -680,10 +758,10 @@ the page behind it.
   (`./gradlew :app:renderAppIcon`) renders the desktop rasters into
   `app/src/desktopMain/resources/app-icon/`. `AppIconTest`'s golden pins the geometry and
   `LauncherIconTest` the wiring.
-- The screens — one file per screen, as today, with each list's row beside it: the Library's in
-  `library/LibraryRow.kt` and the Vocabulary list's in `vocabulary/VocabularyRow.kt`, whose level
-  sheet and desktop column are `vocabulary/VocabularyLevelSheet.kt`. A new screen follows §7's
-  shape and §4's spacing.
+- The screens — one file per screen, as today, with each list's item beside it: the Library's card
+  in `library/BookCard.kt` and the Vocabulary list's row in `vocabulary/VocabularyRow.kt`, whose
+  level sheet and desktop column are `vocabulary/VocabularyLevelSheet.kt`. A new screen follows
+  §7's shape and §4's spacing.
 - The first-launch guide — `app/src/commonMain/kotlin/app/lekto/guide/`: `GuideScreen` draws
   the screens from the reader's own page and lookup sheet, `GuideController` owns the flow,
   `GuideSample` builds that page, its notes and the sheet's answer from the sample's own maps
@@ -700,13 +778,14 @@ the page behind it.
   `BarInset` (4 dp) while the screen's text keeps `ScreenEdge`, so a screen pads its content and
   never its header.
 - The row's quiet action — `app/src/commonMain/kotlin/app/lekto/ui/TextAction.kt`: a text action with
-  the 48 dp target, the hand and the row's hover wash, used where the identity wants a control
-  without a filled button (§7.5, §8). The **Languages** surface's downloads, **Reload list** and
-  **Reader level** picker are its callers.
+  the 48 dp target, the hand and the row's or card's hover wash, used where the identity wants a
+  control without a filled button (§7.5, §8). The **Languages** surface's downloads, **Reload
+  list** and **Reader level** picker are its callers.
 - The list row's delete — `app/src/commonMain/kotlin/app/lekto/ui/RowDelete.kt`: `DeletingRow` is
-  the one gesture the Library's rows and the Vocabulary list's share (§7.1, §7.4) — a trailing
-  swipe on touch, a trash in the row's wash on hover with a pointer, the slot always reserved and
-  the confirmation the caller's. The seam that picks the idiom is `ui/TouchClient.kt`.
+  the one gesture the Library's cards and the Vocabulary list's rows share (§7.1, §7.4) — a
+  trailing swipe on touch, a trash in the row's or card's wash on hover with a pointer, the slot
+  always reserved and the confirmation the caller's. The seam that picks the idiom is
+  `ui/TouchClient.kt`.
 - The search field — `app/src/commonMain/kotlin/app/lekto/ui/SearchField.kt`: the surface, hairline
   and icon the Library and the Vocabulary list both search through (§7.1, §7.4).
 - The choice chip — `app/src/commonMain/kotlin/app/lekto/ui/Chip.kt`: one chip, used by the **Aa**
