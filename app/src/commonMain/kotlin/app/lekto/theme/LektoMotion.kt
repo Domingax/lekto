@@ -46,6 +46,13 @@ object LektoMotion {
     /** A page turns, sliding by [PageSlide]. */
     val Page = MotionSpec(durationMillis = 300, easing = MotionCurve(0.2f, 0f, 0f, 1f))
 
+    /**
+     * The word's state layer: the wash and its 2 dp ring open under the finger
+     * (`docs/design.md` §2.3). It is the one surface that does not take [Ripple]:
+     * a ripple inside a line of prose reads as a defect.
+     */
+    val Word = MotionSpec(durationMillis = 140, easing = MotionCurve(0.25f, 0.1f, 0.25f, 1f))
+
     /** A sheet or panel rises. Its unmount waits for [SheetOut]. */
     val SheetIn = MotionSpec(durationMillis = 380, easing = MotionCurve(0.22f, 1f, 0.36f, 1f))
 

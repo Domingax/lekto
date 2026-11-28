@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.Dark
+import app.lekto.theme.FeedbackInk
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
@@ -80,6 +82,18 @@ class ReaderGoldenTest {
     fun lightTextPanel() = runComposeUiTest {
         setContent { LektoTheme(theme = Light) { ReaderPreview(panelOpen = true) } }
         onRoot().captureRoboImage("reader-text-panel-light.png")
+    }
+
+    /**
+     * The word's state layer at the bottom of a lifted page (issue #338;
+     * docs/design.md §2.3): the press wash and its 2 dp ring behind the touched
+     * word, on the last line of a page whose first line is clipped because a
+     * lookup has lifted it. The layer moves with the page and moves no line.
+     */
+    @Test
+    fun pressedWordOnALiftedPage() = runComposeUiTest {
+        setContent { LektoTheme(theme = Light) { PressedWordPreview() } }
+        onRoot().captureRoboImage("reader-word-press-light.png")
     }
 
     /**
@@ -137,6 +151,22 @@ private val STEP_CHIP_WIDTH = 32.dp
 private val FACE_CHIP_WIDTH = 56.dp
 private val MARGIN_CHIP_WIDTHS = listOf(58.dp, 92.dp, 48.dp)
 
+/** How far the pressed-word preview lifts the page, so its first line is clipped at the top. */
+private val PRESSED_PAGE_LIFT = 24.dp
+
+/** The pressed word's own bar: the width of a word at the body's size. */
+private val PRESSED_WORD_WIDTH = 62.dp
+
+/**
+ * The pressed-word page's lines: enough to reach the page's bottom edge, so the
+ * touched word sits at the bottom of the lifted page, where a lookup lifts it.
+ */
+private val PRESSED_PAGE_LINE_SHARES = listOf(
+    0.96f, 0.9f, 0.94f, 0.52f, 0.93f, 0.88f, 0.95f, 0.62f, 0.9f,
+    0.94f, 0.48f, 0.95f, 0.9f, 0.93f, 0.88f, 0.6f, 0.96f, 0.9f,
+    0.94f, 0.86f, 0.95f, 0.9f, 0.52f, 0.94f, 0.89f, 0.3f,
+)
+
 /**
  * The reader's frame: the top band, the page and the bottom band; the **Aa**
  * panel joins the column when [panelOpen] is set, so it pushes the page and the
@@ -189,6 +219,60 @@ private fun ColumnScope.PageLines() {
     ) {
         PAGE_LINE_SHARES.forEach { share ->
             Line(theme.onBackground, PAGE_LINE_BAR.copy(share = share))
+        }
+    }
+}
+
+/**
+ * The pressed-word planche (issue #338; docs/design.md §2.3): the reader's frame
+ * with a page lifted under an open lookup — its first line clipped at the top —
+ * and the touched word on the last line carrying the press wash and its 2 dp
+ * ring. The preview draws the ring with the production [WORD_RING_WIDTH] and the
+ * paper's own press ink, so the golden pins the state layer's weight and colour
+ * rather than a copy of them.
+ */
+@Composable
+private fun PressedWordPreview() {
+    val theme = MaterialTheme.colorScheme
+    Column(Modifier.size(width = READER_WIDTH, height = READER_HEIGHT).background(theme.background)) {
+        ChromeBand()
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
+                .padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel)
+                .offset(y = -PRESSED_PAGE_LIFT),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        ) {
+            PRESSED_PAGE_LINE_SHARES.forEachIndexed { index, share ->
+                if (index == PRESSED_PAGE_LINE_SHARES.lastIndex) {
+                    PressedLine(share)
+                } else {
+                    Line(theme.onBackground, PAGE_LINE_BAR.copy(share = share))
+                }
+            }
+        }
+        PageBarBand()
+    }
+}
+
+/** The touched word's line: the prose bar, then the word inside its press wash and ring. */
+@Composable
+private fun PressedLine(share: Float) {
+    val theme = MaterialTheme.colorScheme
+    val press = FeedbackInk.Light.press(theme.onBackground)
+    Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Line(theme.onBackground, PAGE_LINE_BAR.copy(share = share))
+        Spacer(Modifier.width(6.dp))
+        Box(
+            Modifier
+                .width(PRESSED_WORD_WIDTH)
+                .height(18.dp)
+                .background(press, LektoRadii.Control)
+                .border(WORD_RING_WIDTH, press, LektoRadii.Control),
+        ) {
+            Box(Modifier.padding(3.dp).fillMaxWidth().height(10.dp).background(theme.onBackground, LektoRadii.Control))
         }
     }
 }
