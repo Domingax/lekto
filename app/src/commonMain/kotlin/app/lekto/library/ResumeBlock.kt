@@ -15,10 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -45,14 +41,12 @@ import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.ReadingSnippet
 import app.lekto.theme.ResumeLine
-import app.lekto.ui.DELETE_ICON_SIZE
+import app.lekto.ui.CardDelete
 import app.lekto.ui.DeleteAction
 import app.lekto.ui.DeletingRow
+import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
-import app.lekto.ui.handCursor
-import app.lekto.ui.icons.LektoIcons
-import app.lekto.ui.icons.Trash
-import app.lekto.ui.plainClickable
+import app.lekto.ui.Pressable
 import app.lekto.ui.touchClient
 
 /** The test tag on the resume block, so a UI test can read it apart from the shelf. */
@@ -102,64 +96,80 @@ internal data class ResumeFacts(val progress: BookProgress, val chapter: String?
  * a shelf with none is exactly what it was.
  */
 @Composable
-internal fun ResumeBlock(book: Book, facts: ResumeFacts, actions: BookRowActions, modifier: Modifier = Modifier) {
+internal fun ResumeBlock(book: Book, facts: ResumeFacts, actions: BookCardActions, modifier: Modifier = Modifier) {
+    val delete = DeleteAction(tag = libraryResumeDeleteTag(book.id), onDelete = { actions.onDelete(book) })
     DeletingRow(
-        delete = DeleteAction(tag = libraryResumeDeleteTag(book.id), onDelete = { actions.onDelete(book) }),
+        delete = delete,
         modifier = modifier,
         verticalAlignment = Alignment.Top,
         // The card draws its own hover trash in the corner, so the row's reserved
         // slot would only narrow the card.
         hoverDelete = false,
+        // The shelf's grid owns the gap between its cells.
+        verticalPadding = 0.dp,
     ) { content ->
         val snippets = LocalBookSnippets.current
         val snippet by rememberDerivedAsset(book.id, snippets) { snippets.snippet(book.id) }
-        BlockCard(book, facts.copy(snippet = snippet), actions, content)
+        BlockCard(book, facts.copy(snippet = snippet), BlockControls(actions, delete), content)
     }
 }
+
+/** What the block can do: open its book, or ask to delete it. Bundled so the card's signature stays short. */
+private class BlockControls(val actions: BookCardActions, val delete: DeleteAction)
 
 /**
  * The block's one card: the cover, the facts, the filled action, then the
  * hairline and the snippet, all on the theme's surface (docs/design.md §7.1).
  */
 @Composable
-private fun BlockCard(book: Book, facts: ResumeFacts, actions: BookRowActions, modifier: Modifier) {
+private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, modifier: Modifier) {
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Column(
+    Pressable(
+        onClick = { controls.actions.onOpen(book) },
         modifier = modifier
             .fillMaxWidth()
             .background(theme.surface, LektoRadii.Surface)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
-            .padding(LektoSpacing.InsidePanel)
             .hoverable(interaction)
-            .plainClickable(role = Role.Button) { actions.onOpen(book) },
+            .padding(LektoSpacing.InsidePanel),
+        shape = LektoRadii.Surface,
+        ripple = false,
+        lift = true,
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            BlockFacts(book, facts, actions)
-            // A thumb swipes the card; a mouse gets the row's hover trash, which
-            // is the only way a pointer can reach the delete (issue #288).
-            if (!touchClient && hovered) {
-                BlockDelete(book, actions, Modifier.align(Alignment.TopEnd))
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth()) {
+                BlockFacts(book, facts, controls.actions)
+                // A thumb swipes the card; a mouse gets the row's hover trash, which
+                // is the only way a pointer can reach the delete (issue #288).
+                if (!touchClient && hovered) {
+                    CardDelete(controls.delete, Modifier.align(Alignment.TopEnd))
+                }
             }
-        }
-        facts.snippet?.let { snippet ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = LektoSpacing.InsidePanel)
-                    .height(HAIRLINE_THICKNESS)
-                    .background(theme.outline),
-            )
-            Text(
-                text = snippet,
-                style = ReadingSnippet,
-                maxLines = SNIPPET_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
-            )
+            facts.snippet?.let { snippet -> BlockSnippet(snippet) }
         }
     }
+}
+
+/** The snippet under the block's hairline: the page the reader is about to read, in the reading serif. */
+@Composable
+private fun BlockSnippet(snippet: String) {
+    val theme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.InsidePanel)
+            .height(HAIRLINE_THICKNESS)
+            .background(theme.outline),
+    )
+    Text(
+        text = snippet,
+        style = ReadingSnippet,
+        maxLines = SNIPPET_LINES,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
+    )
 }
 
 /**
@@ -168,7 +178,7 @@ private fun BlockCard(book: Book, facts: ResumeFacts, actions: BookRowActions, m
  * reaches the book in one stop.
  */
 @Composable
-private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookRowActions) {
+private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookCardActions) {
     val texts = LocalAppTexts.current
     Column(
         modifier = Modifier
@@ -185,16 +195,14 @@ private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookRowActions) 
             BlockCover(book)
             BlockTexts(book, facts)
         }
-        Button(
+        FilledAction(
             onClick = { actions.onOpen(book) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = LektoSpacing.InsidePanel)
-                .handCursor()
                 // The facts own the block's action, so the button is its visible
                 // control, not a second stop for a screen reader.
                 .clearAndSetSemantics {},
-            shape = LektoRadii.Control,
         ) {
             Text(texts[TextKey.RESUME])
         }
@@ -254,29 +262,9 @@ private fun BlockCover(book: Book) {
     )
 }
 
-/** The block's delete: the row's trash, always on a thumb and on hover with a mouse. */
-@Composable
-private fun BlockDelete(book: Book, actions: BookRowActions, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(LektoSpacing.TouchTarget)
-            .handCursor()
-            .testTag(libraryResumeDeleteTag(book.id))
-            .plainClickable(role = Role.Button, onClick = { actions.onDelete(book) }),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = LektoIcons.Trash,
-            contentDescription = LocalAppTexts.current[TextKey.DELETE],
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(DELETE_ICON_SIZE),
-        )
-    }
-}
-
 /**
  * The block's line: `Chapter N · 28 %`, or `28 %` when the book names no
- * **Chapter**, with the row's own 3 dp rule under it at the text column's width
+ * **Chapter**, with the card's own 3 dp rule under it at the text column's width
  * (docs/design.md §7.1; issues #196, #260, #288). A book whose length is still
  * being measured reads `…` rather than a percentage it does not have.
  *

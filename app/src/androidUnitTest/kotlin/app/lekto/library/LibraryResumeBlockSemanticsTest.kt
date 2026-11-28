@@ -293,7 +293,9 @@ class LibraryResumeBlockSemanticsTest {
             LibraryScreen(
                 state = state,
                 actions = LibraryActions(onOpen = onOpen, onDelete = onDelete),
-                modifier = Modifier.size(width = 360.dp, height = 640.dp),
+                // Tall enough for the block and both groups; the shorter Android
+                // window still scrolls to a group when it must.
+                modifier = Modifier.size(width = 360.dp, height = 1000.dp),
                 covers = covers,
                 snippets = snippets,
             )

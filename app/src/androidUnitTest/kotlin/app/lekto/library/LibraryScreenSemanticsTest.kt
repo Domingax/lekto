@@ -1,7 +1,12 @@
 package app.lekto.library
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,6 +18,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,8 +49,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The whole percentage the finished-row test uses. */
+/** The whole percentage the finished-card test uses. */
 private const val MEASURED_PERCENT = 28
+
+/** The shelf's width in the grid test: wider than three 300 dp cards, so the grid must grow columns. */
+private val WIDE_SHELF_WIDTH = 1052.dp
 
 /**
  * The library screen on a **simulated Android runtime** (issue #74): the
@@ -56,7 +65,7 @@ private const val MEASURED_PERCENT = 28
  * the same-named tests so the two suites cannot drift apart unseen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Suppress("TooManyFunctions") // One test per behaviour; the list is the screen's.
+@Suppress("LargeClass", "TooManyFunctions") // One test per behaviour; the list is the screen's.
 @Config(sdk = [36], qualifiers = "w360dp-h800dp") // `android-compileSdk`; Robolectric 4.16 supports API 36.
 class LibraryScreenSemanticsTest {
 
@@ -271,7 +280,7 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aRowShowsItsLanguageVignetteAndItsTitle() {
+    fun aCardShowsItsLanguageVignetteAndItsTitle() {
         // The vignette's hue is decoration; its two letters are the signal, and
         // there are no covers because a Book carries none (issue #208).
         val french = Book(
@@ -288,12 +297,54 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aRowIsAtLeastTheMinimumTouchTargetTall() {
+    fun aCardIsAtLeastTheMinimumTouchTargetTall() {
         compose.setContent { Library(books(book)) }
 
-        val row = compose.onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
+        val card = compose.onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
 
-        assertTrue("a row is never shorter than 48 dp: $row", row.bottom - row.top >= 48.dp)
+        assertTrue("a card is never shorter than 48 dp: $card", card.bottom - card.top >= 48.dp)
+    }
+
+    @Test
+    fun aPhoneShelfIsOneColumnOfCards() {
+        compose.setContent { Library(books(book, otherBook)) }
+
+        val first = compose.onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
+        val second = compose.onNodeWithTag(libraryRowTag(otherBook.id)).getBoundsInRoot()
+
+        assertTrue("one column shares a left: $first / $second", kotlin.math.abs((first.left - second.left).value) < 1f)
+        assertTrue("the second card stands under the first: $first / $second", second.top >= first.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h900dp") // A desktop-sized window, so the grid's second column is on screen.
+    fun aWideShelfIsAGridWhoseCardsKeepTheirMinimumWidth() {
+        compose.setContent { WideLibrary(books(book, otherBook)) }
+
+        compose.onNodeWithTag(libraryRowTag(book.id)).assertWidthIsAtLeast(LIBRARY_CARD_MIN_WIDTH)
+        val first = compose.onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
+        val second = compose.onNodeWithTag(libraryRowTag(otherBook.id)).getBoundsInRoot()
+
+        assertTrue("a grid shares a line: $first / $second", kotlin.math.abs((first.top - second.top).value) < 1f)
+        assertTrue("the second card stands beside the first: $first / $second", second.left > first.left)
+    }
+
+    /**
+     * The screen at a desktop's width: the lazy grid needs a real wide measure, so
+     * a horizontally scrollable row hands it [WIDE_SHELF_WIDTH] instead of the
+     * test window's phone width.
+     */
+    @Composable
+    private fun WideLibrary(state: LibraryUiState) {
+        MaterialTheme {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                LibraryScreen(
+                    state = state,
+                    actions = LibraryActions(),
+                    modifier = Modifier.width(WIDE_SHELF_WIDTH).fillMaxHeight(),
+                )
+            }
+        }
     }
 
     /** A state whose books are all unread, so only the title list shows. */
@@ -471,12 +522,12 @@ class LibraryScreenSemanticsTest {
 
         compose.onNodeWithTag(LIBRARY_SAMPLE_FAILED_TAG).assertIsDisplayed()
         compose.onNodeWithText("The sample could not be written.").assertIsDisplayed()
-        // Never a row pointing at missing files: the shelf is §7.1's empty state.
+        // Never a card pointing at missing files: the shelf is §7.1's empty state.
         compose.onNodeWithText("No books yet").assertIsDisplayed()
         compose.onNodeWithTag(LIBRARY_EMPTY_IMPORT_TAG).assertIsDisplayed()
     }
 
-    /** The shelf's one **Sample book** row, for the cases above (issue #278). */
+    /** The shelf's one **Sample book** card, for the cases above (issue #278). */
     private val sampleBookRow = SampleBookRow(
         book = Book(
             id = "sample:en",
