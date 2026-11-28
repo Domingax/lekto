@@ -32,6 +32,7 @@ import app.lekto.ui.icons.ArrowLeft
 import app.lekto.ui.icons.ChevronLeft
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.screenEntry
 
 /** The top band's height: the icon, the title and the **Aa** control (docs/design.md §6, §7.2). */
 internal val CHROME_HEIGHT = 48.dp
@@ -74,7 +75,7 @@ internal fun ReaderTitle(title: String, onBack: (() -> Unit)?, onPreferences: ()
         onBack?.let { back ->
             Pressable(
                 onClick = back,
-                modifier = Modifier.testTag(READER_BACK_TAG),
+                modifier = Modifier.testTag(READER_BACK_TAG).screenEntry(),
                 shape = CircleShape,
             ) {
                 Icon(imageVector = LektoIcons.ArrowLeft, contentDescription = texts[TextKey.BACK])

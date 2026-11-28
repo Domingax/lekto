@@ -27,6 +27,56 @@ data class BackStack private constructor(private val entries: List<Destination>)
     /** Whether there is anywhere to go back to. At the root, Back is the platform's (it exits). */
     val canGoBack: Boolean get() = entries.size > 1
 
+    /** How far down the stack the app is: the root is `0`, and each open screen adds `1`. */
+    val depth: Int get() = entries.lastIndex
+
+    /**
+     * The stack the shell shows: the same stack with a reader, which covers the
+     * shell, taken off the top (docs/design.md §6).
+     *
+     * The reader is pushed onto the shell's stack, but it is not a shell place:
+     * the bar marks the section the reader left, and a pop from the reader lands
+     * on the screen that opened it.
+     */
+    val shell: BackStack
+        get() {
+            val places = entries.dropLastWhile { entry -> entry.section == null }
+            return if (places.isEmpty()) Root else BackStack(places)
+        }
+
+    /**
+     * How the app moved from [previous] to this stack, as the screen host animates
+     * it (issue #336): a push slides in from the trailing edge, a pop reverses it,
+     * a section switch and a replace cross over.
+     *
+     * The kind is read from the two stacks — their depth and the place each is in —
+     * rather than from the move that produced them, because the bar's [select] both
+     * unwinds (a pop) and opens a new section (a switch). A [push] that changes the
+     * shell's section is a section switch too; the reader, which has no section,
+     * stays a push because it covers the shell instead.
+     *
+     * `null` [previous] is the first composition, and a stack that came back to the
+     * same place did not move: both are [ScreenMove.Root], which animates nothing.
+     */
+    fun movementFrom(previous: BackStack?): ScreenMove = when {
+        previous == null || previous == this -> ScreenMove.Root
+
+        depth > previous.depth -> {
+            val section = current.section
+            // A screen with no section — the reader — covers the shell rather than
+            // switching it, so it enters like any other pushed screen.
+            if (section != null && section != previous.current.section) {
+                ScreenMove.Select
+            } else {
+                ScreenMove.Push
+            }
+        }
+
+        depth < previous.depth -> ScreenMove.Pop
+
+        else -> ScreenMove.Replace
+    }
+
     /**
      * Opens [destination] above the current place. The reader is pushed, so Back
      * returns to the shelf it was opened from.
@@ -77,3 +127,12 @@ data class BackStack private constructor(private val entries: List<Destination>)
         val Root: BackStack = BackStack(listOf(Destination.Library))
     }
 }
+
+/**
+ * One move between two [BackStack]s, named by the motion the reader sees (issue
+ * #336; docs/design.md §8): a [Push] enters from the trailing edge over a base
+ * that travels a little, a [Pop] reverses it, a [Select] switches sections and a
+ * [Replace] swaps one place for another, both crossing over. [Root] is the first
+ * composition or a move that changed nothing, and animates nothing.
+ */
+enum class ScreenMove { Root, Push, Pop, Select, Replace }

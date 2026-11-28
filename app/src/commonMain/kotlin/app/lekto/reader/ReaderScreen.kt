@@ -63,6 +63,7 @@ import app.lekto.theme.MotionPolicy
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.ui.DismissScrim
+import app.lekto.ui.LocalScreenEntry
 import kotlin.math.roundToInt
 
 /** The breathing room kept between the lifted word and the sheet's top edge. */
@@ -214,7 +215,11 @@ fun ReaderScreen(
  * than an overlay ([ReaderContextColumn]): the lookup is beside the text, not over
  * it, so the page needs no scrim for it and never moves (issue #199).
  */
-@Suppress("LongMethod", "LongParameterList") // The two shapes and the end state; splitting scatters the wiring.
+@Suppress(
+    "LongMethod",
+    "LongParameterList",
+    "CyclomaticComplexMethod",
+) // The two shapes, the end state and the focus return; splitting scatters the wiring.
 @Composable
 private fun ReaderContent(
     document: ReaderDocument,
@@ -238,7 +243,20 @@ private fun ReaderContent(
     // keys working after a word link or a band control takes focus.
     val keys = remember { FocusRequester() }
     val panelOpen = state.preferencesVisible || state.chaptersVisible || state.endVisible
-    LaunchedEffect(panelOpen) { if (!panelOpen) keys.requestFocus() }
+    // A pushed reader lands on its back control (issue #336); the page takes focus
+    // when the reader stands alone and again whenever a panel closes. The first
+    // composition of a pushed screen must not steal the entry focus back.
+    val entry = LocalScreenEntry.current
+    var panelWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(panelOpen) {
+        if (panelOpen) {
+            panelWasOpen = true
+        } else if (panelWasOpen || entry == null) {
+            // A pushed reader lands on its back control; the page takes focus when
+            // the reader stands alone and again whenever a panel closes.
+            keys.requestFocus()
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()

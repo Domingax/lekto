@@ -148,6 +148,11 @@ import app.lekto.translation.PhraseLookupActions
 import app.lekto.translation.PhraseLookupPanel
 import app.lekto.translation.PhraseTranslationUiState
 import app.lekto.translation.rememberTranslation
+import app.lekto.ui.FocusReturn
+import app.lekto.ui.LocalFocusReturn
+import app.lekto.ui.ReaderHost
+import app.lekto.ui.ReaderPlace
+import app.lekto.ui.ScreenHost
 import app.lekto.vocabulary.VocabularyActions
 import app.lekto.vocabulary.VocabularyBook
 import app.lekto.vocabulary.VocabularyController
@@ -594,6 +599,20 @@ private fun AppScreens(
     // recomposition and not a history kept somewhere else.
     var stack by remember { mutableStateOf(BackStack.Root) }
     val destination = stack.current
+    // The shell's own stack: a reader covers the shell and is not one of its
+    // places, so the bar keeps the section the reader left (issue #336).
+    val shell = stack.shell
+    val shellDestination = shell.current
+    val shellSection = checkNotNull(shellDestination.section) {
+        "$shellDestination covers the shell; it is rendered above it"
+    }
+    val reading = destination as? Destination.Reading
+    // The move the reader's host needs; the screen host reads the two stacks it
+    // animates between itself. `previousStack` trails the composition, so the
+    // recomposition that first shows a new stack still sees the old one here.
+    var previousStack by remember { mutableStateOf<BackStack?>(null) }
+    val move = stack.movementFrom(previousStack)
+    SideEffect { previousStack = stack }
 
     // The Library is re-read whenever it is shown, and again when a reading
     // position lands while it is shown: a page turned just before leaving must
@@ -614,159 +633,175 @@ private fun AppScreens(
     // deeper in the composition and closes that first.
     PlatformBackHandler(enabled = stack.canGoBack) { stack = stack.back() }
 
-    val current = destination
-    if (current is Destination.Reading) {
-        val bookId = current.session.book.id
-        ReaderDestination(
-            current.session,
-            environment,
-            settings.dictionary,
-            scope,
-            progress,
-            mastery,
-            languageSettings,
-            readingPreferences,
-            lemmas,
-            onBack = { stack = stack.back() },
-            onOpenSettings = { stack = stack.replace(Destination.Settings) },
-            onMarkFinished = {
-                setFinished(environment, controller, changes, scope, bookId, finished = true)
-            },
-            onMarkUnfinished = {
-                setFinished(environment, controller, changes, scope, bookId, finished = false)
-            },
-            // The book does not stay behind the list: the reader leaves the book
-            // for its words, and Back lands on the Library (issue #280).
-            onSeeWords = {
-                stack = stack.replace(
-                    Destination.Vocabulary(VocabularyBook(bookId, current.session.book.title)),
-                )
-            },
-        )
-    } else {
-        // The clock the two settings screens read "2 minutes ago" against, taken
-        // once so the index and the vault screen cannot disagree within a frame.
-        val now = settings.sync?.now ?: Clock.System.now()
-        // Every settings entry shares one action bundle: the same controllers, and
-        // the same ways into the screens below Settings (issue #213). The screens
-        // keep only the secret a field is typing; every persisted value comes from
-        // these actions.
-        val settingsActions = SettingsActions(
-            onOpenAppearance = { stack = stack.push(Destination.Appearance) },
-            onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
-            onOpenLanguages = { stack = stack.push(Destination.Languages) },
-            onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
-            onOpenVault = { stack = stack.push(Destination.VaultSettings) },
-            onOpenAttribution = { stack = stack.push(Destination.Attribution) },
-            onOpenAbout = { stack = stack.push(Destination.About) },
-            onOpenGuide = onOpenGuide,
-            onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
-            onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
-            onExportVault = { settings.vaultTransfer?.export() },
-            onImportVault = { settings.vaultTransfer?.import(controller::refresh) },
-            onDismissVaultMessage = { settings.vaultTransfer?.dismiss() },
-            onSelectProvider = { provider -> settings.provider?.selectProvider(provider) },
-            onModelChange = { model -> settings.provider?.setModel(model) },
-            onBaseUrlChange = { baseUrl -> settings.provider?.setBaseUrl(baseUrl) },
-            onLoadModels = { apiKey -> settings.provider?.loadModels(apiKey) },
-            onConnectProvider = { apiKey -> settings.provider?.connect(apiKey) },
-            onRemoveProviderKey = { settings.provider?.removeKey() },
-            onSyncHostChange = { host -> settings.sync?.setServerUrl(host) },
-            onSyncUsernameChange = { username -> settings.sync?.setUsername(username) },
-            onConnectSync = { password -> settings.sync?.connect(password) },
-            onSyncNow = { settings.sync?.syncNow() },
-            onDisconnectSync = { settings.sync?.disconnect() },
-        )
-        AppShell(
-            current = checkNotNull(current.section) { "$current covers the shell; it is rendered above it" },
-            onSelect = { section -> stack = stack.select(section) },
-        ) {
-            when (current) {
-                is Destination.Attribution -> AttributionScreen(
-                    metadata = dictionaryStates.values
-                        .firstNotNullOfOrNull { state -> (state.status as? DictionaryPackState.Ready)?.metadata },
-                    difficulty = difficultyStates.toSortedMap().values.firstNotNullOfOrNull { state ->
-                        (state.status as? DifficultyState.Ready)?.metadata
-                    },
-                    onBack = { stack = stack.back() },
-                )
-
-                Destination.Settings -> SettingsScreen(
-                    state = settings.state,
-                    actions = settingsActions,
-                    now = now,
-                )
-
-                Destination.AppLanguage -> AppLanguageScreen(
-                    current = settings.state.appLanguage,
-                    actions = AppLanguageActions(
-                        onSelect = settingsActions.onSelectAppLanguage,
-                        onBack = { stack = stack.back() },
-                    ),
-                )
-
-                Destination.About -> AboutScreen(
-                    actions = AboutActions(
-                        onOpenSource = settingsActions.onOpenSource,
-                        onBack = { stack = stack.back() },
-                    ),
-                )
-
-                Destination.ProviderSettings -> ProviderSettingsScreen(
-                    state = settings.state.provider,
-                    actions = settingsActions,
-                    onBack = { stack = stack.back() },
-                )
-
-                Destination.VaultSettings -> VaultSettingsScreen(
-                    vault = settings.state.vault,
-                    sync = settings.state.sync,
-                    actions = settingsActions,
-                    onBack = { stack = stack.back() },
-                    now = now,
-                )
-
-                Destination.Appearance -> AppearanceScreen(
-                    current = appTheme?.theme ?: AppTheme.DEFAULT,
-                    actions = AppearanceActions(
-                        onSelect = { chosen -> appTheme?.choose(chosen) },
-                        onBack = { stack = stack.back() },
-                    ),
-                )
-
-                Destination.Languages -> LanguagesDestination(
-                    language = language,
-                    difficulty = difficulty,
-                    dictionary = settings.dictionary,
-                    mastery = mastery,
-                    languageSettings = languageSettings,
-                    systemLanguage = environment.systemLanguage,
+    val focus = remember { FocusReturn() }
+    CompositionLocalProvider(LocalFocusReturn provides focus) {
+        // The reader sits above the shell, because it leaves it and covers the bar
+        // (docs/design.md §6). The host keeps the shell's screen area as its base,
+        // so the reader's push travels the shell's page without moving the bar.
+        ReaderHost(
+            place = ReaderPlace(reading, shellDestination, move, stack.depth),
+            modifier = Modifier.fillMaxSize(),
+            shell = { parallax ->
+                // The clock the two settings screens read "2 minutes ago" against,
+                // taken once so the index and the vault screen cannot disagree
+                // within a frame.
+                val now = settings.sync?.now ?: Clock.System.now()
+                // Every settings entry shares one action bundle: the same
+                // controllers, and the same ways into the screens below Settings
+                // (issue #213). The screens keep only the secret a field is typing;
+                // every persisted value comes from these actions.
+                val settingsActions = SettingsActions(
+                    onOpenAppearance = { stack = stack.push(Destination.Appearance) },
+                    onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
+                    onOpenLanguages = { stack = stack.push(Destination.Languages) },
+                    onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
+                    onOpenVault = { stack = stack.push(Destination.VaultSettings) },
                     onOpenAttribution = { stack = stack.push(Destination.Attribution) },
-                    onBack = { stack = stack.back() },
+                    onOpenAbout = { stack = stack.push(Destination.About) },
+                    onOpenGuide = onOpenGuide,
+                    onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
+                    onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
+                    onExportVault = { settings.vaultTransfer?.export() },
+                    onImportVault = { settings.vaultTransfer?.import(controller::refresh) },
+                    onDismissVaultMessage = { settings.vaultTransfer?.dismiss() },
+                    onSelectProvider = { provider -> settings.provider?.selectProvider(provider) },
+                    onModelChange = { model -> settings.provider?.setModel(model) },
+                    onBaseUrlChange = { baseUrl -> settings.provider?.setBaseUrl(baseUrl) },
+                    onLoadModels = { apiKey -> settings.provider?.loadModels(apiKey) },
+                    onConnectProvider = { apiKey -> settings.provider?.connect(apiKey) },
+                    onRemoveProviderKey = { settings.provider?.removeKey() },
+                    onSyncHostChange = { host -> settings.sync?.setServerUrl(host) },
+                    onSyncUsernameChange = { username -> settings.sync?.setUsername(username) },
+                    onConnectSync = { password -> settings.sync?.connect(password) },
+                    onSyncNow = { settings.sync?.syncNow() },
+                    onDisconnectSync = { settings.sync?.disconnect() },
                 )
+                AppShell(
+                    current = shellSection,
+                    onSelect = { section -> stack = stack.select(section) },
+                    contentOffset = parallax,
+                ) {
+                    ScreenHost(stack = shell) { target ->
+                        when (target) {
+                            is Destination.Attribution -> AttributionScreen(
+                                metadata = dictionaryStates.values
+                                    .firstNotNullOfOrNull { state ->
+                                        (state.status as? DictionaryPackState.Ready)?.metadata
+                                    },
+                                difficulty = difficultyStates.toSortedMap().values.firstNotNullOfOrNull { state ->
+                                    (state.status as? DifficultyState.Ready)?.metadata
+                                },
+                                onBack = { stack = stack.back() },
+                            )
 
-                is Destination.Vocabulary -> VocabularyDestination(
-                    mastery = mastery,
-                    environment = environment,
-                    languageSettings = languageSettings,
-                    scope = scope,
-                    book = current.book,
-                    onClearBook = { stack = stack.replace(Destination.Vocabulary()) },
-                )
+                            Destination.Settings -> SettingsScreen(
+                                state = settings.state,
+                                actions = settingsActions,
+                                now = now,
+                            )
 
-                Destination.Library -> LibraryDestination(
+                            Destination.AppLanguage -> AppLanguageScreen(
+                                current = settings.state.appLanguage,
+                                actions = AppLanguageActions(
+                                    onSelect = settingsActions.onSelectAppLanguage,
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
+                            Destination.About -> AboutScreen(
+                                actions = AboutActions(
+                                    onOpenSource = settingsActions.onOpenSource,
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
+                            Destination.ProviderSettings -> ProviderSettingsScreen(
+                                state = settings.state.provider,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.VaultSettings -> VaultSettingsScreen(
+                                vault = settings.state.vault,
+                                sync = settings.state.sync,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                                now = now,
+                            )
+
+                            Destination.Appearance -> AppearanceScreen(
+                                current = appTheme?.theme ?: AppTheme.DEFAULT,
+                                actions = AppearanceActions(
+                                    onSelect = { chosen -> appTheme?.choose(chosen) },
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
+                            Destination.Languages -> LanguagesDestination(
+                                language = language,
+                                difficulty = difficulty,
+                                dictionary = settings.dictionary,
+                                mastery = mastery,
+                                languageSettings = languageSettings,
+                                systemLanguage = environment.systemLanguage,
+                                onOpenAttribution = { stack = stack.push(Destination.Attribution) },
+                                onBack = { stack = stack.back() },
+                            )
+
+                            is Destination.Vocabulary -> VocabularyDestination(
+                                mastery = mastery,
+                                environment = environment,
+                                languageSettings = languageSettings,
+                                scope = scope,
+                                book = target.book,
+                                onClearBook = { stack = stack.replace(Destination.Vocabulary()) },
+                            )
+
+                            Destination.Library -> LibraryDestination(
+                                environment,
+                                controller,
+                                scope,
+                                libraryState,
+                                levelLine = levelLine(libraryState, mastery),
+                                onOpen = { session -> stack = stack.push(Destination.Reading(session)) },
+                            )
+
+                            // The shell's stack never holds the reader; it covers it.
+                            is Destination.Reading -> Unit
+                        }
+                    }
+                }
+            },
+            content = { active ->
+                val bookId = active.session.book.id
+                ReaderDestination(
+                    active.session,
                     environment,
-                    controller,
+                    settings.dictionary,
                     scope,
-                    libraryState,
-                    levelLine = levelLine(libraryState, mastery),
-                    onOpen = { session -> stack = stack.push(Destination.Reading(session)) },
+                    progress,
+                    mastery,
+                    languageSettings,
+                    readingPreferences,
+                    lemmas,
+                    onBack = { stack = stack.back() },
+                    onOpenSettings = { stack = stack.replace(Destination.Settings) },
+                    onMarkFinished = {
+                        setFinished(environment, controller, changes, scope, bookId, finished = true)
+                    },
+                    onMarkUnfinished = {
+                        setFinished(environment, controller, changes, scope, bookId, finished = false)
+                    },
+                    // The book does not stay behind the list: the reader leaves the book
+                    // for its words, and Back lands on the Library (issue #280).
+                    onSeeWords = {
+                        stack = stack.replace(
+                            Destination.Vocabulary(VocabularyBook(bookId, active.session.book.title)),
+                        )
+                    },
                 )
-
-                // Handled above: the reader is the one destination that leaves the shell.
-                is Destination.Reading -> Unit
-            }
-        }
+            },
+        )
     }
 }
 

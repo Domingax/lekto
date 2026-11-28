@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import app.lekto.core.MasteryLevel
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.navigation.ShellSection
 import app.lekto.reader.MasteryPalette
 import app.lekto.reader.readerColorOr
 import app.lekto.text.AppMessage
@@ -41,6 +42,7 @@ import app.lekto.ui.ConfirmationDialog
 import app.lekto.ui.SearchField
 import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
+import app.lekto.ui.sectionTitle
 import app.lekto.ui.touchClient
 
 /** The test tag on the search field, so a UI test can type into it unambiguously. */
@@ -186,7 +188,7 @@ private fun Header(total: Int) {
         Text(
             text = LocalAppTexts.current[TextKey.VOCABULARY],
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.testTag(VOCABULARY_TITLE_TAG),
+            modifier = Modifier.testTag(VOCABULARY_TITLE_TAG).sectionTitle(ShellSection.VOCABULARY),
         )
         SavedWords(total)
     }

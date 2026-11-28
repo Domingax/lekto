@@ -1,6 +1,11 @@
 package app.lekto.library
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -36,11 +42,14 @@ import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** The whole percentage the finished-row test uses. */
+/** The whole percentage the finished-card test uses. */
 private const val MEASURED_PERCENT = 28
 
-/** How far the desktop drag test pulls a row, in pixels: most of a phone-wide row. */
+/** How far the desktop drag test pulls a card, in pixels: most of a phone-wide card. */
 private const val DRAG_DISTANCE = 200f
+
+/** The shelf's width in the grid test: wider than three 300 dp cards, so the grid must grow columns. */
+private val WIDE_SHELF_WIDTH = 1052.dp
 
 /**
  * The library screen's behaviour through semantics (issue #15): the empty state,
@@ -49,7 +58,7 @@ private const val DRAG_DISTANCE = 200f
  * #131).
  */
 @OptIn(ExperimentalTestApi::class)
-@Suppress("TooManyFunctions") // One test per behaviour; the list is the screen's.
+@Suppress("LargeClass", "TooManyFunctions") // One test per behaviour; the list is the screen's.
 class LibraryScreenSemanticsTest {
 
     private val book = Book(
@@ -90,7 +99,7 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aShelfBeingReadShowsSkeletonRowsAndNotTheEmptyMessage() = runComposeUiTest {
+    fun aShelfBeingReadShowsSkeletonCardsAndNotTheEmptyMessage() = runComposeUiTest {
         setContent { Library(LibraryUiState(loading = true)) }
 
         onNodeWithTag(LIBRARY_SKELETONS_TAG)
@@ -151,7 +160,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun theDeleteActionAsksForConfirmationBeforeDeleting() = runComposeUiTest {
         // The mouse idiom on desktop: the trash is not on the shelf until the
-        // reader points at the row, and it only ever asks — the vault is
+        // reader points at the card, and it only ever asks — the vault is
         // untouched until the dialog is confirmed (issue #208).
         var deleted: Book? = null
         setContent { Library(books(book), onDelete = { deleted = it }) }
@@ -161,7 +170,7 @@ class LibraryScreenSemanticsTest {
         onNodeWithTag(libraryDeleteTag(book.id)).assertIsDisplayed().performClick()
 
         onNodeWithText("Delete « The Lantern Keeper »?").assertIsDisplayed()
-        // The file name left the row (issue #196), so the confirmation is where it
+        // The file name left the card (issue #196), so the confirmation is where it
         // still identifies the imported file.
         onNodeWithText("lantern.epub", substring = true).assertIsDisplayed()
         onNodeWithText("This cannot be undone.", substring = true).assertIsDisplayed()
@@ -171,7 +180,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun aDragDoesNotDeleteOnDesktop() = runComposeUiTest {
         // The swipe is the touch idiom and only that: on a pointer platform a
-        // dragged row must not open the confirmation (issue #208 review).
+        // dragged card must not open the confirmation (issue #208 review).
         var deleted: Book? = null
         setContent { Library(books(book), onDelete = { deleted = it }) }
 
@@ -282,7 +291,7 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aRowShowsItsLanguageVignetteAndItsTitle() = runComposeUiTest {
+    fun aCardShowsItsLanguageVignetteAndItsTitle() = runComposeUiTest {
         // The vignette's hue is decoration; its two letters are the signal, and
         // there are no covers because a Book carries none (issue #208).
         val french = Book(
@@ -299,17 +308,58 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aRowIsAtLeastTheMinimumTouchTargetTall() = runComposeUiTest {
+    fun aCardIsAtLeastTheMinimumTouchTargetTall() = runComposeUiTest {
         setContent { Library(books(book)) }
 
-        val row = onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
+        val card = onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
 
-        assertTrue(row.bottom - row.top >= 48.dp, "a row is never shorter than 48 dp: $row")
+        assertTrue(card.bottom - card.top >= 48.dp, "a card is never shorter than 48 dp: $card")
+    }
+
+    @Test
+    fun aPhoneShelfIsOneColumnOfCards() = runComposeUiTest {
+        setContent { Library(books(book, otherBook)) }
+
+        val first = onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
+        val second = onNodeWithTag(libraryRowTag(otherBook.id)).getBoundsInRoot()
+
+        assertTrue(kotlin.math.abs((first.left - second.left).value) < 1f, "one column shares a left: $first / $second")
+        assertTrue(second.top >= first.bottom, "the second card stands under the first: $first / $second")
+    }
+
+    @Test
+    fun aWideShelfIsAGridWhoseCardsKeepTheirMinimumWidth() = runComposeUiTest {
+        setContent { WideLibrary(books(book, otherBook)) }
+
+        onNodeWithTag(libraryRowTag(book.id)).assertWidthIsAtLeast(LIBRARY_CARD_MIN_WIDTH)
+        val first = onNodeWithTag(libraryRowTag(book.id)).getBoundsInRoot()
+        val second = onNodeWithTag(libraryRowTag(otherBook.id)).getBoundsInRoot()
+
+        assertTrue(kotlin.math.abs((first.top - second.top).value) < 1f, "a grid shares a line: $first / $second")
+        assertTrue(second.left > first.left, "the second card stands beside the first: $first / $second")
     }
 
     /** A state whose books are all unread, so only the title list shows. */
     private fun books(vararg books: Book): LibraryUiState =
         LibraryUiState(listing = LibraryListing(others = books.toList()))
+
+    /**
+     * The screen at a desktop's width: the lazy grid needs a real wide measure, so
+     * a horizontally scrollable row hands it [WIDE_SHELF_WIDTH] instead of the
+     * test window's phone width.
+     */
+    @Composable
+    private fun WideLibrary(state: LibraryUiState) {
+        MaterialTheme {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                LibraryScreen(
+                    state = state,
+                    actions = LibraryActions(),
+                    modifier = Modifier.width(WIDE_SHELF_WIDTH).fillMaxHeight(),
+                )
+            }
+        }
+    }
 
     @Test
     fun theReadingStateChipsOpenOnUnreadAndInProgress() = runComposeUiTest {
@@ -331,7 +381,7 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aFinishedRowIsHiddenUntilTheFinishedChipIsSelected() = runComposeUiTest {
+    fun aFinishedCardIsHiddenUntilTheFinishedChipIsSelected() = runComposeUiTest {
         val state = LibraryUiState(
             listing = LibraryListing(
                 others = listOf(book, otherBook),
@@ -348,7 +398,7 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aFinishedRowSaysFinishedWithACheckAndNoProgressRule() = runComposeUiTest {
+    fun aFinishedCardSaysFinishedWithACheckAndNoProgressRule() = runComposeUiTest {
         setContent {
             Library(
                 LibraryUiState(
@@ -420,7 +470,7 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun theSampleRowLeadsTheShelfWithItsMark() = runComposeUiTest {
+    fun theSampleCardLeadsTheShelfWithItsMark() = runComposeUiTest {
         setContent {
             Library(
                 LibraryUiState(
@@ -438,8 +488,8 @@ class LibraryScreenSemanticsTest {
     }
 
     @Test
-    fun aVaultWithNoBookAndASampleReadsAsOneSentenceAndOneRow() = runComposeUiTest {
-        // One sentence and the sample as the first row, not the empty state's two
+    fun aVaultWithNoBookAndASampleReadsAsOneSentenceAndOneCard() = runComposeUiTest {
+        // One sentence and the sample as the first card, not the empty state's two
         // more sets of words (issue #278; docs/design.md §7.1).
         setContent { Library(LibraryUiState(sample = sampleBookRow)) }
 
@@ -487,12 +537,12 @@ class LibraryScreenSemanticsTest {
 
         onNodeWithTag(LIBRARY_SAMPLE_FAILED_TAG).assertIsDisplayed()
         onNodeWithText("The sample could not be written.").assertIsDisplayed()
-        // Never a row pointing at missing files: the shelf is §7.1's empty state.
+        // Never a card pointing at missing files: the shelf is §7.1's empty state.
         onNodeWithText("No books yet").assertIsDisplayed()
         onNodeWithTag(LIBRARY_EMPTY_IMPORT_TAG).assertIsDisplayed()
     }
 
-    /** The shelf's one **Sample book** row, for the cases above (issue #278). */
+    /** The shelf's one **Sample book** card, for the cases above (issue #278). */
     private val sampleBookRow = SampleBookRow(
         book = Book(
             id = "sample:en",

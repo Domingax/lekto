@@ -149,6 +149,112 @@ class BackStackTest {
         assertEquals(Destination.Library, settings.back().current, "the root is never lost")
     }
 
+    @Test
+    fun theRootIsTheFirstPlaceAndEachScreenAddsOne() {
+        val stack = BackStack.Root
+            .select(ShellSection.SETTINGS)
+            .push(Destination.Languages)
+
+        assertEquals(0, BackStack.Root.depth)
+        assertEquals(1, BackStack.Root.select(ShellSection.SETTINGS).depth)
+        assertEquals(2, stack.depth)
+    }
+
+    @Test
+    fun theFirstCompositionHasNoMovement() {
+        assertEquals(ScreenMove.Root, BackStack.Root.movementFrom(null))
+    }
+
+    @Test
+    fun aMoveThatChangesNothingHasNoMovement() {
+        val stack = BackStack.Root.select(ShellSection.SETTINGS)
+
+        assertEquals(ScreenMove.Root, stack.movementFrom(stack))
+        assertEquals(ScreenMove.Root, stack.movementFrom(stack.push(Destination.Settings)))
+    }
+
+    @Test
+    fun openingAScreenOnTheSameSectionIsAPush() {
+        val settings = BackStack.Root.select(ShellSection.SETTINGS)
+
+        val languages = settings.push(Destination.Languages)
+
+        assertEquals(ScreenMove.Push, languages.movementFrom(settings))
+    }
+
+    @Test
+    fun theReaderIsPushedOverTheShell() {
+        val reading = BackStack.Root.push(Destination.Reading(session))
+
+        assertEquals(ScreenMove.Push, reading.movementFrom(BackStack.Root))
+    }
+
+    @Test
+    fun walkingBackIsAPop() {
+        val reading = BackStack.Root.push(Destination.Reading(session))
+
+        assertEquals(ScreenMove.Pop, reading.back().movementFrom(reading))
+    }
+
+    @Test
+    fun aBarTapThatUnwindsIsAPop() {
+        val languages = BackStack.Root
+            .select(ShellSection.SETTINGS)
+            .push(Destination.Languages)
+
+        // Tapping the section the reader is already in closes the screen over it.
+        val settings = languages.select(ShellSection.SETTINGS)
+
+        assertEquals(ScreenMove.Pop, settings.movementFrom(languages))
+    }
+
+    @Test
+    fun aBarTapThatOpensAnotherSectionIsASelect() {
+        val library = BackStack.Root
+
+        val vocabulary = library.select(ShellSection.VOCABULARY)
+
+        assertEquals(ScreenMove.Select, vocabulary.movementFrom(library))
+    }
+
+    @Test
+    fun aBarTapThatUnwindsAcrossSectionsIsAPop() {
+        // Vocabulary is behind the Settings screen, so the bar unwinds rather than
+        // stacking a second copy: the reader sees a pop, not a section switch.
+        val settings = BackStack.Root.select(ShellSection.VOCABULARY).select(ShellSection.SETTINGS)
+
+        val unwound = settings.select(ShellSection.VOCABULARY)
+
+        assertEquals(ScreenMove.Pop, unwound.movementFrom(settings))
+    }
+
+    @Test
+    fun replacingTheReaderCrossesOver() {
+        val reading = BackStack.Root.push(Destination.Reading(session))
+
+        val settings = reading.replace(Destination.Settings)
+
+        assertEquals(ScreenMove.Replace, settings.movementFrom(reading))
+    }
+
+    @Test
+    fun theShellKeepsTheSectionTheReaderLeft() {
+        val reading = BackStack.Root.push(Destination.Reading(session))
+
+        assertEquals(BackStack.Root, reading.shell)
+        assertEquals(Destination.Reading(session), reading.current)
+    }
+
+    @Test
+    fun replacingTheReaderWithAScreenLeavesThatScreenInTheShell() {
+        val reading = BackStack.Root.push(Destination.Reading(session))
+
+        val settings = reading.replace(Destination.Settings)
+
+        assertEquals(settings, settings.shell)
+        assertEquals(ShellSection.SETTINGS, settings.shell.current.section)
+    }
+
     private val session = ReadingSession(
         book = Book(
             id = "b1",

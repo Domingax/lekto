@@ -41,8 +41,10 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.TextAction
+import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.handCursor
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
@@ -414,9 +416,17 @@ private const val CHEVRON_ROTATION = 90f
 /** The way to the attribution screen, at the foot of the list and in the muted ink (issue #215). */
 @Composable
 private fun AttributionLink(onOpenAttribution: () -> Unit) {
+    val focus = LocalFocusReturn.current
+    val linkTag = LANGUAGES_ATTRIBUTION_TAG
     TextAction(
-        onClick = onOpenAttribution,
-        modifier = Modifier.testTag(LANGUAGES_ATTRIBUTION_TAG).padding(vertical = LektoSpacing.BetweenRows),
+        onClick = {
+            focus?.opened(linkTag)
+            onOpenAttribution()
+        },
+        modifier = Modifier
+            .focusReturnOrigin(linkTag)
+            .testTag(linkTag)
+            .padding(vertical = LektoSpacing.BetweenRows),
     ) {
         Text(
             text = LocalAppTexts.current[TextKey.ATTRIBUTION],
