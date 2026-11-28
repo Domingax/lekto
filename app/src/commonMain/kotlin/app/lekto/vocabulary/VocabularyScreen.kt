@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,8 +38,8 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ChoiceChip
 import app.lekto.ui.ConfirmationDialog
 import app.lekto.ui.SearchField
+import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
-import app.lekto.ui.handCursor
 import app.lekto.ui.touchClient
 
 /** The test tag on the search field, so a UI test can type into it unambiguously. */
@@ -409,9 +408,9 @@ private fun NoWords(state: VocabularyUiState.Results, onClearSearch: () -> Unit)
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
             )
-            TextButton(
+            TextAction(
                 onClick = onClearSearch,
-                modifier = Modifier.handCursor().testTag(VOCABULARY_CLEAR_SEARCH_TAG),
+                modifier = Modifier.testTag(VOCABULARY_CLEAR_SEARCH_TAG),
             ) { Text(texts[TextKey.CLEAR_SEARCH]) }
         }
     }

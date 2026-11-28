@@ -1,7 +1,10 @@
 package app.lekto.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -83,6 +86,23 @@ class ShellSemanticsTest {
         val item = onNodeWithTag(shellSectionTag(ShellSection.SETTINGS)).getUnclippedBoundsInRoot()
         assertTrue(item.bottom - item.top >= 48.dp, "a section is a finger high: $item")
         assertTrue(item.right - item.left >= 48.dp, "a section is a finger wide: $item")
+        // The rail keeps its selected ink rather than the phone's pill (docs/design.md §6).
+        onNodeWithTag(SHELL_PILL_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun thePhoneBarCarriesThePillUnderTheCurrentSection() = runComposeUiTest {
+        setContent { PhoneShell(ShellSection.VOCABULARY) }
+
+        val pill = onNodeWithTag(SHELL_PILL_TAG).getUnclippedBoundsInRoot()
+        val item = onNodeWithTag(shellSectionTag(ShellSection.VOCABULARY)).getUnclippedBoundsInRoot()
+
+        // The design's 64 × 32 lozenge, sitting inside the current section's share
+        // of the bar (docs/design.md §6).
+        assertEquals(64.dp, pill.right - pill.left)
+        assertEquals(32.dp, pill.bottom - pill.top)
+        assertTrue(pill.left >= item.left, "the pill starts inside the current item: $pill vs $item")
+        assertTrue(pill.right <= item.right, "the pill ends inside the current item: $pill vs $item")
     }
 }
 
@@ -91,5 +111,15 @@ class ShellSemanticsTest {
 private fun Shell(current: ShellSection, onSelect: (ShellSection) -> Unit = {}) {
     LektoTheme {
         AppShell(current = current, onSelect = onSelect) { Text("screen") }
+    }
+}
+
+/** The same shell in a phone's window, where the bar carries the pill. */
+@Composable
+private fun PhoneShell(current: ShellSection, onSelect: (ShellSection) -> Unit = {}) {
+    LektoTheme {
+        Box(Modifier.size(width = 360.dp, height = 640.dp)) {
+            AppShell(current = current, onSelect = onSelect) { Text("screen") }
+        }
     }
 }

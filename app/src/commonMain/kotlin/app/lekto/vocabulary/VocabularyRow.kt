@@ -32,8 +32,7 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.DeleteAction
 import app.lekto.ui.DeletingRow
 import app.lekto.ui.HAIRLINE_THICKNESS
-import app.lekto.ui.handCursor
-import app.lekto.ui.plainClickable
+import app.lekto.ui.Pressable
 
 /** The test tag on an entry's delete button, so a UI test can click exactly one. */
 internal fun vocabularyDeleteTag(key: WordKey): String = "vocabulary-delete-${key.language.orEmpty()}-${key.key}"
@@ -74,11 +73,10 @@ internal fun VocabularyRow(
             delete = DeleteAction(tag = vocabularyDeleteTag(entry.key), onDelete = { onDelete(entry) }),
             verticalAlignment = Alignment.Top,
         ) { content ->
-            Column(
+            Pressable(
+                onClick = { onOpen(entry) },
                 modifier = content
                     .testTag(vocabularyRowTag(entry.key))
-                    .handCursor()
-                    .plainClickable(role = Role.Button, onClickLabel = texts[TextKey.CHANGE_LEVEL]) { onOpen(entry) }
                     .semantics {
                         customActions = listOf(
                             CustomAccessibilityAction(texts[TextKey.DELETE]) {
@@ -87,18 +85,21 @@ internal fun VocabularyRow(
                             },
                         )
                     },
-                verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+                role = Role.Button,
+                onClickLabel = texts[TextKey.CHANGE_LEVEL],
             ) {
-                WordLine(entry)
-                entry.translation?.let { translation ->
-                    Text(translation, style = MaterialTheme.typography.bodyMedium)
-                }
-                entry.contextSentence?.let { sentence ->
-                    Text(
-                        text = sentence,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+                    WordLine(entry)
+                    entry.translation?.let { translation ->
+                        Text(translation, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    entry.contextSentence?.let { sentence ->
+                        Text(
+                            text = sentence,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

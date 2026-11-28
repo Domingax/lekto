@@ -1,21 +1,14 @@
 package app.lekto.reader
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,13 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.theme.LektoRadii
-import app.lekto.theme.LektoSpacing
 import app.lekto.theme.contentColorOn
 import app.lekto.theme.hoverWash
-import app.lekto.ui.handCursor
+import app.lekto.ui.Pressable
 
-/** The padding every mastery chip shares, so the lookup selector and the list filter stay identical. */
-private val ChipPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+/** The air inside the chip's frame: wide enough for a level's name, inside the 48 dp target. */
+private val ChipPaddingHorizontal = 12.dp
+private val ChipPaddingVertical = 4.dp
 
 /** The visible frame of a compact chip, inside its 48 dp touch target. */
 private val CompactChipWidth = 32.dp
@@ -79,20 +72,8 @@ fun MasteryChip(
     val marked = modifier.semantics { this.selected = selected }
     if (compact) {
         CompactChip(label, colour, selected, onClick, marked)
-    } else if (selected) {
-        Button(
-            onClick = onClick,
-            colors = ButtonDefaults.buttonColors(containerColor = colour, contentColor = contentColorOn(colour)),
-            contentPadding = ChipPadding,
-            modifier = marked.handCursor(),
-        ) { Text(label) }
     } else {
-        OutlinedButton(
-            onClick = onClick,
-            border = BorderStroke(2.dp, colour),
-            contentPadding = ChipPadding,
-            modifier = marked.handCursor(),
-        ) { Text(label) }
+        FullChip(label, colour, selected, onClick, marked)
     }
 }
 
@@ -115,15 +96,14 @@ private fun CompactChip(
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Box(
+    Pressable(
+        onClick = onClick,
         modifier = Modifier
-            .sizeIn(minWidth = LektoSpacing.TouchTarget, minHeight = LektoSpacing.TouchTarget)
             .background(if (hovered) hoverWash(theme.onSurface) else Color.Transparent)
-            .handCursor()
-            .hoverable(interaction)
-            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
             .then(modifier),
-        contentAlignment = Alignment.Center,
+        role = Role.Button,
+        haptic = true,
+        interactionSource = interaction,
     ) {
         Box(
             modifier = Modifier
@@ -139,6 +119,47 @@ private fun CompactChip(
                 text = label,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                 color = contentColorOn(colour),
+            )
+        }
+    }
+}
+
+/**
+ * The lookup footer's labelled chip: the level's own colour behind its name when
+ * selected, and the same colour as a 2 dp ring when it is not. The visible frame
+ * keeps the framed look of the numbered chip inside the shared 48 dp target, and
+ * a filled chip washes white at 28 % because its own ink is invisible on a fill.
+ */
+@Suppress("LongParameterList") // The chip's frame, its colour, its state and its tap are independent.
+@Composable
+private fun FullChip(
+    label: String,
+    colour: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val theme = MaterialTheme.colorScheme
+    Pressable(
+        onClick = onClick,
+        modifier = modifier,
+        role = Role.Button,
+        onInk = selected,
+        haptic = true,
+    ) {
+        Box(
+            modifier = Modifier
+                .background(if (selected) colour else Color.Transparent, LektoRadii.Control)
+                .then(
+                    if (selected) Modifier else Modifier.border(SelectedRing, colour, LektoRadii.Control),
+                )
+                .padding(horizontal = ChipPaddingHorizontal, vertical = ChipPaddingVertical),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                color = if (selected) contentColorOn(colour) else theme.primary,
             )
         }
     }

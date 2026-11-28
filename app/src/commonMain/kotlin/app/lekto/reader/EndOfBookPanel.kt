@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +22,8 @@ import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.handCursor
+import app.lekto.ui.FilledAction
+import app.lekto.ui.TextAction
 import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.LektoIcons
 
@@ -131,9 +130,9 @@ private fun BookWordsSummary(words: BookWords, onSeeWords: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(
+        TextAction(
             onClick = onSeeWords,
-            modifier = Modifier.handCursor().testTag(READER_SEE_WORDS_TAG),
+            modifier = Modifier.testTag(READER_SEE_WORDS_TAG),
         ) {
             Text(texts[TextKey.SEE_THE_WORDS])
         }
@@ -148,21 +147,20 @@ private fun countLine(texts: AppTexts, count: Int, one: TextKey, many: TextKey):
 @Composable
 private fun FinishedActions(actions: ReaderActions, onShowUnfinished: () -> Unit) {
     val texts = LocalAppTexts.current
-    Button(
+    FilledAction(
         onClick = { actions.onBack?.invoke() },
         modifier = Modifier
-            .handCursor()
             .testTag(READER_BACK_TO_LIBRARY_TAG)
             .padding(top = LektoSpacing.BetweenSections),
     ) {
         Text(texts[TextKey.BACK_TO_LIBRARY])
     }
-    TextButton(
+    TextAction(
         onClick = {
             onShowUnfinished()
             actions.onMarkUnfinished()
         },
-        modifier = Modifier.handCursor().testTag(READER_MARK_UNFINISHED_TAG),
+        modifier = Modifier.testTag(READER_MARK_UNFINISHED_TAG),
     ) {
         Text(texts[TextKey.MARK_AS_UNFINISHED])
     }
@@ -172,21 +170,20 @@ private fun FinishedActions(actions: ReaderActions, onShowUnfinished: () -> Unit
 @Composable
 private fun UnfinishedActions(actions: ReaderActions, onShowFinished: () -> Unit) {
     val texts = LocalAppTexts.current
-    Button(
+    FilledAction(
         onClick = {
             onShowFinished()
             actions.onMarkFinished()
         },
         modifier = Modifier
-            .handCursor()
             .testTag(READER_MARK_FINISHED_TAG)
             .padding(top = LektoSpacing.BetweenSections),
     ) {
         Text(texts[TextKey.MARK_AS_FINISHED])
     }
-    TextButton(
+    TextAction(
         onClick = { actions.onBack?.invoke() },
-        modifier = Modifier.handCursor().testTag(READER_BACK_TO_LIBRARY_TAG),
+        modifier = Modifier.testTag(READER_BACK_TO_LIBRARY_TAG),
     ) {
         Text(texts[TextKey.BACK_TO_LIBRARY])
     }

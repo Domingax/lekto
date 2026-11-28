@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -168,12 +169,11 @@ private fun DeleteRowFrame(
  */
 @Composable
 private fun DeleteIcon(delete: DeleteAction, alignedToFirstLine: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .handCursor()
-            .testTag(delete.tag)
-            .plainClickable(role = Role.Button, onClick = delete.onDelete),
+    Pressable(
+        onClick = delete.onDelete,
+        modifier = Modifier.fillMaxSize().testTag(delete.tag),
+        role = Role.Button,
+        shape = CircleShape,
         contentAlignment = if (alignedToFirstLine) Alignment.TopCenter else Alignment.Center,
     ) {
         Icon(

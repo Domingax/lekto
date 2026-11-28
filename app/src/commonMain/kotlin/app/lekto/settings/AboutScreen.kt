@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -20,7 +19,7 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ScreenHeader
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 
 /** The test tag on the way back to Settings, so a UI test can click exactly it. */
 internal const val ABOUT_BACK_TAG: String = "about-back"
@@ -78,9 +77,9 @@ fun AboutScreen(actions: AboutActions = AboutActions(), modifier: Modifier = Mod
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(
+            TextAction(
                 onClick = actions.onOpenSource,
-                modifier = Modifier.handCursor().testTag(ABOUT_SOURCE_TAG),
+                modifier = Modifier.testTag(ABOUT_SOURCE_TAG),
             ) {
                 Text(texts[TextKey.ABOUT_SOURCE])
             }

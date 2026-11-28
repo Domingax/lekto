@@ -1,6 +1,5 @@
 package app.lekto.dictionary
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +39,8 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
 import app.lekto.ui.LookupSheet
+import app.lekto.ui.Pressable
 import app.lekto.ui.SheetDivider
-import app.lekto.ui.handCursor
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Volume2
 
@@ -225,7 +224,11 @@ private fun SheetHeader(term: String, result: WordLookup, pronunciation: Pronunc
             Lemma(term, found?.lemma)
             Meta(found?.entries.orEmpty())
         }
-        IconButton(onClick = pronunciation.onSpeak, modifier = Modifier.handCursor().testTag(PRONOUNCE_TAG)) {
+        Pressable(
+            onClick = pronunciation.onSpeak,
+            modifier = Modifier.testTag(PRONOUNCE_TAG),
+            shape = CircleShape,
+        ) {
             Icon(imageVector = LektoIcons.Volume2, contentDescription = texts[TextKey.LISTEN])
         }
         LookupCloseButton(onDismiss = onDismiss, tag = LOOKUP_CLOSE_TAG)
@@ -349,12 +352,9 @@ private fun References(shortcuts: List<DictionaryShortcut>, onOpenShortcut: (Dic
 /** One reference: a muted name that opens its canonical page, with the full 48 dp touch target. */
 @Composable
 private fun Reference(shortcut: DictionaryShortcut, onOpenShortcut: (DictionaryShortcut) -> Unit) {
-    Box(
-        modifier = Modifier
-            .heightIn(min = LektoSpacing.TouchTarget)
-            .handCursor()
-            .clickable { onOpenShortcut(shortcut) }
-            .testTag(sourceShortcutTag(shortcut.source)),
+    Pressable(
+        onClick = { onOpenShortcut(shortcut) },
+        modifier = Modifier.testTag(sourceShortcutTag(shortcut.source)),
         contentAlignment = Alignment.Center,
     ) {
         Text(

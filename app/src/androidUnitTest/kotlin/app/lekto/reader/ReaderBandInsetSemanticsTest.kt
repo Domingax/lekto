@@ -39,21 +39,21 @@ class ReaderBandInsetSemanticsTest {
     fun theTopBandReachesTheEdgeAndTheChevronsKeepTheContentMargin() {
         compose.setContent { Reader() }
 
-        // The top band is a bar, so its controls take Material's 4 dp inset and land
-        // 8 dp in (the 40 dp container of a 48 dp target). The bottom band's chevrons
-        // keep the screen's 24 dp margin, so they stay at 28 dp.
+        // The top band is a bar, so its controls take the 4 dp inset; the node is the
+        // whole 48 dp press target, so it starts 4 dp in. The bottom band's chevrons
+        // keep the screen's 24 dp margin, and their 48 dp targets start there.
         val page = compose.onNodeWithTag(READER_PAGE_TAG).getUnclippedBoundsInRoot()
-        assertNearTheEdge(8.dp, compose.onNodeWithTag(READER_BACK_TAG).getUnclippedBoundsInRoot().left - page.left)
+        assertNearTheEdge(4.dp, compose.onNodeWithTag(READER_BACK_TAG).getUnclippedBoundsInRoot().left - page.left)
         assertNearTheEdge(
-            8.dp,
+            4.dp,
             page.right - compose.onNodeWithTag(READING_PREFERENCES_TAG).getUnclippedBoundsInRoot().right,
         )
         assertNearTheEdge(
-            28.dp,
+            24.dp,
             compose.onNodeWithTag(READER_PREVIOUS_PAGE_TAG).getUnclippedBoundsInRoot().left - page.left,
         )
         assertNearTheEdge(
-            28.dp,
+            24.dp,
             page.right - compose.onNodeWithTag(READER_NEXT_PAGE_TAG).getUnclippedBoundsInRoot().right,
         )
     }

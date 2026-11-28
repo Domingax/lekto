@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,17 +11,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -45,17 +41,21 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.Pressable
 import app.lekto.ui.SearchField
+import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
-import app.lekto.ui.handCursor
-import app.lekto.ui.plainClickable
 
 /** The test tag on the Library's search field (issue #173). */
 internal const val LIBRARY_SEARCH_TAG: String = "library-search"
 
 /** The test tag on the empty shelf's filled import action (issue #208). */
 internal const val LIBRARY_EMPTY_IMPORT_TAG: String = "library-empty-import"
+
+/** The test tag on the header's **Import** word, so a test can click it without matching its text. */
+internal const val LIBRARY_IMPORT_TAG: String = "library-import"
 
 /** The test tag on a **Reading state** filter chip (issue #200). */
 internal fun libraryStateTag(state: ReadingState): String = "library-state-${state.name}"
@@ -276,10 +276,9 @@ private fun LibraryEmpty(onImport: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
         )
-        Button(
+        FilledAction(
             onClick = onImport,
             modifier = Modifier
-                .handCursor()
                 .testTag(LIBRARY_EMPTY_IMPORT_TAG)
                 .padding(top = LektoSpacing.InsidePanel),
         ) { Text(texts[TextKey.IMPORT_BOOK]) }
@@ -306,13 +305,13 @@ private fun LibraryNoMatches(state: LibraryUiState, actions: LibraryActions) {
             style = MaterialTheme.typography.bodyLarge,
         )
         if (state.searching) {
-            TextButton(onClick = actions.onClearSearch, modifier = Modifier.handCursor()) {
+            TextAction(onClick = actions.onClearSearch) {
                 Text(texts[TextKey.CLEAR_SEARCH])
             }
         }
-        TextButton(
+        TextAction(
             onClick = actions.onShowAllBooks,
-            modifier = Modifier.handCursor().testTag(LIBRARY_SHOW_ALL_TAG),
+            modifier = Modifier.testTag(LIBRARY_SHOW_ALL_TAG),
         ) {
             Text(texts[TextKey.SHOW_ALL_BOOKS])
         }
@@ -528,11 +527,11 @@ private fun LibraryHeader(hasRows: Boolean, importing: Boolean, onImport: () -> 
         // header does not repeat it; while a transfer runs, the word is disabled
         // rather than making a second one.
         if (hasRows) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = LektoSpacing.TouchTarget)
-                    .handCursor(!importing)
-                    .plainClickable(enabled = !importing, role = Role.Button, onClick = onImport),
+            Pressable(
+                onClick = onImport,
+                modifier = Modifier.testTag(LIBRARY_IMPORT_TAG),
+                enabled = !importing,
+                role = Role.Button,
                 contentAlignment = Alignment.Center,
             ) {
                 Text(texts[TextKey.IMPORT], style = MaterialTheme.typography.bodyLarge)
@@ -565,7 +564,7 @@ private fun LibraryError(message: String, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { contentDescription = described },
         )
-        TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) { Text(texts[TextKey.DISMISS]) }
+        TextAction(onClick = onDismiss) { Text(texts[TextKey.DISMISS]) }
     }
 }
 

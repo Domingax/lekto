@@ -1,6 +1,5 @@
 package app.lekto.settings
 
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -8,10 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +26,7 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ScreenHeader
-import app.lekto.ui.handCursor
+import app.lekto.ui.SelectablePressable
 import app.lekto.ui.rowHover
 
 /** The test tag on the way back to Settings, so a UI test can click exactly it. */
@@ -104,31 +101,28 @@ private fun LanguageEntry(language: String, selected: Boolean, onClick: () -> Un
     val texts = LocalAppTexts.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Row(
-        Modifier
+    SelectablePressable(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = LektoSpacing.TouchTarget)
             .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-            .handCursor()
-            .hoverable(interaction)
-            .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(vertical = LektoSpacing.BetweenRows)
             .testTag(appLanguageOptionTag(language)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        role = Role.RadioButton,
+        interactionSource = interaction,
     ) {
-        Text(
-            text = texts.languageName(language),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) ChoiceCheck()
+        Row(
+            Modifier.padding(vertical = LektoSpacing.BetweenRows),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        ) {
+            Text(
+                text = texts.languageName(language),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) ChoiceCheck()
+        }
     }
 }

@@ -1,8 +1,11 @@
 package app.lekto.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -87,6 +90,21 @@ class ShellSemanticsTest {
         assertTrue("a section is a finger high: $item", item.bottom - item.top >= 48.dp)
         assertTrue("a section is a finger wide: $item", item.right - item.left >= 48.dp)
     }
+
+    @Test
+    fun thePhoneBarCarriesThePillUnderTheCurrentSection() {
+        compose.setContent { PhoneShell(ShellSection.VOCABULARY) }
+
+        val pill = compose.onNodeWithTag(SHELL_PILL_TAG).getUnclippedBoundsInRoot()
+        val item = compose.onNodeWithTag(shellSectionTag(ShellSection.VOCABULARY)).getUnclippedBoundsInRoot()
+
+        // The design's 64 × 32 lozenge, sitting inside the current section's share
+        // of the bar (docs/design.md §6).
+        assertEquals(64.dp, pill.right - pill.left)
+        assertEquals(32.dp, pill.bottom - pill.top)
+        assertTrue("the pill starts inside the current item: $pill vs $item", pill.left >= item.left)
+        assertTrue("the pill ends inside the current item: $pill vs $item", pill.right <= item.right)
+    }
 }
 
 /** The shell over a placeholder screen, so its shape and its items are what the test measures. */
@@ -94,5 +112,15 @@ class ShellSemanticsTest {
 private fun Shell(current: ShellSection, onSelect: (ShellSection) -> Unit = {}) {
     LektoTheme {
         AppShell(current = current, onSelect = onSelect) { Text("screen") }
+    }
+}
+
+/** The same shell in a phone's window, where the bar carries the pill. */
+@Composable
+private fun PhoneShell(current: ShellSection, onSelect: (ShellSection) -> Unit = {}) {
+    LektoTheme {
+        Box(Modifier.size(width = 360.dp, height = 640.dp)) {
+            AppShell(current = current, onSelect = onSelect) { Text("screen") }
+        }
     }
 }
