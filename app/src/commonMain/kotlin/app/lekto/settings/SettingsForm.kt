@@ -1,7 +1,5 @@
 package app.lekto.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
-import app.lekto.ui.handCursor
+import app.lekto.ui.Pressable
 import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
@@ -115,28 +113,31 @@ internal fun FormRow(
     val hovered by interaction.collectIsHoveredAsState()
     Column(Modifier.fillMaxWidth()) {
         FormLabel(label)
-        Row(
+        Pressable(
+            onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = fieldHeight())
                 .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-                .handCursor()
-                .hoverable(interaction)
-                .clickable(interactionSource = null, indication = null, onClick = onClick)
                 .testTag(tag),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            role = Role.Button,
+            interactionSource = interaction,
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            if (trailing != null) {
-                trailing()
-            } else {
-                Chevron()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+                if (trailing != null) {
+                    trailing()
+                } else {
+                    Chevron()
+                }
             }
         }
         FormHairline()
@@ -238,18 +239,12 @@ internal fun IrreversibleAction(
     // grey pill a TextButton shows on hover (issue #213).
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Box(
-        modifier = modifier
-            .heightIn(min = if (touchClient) LektoSpacing.TouchTarget else COMPACT_FIELD_HEIGHT)
-            .handCursor(enabled)
-            .hoverable(interaction, enabled = enabled)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            ),
+    Pressable(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        role = Role.Button,
+        interactionSource = interaction,
         contentAlignment = Alignment.CenterStart,
     ) {
         // A disabled action reads muted, never as a live red invitation.

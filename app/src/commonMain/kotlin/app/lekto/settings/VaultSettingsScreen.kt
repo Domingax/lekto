@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
-import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.FilledAction
+import app.lekto.ui.OutlinedAction
+import app.lekto.ui.Pressable
 import app.lekto.ui.ScreenHeader
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 import app.lekto.ui.icons.Info
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.touchClient
@@ -125,17 +124,15 @@ private fun VaultTransfer(state: VaultUiState, actions: SettingsActions) {
 
         val enabled = state.available && !state.transferring
         Row(horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows)) {
-            OutlinedButton(
+            OutlinedAction(
                 onClick = actions.onExportVault,
                 enabled = enabled,
-                shape = LektoRadii.Control,
-                modifier = Modifier.weight(1f).handCursor(enabled),
+                modifier = Modifier.weight(1f),
             ) { Text(texts[TextKey.EXPORT_VAULT]) }
-            OutlinedButton(
+            OutlinedAction(
                 onClick = actions.onImportVault,
                 enabled = enabled,
-                shape = LektoRadii.Control,
-                modifier = Modifier.weight(1f).handCursor(enabled),
+                modifier = Modifier.weight(1f),
             ) { Text(texts[TextKey.IMPORT_VAULT]) }
         }
     }
@@ -212,12 +209,12 @@ private fun SyncForm(state: SyncUiState, actions: SettingsActions, now: Instant)
  */
 @Composable
 private fun ServerWarningButton(onClick: () -> Unit) {
-    IconButton(
+    Pressable(
         onClick = onClick,
         // A thumb gets the 48 dp target; a pointer gets the compact label-row size.
         modifier = Modifier.size(if (touchClient) 48.dp else 24.dp)
-            .handCursor()
             .testTag(SYNC_WARNING_INFO_TAG),
+        shape = CircleShape,
     ) {
         Icon(
             imageVector = LektoIcons.Info,
@@ -237,7 +234,7 @@ private fun FolderSyncWarningDialog(onDismiss: () -> Unit) {
         title = { Text(texts[TextKey.SYNC_FOLDER_WARNING_TITLE]) },
         text = { Text(texts[TextKey.SYNC_FOLDER_WARNING]) },
         confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) {
+            TextAction(onClick = onDismiss) {
                 Text(texts[TextKey.CLOSE])
             }
         },
@@ -253,17 +250,15 @@ private fun FolderSyncWarningDialog(onDismiss: () -> Unit) {
 private fun SyncActions(state: SyncUiState, password: String, actions: SettingsActions) {
     val texts = LocalAppTexts.current
     val canSync = state.config.enabled && !state.busy
-    Button(
+    FilledAction(
         onClick = actions.onSyncNow,
         enabled = canSync,
-        shape = LektoRadii.Control,
-        modifier = Modifier.fillMaxWidth().handCursor(canSync).testTag(SYNC_NOW_TAG),
+        modifier = Modifier.fillMaxWidth().testTag(SYNC_NOW_TAG),
     ) { Text(texts[TextKey.SYNC_NOW]) }
-    OutlinedButton(
+    OutlinedAction(
         onClick = { actions.onConnectSync(password) },
         enabled = !state.busy,
-        shape = LektoRadii.Control,
-        modifier = Modifier.fillMaxWidth().handCursor(!state.busy).testTag(SYNC_CONNECT_TAG),
+        modifier = Modifier.fillMaxWidth().testTag(SYNC_CONNECT_TAG),
     ) { Text(texts[TextKey.CONNECTION]) }
 }
 
@@ -340,7 +335,7 @@ private fun VaultMessage(message: String, isError: Boolean, onDismiss: () -> Uni
             color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) {
+        TextAction(onClick = onDismiss) {
             Text(LocalAppTexts.current[TextKey.DISMISS])
         }
     }

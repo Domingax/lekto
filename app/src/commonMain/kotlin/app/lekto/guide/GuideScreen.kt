@@ -5,7 +5,6 @@ package app.lekto.guide
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,13 +17,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,8 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,12 +62,12 @@ import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.contentColorOn
 import app.lekto.ui.DismissScrim
+import app.lekto.ui.FilledAction
+import app.lekto.ui.SelectablePressable
 import app.lekto.ui.TextAction
-import app.lekto.ui.handCursor
 import app.lekto.ui.icons.ChevronLeft
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
-import app.lekto.ui.plainClickable
 import app.lekto.ui.rowHover
 
 /** The test tag on the guide's current title, so a test can read the screen it is on. */
@@ -343,10 +338,10 @@ private fun ColumnScope.LanguageQuestion(beat: GuideBeat, languages: List<Offere
             ),
             modifier = Modifier.padding(top = LektoSpacing.BetweenRows),
         )
-        Button(
+        FilledAction(
             onClick = beat.actions.onContinue,
             enabled = selected != null,
-            modifier = Modifier.fillMaxWidth().padding(top = LektoSpacing.BetweenRows).handCursor()
+            modifier = Modifier.fillMaxWidth().padding(top = LektoSpacing.BetweenRows)
                 .testTag(GUIDE_CONTINUE_TAG),
         ) {
             Text(texts[TextKey.GUIDE_CONTINUE])
@@ -360,34 +355,36 @@ private fun LanguageRow(offered: OfferedLanguage, selected: Boolean, onSelect: (
     val texts = LocalAppTexts.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Row(
+    SelectablePressable(
+        selected = selected,
+        onClick = { onSelect(offered.language) },
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = LektoSpacing.TouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-            .handCursor()
-            .hoverable(interaction)
-            .plainClickable(role = Role.Button) { onSelect(offered.language) }
-            .semantics { this.selected = selected }
-            .testTag(guideLanguageRowTag(offered.language))
-            .padding(vertical = LektoSpacing.BetweenRows),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            .testTag(guideLanguageRowTag(offered.language)),
+        role = Role.Button,
+        interactionSource = interaction,
     ) {
-        InkRule(selected)
-        LanguageCode(offered.language)
-        Text(
-            text = texts.languageName(offered.language),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = LektoIcons.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
+        Row(
+            modifier = Modifier.padding(vertical = LektoSpacing.BetweenRows),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        ) {
+            InkRule(selected)
+            LanguageCode(offered.language)
+            Text(
+                text = texts.languageName(offered.language),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = LektoIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
@@ -612,33 +609,35 @@ private fun BandList(chosen: CefrLevel, onChoose: (CefrLevel) -> Unit) {
 private fun BandRow(level: CefrLevel, selected: Boolean, name: String, line: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Row(
+    SelectablePressable(
+        selected = selected,
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = LektoSpacing.TouchTarget)
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-            .handCursor()
-            .hoverable(interaction)
-            .plainClickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
-            .testTag(guideBandTag(level))
-            .padding(vertical = LektoSpacing.BetweenRelatedLines),
-        verticalAlignment = Alignment.CenterVertically,
+            .testTag(guideBandTag(level)),
+        role = Role.Button,
+        interactionSource = interaction,
     ) {
-        InkRule(selected)
-        Text(
-            text = level.name,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = LektoSpacing.BetweenRelatedLines).width(32.dp),
-        )
-        Text(text = name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(
-            text = line,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.padding(vertical = LektoSpacing.BetweenRelatedLines),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            InkRule(selected)
+            Text(
+                text = level.name,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = LektoSpacing.BetweenRelatedLines).width(32.dp),
+            )
+            Text(text = name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -734,9 +733,9 @@ private fun GuideContinue(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun GuideFilledAction(label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
+    FilledAction(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().handCursor().testTag(tag),
+        modifier = modifier.fillMaxWidth().testTag(tag),
     ) {
         Text(label)
     }

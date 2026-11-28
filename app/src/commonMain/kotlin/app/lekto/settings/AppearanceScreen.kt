@@ -2,7 +2,6 @@ package app.lekto.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +35,7 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.appThemeScheme
 import app.lekto.ui.ScreenHeader
-import app.lekto.ui.handCursor
+import app.lekto.ui.SelectablePressable
 import app.lekto.ui.rowHover
 
 /** The test tag on the way back to Settings, so a UI test can click exactly it. */
@@ -107,38 +105,36 @@ private fun ThemeEntry(theme: AppTheme, selected: Boolean, onClick: () -> Unit) 
     val texts = LocalAppTexts.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Row(
-        Modifier
+    SelectablePressable(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier
             .fillMaxWidth()
             .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-            .handCursor()
-            .hoverable(interaction)
-            .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(vertical = LektoSpacing.BetweenRows)
             .testTag(appearanceOptionTag(theme)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.InsidePanel),
+        role = Role.RadioButton,
+        interactionSource = interaction,
     ) {
-        ThemePreview(theme)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
-            Text(
-                texts.themeName(theme),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            )
-            Text(
-                texts.themeDescription(theme),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            Modifier.padding(vertical = LektoSpacing.BetweenRows),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.InsidePanel),
+        ) {
+            ThemePreview(theme)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+                Text(
+                    texts.themeName(theme),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                )
+                Text(
+                    texts.themeDescription(theme),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selected) ChoiceCheck()
         }
-        if (selected) ChoiceCheck()
     }
 }
 

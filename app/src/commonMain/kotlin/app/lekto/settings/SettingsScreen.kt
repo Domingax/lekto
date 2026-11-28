@@ -1,6 +1,5 @@
 package app.lekto.settings
 
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,8 +25,7 @@ import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.handCursor
-import app.lekto.ui.plainClickable
+import app.lekto.ui.Pressable
 import app.lekto.ui.rowHover
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -243,33 +240,35 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 private fun IndexRow(row: IndexEntry) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Row(
+    Pressable(
+        onClick = row.onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = LektoSpacing.TouchTarget)
             .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-            .handCursor()
-            .hoverable(interaction)
-            .plainClickable(role = Role.Button, onClick = row.onClick)
             .semantics(mergeDescendants = true) {}
-            .testTag(row.tag)
-            .padding(vertical = LektoSpacing.BetweenRows),
-        verticalAlignment = Alignment.CenterVertically,
+            .testTag(row.tag),
+        role = Role.Button,
+        interactionSource = interaction,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+        Row(
+            modifier = Modifier.padding(vertical = LektoSpacing.BetweenRows),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(row.title, style = MaterialTheme.typography.bodyLarge)
-            if (row.value != null) {
-                Text(
-                    row.value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+            ) {
+                Text(row.title, style = MaterialTheme.typography.bodyLarge)
+                if (row.value != null) {
+                    Text(
+                        row.value,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            Chevron()
         }
-        Chevron()
     }
 }
 

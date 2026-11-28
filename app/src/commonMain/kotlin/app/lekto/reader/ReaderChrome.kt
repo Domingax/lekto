@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,13 +26,12 @@ import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.handCursor
+import app.lekto.ui.Pressable
 import app.lekto.ui.icons.ALargeSmall
 import app.lekto.ui.icons.ArrowLeft
 import app.lekto.ui.icons.ChevronLeft
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
-import app.lekto.ui.plainClickable
 
 /** The top band's height: the icon, the title and the **Aa** control (docs/design.md §6, §7.2). */
 internal val CHROME_HEIGHT = 48.dp
@@ -73,9 +72,10 @@ internal fun ReaderTitle(title: String, onBack: (() -> Unit)?, onPreferences: ()
         // **Aa** control (docs/design.md §7.2), and the icon mirrors in a
         // right-to-left layout. Its description names it, since no label does.
         onBack?.let { back ->
-            IconButton(
+            Pressable(
                 onClick = back,
-                modifier = Modifier.handCursor().testTag(READER_BACK_TAG),
+                modifier = Modifier.testTag(READER_BACK_TAG),
+                shape = CircleShape,
             ) {
                 Icon(imageVector = LektoIcons.ArrowLeft, contentDescription = texts[TextKey.BACK])
             }
@@ -93,9 +93,10 @@ internal fun ReaderTitle(title: String, onBack: (() -> Unit)?, onPreferences: ()
         )
         // The `Aa` icon, not its two letters: the identity's set carries it, and
         // its description names the control for a screen reader.
-        IconButton(
+        Pressable(
             onClick = onPreferences,
-            modifier = Modifier.handCursor().testTag(READING_PREFERENCES_TAG),
+            modifier = Modifier.testTag(READING_PREFERENCES_TAG),
+            shape = CircleShape,
         ) {
             Icon(imageVector = LektoIcons.ALargeSmall, contentDescription = texts[TextKey.READING_PREFERENCES])
         }
@@ -168,38 +169,49 @@ internal fun ReaderPageBar(
  */
 @Composable
 private fun RowScope.ReaderPosition(progress: Int, chapter: String?, onOpenChapters: (() -> Unit)?) {
-    val texts = LocalAppTexts.current
-    val base = Modifier
+    // One accessibility node, so a screen reader reads the two lines as one
+    // position rather than two stray labels.
+    val merged = Modifier
         .weight(1f)
         .testTag(READER_POSITION_TAG)
-        .heightIn(min = LektoSpacing.TouchTarget)
-    val interactive = if (onOpenChapters != null) {
-        base.handCursor().plainClickable(role = Role.Button, onClick = onOpenChapters)
+        .semantics(mergeDescendants = true) {}
+    if (onOpenChapters != null) {
+        Pressable(
+            onClick = onOpenChapters,
+            modifier = merged,
+            role = Role.Button,
+            contentAlignment = Alignment.Center,
+        ) {
+            PositionLines(progress, chapter)
+        }
     } else {
-        base
+        Box(
+            merged.heightIn(min = LektoSpacing.TouchTarget),
+            contentAlignment = Alignment.Center,
+        ) {
+            PositionLines(progress, chapter)
+        }
     }
-    Box(
-        // One accessibility node, so a screen reader reads the two lines as one
-        // position rather than two stray labels.
-        interactive.semantics(mergeDescendants = true) {},
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            chapter?.let { title ->
-                Text(
-                    text = title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+}
+
+/** The chapter's name over the **Reading progress**, the two lines the position always shows. */
+@Composable
+private fun PositionLines(progress: Int, chapter: String?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        chapter?.let { title ->
             Text(
-                text = texts.message(AppMessage.of(TextKey.READING_PROGRESS, progress)),
-                style = MaterialTheme.typography.bodySmall,
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Text(
+            text = LocalAppTexts.current.message(AppMessage.of(TextKey.READING_PROGRESS, progress)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -217,10 +229,11 @@ private fun PageTurnButton(
     onClick: () -> Unit,
     tag: String,
 ) {
-    IconButton(
+    Pressable(
         onClick = onClick,
+        modifier = Modifier.testTag(tag),
         enabled = enabled,
-        modifier = Modifier.handCursor(enabled).testTag(tag),
+        shape = CircleShape,
     ) {
         Icon(
             imageVector = imageVector,

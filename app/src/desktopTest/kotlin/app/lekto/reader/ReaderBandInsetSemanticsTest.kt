@@ -38,14 +38,15 @@ class ReaderBandInsetSemanticsTest {
     fun theTopBandReachesTheEdgeAndTheChevronsKeepTheContentMargin() = runComposeUiTest {
         setContent { Reader(renderer) }
 
-        // The top band is a bar, so its controls take Material's 4 dp inset and
-        // land 8 dp in (the 40 dp container of a 48 dp target). The bottom band's
-        // chevrons keep the screen's 24 dp margin, so they stay at 28 dp.
+        // The top band is a bar, so its controls take the 4 dp inset; the node is
+        // the whole 48 dp press target, so it starts 4 dp in. The bottom band's
+        // chevrons keep the screen's 24 dp margin, and their 48 dp targets start
+        // there (the glyph still centres where it did).
         val page = onNodeWithTag(READER_PAGE_TAG).getUnclippedBoundsInRoot()
-        assertNearTheEdge(8.dp, onNodeWithTag(READER_BACK_TAG).getUnclippedBoundsInRoot().left - page.left)
-        assertNearTheEdge(8.dp, page.right - onNodeWithTag(READING_PREFERENCES_TAG).getUnclippedBoundsInRoot().right)
-        assertNearTheEdge(28.dp, onNodeWithTag(READER_PREVIOUS_PAGE_TAG).getUnclippedBoundsInRoot().left - page.left)
-        assertNearTheEdge(28.dp, page.right - onNodeWithTag(READER_NEXT_PAGE_TAG).getUnclippedBoundsInRoot().right)
+        assertNearTheEdge(4.dp, onNodeWithTag(READER_BACK_TAG).getUnclippedBoundsInRoot().left - page.left)
+        assertNearTheEdge(4.dp, page.right - onNodeWithTag(READING_PREFERENCES_TAG).getUnclippedBoundsInRoot().right)
+        assertNearTheEdge(24.dp, onNodeWithTag(READER_PREVIOUS_PAGE_TAG).getUnclippedBoundsInRoot().left - page.left)
+        assertNearTheEdge(24.dp, page.right - onNodeWithTag(READER_NEXT_PAGE_TAG).getUnclippedBoundsInRoot().right)
     }
 
     /** Half a dp absorbs the density's rounding of a 4 dp inset. */
