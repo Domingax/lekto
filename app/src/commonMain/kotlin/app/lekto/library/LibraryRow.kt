@@ -36,6 +36,8 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.DeleteAction
 import app.lekto.ui.DeletingRow
+import app.lekto.ui.LocalFocusReturn
+import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.handCursor
 import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.LektoIcons
@@ -127,12 +129,18 @@ private fun BookFrame(
     modifier: Modifier,
 ) {
     val texts = LocalAppTexts.current
+    val focus = LocalFocusReturn.current
+    val rowKey = libraryRowTag(book.id)
     Row(
         modifier = modifier
             .heightIn(min = LektoSpacing.TouchTarget)
             .handCursor()
-            .testTag(libraryRowTag(book.id))
-            .plainClickable(role = Role.Button) { actions.onOpen(book) }
+            .testTag(rowKey)
+            .focusReturnOrigin(rowKey)
+            .plainClickable(role = Role.Button) {
+                focus?.opened(rowKey)
+                actions.onOpen(book)
+            }
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(texts[TextKey.DELETE]) {

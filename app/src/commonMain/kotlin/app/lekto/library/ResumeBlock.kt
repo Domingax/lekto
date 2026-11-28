@@ -49,6 +49,8 @@ import app.lekto.ui.DELETE_ICON_SIZE
 import app.lekto.ui.DeleteAction
 import app.lekto.ui.DeletingRow
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.LocalFocusReturn
+import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.handCursor
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Trash
@@ -126,6 +128,8 @@ private fun BlockCard(book: Book, facts: ResumeFacts, actions: BookRowActions, m
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val blockKey = libraryResumeBlockTag(book.id)
+    val open = rememberBookOpen(book, actions, blockKey)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -133,33 +137,49 @@ private fun BlockCard(book: Book, facts: ResumeFacts, actions: BookRowActions, m
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
             .padding(LektoSpacing.InsidePanel)
             .hoverable(interaction)
-            .plainClickable(role = Role.Button) { actions.onOpen(book) },
+            .focusReturnOrigin(blockKey)
+            .plainClickable(role = Role.Button) { open() },
     ) {
         Box(Modifier.fillMaxWidth()) {
-            BlockFacts(book, facts, actions)
+            BlockFacts(book, facts, open)
             // A thumb swipes the card; a mouse gets the row's hover trash, which
             // is the only way a pointer can reach the delete (issue #288).
             if (!touchClient && hovered) {
                 BlockDelete(book, actions, Modifier.align(Alignment.TopEnd))
             }
         }
-        facts.snippet?.let { snippet ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = LektoSpacing.InsidePanel)
-                    .height(HAIRLINE_THICKNESS)
-                    .background(theme.outline),
-            )
-            Text(
-                text = snippet,
-                style = ReadingSnippet,
-                maxLines = SNIPPET_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
-            )
-        }
+        facts.snippet?.let { snippet -> BlockSnippet(snippet) }
     }
+}
+
+/** The block's one action, remembering the card so a pop can hand focus back to it (issue #336). */
+@Composable
+private fun rememberBookOpen(book: Book, actions: BookRowActions, key: String): () -> Unit {
+    val focus = LocalFocusReturn.current
+    return {
+        focus?.opened(key)
+        actions.onOpen(book)
+    }
+}
+
+/** The snippet under the block's hairline: the paragraph the reader left in the book (issue #288). */
+@Composable
+private fun BlockSnippet(snippet: String) {
+    val theme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.InsidePanel)
+            .height(HAIRLINE_THICKNESS)
+            .background(theme.outline),
+    )
+    Text(
+        text = snippet,
+        style = ReadingSnippet,
+        maxLines = SNIPPET_LINES,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
+    )
 }
 
 /**
@@ -168,14 +188,14 @@ private fun BlockCard(book: Book, facts: ResumeFacts, actions: BookRowActions, m
  * reaches the book in one stop.
  */
 @Composable
-private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookRowActions) {
+private fun BlockFacts(book: Book, facts: ResumeFacts, onOpen: () -> Unit) {
     val texts = LocalAppTexts.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 onClick(label = texts[TextKey.RESUME]) {
-                    actions.onOpen(book)
+                    onOpen()
                     true
                 }
             }
@@ -186,7 +206,7 @@ private fun BlockFacts(book: Book, facts: ResumeFacts, actions: BookRowActions) 
             BlockTexts(book, facts)
         }
         Button(
-            onClick = { actions.onOpen(book) },
+            onClick = onOpen,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = LektoSpacing.InsidePanel)

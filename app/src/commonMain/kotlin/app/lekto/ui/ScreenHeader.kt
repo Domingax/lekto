@@ -50,7 +50,7 @@ internal fun ScreenHeader(
     ) {
         Pressable(
             onClick = onBack,
-            modifier = Modifier.testTag(backTag),
+            modifier = Modifier.testTag(backTag).screenEntry(),
             shape = CircleShape,
         ) {
             Icon(
