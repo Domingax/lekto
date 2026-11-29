@@ -143,6 +143,7 @@ fun WordLookupPanel(
     open: Boolean = true,
     origin: FocusRequester? = null,
     onHeight: (Int) -> Unit = {},
+    onClosed: () -> Unit = {},
 ) {
     Sheet(
         open = open,
@@ -153,6 +154,7 @@ fun WordLookupPanel(
         maxHeightFraction = LOOKUP_SHEET_MAX_HEIGHT_FRACTION,
         origin = origin,
         onHeight = onHeight,
+        onClosed = onClosed,
     ) {
         val dismiss = LocalSheetDismiss.current
         SheetContent(

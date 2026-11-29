@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,10 +41,10 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalFocusReturn
+import app.lekto.ui.MenuAction
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.TextAction
 import app.lekto.ui.focusReturnOrigin
-import app.lekto.ui.handCursor
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
 
@@ -327,13 +326,13 @@ private fun TranslationLanguageField(selected: String?, languages: List<String>,
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             languages.forEach { language ->
-                DropdownMenuItem(
-                    text = { Text(texts.languageName(language)) },
+                MenuAction(
+                    text = texts.languageName(language),
                     onClick = {
                         expanded = false
                         actions.onSetTranslationLanguage(language)
                     },
-                    modifier = Modifier.handCursor().testTag(translationLanguageOptionTag(language)),
+                    modifier = Modifier.testTag(translationLanguageOptionTag(language)),
                 )
             }
         }
@@ -377,22 +376,22 @@ private fun LevelPicker(language: String, level: CefrLevel?, actions: LanguagesA
 private fun LevelMenu(language: String, expanded: Boolean, onDismiss: () -> Unit, actions: LanguagesActions) {
     val texts = LocalAppTexts.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(
-            text = { Text(texts[TextKey.NOT_SET]) },
+        MenuAction(
+            text = texts[TextKey.NOT_SET],
             onClick = {
                 onDismiss()
                 actions.onClearLevel(language)
             },
-            modifier = Modifier.handCursor().testTag(languageLevelClearTag(language)),
+            modifier = Modifier.testTag(languageLevelClearTag(language)),
         )
         CefrLevel.entries.forEach { option ->
-            DropdownMenuItem(
-                text = { Text(option.name) },
+            MenuAction(
+                text = option.name,
                 onClick = {
                     onDismiss()
                     actions.onSetLevel(language, option)
                 },
-                modifier = Modifier.handCursor().testTag(languageLevelOptionTag(language, option)),
+                modifier = Modifier.testTag(languageLevelOptionTag(language, option)),
             )
         }
     }

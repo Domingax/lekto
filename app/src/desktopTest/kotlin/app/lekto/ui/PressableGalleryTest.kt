@@ -42,6 +42,7 @@ import app.lekto.theme.Light
 import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.Sepia
 import io.github.takahirom.roborazzi.captureRoboImage
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -108,6 +109,27 @@ class PressableGalleryTest {
         assertTrue(
             stillFarCorner < animatedFarCorner,
             "the still tint covers the whole surface: $stillFarCorner vs $animatedFarCorner",
+        )
+    }
+
+    @Test
+    fun aLiftOnlySurfaceKeepsAStillTintOnlyUnderReducedMotion() {
+        val moving = washImage(pressAt = Offset(12f, 24f), reduceMotion = false, ripple = false, lift = true)
+        val still = washImage(pressAt = Offset(12f, 24f), reduceMotion = true, ripple = false, lift = true)
+
+        val movingCentre = moving.centreLuminance()
+        val stillCentre = still.centreLuminance()
+        val paper = Light.background.luminance()
+
+        // A card with a lift normally answers with its shadow alone: no wash over its art.
+        assertTrue(
+            abs(movingCentre - paper) < 0.01f,
+            "a lift-only surface must not wash over its art: $movingCentre vs $paper",
+        )
+        // Reduced motion drops the shadow, so the ink stays as the answer.
+        assertTrue(
+            stillCentre < movingCentre,
+            "a lift-only surface must still answer under reduced motion: $stillCentre vs $movingCentre",
         )
     }
 
@@ -201,7 +223,12 @@ class PressableGalleryTest {
     }
 
     /** The paper surface alone, pressed at [pressAt] and sampled at 90 ms. */
-    private fun washImage(pressAt: Offset, reduceMotion: Boolean): ImageBitmap {
+    private fun washImage(
+        pressAt: Offset,
+        reduceMotion: Boolean,
+        ripple: Boolean = true,
+        lift: Boolean = false,
+    ): ImageBitmap {
         var image: ImageBitmap? = null
         runComposeUiTest {
             mainClock.autoAdvance = false
@@ -219,6 +246,8 @@ class PressableGalleryTest {
                                     .background(MaterialTheme.colorScheme.background)
                                     .testTag(WASH_TAG),
                                 shape = RoundedCornerShape(0.dp),
+                                ripple = ripple,
+                                lift = lift,
                             ) {}
                         }
                     }
@@ -231,6 +260,9 @@ class PressableGalleryTest {
         }
         return image ?: error("the wash was not captured")
     }
+
+    /** The luminance under the middle of the surface, clear of the lift's shadow at its edges. */
+    private fun ImageBitmap.centreLuminance(): Float = toPixelMap()[width / 2, height / 2].luminance()
 
     /**
      * The x the ink is centred on: the wash is a flat disc, so the weight is how

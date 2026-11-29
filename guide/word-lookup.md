@@ -68,9 +68,10 @@ returns you to the Library.
 
 ## Closing the panel
 
-Close the panel with its close icon, by dragging its handle down, or by tapping
-the page outside it. A tap outside the panel only closes it: it does not look up
-the word under your finger or turn the page.
+Close the panel with its close icon, by dragging its handle down, by tapping the
+page outside it, or with `Escape` on a desktop or Back on Android. A tap outside
+the panel only closes it: it does not look up the word under your finger or turn
+the page.
 
 ## Screenshots
 

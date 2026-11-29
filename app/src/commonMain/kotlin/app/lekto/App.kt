@@ -939,7 +939,7 @@ private fun guideKey(event: KeyEvent, guide: GuideController, onFinish: () -> Un
 }
 
 /** The word whose lookup panel is open: the tapped word and its offline result. */
-private data class WordSelection(val tap: WordTap, val result: WordLookup)
+internal data class WordSelection(val tap: WordTap, val result: WordLookup)
 
 /** The reader destination over an opened session, with the lookup panel it owns. */
 @Suppress("LongParameterList", "LongMethod") // The reader wires its independent pieces; splitting scatters them.
@@ -1087,7 +1087,7 @@ private fun saveWord(
  * and #87).
  */
 @Suppress("LongParameterList") // The reader's own pieces, bundled as one value; a second bundle only hides them.
-private class Lookup(
+internal class Lookup(
     val selection: WordSelection?,
     val phrase: PhraseSelection?,
     val pronunciation: Pronunciation,
@@ -1590,10 +1590,109 @@ private fun ReaderSession(
     )
 }
 
+/**
+ * The two lookup panels the reader may show, and the switch between them: one
+ * kind leaves on its own 240 ms exit before the other mounts, so no panel is
+ * disposed mid-flight and two are never open together (ADR-0053).
+ */
+private class LookupPanels(initialWord: WordSelection?, initialPhrase: PhraseSelection?) {
+    var word by mutableStateOf(initialWord)
+    var wordOpen by mutableStateOf(initialWord != null)
+    var phrase by mutableStateOf(initialPhrase)
+    var phraseOpen by mutableStateOf(initialPhrase != null)
+    private var pendingWord by mutableStateOf<WordSelection?>(null)
+    private var pendingPhrase by mutableStateOf<PhraseSelection?>(null)
+
+    /** Follows the app's live lookup, keeping the outgoing panel until its exit reports. */
+    fun sync(nextWord: WordSelection?, nextPhrase: PhraseSelection?) {
+        when {
+            nextWord != null -> showWord(nextWord)
+            nextPhrase != null -> showPhrase(nextPhrase)
+            else -> close()
+        }
+    }
+
+    /** A word is live: replace it in place, or queue it behind a leaving phrase. */
+    private fun showWord(next: WordSelection) {
+        when {
+            word != null -> {
+                word = next
+                wordOpen = true
+                pendingWord = null
+            }
+
+            phrase != null || phraseOpen -> {
+                pendingWord = next
+                phraseOpen = false
+            }
+
+            else -> {
+                word = next
+                wordOpen = true
+            }
+        }
+    }
+
+    /** A phrase is live: replace it in place, or queue it behind a leaving word. */
+    private fun showPhrase(next: PhraseSelection) {
+        when {
+            phrase != null -> {
+                phrase = next
+                phraseOpen = true
+                pendingPhrase = null
+            }
+
+            word != null || wordOpen -> {
+                pendingPhrase = next
+                wordOpen = false
+            }
+
+            else -> {
+                phrase = next
+                phraseOpen = true
+            }
+        }
+    }
+
+    /** Nothing is live: let whichever panel is mounted leave, and forget what was queued. */
+    private fun close() {
+        wordOpen = false
+        phraseOpen = false
+        pendingWord = null
+        pendingPhrase = null
+    }
+
+    /** The word sheet finished its exit; show the phrase that was waiting for it, if still live. */
+    fun wordClosed(livePhrase: PhraseSelection?) {
+        word = null
+        wordOpen = false
+        pendingPhrase?.let { next ->
+            if (livePhrase == next) {
+                phrase = next
+                phraseOpen = true
+            }
+            pendingPhrase = null
+        }
+    }
+
+    /** The phrase sheet finished its exit; show the word that was waiting for it, if still live. */
+    fun phraseClosed(liveWord: WordSelection?) {
+        phrase = null
+        phraseOpen = false
+        pendingWord?.let { next ->
+            if (liveWord == next) {
+                word = next
+                wordOpen = true
+            }
+            pendingWord = null
+        }
+    }
+}
+
 /** The panel for the open word or phrase, in the context column or bottom-aligned over the reader. */
 @Suppress("LongParameterList", "LongMethod") // The lookup, its host and its measured height; its two retained panels.
 @Composable
-private fun LookupOverlays(
+internal fun LookupOverlays(
     lookup: Lookup,
     language: String?,
     openUrl: (String) -> Unit,
@@ -1602,19 +1701,13 @@ private fun LookupOverlays(
     origin: FocusRequester,
     onWordPanelHeight: (Int) -> Unit,
 ) {
-    // The sheet keeps the last word or phrase through its exit; a new lookup of
-    // the other kind replaces it at once, so two panels never stand together.
-    var word by remember { mutableStateOf<WordSelection?>(lookup.selection) }
-    var phrase by remember { mutableStateOf<PhraseSelection?>(lookup.phrase) }
-    lookup.selection?.let { shown ->
-        word = shown
-        phrase = null
-    }
-    lookup.phrase?.let { shown ->
-        phrase = shown
-        word = null
-    }
-    word?.let { selected ->
+    // The sheet keeps the last word or phrase through its exit. A lookup of the
+    // other kind waits in a pending slot until the outgoing sheet reports that its
+    // exit finished, so neither panel is disposed mid-flight and two are never
+    // open together.
+    val panels = remember { LookupPanels(lookup.selection, lookup.phrase) }
+    panels.sync(lookup.selection, lookup.phrase)
+    panels.word?.let { selected ->
         LookupPanel(
             selected = selected,
             pronunciation = lookup.pronunciation,
@@ -1626,11 +1719,12 @@ private fun LookupOverlays(
             onPanelHeight = onWordPanelHeight,
             inColumn = inColumn,
             origin = origin,
-            open = lookup.selection != null,
+            open = panels.wordOpen,
             modifier = modifier,
+            onClosed = { panels.wordClosed(lookup.phrase) },
         )
     }
-    phrase?.let { selected ->
+    panels.phrase?.let { selected ->
         PhrasePanel(
             phrase = selected,
             language = language,
@@ -1641,8 +1735,9 @@ private fun LookupOverlays(
             onDismiss = lookup.onDismiss,
             inColumn = inColumn,
             origin = origin,
-            open = lookup.phrase != null,
+            open = panels.phraseOpen,
             modifier = modifier,
+            onClosed = { panels.phraseClosed(lookup.selection) },
         )
     }
 }
@@ -1663,6 +1758,7 @@ private fun LookupPanel(
     origin: FocusRequester,
     open: Boolean,
     modifier: Modifier = Modifier,
+    onClosed: () -> Unit = {},
 ) {
     val token = selected.tap.token
     val language = token.key.language?.let { code -> baseLanguage(code) }
@@ -1685,6 +1781,7 @@ private fun LookupPanel(
         open = open,
         origin = origin,
         onHeight = onPanelHeight,
+        onClosed = onClosed,
     )
 }
 
@@ -1707,6 +1804,7 @@ private fun PhrasePanel(
     origin: FocusRequester,
     open: Boolean,
     modifier: Modifier = Modifier,
+    onClosed: () -> Unit = {},
 ) {
     val shortcut = remember(phrase, language, translationLanguage) {
         translationShortcut(
@@ -1728,6 +1826,7 @@ private fun PhrasePanel(
         inColumn = inColumn,
         open = open,
         origin = origin,
+        onClosed = onClosed,
     )
 }
 

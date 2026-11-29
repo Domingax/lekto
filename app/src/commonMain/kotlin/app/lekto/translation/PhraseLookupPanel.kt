@@ -88,6 +88,7 @@ fun PhraseLookupPanel(
     inColumn: Boolean = false,
     open: Boolean = true,
     origin: FocusRequester? = null,
+    onClosed: () -> Unit = {},
 ) {
     Sheet(
         open = open,
@@ -97,6 +98,7 @@ fun PhraseLookupPanel(
         inColumn = inColumn,
         maxHeightFraction = LOOKUP_SHEET_MAX_HEIGHT_FRACTION,
         origin = origin,
+        onClosed = onClosed,
     ) {
         val dismiss = LocalSheetDismiss.current
         // The phrase and the answer share one scroll and sit under the sheet's

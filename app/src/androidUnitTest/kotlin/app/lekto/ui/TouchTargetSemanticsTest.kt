@@ -32,6 +32,7 @@ import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.text.Chapter
 import app.lekto.core.theme.AppTheme
+import app.lekto.core.vocabulary.BookWords
 import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
 import app.lekto.dictionary.WordLookupActions
@@ -50,14 +51,23 @@ import app.lekto.library.LibraryUiState
 import app.lekto.library.libraryResumeBlockTag
 import app.lekto.library.libraryRowTag
 import app.lekto.reader.ChapterSheet
+import app.lekto.reader.EndOfBookPanel
+import app.lekto.reader.ReaderActions
 import app.lekto.reader.ReaderChapterEntry
 import app.lekto.reader.ReaderPageBar
 import app.lekto.reader.ReaderTitle
 import app.lekto.reader.ReadingPreferencesPanel
+import app.lekto.settings.AboutScreen
 import app.lekto.settings.AppLanguageScreen
 import app.lekto.settings.AppearanceScreen
+import app.lekto.settings.AttributionScreen
+import app.lekto.settings.ProviderSettingsScreen
+import app.lekto.settings.ProviderUiState
 import app.lekto.settings.SettingsScreen
 import app.lekto.settings.SettingsUiState
+import app.lekto.settings.SyncUiState
+import app.lekto.settings.VaultSettingsScreen
+import app.lekto.settings.VaultUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
 import app.lekto.testkit.guideSample
 import app.lekto.testkit.testVocabularyEntry
@@ -358,6 +368,92 @@ class TouchTargetSemanticsTest {
         }
 
         compose.assertEveryTouchTargetClearsTheFloor("Reading preferences panel")
+    }
+
+    @Test
+    fun theProviderSettingsScreenClearsTheFloor() {
+        compose.setContent {
+            Phone(tall = true) {
+                LektoTheme {
+                    ProviderSettingsScreen(
+                        state = ProviderUiState(available = true, providerChosen = true),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        compose.assertEveryTouchTargetClearsTheFloor("LLM provider")
+    }
+
+    @Test
+    fun theVaultAndSyncScreenClearsTheFloor() {
+        compose.setContent {
+            Phone(tall = true) {
+                LektoTheme {
+                    VaultSettingsScreen(
+                        vault = VaultUiState(available = true),
+                        sync = SyncUiState(available = true),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        compose.assertEveryTouchTargetClearsTheFloor("Vault and sync")
+    }
+
+    @Test
+    fun theAttributionScreenClearsTheFloor() {
+        compose.setContent {
+            Phone(tall = true) {
+                LektoTheme {
+                    AttributionScreen(metadata = null, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+
+        compose.assertEveryTouchTargetClearsTheFloor("Attribution")
+    }
+
+    @Test
+    fun theAboutScreenClearsTheFloor() {
+        compose.setContent {
+            Phone {
+                LektoTheme {
+                    AboutScreen(modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+
+        compose.assertEveryTouchTargetClearsTheFloor("About")
+    }
+
+    @Test
+    fun theEndOfBookPanelClearsTheFloor() {
+        compose.setContent {
+            Phone {
+                LektoTheme {
+                    EndOfBookPanel(
+                        title = "The Lantern Keeper",
+                        finished = false,
+                        words = BookWords(total = 2, known = 1),
+                        actions = ReaderActions(),
+                        onShowFinished = {},
+                        onShowUnfinished = {},
+                    )
+                }
+            }
+        }
+
+        compose.assertEveryTouchTargetClearsTheFloor("End of book")
+    }
+
+    @Test
+    fun theGuidesTapScreenClearsTheFloor() {
+        compose.setContent { Phone(tall = true) { Guide(GuideStage.TAP) } }
+
+        compose.assertEveryTouchTargetClearsTheFloor("Guide, tap")
     }
 
     /** A phone-sized frame, so the audit measures the layout a thumb meets. */
