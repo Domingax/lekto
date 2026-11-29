@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -28,10 +26,10 @@ import androidx.compose.ui.platform.testTag
 import app.lekto.core.llm.LlmProvider
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
-import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.FilledAction
+import app.lekto.ui.MenuAction
 import app.lekto.ui.ScreenHeader
-import app.lekto.ui.handCursor
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
 
@@ -177,13 +175,12 @@ private fun ModelField(state: ProviderUiState, apiKey: String, actions: Settings
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 state.models.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
+                    MenuAction(
+                        text = option,
                         onClick = {
                             expanded = false
                             actions.onModelChange(option)
                         },
-                        modifier = Modifier.handCursor(),
                     )
                 }
             }
@@ -207,13 +204,12 @@ private fun ProviderPicker(providers: List<LlmProvider>, provider: LlmProvider?,
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             providers.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.label) },
+                MenuAction(
+                    text = option.label,
                     onClick = {
                         expanded = false
                         onSelect(option)
                     },
-                    modifier = Modifier.handCursor(),
                 )
             }
         }
@@ -248,11 +244,10 @@ private fun RemoveKey(state: ProviderUiState, actions: SettingsActions) {
 @Composable
 private fun ProviderActions(state: ProviderUiState, apiKey: String, actions: SettingsActions) {
     val texts = LocalAppTexts.current
-    Button(
+    FilledAction(
         onClick = { actions.onConnectProvider(apiKey) },
         enabled = !state.testing,
-        shape = LektoRadii.Control,
-        modifier = Modifier.fillMaxWidth().handCursor(!state.testing).testTag(PROVIDER_CONNECT_TAG),
+        modifier = Modifier.fillMaxWidth().testTag(PROVIDER_CONNECT_TAG),
     ) { Text(texts[TextKey.CONNECTION]) }
     if (state.testing) {
         LinearProgressIndicator(Modifier.fillMaxWidth().testTag(PROVIDER_PROGRESS_TAG))

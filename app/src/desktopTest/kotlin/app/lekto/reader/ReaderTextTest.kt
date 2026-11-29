@@ -21,6 +21,7 @@ import app.lekto.core.text.TextRun
 import app.lekto.core.text.WordKey
 import app.lekto.testkit.InMemoryLemmaLookup
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.theme.FeedbackInk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -406,6 +407,41 @@ class ReaderTextTest {
 
         assertEquals(selectionHighlight(styles.body.color), styleOf(tokens, "lantern").background)
         assertEquals(Color.Unspecified, styleOf(tokens, "the").background)
+    }
+
+    /**
+     * The looked-up word keeps the paper's own selected share (docs/design.md
+     * §2.3): 14 % on the daylight paper, 15 % on rag paper and 18 % on night, so
+     * the level's colour still reads through on each of them.
+     */
+    @Test
+    @Suppress("MagicNumber") // The 14 % and 15 % shares and the 8-bit alpha tolerance are the rule's own numbers.
+    fun aSelectedWordTakesItsPapersOwnWash() {
+        val ink = styles.body.color
+        val sepia = ReaderStyles.of(
+            ReadingPreferences.DEFAULT,
+            MasteryPalette.Sepia,
+            ink,
+            FeedbackInk.Sepia.selected(ink),
+        )
+        val chapterText = buildChapterText(chapter, sepia)
+        val page = ReaderPage(0, chapterText.length)
+        val lantern = buildPageTokens(chapterText, page, renderer, chapter, sepia)
+            .words.first { it.surface == "lantern" }
+
+        val tokens = buildPageTokens(
+            chapterText,
+            page,
+            renderer,
+            chapter,
+            sepia,
+            selected = lantern.start..lantern.end,
+        )
+
+        assertEquals(FeedbackInk.Sepia.selected(ink), styleOf(tokens, "lantern").background)
+        assertEquals(0.15f, styleOf(tokens, "lantern").background.alpha, 1f / 255f)
+        assertEquals(0.14f, styles.selectedWash.alpha, 1f / 255f, "the daylight paper keeps its 14 %")
+        assertEquals(MasteryPalette.Sepia.unknown, styleOf(tokens, "lantern").color, "the level still reads through")
     }
 
     @Test

@@ -12,17 +12,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -36,20 +33,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.ReadingState
+import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
-import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
+import app.lekto.theme.LocalReduceMotion
+import app.lekto.theme.MotionPolicy
+import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.Pressable
+import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
+import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
-import app.lekto.ui.handCursor
-import app.lekto.ui.plainClickable
+import app.lekto.ui.sectionTitle
 
 /** The test tag on the Library's search field (issue #173). */
 internal const val LIBRARY_SEARCH_TAG: String = "library-search"
@@ -57,25 +58,16 @@ internal const val LIBRARY_SEARCH_TAG: String = "library-search"
 /** The test tag on the empty shelf's filled import action (issue #208). */
 internal const val LIBRARY_EMPTY_IMPORT_TAG: String = "library-empty-import"
 
+/** The test tag on the header's **Import** word, so a test can click it without matching its text. */
+internal const val LIBRARY_IMPORT_TAG: String = "library-import"
+
 /** The test tag on a **Reading state** filter chip (issue #200). */
 internal fun libraryStateTag(state: ReadingState): String = "library-state-${state.name}"
 
 /** The test tag on the action that clears both the filter and the search. */
 internal const val LIBRARY_SHOW_ALL_TAG: String = "library-show-all"
 
-/** The lazy item key of the **Resume block**, which leads the shelf (issue #288). */
-private fun resumeBlockKey(bookId: String): String = "resume-block-$bookId"
-
-/** The lazy item key of the `In progress` heading over the books that did not lead. */
-private const val IN_PROGRESS_KEY: String = "in-progress"
-
-/** The test tag on the `In progress` heading, which shares its words with a filter chip. */
-internal const val LIBRARY_IN_PROGRESS_HEADING_TAG: String = "library-heading-in-progress"
-
-/** The test tag on the `Other books` heading. */
-internal const val LIBRARY_OTHER_BOOKS_HEADING_TAG: String = "library-heading-other-books"
-
-/** The test tag on the shelf's scrolling list, so a test can scroll to a group below the fold. */
+/** The test tag on the shelf's scrolling grid, so a test can scroll to a group below the fold. */
 internal const val LIBRARY_LIST_TAG: String = "library-list"
 
 /** The lazy item key of the **Sample book**'s row, which always leads the shelf while it exists (issue #278). */
@@ -86,9 +78,6 @@ private const val FIRST_RUN_KEY: String = "first-run"
 
 /** The lazy item key of the "level not set" line under the sample (issue #277). */
 private const val LEVEL_LINE_KEY: String = "level-not-set"
-
-/** The lazy item key of the "Other books" heading, which is not a book either. */
-private const val OTHER_BOOKS_KEY: String = "other-books"
 
 /** The lazy item key of the explanation that stands in for an empty filtered list under the sample. */
 private const val NO_MATCHES_KEY: String = "no-matches"
@@ -129,10 +118,12 @@ internal sealed interface PendingDelete {
  *
  * Its anatomy is the identity's (docs/design.md §7.1): the title is the theme's
  * screen title, the search is the shared [SearchField] rather than a Material
- * field, and a row opens with its **Cover** when it has one — the **Reading
- * language**'s vignette otherwise (issue #259). The states stay distinct (§8):
- * an empty vault says what to do, a shelf being read shows skeleton rows rather
- * than the empty message, and a query that matches nothing names itself back.
+ * field, and a card opens with its **Cover** when it has one — the **Reading
+ * language**'s vignette otherwise (issue #259). The cards sit in one column on a
+ * phone and an adaptive grid on a wide window (issue #337). The states stay
+ * distinct (§8): an empty vault says what to do, a shelf being read shows
+ * skeleton cards rather than the empty message, and a query that matches nothing
+ * names itself back.
  *
  * The most recently read unfinished book leaves the list for the **Resume
  * block** above it (issue #288); [covers] and [snippets] are the derived assets
@@ -151,6 +142,9 @@ fun LibraryScreen(
 ) {
     var pending by remember { mutableStateOf<PendingDelete?>(null) }
     val texts = LocalAppTexts.current
+    // The shelf enters once per screen entry, not on every refresh, search or
+    // filter: the timeline lives here, above the lazy grid (issue #337).
+    val entrance = rememberShelfEntrance(MotionPolicy(LocalReduceMotion.current))
 
     CompositionLocalProvider(LocalBookCovers provides covers, LocalBookSnippets provides snippets) {
         Column(
@@ -164,6 +158,7 @@ fun LibraryScreen(
             LibraryBody(
                 state,
                 actions,
+                entrance,
                 onDelete = { target -> pending = PendingDelete.VaultBook(target) },
                 onSampleDelete = { pending = PendingDelete.Sample },
                 levelLine = levelLine,
@@ -220,17 +215,18 @@ private fun LibraryNarrowing(state: LibraryUiState, actions: LibraryActions) {
  * shows the sample above the explanation. The §7.1 empty state is reserved for a
  * shelf with no row at all.
  */
-@Suppress("LongParameterList") // The state, its actions and the shelf's three gestures.
+@Suppress("LongParameterList") // The state, its actions, the shelf's entrance and its three gestures.
 @Composable
 private fun ColumnScope.LibraryBody(
     state: LibraryUiState,
     actions: LibraryActions,
+    entrance: ShelfEntranceState,
     onDelete: (Book) -> Unit,
     onSampleDelete: () -> Unit,
     levelLine: AppMessage?,
 ) {
     when {
-        // A shelf being read is not an empty one: skeleton rows say what is
+        // A shelf being read is not an empty one: skeleton cards say what is
         // coming, and the empty message would claim there is nothing to wait for.
         state.vaultEmpty && state.loading -> LibrarySkeletons()
 
@@ -246,6 +242,7 @@ private fun ColumnScope.LibraryBody(
         else -> LibraryList(
             state,
             actions,
+            entrance,
             onOpen = actions.onOpen,
             onDelete = onDelete,
             onSampleDelete = onSampleDelete,
@@ -276,10 +273,9 @@ private fun LibraryEmpty(onImport: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
         )
-        Button(
+        FilledAction(
             onClick = onImport,
             modifier = Modifier
-                .handCursor()
                 .testTag(LIBRARY_EMPTY_IMPORT_TAG)
                 .padding(top = LektoSpacing.InsidePanel),
         ) { Text(texts[TextKey.IMPORT_BOOK]) }
@@ -306,13 +302,13 @@ private fun LibraryNoMatches(state: LibraryUiState, actions: LibraryActions) {
             style = MaterialTheme.typography.bodyLarge,
         )
         if (state.searching) {
-            TextButton(onClick = actions.onClearSearch, modifier = Modifier.handCursor()) {
+            TextAction(onClick = actions.onClearSearch) {
                 Text(texts[TextKey.CLEAR_SEARCH])
             }
         }
-        TextButton(
+        TextAction(
             onClick = actions.onShowAllBooks,
-            modifier = Modifier.handCursor().testTag(LIBRARY_SHOW_ALL_TAG),
+            modifier = Modifier.testTag(LIBRARY_SHOW_ALL_TAG),
         ) {
             Text(texts[TextKey.SHOW_ALL_BOOKS])
         }
@@ -353,11 +349,16 @@ private val ReadingState.textKey: TextKey
     }
 
 /**
- * The scrollable book list (issue #188; docs/design.md §7.1): the **Resume
- * block** for the most recently read unfinished book (issue #288), then the
- * remaining recently read books under `In progress`, then the rest under `Other
- * books`, every group by title. A search flattens them, so no heading and no
- * block shows while the reader is browsing a query (issue #173).
+ * The shelf (issue #337; docs/design.md §7.1): the **Resume card** for the most
+ * recently read unfinished book (issue #288), then the remaining recently read
+ * books under `In progress`, then the rest under `Other books`, every group by
+ * title. A search flattens them, so no heading and no block shows while the
+ * reader is browsing a query (issue #173).
+ *
+ * One adaptive grid, so a phone is a single column and a wide window is several:
+ * every card keeps at least [LIBRARY_CARD_MIN_WIDTH] for its plate and its text.
+ * The resume card, the first-run sentence and the group headings span every
+ * column, because they belong to the shelf rather than to one card.
  *
  * Two named groups, not one heading over everything: a single heading left the
  * reader unable to see where "read recently" ended, which was the first note on
@@ -368,134 +369,62 @@ private val ReadingState.textKey: TextKey
  * a filter narrows the vault's books under it and never hides the sample.
  */
 @Composable
-@Suppress("LongParameterList") // The state, its actions, and the shelf's three gestures are independent.
+@Suppress("LongParameterList") // The state, its actions, the shelf's entrance and its three gestures are independent.
 private fun ColumnScope.LibraryList(
     state: LibraryUiState,
     actions: LibraryActions,
+    entrance: ShelfEntranceState,
     onOpen: (Book) -> Unit,
     onDelete: (Book) -> Unit,
     onSampleDelete: () -> Unit,
     levelLine: AppMessage?,
 ) {
+    // The sample leads the shelf and the entrance, so the books' stagger starts
+    // after it; the group headings take no place in the staircase.
+    val sample = state.sample
+    val firstBookIndex = if (sample == null) 0 else 1
     val texts = LocalAppTexts.current
-    LazyColumn(
-        Modifier
-            .fillMaxWidth()
-            .weight(1f)
-            .padding(top = LektoSpacing.BetweenRelatedLines)
-            .testTag(LIBRARY_LIST_TAG),
-    ) {
-        // The shelf's first-run sentence is the only thing above the sample when
-        // the vault holds no book: one sentence, and the sample as the first row,
-        // rather than the empty state's second set of words (issue #278).
-        if (state.vaultEmpty) {
-            item(key = FIRST_RUN_KEY) { FirstRunShelf() }
-        }
-        state.sample?.let { row ->
-            item(key = SAMPLE_ROW_KEY) { SampleShelfRow(row, onOpen = onOpen, onDelete = onSampleDelete) }
-        }
-        // The sample is on the shelf but no Reader level colours it yet (issue
-        // #277): the line says where that level is set, and goes when it exists.
-        levelLine?.let { message ->
-            item(key = LEVEL_LINE_KEY) {
-                Text(
-                    text = texts.message(message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
-                )
+    val shelf = ShelfContext(state, BookCardActions(onOpen = onOpen, onDelete = onDelete), entrance)
+    // The grid's own offset drives the header's scroll edge, so the state is read
+    // here rather than inside the lazy layout (issue #339).
+    val grid = rememberLazyGridState()
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(LIBRARY_CARD_MIN_WIDTH),
+            state = grid,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = LektoSpacing.BetweenRelatedLines)
+                .testTag(LIBRARY_LIST_TAG),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+        ) {
+            // The shelf's first-run sentence is the only thing above the sample when
+            // the vault holds no book: one sentence, and the sample as the first card,
+            // rather than the empty state's second set of words (issue #278).
+            if (state.vaultEmpty) {
+                fullWidthItem(key = FIRST_RUN_KEY) { FirstRunShelf() }
+            }
+            sample?.let { card ->
+                item(key = SAMPLE_ROW_KEY) {
+                    SampleShelfCard(card, onOpen, onSampleDelete, Modifier.shelfEntrance(entrance, 0))
+                }
+            }
+            // The sample is on the shelf but no Reader level colours it yet (issue
+            // #277): the line says where that level is set, and goes when it exists.
+            levelLine?.let { message ->
+                fullWidthItem(key = LEVEL_LINE_KEY) { LevelNotSetLine(message) }
+            }
+            if (!state.vaultEmpty && state.visibleBooks.isEmpty()) {
+                fullWidthItem(key = NO_MATCHES_KEY) { LibraryNoMatches(state, actions) }
+            } else if (state.searching) {
+                bookItems(state.visibleBooks, shelf, firstBookIndex)
+            } else {
+                shelfGroups(shelf, texts, firstBookIndex)
             }
         }
-        if (!state.vaultEmpty && state.visibleBooks.isEmpty()) {
-            item(key = NO_MATCHES_KEY) { LibraryNoMatches(state, actions) }
-        } else if (state.searching) {
-            bookItems(state.visibleBooks, state, onOpen, onDelete)
-        } else {
-            shelfGroups(state, texts, onOpen, onDelete)
-        }
+        ScrollEdge(grid, Modifier.align(Alignment.TopCenter))
     }
-}
-
-/**
- * The groups of a shelf the reader is browsing: the resume block, then the
- * recently read books that did not lead, then the rest, each named (issues #188,
- * #288). A shelf with no reading history keeps one list by title and neither
- * heading.
- */
-private fun LazyListScope.shelfGroups(
-    state: LibraryUiState,
-    texts: AppTexts,
-    onOpen: (Book) -> Unit,
-    onDelete: (Book) -> Unit,
-) {
-    val resume = state.resumeBook
-    if (resume != null) {
-        item(key = resumeBlockKey(resume.id)) {
-            ResumeBlock(
-                book = resume,
-                facts = ResumeFacts(
-                    progress = state.listing.progressOf(resume),
-                    chapter = state.listing.chapterTitleOf(resume),
-                ),
-                actions = BookRowActions(onOpen = onOpen, onDelete = onDelete),
-            )
-        }
-    }
-    val recent = state.visibleLastRead.filterNot { book -> book.id == resume?.id }
-    val rest = state.visibleOthers
-    if (recent.isNotEmpty()) {
-        headingItem(
-            key = IN_PROGRESS_KEY,
-            tag = LIBRARY_IN_PROGRESS_HEADING_TAG,
-            text = texts[TextKey.READING_STATE_IN_PROGRESS],
-            top = LektoSpacing.BetweenRelatedLines,
-        )
-        bookItems(recent, state, onOpen, onDelete)
-    }
-    if (rest.isNotEmpty()) {
-        // A shelf with no reading history is one list by title, so only a shelf
-        // that has a leading group — the block or the books under it — needs the
-        // second heading.
-        if (resume != null || recent.isNotEmpty()) {
-            headingItem(
-                key = OTHER_BOOKS_KEY,
-                tag = LIBRARY_OTHER_BOOKS_HEADING_TAG,
-                text = texts[TextKey.OTHER_BOOKS],
-                top = LektoSpacing.BetweenBlocks,
-            )
-        }
-        bookItems(rest, state, onOpen, onDelete)
-    }
-}
-
-/** A group's heading item, keyed so a lazy list keeps its place when the shelf moves. */
-private fun LazyListScope.headingItem(key: String, tag: String, text: String, top: Dp) {
-    item(key = key) { SectionHeading(text, top, tag) }
-}
-
-/** A group's rows, each keyed by its book so the lazy list can reuse them. */
-private fun LazyListScope.bookItems(
-    books: List<Book>,
-    state: LibraryUiState,
-    onOpen: (Book) -> Unit,
-    onDelete: (Book) -> Unit,
-) {
-    val actions = BookRowActions(onOpen = onOpen, onDelete = onDelete)
-    items(books, key = { book -> book.id }) { book ->
-        BookRow(book, state.listing.progressOf(book), state.listing.readingStateOf(book), actions)
-    }
-}
-
-/** A group's heading: the design's serif section title, so the two groups read as sections (§3). */
-@Composable
-private fun SectionHeading(text: String, top: Dp, tag: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier
-            .padding(top = top, bottom = LektoSpacing.BetweenRelatedLines)
-            .testTag(tag),
-    )
 }
 
 /**
@@ -522,17 +451,17 @@ private fun LibraryHeader(hasRows: Boolean, importing: Boolean, onImport: () -> 
         Text(
             text = texts[TextKey.LIBRARY],
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.testTag(LIBRARY_TITLE_TAG),
+            modifier = Modifier.testTag(LIBRARY_TITLE_TAG).sectionTitle(ShellSection.LIBRARY),
         )
         // An empty shelf's action is the filled button in the empty state, so the
         // header does not repeat it; while a transfer runs, the word is disabled
         // rather than making a second one.
         if (hasRows) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = LektoSpacing.TouchTarget)
-                    .handCursor(!importing)
-                    .plainClickable(enabled = !importing, role = Role.Button, onClick = onImport),
+            Pressable(
+                onClick = onImport,
+                modifier = Modifier.testTag(LIBRARY_IMPORT_TAG),
+                enabled = !importing,
+                role = Role.Button,
                 contentAlignment = Alignment.Center,
             ) {
                 Text(texts[TextKey.IMPORT], style = MaterialTheme.typography.bodyLarge)
@@ -565,7 +494,7 @@ private fun LibraryError(message: String, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { contentDescription = described },
         )
-        TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) { Text(texts[TextKey.DISMISS]) }
+        TextAction(onClick = onDismiss) { Text(texts[TextKey.DISMISS]) }
     }
 }
 

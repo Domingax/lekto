@@ -8,24 +8,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
+import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
-import app.lekto.ui.LookupSheet
+import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 
 /** The test tag on the phrase sheet itself, so a layout test can read how much of the screen it takes. */
 internal const val PHRASE_PANEL_TAG: String = "phrase-lookup-panel"
@@ -84,13 +86,21 @@ fun PhraseLookupPanel(
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     inColumn: Boolean = false,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
+    onClosed: () -> Unit = {},
 ) {
-    LookupSheet(
+    Sheet(
+        open = open,
+        onDismiss = actions.onDismiss,
         modifier = modifier,
         sheetModifier = Modifier.testTag(PHRASE_PANEL_TAG),
         inColumn = inColumn,
-        onDismiss = actions.onDismiss,
+        maxHeightFraction = LOOKUP_SHEET_MAX_HEIGHT_FRACTION,
+        origin = origin,
+        onClosed = onClosed,
     ) {
+        val dismiss = LocalSheetDismiss.current
         // The phrase and the answer share one scroll and sit under the sheet's
         // cap; the shortcut stays pinned below it, so the one answer that needs
         // nothing configured is always reachable.
@@ -100,7 +110,7 @@ fun PhraseLookupPanel(
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
         ) {
-            PhraseHeader(phrase, actions.onDismiss)
+            PhraseHeader(phrase, dismiss)
             SheetDivider()
             Column(
                 Modifier
@@ -165,9 +175,9 @@ private fun NoProviderPrompt(onOpenSettings: () -> Unit) {
         texts[TextKey.CONNECT_PROVIDER_PROMPT],
         style = MaterialTheme.typography.bodyLarge,
     )
-    TextButton(
+    TextAction(
         onClick = onOpenSettings,
-        modifier = Modifier.handCursor().testTag(TRANSLATION_SETTINGS_TAG),
+        modifier = Modifier.testTag(TRANSLATION_SETTINGS_TAG),
     ) {
         Text(texts[TextKey.SET_UP_PROVIDER])
     }
@@ -213,9 +223,9 @@ private fun FailureResult(message: AppMessage) {
 private fun TranslationDisclosure(translation: PhraseTranslationUiState) {
     val texts = LocalAppTexts.current
     var expanded by remember(translation.context) { mutableStateOf(false) }
-    TextButton(
+    TextAction(
         onClick = { expanded = !expanded },
-        modifier = Modifier.handCursor().testTag(TRANSLATION_DISCLOSURE_TAG),
+        modifier = Modifier.testTag(TRANSLATION_DISCLOSURE_TAG),
     ) {
         Text(texts[if (expanded) TextKey.HIDE_WHAT_IS_SENT else TextKey.WHAT_IS_SENT])
     }
@@ -271,9 +281,9 @@ private fun ShortcutSection(shortcut: TranslationShortcut?, actions: PhraseLooku
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(
+            TextAction(
                 onClick = { actions.onOpenShortcut(shortcut) },
-                modifier = Modifier.handCursor().testTag(TRANSLATION_SHORTCUT_TAG),
+                modifier = Modifier.testTag(TRANSLATION_SHORTCUT_TAG),
             ) {
                 Text(shortcut.source.label)
             }

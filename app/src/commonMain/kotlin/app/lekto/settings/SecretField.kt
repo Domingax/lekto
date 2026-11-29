@@ -2,7 +2,6 @@ package app.lekto.settings
 
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +13,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 
 /**
  * A secret input (issue #24, acceptance criterion 4; ADR-0021): the value is
@@ -57,7 +56,7 @@ fun SecretField(
             // The placeholder says a secret is stored without revealing it, so a
             // Show toggle would have nothing to show until the reader types.
             if (value.isNotEmpty() || !hasStoredSecret) {
-                TextButton(onClick = { revealed = !revealed }, modifier = Modifier.handCursor()) {
+                TextAction(onClick = { revealed = !revealed }) {
                     Text(LocalAppTexts.current[if (revealed) TextKey.HIDE else TextKey.SHOW])
                 }
             }

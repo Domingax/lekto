@@ -1,6 +1,6 @@
 # Library
 
-The **Library** is the list of **Books** in your **Vault**. It is the app's
+The **Library** is the shelf of **Books** in your **Vault**. It is the app's
 starting screen and the way back from a reading session, on Android and on
 desktop alike.
 
@@ -22,7 +22,7 @@ finished one, and one you have not opened yet — is listed by title. When you h
 not read anything yet, there is no block and no headings: the list is just your
 books, by title.
 
-Each row is one book: a small plate showing the book's cover when Lekto has
+Each book is one card: a small plate showing the book's cover when Lekto has
 one, or else a coloured tile carrying its **Reading language** — `EN`, `FR`,
 `ES`, `DE` or `IT` — then its title, then a line naming its author and its
 **Reading progress**, like `Victor Hugo · 28 %`. A book Lekto cannot name an
@@ -33,12 +33,17 @@ check, and carries no rule: the declaration is not a percentage. When the
 plate shows the language, the tile's colour is decoration: the two letters are
 what tells you the language, so it reads the same if you cannot tell the colours
 apart. A text file, and an EPUB whose cover Lekto cannot read, keeps the
-language tile, so no row is ever blank. There is no file name on the row — the
+language tile, so no card is ever blank. There is no file name on the card — the
 book is what you see, and its file is named only when an import fails or when
 you delete the book.
 
+On a phone the cards stand in one column. On a wide desktop window they reflow
+into an adaptive grid, with room for at least three hundred pixels per card, so
+a larger window shows more books beside one another instead of longer lines.
+The **Resume block** and the group headings always span the whole grid.
+
 When the Library is empty, it says so and offers one action: **Import a book**.
-While it is being read, the list shows skeleton rows instead of claiming there
+While it is being read, the shelf shows skeleton cards instead of claiming there
 are no books.
 
 The percentage is how far you are now, not the furthest you have read: paging
@@ -53,7 +58,7 @@ until the measurement lands, then shows its percentage.
 
 The Library is a view of the Vault, not the storage itself: the books are one
 part of the Vault, and your vocabulary and your **Reading positions** live in
-the same Vault beside them. The row's **Reading progress** is worked out from
+the same Vault beside them. The card's **Reading progress** is worked out from
 your Reading position and the book's text; the text itself is measured on this
 device and is never part of the Vault. For where that data lives and how to move
 it, see [Vault and sync](/vault-and-sync).
@@ -61,7 +66,7 @@ it, see [Vault and sync](/vault-and-sync).
 ## The sample book
 
 On a device that has no book yet, the Library leads with the **Sample book**: one
-row above your own books, marked `Sample` beside its title, with the sentence
+card above your own books, marked `Sample` beside its title, with the sentence
 `Start with the sample below, or import a book of your own.` above the shelf. It
 is a real reading session — open it like any book, and it keeps its place and its
 **Finished** declaration the same way.
@@ -129,11 +134,11 @@ position** automatically, so you continue where you left off; see
 
 ## Deleting a book
 
-There is no Delete word on the shelf. On a phone or a tablet, swipe a row from
-the right and the action appears; with a mouse, point at the row — it picks up a
-faint tint and a small trash appears at its end. The book in the resume block
-deletes the same way: swipe it from the right on a phone or tablet, or point at
-it with a mouse and use the trash in its corner. Either way Lekto asks you to confirm
+There is no Delete word on the shelf. On a phone or a tablet, swipe a card from
+the right and the action appears; with a mouse, point at the card — it picks up a
+faint tint and a small trash appears at its trailing edge. The book in the resume
+block deletes the same way: swipe it from the right on a phone or tablet, or point
+at it with a mouse and use the trash in its corner. Either way Lekto asks you to confirm
 first — *Delete « title »?* — and names the imported file, so you can tell which
 file is about to go. Only then does it remove the **Book**: its original file,
 the text derived from it, your **Reading position** for it and your **Finished**

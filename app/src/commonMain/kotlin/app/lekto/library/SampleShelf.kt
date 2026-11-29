@@ -24,7 +24,7 @@ private val FIRST_RUN_GAP = LektoSpacing.BetweenRelatedLines
 /**
  * The first-run sentence over the sample (issue #278; docs/design.md §7.1): what
  * to do when the vault holds no book and the **Sample book** is the shelf's first
- * row. It is the only sentence of that state — the sample is a row, not an empty
+ * card. It is the only sentence of that state — the sample is a card, not an empty
  * shelf, so §7.1's empty words never stand beside it.
  */
 @Composable
@@ -37,17 +37,23 @@ internal fun FirstRunShelf() {
 }
 
 /**
- * The **Sample book**'s row (issue #278): the shared book frame with its mark, no
+ * The **Sample book**'s card (issue #278): the shared book card with its mark, no
  * cover lookup — a sample has none, and its identity is not a vault record id —
  * and the removal that asks once before anything is deleted.
  */
 @Composable
-internal fun SampleShelfRow(row: SampleBookRow, onOpen: (Book) -> Unit, onDelete: () -> Unit) {
-    BookRow(
+internal fun SampleShelfCard(
+    row: SampleBookRow,
+    onOpen: (Book) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BookCard(
         book = row.book,
         progress = row.progress,
         state = row.state,
-        actions = BookRowActions(onOpen = onOpen, onDelete = { onDelete() }),
+        actions = BookCardActions(onOpen = onOpen, onDelete = { onDelete() }),
+        modifier = modifier,
         covers = BookCoverLoader.None,
         sample = true,
     )

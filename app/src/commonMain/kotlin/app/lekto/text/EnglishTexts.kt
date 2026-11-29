@@ -103,6 +103,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.BACK_TO_LIBRARY to "Back to Library",
     TextKey.CHAPTERS to "Chapters",
     TextKey.NO_CHAPTERS to "This book has no chapter list.",
+    TextKey.READER_OPEN_FAILED to "This book could not be opened.",
     TextKey.READING_PREFERENCES to "Aa",
     TextKey.READING_TEXT to "Text",
     TextKey.READING_FACE to "Text face",
@@ -336,6 +337,10 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.LOOKUP_STATE_NOT_SAVED to "Not saved",
     TextKey.LOOKUP_STATE_FAILED to "Couldn't save",
     TextKey.LOOKUP_INSTALL_DICTIONARY to "Install the offline dictionary",
+
+    // The app's one live region (issue #339).
+    TextKey.ANNOUNCE_READING to "Reading {0}",
+    TextKey.ANNOUNCE_THEME to "Theme: {0}",
 
     // First launch: the guide's five screens.
     TextKey.GUIDE to "Guide",

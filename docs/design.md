@@ -82,6 +82,12 @@ between the paper and normal text, so this ramp is the tightest of the three.
 the yellow was 1.5:1, the orange and green 2.3:1 — and that is a defect, not a style. Level 4 carries
 no colour because "known" is normal text, and the absence is the reward.
 
+**The feedback washes sit under a coloured word too.** A press, a hover and the selected word all
+paint the paper's ink behind the text, so the hue is measured again on the composite rather than on
+the bare paper. Over the three washes the worst case is Dark's `unknown` at **3.1:1** (the selected
+18 %), and every other level clears 3.5:1; the full composite is in §8. That floor is the one §2.3
+already set for a tinted word: a wash may soften the hue, but it may not swallow it.
+
 Colouring is applied to the **letters**, with the **single underline** the reader already renders
 for every highlighted level. The underline is what carries "this is a word you are learning" to a
 reader who cannot read the hue; a different shape per level would need a custom `TextDecoration`
@@ -98,6 +104,11 @@ keeps a wash of the ink at **14 % on Light, 15 % on Sepia and 18 % on Dark** —
 own: nothing new enters the screen, and the level's colour still reads through. 24 % is the ceiling
 at which the level stops reading through. The ring is what says the target is the word, not the
 line; the wash is the same ink the rest of the app uses for a press.
+
+Measured over the selected wash, the three composites are **`#DBD8D3`** on Light (14 %),
+**`#DAD0BC`** on Sepia (15 %) and **`#3B3833`** on Dark (18 %). The interface ink keeps **12.2:1**,
+**8.5:1** and **9.0:1**; the weakest mastery hue is Dark's `unknown` at **3.1:1**, and no wash
+reaches the 24 % ceiling. These are the measurements that justify the shares.
 
 ### 2.4 The two exceptions
 
@@ -650,7 +661,9 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 whole vocabulary:
 
 - an **ink wash** from the point touched — 10 % of the ink on Light, 12 % on Sepia, 14 % on
-  Dark — opening over 460 ms and fading as it reaches the far corner;
+  Dark — opening over 460 ms and fading as it reaches the far corner. A quick tap finishes
+  spreading over 240 ms as it clears, so the answer is visible even when the finger lifts early,
+  and it ends with the touch rather than the screen load;
 - a **press-in** to `0.972` over 90 ms, released over 260 ms with a slight overshoot;
 - a **transient shadow** under a card or a filled control — `0 6dp 16dp` at 10 % ink — only while
   the finger is down. Nothing keeps a shadow once the touch ends.
@@ -666,6 +679,26 @@ there (§7.1). The wash is a **rounded band inset from the row's or card's edges
 reaching 10 dp past the content — so it reads as the target under the pointer rather than a
 highlighted table cell, and the text keeps air on every side. Hover is a hint, not an animation. A
 press with a mouse still presses. `HandCursor.kt` (§10) is the one modifier that asks for the hand.
+
+Each wash is composited over its own paper and measured, not estimated. Interface ink is the
+paper's `onBackground`; the hues are §2.2's ramps. The bars are **4.5:1** for interface ink and
+**3:1** for a coloured word under a transient tint.
+
+| Paper | Wash | Composite | Interface ink | Unknown | Recognized | Familiar | Learned |
+| ----- | ---- | --------- | ------------- | ------- | ---------- | -------- | ------- |
+| Light | press 10 % | `#E4E1DC` | 13.3:1 | 9.0:1 | 3.8:1 | 6.7:1 | 5.1:1 |
+| Light | hover 5.5 % | `#EEEBE6` | 14.6:1 | 9.8:1 | 4.1:1 | 7.3:1 | 5.6:1 |
+| Light | selected 14 % | `#DBD8D3` | 12.2:1 | 8.2:1 | 3.5:1 | 6.2:1 | 4.7:1 |
+| Sepia | press 12 % | `#E0D5C2` | 9.0:1 | 9.1:1 | 3.8:1 | 6.7:1 | 5.0:1 |
+| Sepia | hover 6 % | `#EBE1CD` | 10.0:1 | 10.1:1 | 4.2:1 | 7.5:1 | 5.5:1 |
+| Sepia | selected 15 % | `#DAD0BC` | 8.5:1 | 8.6:1 | 3.6:1 | 6.4:1 | 4.7:1 |
+| Dark | press 14 % | `#33302B` | 10.2:1 | 3.5:1 | 6.3:1 | 4.8:1 | 8.1:1 |
+| Dark | hover 7 % | `#24211D` | 12.4:1 | 4.2:1 | 7.6:1 | 5.8:1 | 9.9:1 |
+| Dark | selected 18 % | `#3B3833` | 9.0:1 | 3.1:1 | 5.5:1 | 4.2:1 | 7.2:1 |
+
+`MasteryPaletteContrastTest` measures this table: every interface-ink cell clears 4.5:1, every hue
+clears 3:1, and the selected share is asserted under the 24 % ceiling. A token may only move with a
+new row here that says why.
 
 **The word is the exception** (§2.3): it takes the state layer, not the ripple — a 140 ms wash and
 a 2 dp ring, then the selected wash once its sheet is up.
@@ -688,9 +721,9 @@ disappeared — marking a book finished removes its card — the section title t
 
 **Reduced motion.** The platform's setting is honoured. Travel, scale and shadow are dropped —
 including the 0.972 press-in, the page slide and the sheet lift — and the ink wash stays as a
-**still** tint under the finger, because that is feedback rather than movement. Nothing becomes
-unreachable, and every panel still appears. A desktop window has no standard setting, so it stays
-on the full motion unless the platform exposes one.
+**still** tint under the finger, clearing when it lifts, because that is feedback rather than
+movement. Nothing becomes unreachable, and every panel still appears. A desktop window has no
+standard setting, so it stays on the full motion unless the platform exposes one.
 
 **Announcements.** Screen changes, level writes, theme changes, page turns and a finished book
 each write one short sentence to a polite live region. The message carries a counter, so the same
@@ -714,6 +747,8 @@ the page behind it.
   issue WCAG 1.4.1 asks for.
 - **48 × 48 dp** minimum for anything tappable. A filter chip's visible shape may be shorter, but
   its touch target is not, and its selected state is exposed to accessibility.
+  `TouchTargetSemanticsTest` walks every control on every screen, at rest, in both lanes, so the
+  floor is measured rather than assumed.
 - The reader's page also carries the two page turns as accessibility actions, beside the two
   chevrons and the swipe: a screen-reader or switch user keeps a way through the book.
 - The language vignette's colour is decoration; its two letters are the information.
@@ -731,6 +766,7 @@ the page behind it.
   action remains reachable.
 - **A wash is measured**, not guessed: interface ink on the press, hover and selected washes clears
   its bar on each paper, and the selected word stays under the 24 % ceiling (§2.3).
+  `MasteryPaletteContrastTest` composites each wash over each paper and asserts its bars.
 
 ## 10. Where this lives in code
 
@@ -741,8 +777,12 @@ the page behind it.
 - The interaction layer — `app/src/commonMain/kotlin/app/lekto/ui/`: `Pressable.kt` (the one press
   primitive), `FilledAction.kt` (the filled counterpart of `TextAction`), `Haptics.kt` (the
   platform tick), `Sheet.kt` (the panel host), `ScreenHost.kt` (push/pop), `FocusReturn.kt` (the
-  focus contract), `Announcements.kt` (the live region) and `ScrollEdge.kt` (the 1 dp rule).
-  `PlainClickable.kt` is retired.
+  focus contract), `Announcements.kt` (the live region), `ScrollEdge.kt` (the 1 dp rule),
+  `RowHover.kt` (the pointer's measured band), `TextAction.kt` (the row's quiet action),
+  `MenuAction.kt` (one dropdown row, without Material's ripple), `RowDelete.kt` (the row's
+  delete), `ConfirmationDialog.kt` (the irreversible action's question) and `LookupSheet.kt`
+  (the sheet header and its close). There is no second press primitive: no screen clicks without
+  an answer.
 - The mastery ramps — one file, three ramps (§2.2).
 - The desktop's figures — `app/src/commonMain/kotlin/app/lekto/theme/DesktopLayout.kt`: the width at
   which a window has room to spare (`WIDE_WINDOW_BREAKPOINT`, 1100 dp) and the reserved column's
@@ -759,9 +799,10 @@ the page behind it.
   `app/src/desktopMain/resources/app-icon/`. `AppIconTest`'s golden pins the geometry and
   `LauncherIconTest` the wiring.
 - The screens — one file per screen, as today, with each list's item beside it: the Library's card
-  in `library/BookCard.kt` and the Vocabulary list's row in `vocabulary/VocabularyRow.kt`, whose
-  level sheet and desktop column are `vocabulary/VocabularyLevelSheet.kt`. A new screen follows
-  §7's shape and §4's spacing.
+  in `library/BookCard.kt`, its grid and groups in `library/LibraryShelf.kt` and its staggered
+  entrance in `library/ShelfEntrance.kt`; the Vocabulary list's row in
+  `vocabulary/VocabularyRow.kt`, whose level sheet and desktop column are
+  `vocabulary/VocabularyLevelSheet.kt`. A new screen follows §7's shape and §4's spacing.
 - The first-launch guide — `app/src/commonMain/kotlin/app/lekto/guide/`: `GuideScreen` draws
   the screens from the reader's own page and lookup sheet, `GuideController` owns the flow,
   `GuideSample` builds that page, its notes and the sheet's answer from the sample's own maps

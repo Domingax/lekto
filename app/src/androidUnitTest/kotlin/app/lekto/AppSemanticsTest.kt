@@ -189,7 +189,11 @@ import app.lekto.translation.PHRASE_CLOSE_TAG
 import app.lekto.translation.TRANSLATION_RESULT_TAG
 import app.lekto.translation.TRANSLATION_SETTINGS_TAG
 import app.lekto.translation.TRANSLATION_SHORTCUT_TAG
+import app.lekto.ui.ANNOUNCEMENTS_TAG
+import app.lekto.ui.AnnouncementCount
+import app.lekto.ui.AnnouncementMessage
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
+import app.lekto.ui.SCROLL_EDGE_TAG
 import app.lekto.vocabulary.VOCABULARY_BOOK_CHIP_TAG
 import app.lekto.vocabulary.VOCABULARY_LEVEL_SHEET_TAG
 import app.lekto.vocabulary.VOCABULARY_SEARCH_TAG
@@ -875,6 +879,64 @@ class AppSemanticsTest {
         // No toast, no dialog and no Save control: the reader's colour is the
         // confirmation, and the footer states the fact (issue #279).
         compose.onNodeWithText("Saved · Familiar").assertIsDisplayed()
+    }
+
+    @Test
+    fun aScreenChangeAnnouncesOneSentence() {
+        // The app's one live region speaks a move once (issue #339): opening the
+        // book is one Push, so it is one sentence naming the book.
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library)) }
+
+        compose.openBook()
+
+        val region = compose.onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode()
+        assertEquals("Reading The Lantern Keeper", region.config[AnnouncementMessage])
+        assertEquals("one move is one sentence", 1, region.config[AnnouncementCount])
+    }
+
+    @Test
+    fun twoIdenticalLevelWritesAreAnnouncedTwice() {
+        // The acceptance (issue #339): the words are the same both times, so the
+        // counter is what makes the second write reach a screen reader.
+        val vocabulary = inMemoryVocabulary()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library, vocabulary = vocabulary)) }
+
+        compose.openBook()
+        compose.tapFirstWord()
+        val before = compose.onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementCount]
+
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.announcementCount() == before + 1
+        }
+        assertEquals(
+            "Familiar",
+            compose.onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.announcementCount() == before + 2
+        }
+        assertEquals(
+            "Familiar",
+            compose.onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+    }
+
+    @Test
+    fun theReaderHasNoScrollEdge() {
+        // The reader is paginated, not scrolled, so the rule never appears there
+        // (issue #339).
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library)) }
+
+        compose.openBook()
+        compose.onNodeWithTag(READER_NEXT_PAGE_TAG).performClick()
+
+        compose.onNodeWithTag(SCROLL_EDGE_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -2412,3 +2474,7 @@ private fun ComposeTestRule.readerProgress(): Int {
         .joinToString(" ") { line -> line.text }
     return Regex("(\\d+)\\s*%").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: -1
 }
+
+/** How many sentences the app's one live region has spoken (issue #339). */
+private fun ComposeTestRule.announcementCount(): Int =
+    onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementCount]

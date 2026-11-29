@@ -28,6 +28,7 @@ import app.lekto.core.reading.ReadingFace
 import app.lekto.core.reading.ReadingMargin
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.theme.LektoMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -122,6 +123,35 @@ class ReadingPreferencesPanelSemanticsTest {
         onNodeWithTag(READING_SMALLER_TAG).performClick()
 
         assertEquals(ReadingPreferences.MAX_SIZE - ReadingPreferences.SIZE_STEP, changed?.size)
+    }
+
+    @Test
+    fun thePanelLeavesOnTheSame240msTimerAsTheShelves() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        var open by mutableStateOf(true)
+        setContent {
+            MaterialTheme {
+                ReadingPreferencesPanel(
+                    ReadingPreferences.DEFAULT,
+                    onChange = {},
+                    onDismiss = {},
+                    open = open,
+                )
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
+        mainClock.advanceTimeByFrame()
+        onNodeWithTag(READING_PREFERENCES_PANEL_TAG).assertIsDisplayed()
+
+        open = false
+        waitForIdle()
+        mainClock.advanceTimeBy(100)
+        onNodeWithTag(READING_PREFERENCES_PANEL_TAG).assertExists("the docked panel must leave, not vanish")
+
+        mainClock.advanceTimeBy(LektoMotion.SheetOut.durationMillis.toLong())
+        repeat(5) { mainClock.advanceTimeByFrame() }
+        onNodeWithTag(READING_PREFERENCES_PANEL_TAG).assertDoesNotExist()
     }
 
     @Test

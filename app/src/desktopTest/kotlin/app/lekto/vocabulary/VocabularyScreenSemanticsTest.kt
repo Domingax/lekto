@@ -247,7 +247,7 @@ class VocabularyScreenSemanticsTest {
 
     @Test
     fun theHoverWashIsOneBandAcrossTheWholeRow() = runComposeUiTest {
-        // The row's wash is `DeletingRow`'s, one 5 % band over the whole row. A
+        // The row's wash is `DeletingRow`'s, one measured band over the whole row. A
         // Material click on the row would paint its own 8 % hover layer over the
         // content only, so the text would sit in a darker patch than the delete's
         // slot (issue #178) — a colour a hand-drawn golden cannot catch.
@@ -475,7 +475,7 @@ class VocabularyScreenSemanticsTest {
                     onClearSearch = onClearSearch,
                     onClearBook = onClearBook,
                     onDelete = onDelete,
-                    onOpen = onOpen,
+                    onOpen = { entry, _ -> onOpen(entry) },
                 ),
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
             )

@@ -1,7 +1,5 @@
 package app.lekto.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -9,9 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
@@ -34,12 +33,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
-import app.lekto.ui.handCursor
+import app.lekto.ui.Pressable
 import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.rowHover
-import app.lekto.ui.touchClient
 
 /**
  * One field of a printed form (docs/design.md §7.5): the label in the small
@@ -65,7 +63,7 @@ internal fun FormField(
     Column(Modifier.fillMaxWidth()) {
         FormLabel(label, labelTrailing)
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = fieldHeight()),
+            modifier = Modifier.fillMaxWidth().height(LektoSpacing.TouchTarget),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
@@ -77,9 +75,9 @@ internal fun FormField(
                 cursorBrush = SolidColor(theme.primary),
                 keyboardOptions = keyboardOptions,
                 visualTransformation = visualTransformation,
-                modifier = modifier.weight(1f),
+                modifier = modifier.weight(1f).fillMaxHeight(),
                 decorationBox = { field ->
-                    Box {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty() && placeholder != null) {
                             Text(
                                 text = placeholder,
@@ -115,28 +113,31 @@ internal fun FormRow(
     val hovered by interaction.collectIsHoveredAsState()
     Column(Modifier.fillMaxWidth()) {
         FormLabel(label)
-        Row(
+        Pressable(
+            onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = fieldHeight())
-                .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
-                .handCursor()
-                .hoverable(interaction)
-                .clickable(interactionSource = null, indication = null, onClick = onClick)
+                .rowHover(hovered)
                 .testTag(tag),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            role = Role.Button,
+            interactionSource = interaction,
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            if (trailing != null) {
-                trailing()
-            } else {
-                Chevron()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+                if (trailing != null) {
+                    trailing()
+                } else {
+                    Chevron()
+                }
             }
         }
         FormHairline()
@@ -166,14 +167,8 @@ private fun MutedLabel(text: String) {
     )
 }
 
-/** A desktop pointer gets the mockup's tighter field; a thumb keeps the 48 dp target. */
-private fun fieldHeight() = if (touchClient) LektoSpacing.TouchTarget else COMPACT_FIELD_HEIGHT
-
 /** The gap under a value before the hairline that closes the field. */
 private val HAIRLINE_GAP = 2.dp
-
-/** The field's height under a pointer, closer to the mockup than the thumb's 48 dp. */
-private val COMPACT_FIELD_HEIGHT = 32.dp
 
 /** The hairline that closes one field and parts it from the next. */
 @Composable
@@ -238,18 +233,12 @@ internal fun IrreversibleAction(
     // grey pill a TextButton shows on hover (issue #213).
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Box(
-        modifier = modifier
-            .heightIn(min = if (touchClient) LektoSpacing.TouchTarget else COMPACT_FIELD_HEIGHT)
-            .handCursor(enabled)
-            .hoverable(interaction, enabled = enabled)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            ),
+    Pressable(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        role = Role.Button,
+        interactionSource = interaction,
         contentAlignment = Alignment.CenterStart,
     ) {
         // A disabled action reads muted, never as a live red invitation.

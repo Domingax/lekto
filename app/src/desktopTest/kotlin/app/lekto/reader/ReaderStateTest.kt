@@ -2,6 +2,7 @@ package app.lekto.reader
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * The reader's own state around a window change (ADR-0040, issue #241): a jump or
@@ -34,5 +35,46 @@ class ReaderStateTest {
         state.bind(firstWindow, textLength = 1000, initialOffset = 250)
 
         assertEquals(25, state.progress)
+    }
+
+    @Test
+    fun aFirstPaintAndAReflowRecordNoTurn() {
+        val state = ReaderState(onPositionChange = {}, initialOffset = 0, initiallyFinished = false)
+        state.bind(firstWindow, textLength = 1000, initialOffset = 0)
+
+        assertNull(state.turn, "a page that was already there does not animate")
+
+        // A preference change repaginates around the same anchor: the page is
+        // replaced, not turned.
+        state.bind(listOf(ReaderPage(0, 120), ReaderPage(120, 240)), textLength = 1000, initialOffset = 0)
+
+        assertNull(state.turn)
+    }
+
+    @Test
+    fun theChevronsRecordTheDirectionOfTravel() {
+        val state = ReaderState(onPositionChange = {}, initialOffset = 0, initiallyFinished = false)
+        state.bind(firstWindow, textLength = 1000, initialOffset = 0)
+
+        state.next()
+        assertEquals(PageTurn(sequence = 1, forward = true), state.turn)
+
+        state.previous()
+        assertEquals(PageTurn(sequence = 2, forward = false), state.turn)
+    }
+
+    @Test
+    fun aChapterJumpAndAPanelAreNotPageTurns() {
+        val state = ReaderState(onPositionChange = {}, initialOffset = 0, initiallyFinished = false)
+        state.bind(firstWindow, textLength = 1000, initialOffset = 0)
+        state.next()
+
+        state.jumpTo(500)
+        assertNull(state.turn, "a chapter jump draws its page at rest")
+
+        state.next()
+        val turn = state.turn
+        state.togglePreferences()
+        assertEquals(turn, state.turn, "opening a panel is not a page turn")
     }
 }

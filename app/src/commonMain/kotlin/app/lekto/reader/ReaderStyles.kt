@@ -1,5 +1,6 @@
 package app.lekto.reader
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -11,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lekto.core.reading.ReadingFace
 import app.lekto.core.reading.ReadingPreferences
+import app.lekto.theme.FeedbackInk
 
 /**
  * The reader's typography: a serif body and a heading style, built from a
@@ -42,6 +44,13 @@ data class ReaderStyles(
     val horizontalMargin: Dp,
     val mastery: MasteryRamp,
     /**
+     * The wash the looked-up word keeps while its panel is open: the paper's own
+     * ink at its measured selected share, 14 / 15 / 18 % (`docs/design.md` §2.3).
+     * It rides here with the ink it is cut from, so the page and its word layer
+     * never guess a different paper.
+     */
+    val selectedWash: Color,
+    /**
      * One list level's indent, scaled from the body's size so the hanging indent
      * follows the size control. A marker sits at its level's indent and the item's
      * wrapped lines align one step further in.
@@ -68,8 +77,21 @@ data class ReaderStyles(
         /** One quote level's indent, in body-line units: wider than a list step, so a quote reads as set in. */
         private const val QUOTE_INDENT_RATIO: Float = 2f
 
+        /** [preferences] on [theme]'s paper: its ink, its mastery ramp and its selected wash all from one theme. */
+        fun of(preferences: ReadingPreferences, theme: ColorScheme): ReaderStyles = of(
+            preferences = preferences,
+            mastery = MasteryPalette.of(theme),
+            ink = theme.onBackground,
+            selectedWash = FeedbackInk.of(theme).selected(theme.onBackground),
+        )
+
         /** [preferences] rendered as the styles the page and its pagination measure. */
-        fun of(preferences: ReadingPreferences, mastery: MasteryRamp, ink: Color = DefaultInk): ReaderStyles {
+        fun of(
+            preferences: ReadingPreferences,
+            mastery: MasteryRamp,
+            ink: Color = DefaultInk,
+            selectedWash: Color = selectionHighlight(ink),
+        ): ReaderStyles {
             val family = when (preferences.face) {
                 ReadingFace.SERIF -> FontFamily.Serif
                 ReadingFace.SANS_SERIF -> FontFamily.SansSerif
@@ -92,6 +114,7 @@ data class ReaderStyles(
                 ),
                 horizontalMargin = preferences.horizontalMargin.dp,
                 mastery = mastery,
+                selectedWash = selectedWash,
                 listIndent = (preferences.size * LIST_INDENT_RATIO).sp,
                 quoteIndent = (preferences.size * QUOTE_INDENT_RATIO).sp,
             )

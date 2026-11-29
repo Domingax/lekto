@@ -93,14 +93,14 @@ class AboutScreenSemanticsTest {
     fun theHeaderReachesTheEdgeWhileTheTextKeepsItsMargin() {
         render()
 
-        // The back control sits where a bar's does — 8 dp from the window edge —
-        // while the screen's text keeps the 24 dp content margin, so the two are
-        // 16 dp apart (issue #245).
+        // The back control sits where a bar's does — its 48 dp target starts 4 dp
+        // from the window edge — while the screen's text keeps the 24 dp content
+        // margin, so the two are 20 dp apart (issue #245).
         val back = compose.onNodeWithTag(ABOUT_BACK_TAG).getUnclippedBoundsInRoot()
         val version = compose.onNodeWithTag(ABOUT_VERSION_TAG).getUnclippedBoundsInRoot()
         assertTrue(
             "the header's control sits ${version.left - back.left} from the content edge",
-            abs((version.left - back.left).value - 16f) <= 0.5f,
+            abs((version.left - back.left).value - 20f) <= 0.5f,
         )
     }
 

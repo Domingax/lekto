@@ -29,11 +29,12 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.reader.selectionHighlight
+import app.lekto.theme.LektoMotion
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
-import app.lekto.ui.LookupSheet
+import app.lekto.ui.Sheet
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.X
 import io.github.takahirom.roborazzi.captureRoboImage
@@ -63,12 +64,14 @@ class PhraseLookupGoldenTest {
     @Test
     fun connectedSheet() = runComposeUiTest {
         setContent { LektoTheme(theme = Light) { PhraseLookupPreview(connected = true) } }
+        mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
         onRoot().captureRoboImage("phrase-lookup-connected-light.png")
     }
 
     @Test
     fun unconnectedSheet() = runComposeUiTest {
         setContent { LektoTheme(theme = Light) { PhraseLookupPreview(connected = false) } }
+        mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
         onRoot().captureRoboImage("phrase-lookup-unconnected-light.png")
     }
 }
@@ -105,7 +108,11 @@ private val PAGE_LIFT = 24.dp
 private fun PhraseLookupPreview(connected: Boolean) {
     Box(Modifier.size(width = SHEET_WIDTH, height = SHEET_HEIGHT).background(MaterialTheme.colorScheme.background)) {
         PageBehind()
-        LookupSheet(modifier = Modifier.matchParentSize(), onDismiss = {}) {
+        Sheet(
+            open = true,
+            onDismiss = {},
+            modifier = Modifier.matchParentSize(),
+        ) {
             Column(Modifier.fillMaxWidth()) {
                 PhraseHeader()
                 PreviewDivider()

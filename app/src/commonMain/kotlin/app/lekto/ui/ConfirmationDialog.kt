@@ -1,10 +1,8 @@
 package app.lekto.ui
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,16 +40,17 @@ fun ConfirmationDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(
+            TextAction(
                 onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.handCursor().testTag(CONFIRM_DIALOG_CONFIRM_TAG),
-            ) { Text(confirmLabel) }
+                modifier = Modifier.testTag(CONFIRM_DIALOG_CONFIRM_TAG),
+            ) {
+                Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+            }
         },
         dismissButton = {
-            TextButton(
+            TextAction(
                 onClick = onDismiss,
-                modifier = Modifier.handCursor().testTag(CONFIRM_DIALOG_CANCEL_TAG),
+                modifier = Modifier.testTag(CONFIRM_DIALOG_CANCEL_TAG),
             ) {
                 Text(LocalAppTexts.current[TextKey.CANCEL])
             }

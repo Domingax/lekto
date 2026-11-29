@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -52,7 +54,7 @@ internal data class DeleteAction(val tag: String, val onDelete: () -> Unit)
  *
  * On a touch screen the row is swiped from its trailing edge, and the swipe
  * uncovers the red plate with the trash and the word. With a pointer the row
- * takes the theme ink's 5 % wash and a trash appears in a slot already reserved
+ * takes the paper ink's measured hover wash and a trash appears in a slot already reserved
  * for it, so revealing it never shifts the row. Neither path deletes anything:
  * both call [DeleteAction.onDelete], which opens the confirmation, because there
  * is no undo.
@@ -62,20 +64,26 @@ internal data class DeleteAction(val tag: String, val onDelete: () -> Unit)
  * receives the modifier that claims the width left beside the delete. The row's
  * own screen still owns its accessibility action, so a screen reader reaches the
  * delete without the gesture.
+ *
+ * [verticalPadding] is the air above and below the row. A list gives each row its
+ * own; a grid owns the gap between cells and asks for none, so a card is not
+ * separated twice.
  */
 @Composable
-@Suppress("LongParameterList") // The row's action, its frame, its alignment and its content are independent.
+@Suppress("LongParameterList") // The row's action, its frame, its alignment, its air and its content are independent.
 internal fun DeletingRow(
     delete: DeleteAction,
     modifier: Modifier = Modifier,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     hoverDelete: Boolean = true,
+    hoverWash: Boolean = true,
+    verticalPadding: Dp = LektoSpacing.BetweenRows,
     row: @Composable (Modifier) -> Unit,
 ) {
     // A drag is the touch idiom and only that: with a pointer, the delete waits
     // for the row's hover instead.
     if (!touchClient) {
-        DeleteRowFrame(delete, modifier, verticalAlignment, hoverDelete, row)
+        DeleteRowFrame(delete, modifier, verticalAlignment, hoverDelete, hoverWash, verticalPadding, row)
         return
     }
     val dismiss = rememberSwipeToDismissBoxState()
@@ -92,7 +100,7 @@ internal fun DeletingRow(
         },
         backgroundContent = { SwipeDeleteBackground() },
     ) {
-        DeleteRowFrame(delete, Modifier, verticalAlignment, hoverDelete, row)
+        DeleteRowFrame(delete, Modifier, verticalAlignment, hoverDelete, hoverWash, verticalPadding, row)
     }
 }
 
@@ -128,6 +136,8 @@ private fun DeleteRowFrame(
     modifier: Modifier,
     verticalAlignment: Alignment.Vertical,
     hoverDelete: Boolean,
+    hoverWash: Boolean,
+    verticalPadding: Dp,
     row: @Composable (Modifier) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -141,8 +151,8 @@ private fun DeleteRowFrame(
         modifier = modifier
             .fillMaxWidth()
             .background(theme.background)
-            .rowHover(hovered, theme.onBackground)
-            .padding(vertical = LektoSpacing.BetweenRows)
+            .then(if (hoverWash) Modifier.rowHover(hovered) else Modifier)
+            .padding(vertical = verticalPadding)
             .hoverable(interaction),
         verticalAlignment = verticalAlignment,
     ) {
@@ -158,6 +168,32 @@ private fun DeleteRowFrame(
 }
 
 /**
+ * The trash a card uncovers in its corner with a pointer (issues #288, #337;
+ * docs/design.md §7.1). A card draws it itself rather than taking [DeletingRow]'s
+ * reserved slot, because the card is the surface the pointer is about — reserving
+ * a column beside it would leave the grid cell half empty.
+ *
+ * It never deletes: [DeleteAction.onDelete] opens the confirmation, the same as a
+ * swipe. A screen reader reaches the action on the card itself, not here.
+ */
+@Composable
+internal fun CardDelete(delete: DeleteAction, modifier: Modifier = Modifier) {
+    Pressable(
+        onClick = delete.onDelete,
+        modifier = modifier.testTag(delete.tag),
+        role = Role.Button,
+        shape = CircleShape,
+    ) {
+        Icon(
+            imageVector = LektoIcons.Trash,
+            contentDescription = LocalAppTexts.current[TextKey.DELETE],
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(DELETE_ICON_SIZE),
+        )
+    }
+}
+
+/**
  * The trash a mouse uncovers at the row's end: the desktop idiom for a row action.
  *
  * It is the muted ink, not red (`docs/design.md` §7.4): red is for the moment the
@@ -168,12 +204,11 @@ private fun DeleteRowFrame(
  */
 @Composable
 private fun DeleteIcon(delete: DeleteAction, alignedToFirstLine: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .handCursor()
-            .testTag(delete.tag)
-            .plainClickable(role = Role.Button, onClick = delete.onDelete),
+    Pressable(
+        onClick = delete.onDelete,
+        modifier = Modifier.fillMaxSize().testTag(delete.tag),
+        role = Role.Button,
+        shape = CircleShape,
         contentAlignment = if (alignedToFirstLine) Alignment.TopCenter else Alignment.Center,
     ) {
         Icon(

@@ -6,9 +6,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -22,27 +24,28 @@ import app.lekto.core.book.BookFormat
 import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
 import app.lekto.core.book.ReadingState
+import app.lekto.core.book.SampleBookRow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The whole percentage the measured-row tests use; [FULL_PERCENT] is its denominator. */
+/** The whole percentage the measured-card tests use; [FULL_PERCENT] is its denominator. */
 private const val MEASURED_PERCENT = 28
 private const val FULL_PERCENT = 100
 
 /**
- * The Library row's second line on a **simulated Android runtime** (issues #196,
- * #200, #287): the same-named twin of `app/desktopTest`'s
- * `LibraryRowSemanticsTest`. The **Author** leads when a book names one, then the
- * Reading state; a book that names none reads the state alone. The four states
- * are proved with and without an author, and the format never reaches the row.
+ * The Library card on a **simulated Android runtime** (issues #196, #200, #287,
+ * #337): the same-named twin of `app/desktopTest`'s `BookCardSemanticsTest`. A
+ * screen reader reaches the title, the **Author**, the Reading state, the
+ * percentage or `Finished`, the **Sample** mark and the delete action exactly as
+ * it did on the row, and the format and the file name never reach the shelf.
  */
 @RunWith(RobolectricTestRunner::class)
-@Suppress("TooManyFunctions") // One test per behaviour; the list is the line's.
+@Suppress("TooManyFunctions") // One test per behaviour; the list is the card's.
 @Config(sdk = [36]) // `android-compileSdk`; Robolectric 4.16 supports API 36.
-class LibraryRowSemanticsTest {
+class BookCardSemanticsTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -70,14 +73,14 @@ class LibraryRowSemanticsTest {
 
         compose.onNodeWithText("$MEASURED_PERCENT %").assertIsDisplayed()
         // The rule fills to the same whole percentage the line says (issue #196).
-        // It is read from the unmerged tree: the row's clickable column merges its
+        // It is read from the unmerged tree: the card's clickable frame merges its
         // children, and the rule is a child with no text of its own.
         compose.onNodeWithTag(libraryProgressTag(book.id), useUnmergedTree = true)
             .assertRangeInfoEquals(
                 ProgressBarRangeInfo(current = MEASURED_PERCENT / FULL_PERCENT.toFloat(), range = 0f..1f),
             )
         compose.onNodeWithText(book.fileName).assertDoesNotExist()
-        // The format left the row: it names the file's provenance, not the book (issue #287).
+        // The format left the card: it names the file's provenance, not the book (issue #287).
         compose.onNodeWithText(BookFormat.EPUB.name).assertDoesNotExist()
     }
 
@@ -101,7 +104,7 @@ class LibraryRowSemanticsTest {
     }
 
     @Test
-    fun aFinishedRowSaysFinishedAloneWhenTheBookNamesNoAuthor() {
+    fun aFinishedCardSaysFinishedAloneWhenTheBookNamesNoAuthor() {
         compose.setContent { Library(finishedState(book)) }
 
         // Exact, not a substring: a leading separator would pass a `contains` check (issue #287).
@@ -113,7 +116,7 @@ class LibraryRowSemanticsTest {
     }
 
     @Test
-    fun anAuthoredRowNamesItsAuthorBeforeThePercentage() {
+    fun anAuthoredCardNamesItsAuthorBeforeThePercentage() {
         compose.setContent { Library(authoredStateWith(BookProgress.Measured(MEASURED_PERCENT))) }
 
         compose.onNodeWithText("Antoine de Saint-Exupéry · $MEASURED_PERCENT %").assertIsDisplayed()
@@ -121,14 +124,14 @@ class LibraryRowSemanticsTest {
     }
 
     @Test
-    fun anAuthoredUnreadRowNamesItsAuthorBeforeNotStarted() {
+    fun anAuthoredUnreadCardNamesItsAuthorBeforeNotStarted() {
         compose.setContent { Library(books(authoredBook)) }
 
         compose.onNodeWithText("Antoine de Saint-Exupéry · Not started").assertIsDisplayed()
     }
 
     @Test
-    fun anAuthoredUnmeasuredRowNamesItsAuthorBeforeTheEllipsis() {
+    fun anAuthoredUnmeasuredCardNamesItsAuthorBeforeTheEllipsis() {
         compose.setContent { Library(authoredStateWith(BookProgress.Unmeasured)) }
 
         compose.onNodeWithText("Antoine de Saint-Exupéry · …")
@@ -137,7 +140,7 @@ class LibraryRowSemanticsTest {
     }
 
     @Test
-    fun anAuthoredFinishedRowNamesItsAuthorBeforeFinished() {
+    fun anAuthoredFinishedCardNamesItsAuthorBeforeFinished() {
         compose.setContent {
             Library(
                 LibraryUiState(
@@ -154,11 +157,43 @@ class LibraryRowSemanticsTest {
         compose.onNodeWithTag(libraryProgressTag(authoredBook.id), useUnmergedTree = true).assertDoesNotExist()
     }
 
+    @Test
+    fun aCardIsOneItemThatNamesItsTitleAuthorAndState() {
+        compose.setContent { Library(authoredStateWith(BookProgress.Measured(MEASURED_PERCENT))) }
+
+        compose.onNodeWithTag(libraryRowTag(authoredBook.id))
+            .assertTextContains(authoredBook.title, substring = true)
+            .assertTextContains("Antoine de Saint-Exupéry", substring = true)
+            .assertTextContains("$MEASURED_PERCENT %", substring = true)
+    }
+
+    @Test
+    fun aSampleCardCarriesItsMark() {
+        compose.setContent { Library(LibraryUiState(sample = sampleBookRow)) }
+
+        compose.onNodeWithTag(librarySampleMarkTag(sampleBookRow.book.id), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(libraryRowTag(sampleBookRow.book.id))
+            .assertTextContains(sampleBookRow.book.title, substring = true)
+    }
+
+    @Test
+    fun aCardOffersDeleteToAScreenReader() {
+        compose.setContent { Library(books(book)) }
+
+        val actions = compose.onNodeWithTag(libraryRowTag(book.id))
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+        compose.runOnIdle { actions.single { action -> action.label == "Delete" }.action() }
+
+        // The accessibility action is the same path as the gesture: it only asks.
+        compose.onNodeWithText("Delete « The Lantern Keeper »?").assertIsDisplayed()
+    }
+
     /** A state whose books are all unread, so only the title list shows. */
     private fun books(vararg books: Book): LibraryUiState =
         LibraryUiState(listing = LibraryListing(others = books.toList()))
 
-    /** A state whose one book carries [progress], so a test can render each row state. */
+    /** A state whose one book carries [progress], so a test can render each card state. */
     private fun stateWith(progress: BookProgress): LibraryUiState =
         LibraryUiState(listing = LibraryListing(others = listOf(book), progressByBook = mapOf(book.id to progress)))
 
@@ -177,6 +212,20 @@ class LibraryRowSemanticsTest {
             readingStateByBook = mapOf(book.id to ReadingState.FINISHED),
         ),
         selectedStates = ReadingState.entries.toSet(),
+    )
+
+    /** The shelf's one **Sample book** card (issue #278). */
+    private val sampleBookRow = SampleBookRow(
+        book = Book(
+            id = "sample:en",
+            title = "A Test Sample",
+            language = "en",
+            format = BookFormat.TXT,
+            fileName = "sample-en.txt",
+            author = "Test Author",
+        ),
+        progress = BookProgress.NotStarted,
+        state = ReadingState.UNREAD,
     )
 
     @Composable

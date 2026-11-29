@@ -85,6 +85,10 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
+            // The interaction layer's own animations (ADR-0053): the press-in, the
+            // release with its overshoot and the ink wash's 460 ms are finite one-shot
+            // animations, declared here rather than borrowed through foundation.
+            implementation(compose.animation)
         }
         if (androidEnabled) {
             getByName("androidMain").dependencies {

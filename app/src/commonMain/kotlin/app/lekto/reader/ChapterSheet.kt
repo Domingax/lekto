@@ -1,26 +1,18 @@
 package app.lekto.reader
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,33 +20,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
+import app.lekto.theme.FeedbackInk
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.DismissScrim
+import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.LookupCloseButton
-import app.lekto.ui.handCursor
-import app.lekto.ui.swallowTaps
+import app.lekto.ui.SelectablePressable
+import app.lekto.ui.Sheet
 
 /** How much of the reader the chapter sheet may cover (ADR-0037, docs/design.md §7.2). */
 internal const val CHAPTER_SHEET_MAX_HEIGHT_FRACTION: Float = 0.6f
 
 /** The indent one level of the chapter hierarchy adds to its rows. */
 internal val CHAPTER_INDENT = 16.dp
-
-/** How strongly the hovered chapter row tints with the accent ink. */
-private const val HOVER_WASH_ALPHA = 0.08f
-
-/** The sheet's drag handle: its bar's width and height. */
-private val HANDLE_WIDTH = 32.dp
-private val HANDLE_HEIGHT = 4.dp
 
 /** The test tag on one chapter row, by its index in the flattened list. */
 internal fun readerChapterRowTag(index: Int): String = "reader-chapter-row-$index"
@@ -77,25 +61,19 @@ internal fun ChapterSheet(
     onChoose: (ReaderChapterEntry) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val maxSheetHeight = maxHeight * CHAPTER_SHEET_MAX_HEIGHT_FRACTION
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .testTag(READER_CHAPTER_SHEET_TAG),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) {
-            Box(Modifier.fillMaxWidth()) {
-                // The sheet's own surface swallows taps, so only a tap truly outside
-                // it — the scrim behind — dismisses it.
-                Box(Modifier.matchParentSize().swallowTaps())
-                ChapterSheetBody(entries, current, onChoose, onDismiss)
-            }
-        }
+    Sheet(
+        open = open,
+        onDismiss = onDismiss,
+        modifier = modifier,
+        sheetModifier = Modifier.testTag(READER_CHAPTER_SHEET_TAG),
+        scrimModifier = Modifier.testTag(READER_CHAPTER_SHEET_SCRIM_TAG),
+        maxHeightFraction = CHAPTER_SHEET_MAX_HEIGHT_FRACTION,
+        origin = origin,
+    ) {
+        ChapterSheetBody(entries, current, onChoose, LocalSheetDismiss.current)
     }
 }
 
@@ -104,23 +82,25 @@ internal fun ChapterSheet(
  * visible. It is the phone's way into the chapter list; at the context column's
  * breakpoint the list is always in the column instead (issue #199).
  */
+@Suppress("LongParameterList") // The list, its place, its choice, its exit, its intent and its origin.
 @Composable
 internal fun ChapterSheetOverlay(
     entries: List<ReaderChapterEntry>,
     current: ReaderChapterEntry?,
     onChoose: (ReaderChapterEntry) -> Unit,
     onDismiss: () -> Unit,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        DismissScrim(onDismiss = onDismiss, modifier = Modifier.testTag(READER_CHAPTER_SHEET_SCRIM_TAG))
-        ChapterSheet(
-            entries = entries,
-            current = current,
-            onChoose = onChoose,
-            onDismiss = onDismiss,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
-    }
+    ChapterSheet(
+        entries = entries,
+        current = current,
+        onChoose = onChoose,
+        onDismiss = onDismiss,
+        modifier = Modifier.fillMaxSize(),
+        open = open,
+        origin = origin,
+    )
 }
 
 @Composable
@@ -131,7 +111,6 @@ private fun ChapterSheetBody(
     onDismiss: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        DragHandle()
         ChapterList(
             entries = entries,
             current = current,
@@ -234,56 +213,33 @@ private fun ChapterRow(entry: ReaderChapterEntry, current: Boolean, onClick: () 
     val indent = CHAPTER_INDENT * entry.depth
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val wash = if (hovered) theme.primary.copy(alpha = HOVER_WASH_ALPHA) else Color.Transparent
+    val wash = if (hovered) FeedbackInk.of(theme).hover(theme.onBackground) else Color.Transparent
     val base = Modifier
         .fillMaxWidth()
         .background(wash)
         .padding(start = LektoSpacing.InsidePanel + indent, end = LektoSpacing.InsidePanel)
         .heightIn(min = LektoSpacing.TouchTarget)
-    val modifier = when {
-        !choice -> base.padding(vertical = LektoSpacing.BetweenRelatedLines).testTag(tag)
-
-        else ->
-            base
-                .testTag(tag)
-                .handCursor()
-                // A selector row shows no ripple, and its hover is a tint of the
-                // accent ink rather than Material's grey box (docs/design.md §8).
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-                .semantics { selected = current }
-                .padding(vertical = LektoSpacing.BetweenRelatedLines)
-    }
-    Text(
-        text = entry.chapter.title,
-        style = if (choice) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.labelLarge,
-        color = if (current) {
-            theme.primary
-        } else if (choice) {
-            theme.onSurface
-        } else {
-            theme.onSurfaceVariant
-        },
-        modifier = modifier,
-    )
-}
-
-/** The grabber that says the sheet was raised from the bottom edge. It is a hint, not a control. */
-@Composable
-private fun DragHandle() {
-    Box(
-        Modifier.fillMaxWidth().padding(top = LektoSpacing.BetweenRelatedLines),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .width(HANDLE_WIDTH)
-                .height(HANDLE_HEIGHT)
-                .background(MaterialTheme.colorScheme.outline, CircleShape),
+    if (!choice) {
+        Text(
+            text = entry.chapter.title,
+            style = MaterialTheme.typography.labelLarge,
+            color = theme.onSurfaceVariant,
+            modifier = base.padding(vertical = LektoSpacing.BetweenRelatedLines).testTag(tag),
         )
+    } else {
+        SelectablePressable(
+            selected = current,
+            onClick = onClick,
+            modifier = base.testTag(tag),
+            role = Role.Button,
+            interactionSource = interaction,
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = entry.chapter.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (current) theme.primary else theme.onSurface,
+            )
+        }
     }
 }

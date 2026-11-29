@@ -114,6 +114,14 @@ On Android, yes. On the desktop, only on macOS, and on Windows once the Java Acc
 Bridge is enabled; it does not work on Linux. See
 [Lekto on the desktop](/desktop#accessibility-on-the-desktop).
 
+### Does Lekto respect reduced motion?
+
+On Android, yes: when you turn on the system's reduce-motion setting, Lekto drops
+the travel, the scale and the shadow, but a pressed control still shows the ink
+wash as a still tint, so every action keeps its answer. The desktop has no
+standard reduced-motion setting, so it always plays the full motion. See
+[Reading](/reading).
+
 ## Screenshots
 
 ### Desktop

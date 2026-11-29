@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,9 +48,10 @@ internal fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
     ) {
-        IconButton(
+        Pressable(
             onClick = onBack,
-            modifier = Modifier.handCursor().testTag(backTag),
+            modifier = Modifier.testTag(backTag).screenEntry(),
+            shape = CircleShape,
         ) {
             Icon(
                 imageVector = LektoIcons.ArrowLeft,

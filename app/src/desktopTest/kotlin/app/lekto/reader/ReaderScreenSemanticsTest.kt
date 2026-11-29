@@ -3,8 +3,13 @@ package app.lekto.reader
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,14 +27,18 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
+import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.text.BlockKind
 import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TextRun
 import app.lekto.core.vocabulary.BookWords
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.theme.LektoMotion
+import app.lekto.theme.LocalReduceMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -54,6 +64,15 @@ class ReaderScreenSemanticsTest {
     private companion object {
         /** The back arrow, the **Aa** control and the two page chevrons: the screen's own controls. */
         const val CHROME_BUTTONS = 4
+
+        /** A sheet covering the page's foot, in the pixels the reader measures its lift against. */
+        const val LONG_LOOKUP_HEIGHT_PX = 500
+
+        /** A sheet over the page's foot that a word on the first line already clears. */
+        const val SHORT_LOOKUP_HEIGHT_PX = 420
+
+        /** When the lift is sampled inside its entrance, to prove it travels rather than jumps. */
+        const val LIFT_SAMPLE_MILLIS = 100L
 
         /** One short line, so the page has blank space below it for a centre tap. */
         val SHORT_CHAPTER = ReaderText(
@@ -82,6 +101,101 @@ class ReaderScreenSemanticsTest {
         val word = assertNotNull(tapped, "a tap on a word must ask for its lookup")
         assertEquals("The", word.token.surface)
         assertNotNull(word.contextSentence, "the tap carries the sentence it was found in")
+    }
+
+    /**
+     * The word's state layer (issue #338; docs/design.md §2.3): a finger down on a
+     * word draws the press ink and its ring behind the text, and the page does not
+     * pay for it with a layout pass. The rects and the page index are read before
+     * and after the down, so a repagination would fail this test.
+     */
+    @Test
+    fun aDownOnAWordPaintsItsStateLayerWithoutMovingTheText() = runComposeUiTest {
+        var tapped: WordTap? = null
+        setContent { Reader(renderer, onWordTap = { tap -> tapped = tap }) }
+        onNodeWithText("On the quiet evening", substring = true).assertIsDisplayed()
+        val linesBefore = textLineBounds()
+        val textBefore = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode().boundsInRoot
+        val progressBefore = progressPercent()
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(firstWordTapPoint()) }
+        waitForIdle()
+
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertExists("the touched word answers with its state layer")
+        assertEquals(linesBefore, textLineBounds(), "the state layer must not re-annotate or repaginate the page")
+        assertEquals(textBefore, onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode().boundsInRoot)
+        assertEquals(progressBefore, progressPercent(), "the page index does not change under the finger")
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+        waitForIdle()
+
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+        val word = assertNotNull(tapped, "the same tap still opens its lookup")
+        assertEquals("The", word.token.surface, "the same word is opened")
+    }
+
+    /**
+     * A drag is not a press (issue #338): the moment the finger moves past touch
+     * slop the state layer goes, no lookup opens, and the page does not turn. A
+     * later swipe turns the page and leaves no wash behind.
+     */
+    @Test
+    fun aDragPastTouchSlopTakesTheWashAwayAndTurnsNoPage() = runComposeUiTest {
+        var tapped: WordTap? = null
+        setContent { Reader(renderer, onWordTap = { tap -> tapped = tap }) }
+        val start = firstWordTapPoint()
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(start) }
+        waitForIdle()
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertExists()
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { moveTo(start + Offset(0f, 120f)) }
+        waitForIdle()
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+        waitForIdle()
+        assertNull(tapped, "a drag is not a tap")
+        assertEquals(0, progressPercent(), "a vertical drag turns no page")
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { swipeLeft() }
+        waitForIdle()
+        assertTrue(progressPercent() > 0, "the swipe still turns the page")
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapThatMissesAWordPaintsNoStateLayer() = runComposeUiTest {
+        setContent { Reader(renderer, chapter = SHORT_CHAPTER) }
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(center) }
+        waitForIdle()
+
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+    }
+
+    /**
+     * Reduced motion keeps the ink as a still tint — the press answer is feedback,
+     * not movement — while the page turn drops its slide (docs/design.md §8, §9).
+     * The slide's absence is pinned by `PageTurnTest`.
+     */
+    @Test
+    fun reducedMotionStillPaintsTheWordAsAStillTint() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                Reader(renderer)
+            }
+        }
+        val start = firstWordTapPoint()
+
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { down(start) }
+        waitForIdle()
+
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertExists("the ink stays as a still tint under the finger")
+        onNodeWithTag(READER_PAGE_TAG).performTouchInput { up() }
+        waitForIdle()
+        onNodeWithTag(READER_WORD_PRESS_TAG).assertDoesNotExist()
     }
 
     /**
@@ -359,6 +473,54 @@ class ReaderScreenSemanticsTest {
         assertTrue(chapter.contains(phrase.text), "the phrase must come from the chapter: ${phrase.text}")
     }
 
+    @Test
+    fun aLongLookupLiftsThePageOverItsEntranceWithoutRepaginating() = runComposeUiTest {
+        var selected by mutableStateOf<IntRange?>(null)
+        var overlay by mutableStateOf(0)
+        setContent { Reader(renderer, selectedRange = selected, overlayHeightPx = overlay) }
+        onNodeWithText("On the quiet evening", substring = true).assertIsDisplayed()
+        val wordsBefore = pageWords()
+        val progressBefore = progressPercent()
+        val before = onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+
+        // The last line's first word is under the sheet, so lifting the page is
+        // the only way to keep it in view (docs/design.md §7.2).
+        selected = wordRangeOnPage(lastLine = lastLineOfPage())
+        overlay = LONG_LOOKUP_HEIGHT_PX
+        mainClock.autoAdvance = false
+        waitForIdle()
+        mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeBy(LIFT_SAMPLE_MILLIS)
+        val during = onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+        mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong() - LIFT_SAMPLE_MILLIS)
+        mainClock.advanceTimeByFrame()
+        val after = onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+
+        assertTrue(during.top.value < before.top.value, "the page must start lifting, not jump")
+        assertTrue(after.top.value < during.top.value, "the lift must finish over its entrance")
+        assertEquals(wordsBefore, pageWords(), "the lifted page must keep its words")
+        assertEquals(progressBefore, progressPercent(), "the lifted page must keep its Reading progress")
+    }
+
+    @Test
+    fun aShortLookupDoesNotMoveThePage() = runComposeUiTest {
+        var selected by mutableStateOf<IntRange?>(null)
+        var overlay by mutableStateOf(0)
+        setContent { Reader(renderer, selectedRange = selected, overlayHeightPx = overlay) }
+        onNodeWithText("On the quiet evening", substring = true).assertIsDisplayed()
+        val before = onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot()
+
+        // A word on the first line already clears a sheet that covers the page's
+        // foot: the page does not move for it.
+        selected = wordRangeOnPage(lastLine = 0)
+        overlay = SHORT_LOOKUP_HEIGHT_PX
+        waitForIdle()
+        mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
+        mainClock.advanceTimeByFrame()
+
+        assertEquals(before.top.value, onNodeWithTag(READER_PAGE_TEXT_TAG).getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
     @Composable
     @Suppress("LongParameterList") // The reader's inputs are the test's knobs; a bundle would only hide them.
     private fun Reader(
@@ -367,6 +529,8 @@ class ReaderScreenSemanticsTest {
         initialOffset: Int = 0,
         initiallyFinished: Boolean = false,
         bookWords: BookWords? = null,
+        selectedRange: IntRange? = null,
+        overlayHeightPx: Int = 0,
         onBack: () -> Unit = {},
         onPositionChange: (Int) -> Unit = {},
         onWordTap: (WordTap) -> Unit = {},
@@ -377,7 +541,7 @@ class ReaderScreenSemanticsTest {
     ) {
         MaterialTheme {
             ReaderScreen(
-                document = ReaderDocument(chapter, renderer, initialOffset),
+                document = ReaderDocument(chapter, renderer, initialOffset, selectedRange = selectedRange),
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
                 actions = ReaderActions(
                     onWordTap = onWordTap,
@@ -388,6 +552,7 @@ class ReaderScreenSemanticsTest {
                     onMarkUnfinished = onMarkUnfinished,
                     onSeeWords = onSeeWords,
                 ),
+                overlayHeightPx = overlayHeightPx,
                 initiallyFinished = initiallyFinished,
                 bookWords = bookWords,
             )
@@ -399,6 +564,57 @@ class ReaderScreenSemanticsTest {
         onNodeWithTag(READER_NEXT_PAGE_TAG).performClick()
         onNodeWithTag(READER_END_PANEL_TAG).assertIsDisplayed()
     }
+}
+
+/** The page's last line index, so a lift test can pick a word under a sheet that
+ * covers the foot of the page.
+ */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.lastLineOfPage(): Int {
+    val layout = textLayout()
+    return (layout.lineCount - 1 downTo 0).first { line ->
+        layout.getLineEnd(line) > layout.getLineStart(line)
+    }
+}
+
+/** The words the page shows, so a lift cannot pass by repaginating it. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.pageWords(): String = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+    .config[SemanticsProperties.Text]
+    .joinToString(" ") { line -> line.text }
+
+/**
+ * The chapter range of the first word on [lastLine] of the page. The page's text
+ * is a slice of the chapter's built text, so the slice's index names the page's
+ * start and the word's local index becomes a chapter offset.
+ */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.wordRangeOnPage(lastLine: Int): IntRange {
+    val layout = textLayout()
+    val shown = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+        .config[SemanticsProperties.Text]
+        .joinToString("") { line -> line.text }
+    val lineStart = layout.getLineStart(lastLine)
+    val first = (lineStart until layout.getLineEnd(lastLine)).firstOrNull { index -> !shown[index].isWhitespace() }
+    val word = layout.getWordBoundary(first ?: lineStart)
+    val chapter = buildChapterText(
+        SampleChapter.chapter,
+        ReaderStyles.of(ReadingPreferences.DEFAULT, MasteryPalette.Light),
+    ).text
+    val pageStart = chapter.indexOf(shown)
+    check(pageStart >= 0) { "the page's text is not a slice of the chapter" }
+    return (pageStart + word.start)..(pageStart + word.end)
+}
+
+/** The page's measured text layout, through the semantics action the reader exposes. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.textLayout(): TextLayoutResult {
+    val results = mutableListOf<TextLayoutResult>()
+    onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(results)
+    return results.firstOrNull() ?: error("the page's text has not been laid out")
 }
 
 /** The **Reading progress** the position line shows, as a whole percentage. */
@@ -421,4 +637,23 @@ private fun ComposeUiTest.firstWordTapPoint(): Offset {
     val page = onNodeWithTag(READER_PAGE_TAG).fetchSemanticsNode().boundsInRoot
     val text = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode().boundsInRoot
     return Offset(text.left - page.left + 8f, text.top - page.top + 8f)
+}
+
+/** Every line's bounds in the page's own text, so a test can prove the layout did not move. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.textLineBounds(): List<Rect> {
+    val results = mutableListOf<TextLayoutResult>()
+    onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(results)
+    val layout = results.firstOrNull() ?: error("the page's text has not been laid out")
+    return (0 until layout.lineCount).map { line ->
+        Rect(
+            left = layout.getLineLeft(line),
+            top = layout.getLineTop(line),
+            right = layout.getLineRight(line),
+            bottom = layout.getLineBottom(line),
+        )
+    }
 }

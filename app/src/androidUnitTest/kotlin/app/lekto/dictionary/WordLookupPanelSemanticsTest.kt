@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -367,13 +366,13 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
-    fun `the state line is announced by a screen reader`() {
-        // The line changes under the reader's finger, so a polite live region
-        // carries the receipt to a screen reader (issue #279's acceptance).
+    fun `the state line is not its own live region`() {
+        // The app's one polite region announces a level write (issue #339), so the
+        // sheet must not say the same receipt a second time.
         compose.setContent { Panel(WordLookup.NotInDictionary("zzzz", "en")) }
 
         compose.onNodeWithText("Not saved").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+            SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion),
         )
     }
 

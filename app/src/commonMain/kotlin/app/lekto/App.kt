@@ -2,16 +2,24 @@
 
 package app.lekto
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,9 +40,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
+import app.lekto.core.book.Book
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.ReadingPosition
 import app.lekto.core.book.ReadingSession
@@ -114,6 +123,7 @@ import app.lekto.reader.ReaderDocument
 import app.lekto.reader.ReaderRenderer
 import app.lekto.reader.ReaderScreen
 import app.lekto.reader.ReaderText
+import app.lekto.reader.ReaderTitle
 import app.lekto.reader.ReadingPreferencesController
 import app.lekto.reader.WordTap
 import app.lekto.settings.AboutActions
@@ -138,10 +148,13 @@ import app.lekto.settings.VaultTransfer
 import app.lekto.settings.VaultTransferController
 import app.lekto.settings.VaultUiState
 import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.theme.AppThemeController
+import app.lekto.theme.LektoRadii
+import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.theme.appThemeScheme
@@ -149,6 +162,15 @@ import app.lekto.translation.PhraseLookupActions
 import app.lekto.translation.PhraseLookupPanel
 import app.lekto.translation.PhraseTranslationUiState
 import app.lekto.translation.rememberTranslation
+import app.lekto.ui.Announcements
+import app.lekto.ui.Announcer
+import app.lekto.ui.FocusReturn
+import app.lekto.ui.LocalAnnouncer
+import app.lekto.ui.LocalFocusReturn
+import app.lekto.ui.LocalScreenEntry
+import app.lekto.ui.ReaderHost
+import app.lekto.ui.ReaderPlace
+import app.lekto.ui.ScreenHost
 import app.lekto.vocabulary.VocabularyActions
 import app.lekto.vocabulary.VocabularyBook
 import app.lekto.vocabulary.VocabularyController
@@ -527,9 +549,16 @@ fun App(
     // cutout — is kept out of every screen. An app targeting Android 15+ draws
     // edge to edge whether it asks to or not, so without this the chrome sits
     // under the status bar and the system, which owns that strip, eats its taps.
+    //
+    // The one live region belongs here, above the guide and the shell, so every
+    // screen — and the guide — speaks through the same region (issue #339).
+    val announcer = remember { Announcer() }
     LektoTheme(theme = theme) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(windowInsets)) {
-            CompositionLocalProvider(LocalAppTexts provides appTextsFor(languageSettings?.appLanguage)) {
+            CompositionLocalProvider(
+                LocalAppTexts provides appTextsFor(languageSettings?.appLanguage),
+                LocalAnnouncer provides announcer,
+            ) {
                 if (activeGuide != null) {
                     GuideDestination(
                         guide = activeGuide,
@@ -563,6 +592,7 @@ fun App(
                         },
                     )
                 }
+                Announcements(announcer)
             }
         }
     }
@@ -595,6 +625,25 @@ private fun AppScreens(
     // recomposition and not a history kept somewhere else.
     var stack by remember { mutableStateOf(BackStack.Root) }
     val destination = stack.current
+    // The app's one live region and its words (issue #339): a screen change is
+    // spoken by the hosts, and the changes a screen causes — a level write, a
+    // theme, a finished book — speak here, where the write is wired.
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
+    // The shell's own stack: a reader covers the shell and is not one of its
+    // places, so the bar keeps the section the reader left (issue #336).
+    val shell = stack.shell
+    val shellDestination = shell.current
+    val shellSection = checkNotNull(shellDestination.section) {
+        "$shellDestination covers the shell; it is rendered above it"
+    }
+    val reading = destination as? Destination.Reading
+    // The move the reader's host needs; the screen host reads the two stacks it
+    // animates between itself. `previousStack` trails the composition, so the
+    // recomposition that first shows a new stack still sees the old one here.
+    var previousStack by remember { mutableStateOf<BackStack?>(null) }
+    val move = stack.movementFrom(previousStack)
+    SideEffect { previousStack = stack }
 
     // The Library is re-read whenever it is shown, and again when a reading
     // position lands while it is shown: a page turned just before leaving must
@@ -615,159 +664,178 @@ private fun AppScreens(
     // deeper in the composition and closes that first.
     PlatformBackHandler(enabled = stack.canGoBack) { stack = stack.back() }
 
-    val current = destination
-    if (current is Destination.Reading) {
-        val bookId = current.session.book.id
-        ReaderDestination(
-            current.session,
-            environment,
-            settings.dictionary,
-            scope,
-            progress,
-            mastery,
-            languageSettings,
-            readingPreferences,
-            lemmas,
-            onBack = { stack = stack.back() },
-            onOpenSettings = { stack = stack.replace(Destination.Settings) },
-            onMarkFinished = {
-                setFinished(environment, controller, changes, scope, bookId, finished = true)
-            },
-            onMarkUnfinished = {
-                setFinished(environment, controller, changes, scope, bookId, finished = false)
-            },
-            // The book does not stay behind the list: the reader leaves the book
-            // for its words, and Back lands on the Library (issue #280).
-            onSeeWords = {
-                stack = stack.replace(
-                    Destination.Vocabulary(VocabularyBook(bookId, current.session.book.title)),
-                )
-            },
-        )
-    } else {
-        // The clock the two settings screens read "2 minutes ago" against, taken
-        // once so the index and the vault screen cannot disagree within a frame.
-        val now = settings.sync?.now ?: Clock.System.now()
-        // Every settings entry shares one action bundle: the same controllers, and
-        // the same ways into the screens below Settings (issue #213). The screens
-        // keep only the secret a field is typing; every persisted value comes from
-        // these actions.
-        val settingsActions = SettingsActions(
-            onOpenAppearance = { stack = stack.push(Destination.Appearance) },
-            onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
-            onOpenLanguages = { stack = stack.push(Destination.Languages) },
-            onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
-            onOpenVault = { stack = stack.push(Destination.VaultSettings) },
-            onOpenAttribution = { stack = stack.push(Destination.Attribution) },
-            onOpenAbout = { stack = stack.push(Destination.About) },
-            onOpenGuide = onOpenGuide,
-            onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
-            onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
-            onExportVault = { settings.vaultTransfer?.export() },
-            onImportVault = { settings.vaultTransfer?.import(controller::refresh) },
-            onDismissVaultMessage = { settings.vaultTransfer?.dismiss() },
-            onSelectProvider = { provider -> settings.provider?.selectProvider(provider) },
-            onModelChange = { model -> settings.provider?.setModel(model) },
-            onBaseUrlChange = { baseUrl -> settings.provider?.setBaseUrl(baseUrl) },
-            onLoadModels = { apiKey -> settings.provider?.loadModels(apiKey) },
-            onConnectProvider = { apiKey -> settings.provider?.connect(apiKey) },
-            onRemoveProviderKey = { settings.provider?.removeKey() },
-            onSyncHostChange = { host -> settings.sync?.setServerUrl(host) },
-            onSyncUsernameChange = { username -> settings.sync?.setUsername(username) },
-            onConnectSync = { password -> settings.sync?.connect(password) },
-            onSyncNow = { settings.sync?.syncNow() },
-            onDisconnectSync = { settings.sync?.disconnect() },
-        )
-        AppShell(
-            current = checkNotNull(current.section) { "$current covers the shell; it is rendered above it" },
-            onSelect = { section -> stack = stack.select(section) },
-        ) {
-            when (current) {
-                is Destination.Attribution -> AttributionScreen(
-                    metadata = dictionaryStates.values
-                        .firstNotNullOfOrNull { state -> (state.status as? DictionaryPackState.Ready)?.metadata },
-                    difficulty = difficultyStates.toSortedMap().values.firstNotNullOfOrNull { state ->
-                        (state.status as? DifficultyState.Ready)?.metadata
-                    },
-                    onBack = { stack = stack.back() },
-                )
-
-                Destination.Settings -> SettingsScreen(
-                    state = settings.state,
-                    actions = settingsActions,
-                    now = now,
-                )
-
-                Destination.AppLanguage -> AppLanguageScreen(
-                    current = settings.state.appLanguage,
-                    actions = AppLanguageActions(
-                        onSelect = settingsActions.onSelectAppLanguage,
-                        onBack = { stack = stack.back() },
-                    ),
-                )
-
-                Destination.About -> AboutScreen(
-                    actions = AboutActions(
-                        onOpenSource = settingsActions.onOpenSource,
-                        onBack = { stack = stack.back() },
-                    ),
-                )
-
-                Destination.ProviderSettings -> ProviderSettingsScreen(
-                    state = settings.state.provider,
-                    actions = settingsActions,
-                    onBack = { stack = stack.back() },
-                )
-
-                Destination.VaultSettings -> VaultSettingsScreen(
-                    vault = settings.state.vault,
-                    sync = settings.state.sync,
-                    actions = settingsActions,
-                    onBack = { stack = stack.back() },
-                    now = now,
-                )
-
-                Destination.Appearance -> AppearanceScreen(
-                    current = appTheme?.theme ?: AppTheme.DEFAULT,
-                    actions = AppearanceActions(
-                        onSelect = { chosen -> appTheme?.choose(chosen) },
-                        onBack = { stack = stack.back() },
-                    ),
-                )
-
-                Destination.Languages -> LanguagesDestination(
-                    language = language,
-                    difficulty = difficulty,
-                    dictionary = settings.dictionary,
-                    mastery = mastery,
-                    languageSettings = languageSettings,
-                    systemLanguage = environment.systemLanguage,
+    val focus = remember { FocusReturn() }
+    CompositionLocalProvider(LocalFocusReturn provides focus) {
+        // The reader sits above the shell, because it leaves it and covers the bar
+        // (docs/design.md §6). The host keeps the shell's screen area as its base,
+        // so the reader's push travels the shell's page without moving the bar.
+        ReaderHost(
+            place = ReaderPlace(reading, shellDestination, move, stack.depth),
+            modifier = Modifier.fillMaxSize(),
+            shell = { parallax ->
+                // The clock the two settings screens read "2 minutes ago" against,
+                // taken once so the index and the vault screen cannot disagree
+                // within a frame.
+                val now = settings.sync?.now ?: Clock.System.now()
+                // Every settings entry shares one action bundle: the same
+                // controllers, and the same ways into the screens below Settings
+                // (issue #213). The screens keep only the secret a field is typing;
+                // every persisted value comes from these actions.
+                val settingsActions = SettingsActions(
+                    onOpenAppearance = { stack = stack.push(Destination.Appearance) },
+                    onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
+                    onOpenLanguages = { stack = stack.push(Destination.Languages) },
+                    onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
+                    onOpenVault = { stack = stack.push(Destination.VaultSettings) },
                     onOpenAttribution = { stack = stack.push(Destination.Attribution) },
-                    onBack = { stack = stack.back() },
+                    onOpenAbout = { stack = stack.push(Destination.About) },
+                    onOpenGuide = onOpenGuide,
+                    onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
+                    onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
+                    onExportVault = { settings.vaultTransfer?.export() },
+                    onImportVault = { settings.vaultTransfer?.import(controller::refresh) },
+                    onDismissVaultMessage = { settings.vaultTransfer?.dismiss() },
+                    onSelectProvider = { provider -> settings.provider?.selectProvider(provider) },
+                    onModelChange = { model -> settings.provider?.setModel(model) },
+                    onBaseUrlChange = { baseUrl -> settings.provider?.setBaseUrl(baseUrl) },
+                    onLoadModels = { apiKey -> settings.provider?.loadModels(apiKey) },
+                    onConnectProvider = { apiKey -> settings.provider?.connect(apiKey) },
+                    onRemoveProviderKey = { settings.provider?.removeKey() },
+                    onSyncHostChange = { host -> settings.sync?.setServerUrl(host) },
+                    onSyncUsernameChange = { username -> settings.sync?.setUsername(username) },
+                    onConnectSync = { password -> settings.sync?.connect(password) },
+                    onSyncNow = { settings.sync?.syncNow() },
+                    onDisconnectSync = { settings.sync?.disconnect() },
                 )
+                AppShell(
+                    current = shellSection,
+                    onSelect = { section -> stack = stack.select(section) },
+                    contentOffset = parallax,
+                ) {
+                    ScreenHost(stack = shell) { target ->
+                        when (target) {
+                            is Destination.Attribution -> AttributionScreen(
+                                metadata = dictionaryStates.values
+                                    .firstNotNullOfOrNull { state ->
+                                        (state.status as? DictionaryPackState.Ready)?.metadata
+                                    },
+                                difficulty = difficultyStates.toSortedMap().values.firstNotNullOfOrNull { state ->
+                                    (state.status as? DifficultyState.Ready)?.metadata
+                                },
+                                onBack = { stack = stack.back() },
+                            )
 
-                is Destination.Vocabulary -> VocabularyDestination(
-                    mastery = mastery,
-                    environment = environment,
-                    languageSettings = languageSettings,
-                    scope = scope,
-                    book = current.book,
-                    onClearBook = { stack = stack.replace(Destination.Vocabulary()) },
-                )
+                            Destination.Settings -> SettingsScreen(
+                                state = settings.state,
+                                actions = settingsActions,
+                                now = now,
+                            )
 
-                Destination.Library -> LibraryDestination(
+                            Destination.AppLanguage -> AppLanguageScreen(
+                                current = settings.state.appLanguage,
+                                actions = AppLanguageActions(
+                                    onSelect = settingsActions.onSelectAppLanguage,
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
+                            Destination.About -> AboutScreen(
+                                actions = AboutActions(
+                                    onOpenSource = settingsActions.onOpenSource,
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
+                            Destination.ProviderSettings -> ProviderSettingsScreen(
+                                state = settings.state.provider,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.VaultSettings -> VaultSettingsScreen(
+                                vault = settings.state.vault,
+                                sync = settings.state.sync,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                                now = now,
+                            )
+
+                            Destination.Appearance -> AppearanceScreen(
+                                current = appTheme?.theme ?: AppTheme.DEFAULT,
+                                actions = AppearanceActions(
+                                    onSelect = { chosen -> chooseTheme(appTheme, chosen, announce, texts) },
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
+                            Destination.Languages -> LanguagesDestination(
+                                language = language,
+                                difficulty = difficulty,
+                                dictionary = settings.dictionary,
+                                mastery = mastery,
+                                languageSettings = languageSettings,
+                                systemLanguage = environment.systemLanguage,
+                                onOpenAttribution = { stack = stack.push(Destination.Attribution) },
+                                onBack = { stack = stack.back() },
+                            )
+
+                            is Destination.Vocabulary -> VocabularyDestination(
+                                mastery = mastery,
+                                environment = environment,
+                                languageSettings = languageSettings,
+                                scope = scope,
+                                book = target.book,
+                                onClearBook = { stack = stack.replace(Destination.Vocabulary()) },
+                            )
+
+                            Destination.Library -> LibraryDestination(
+                                environment,
+                                controller,
+                                scope,
+                                libraryState,
+                                levelLine = levelLine(libraryState, mastery),
+                                onOpen = { book -> stack = stack.push(Destination.Reading(book)) },
+                            )
+
+                            // The shell's stack never holds the reader; it covers it.
+                            is Destination.Reading -> Unit
+                        }
+                    }
+                }
+            },
+            content = { active ->
+                val bookId = active.book.id
+                ReaderDestination(
+                    active,
                     environment,
-                    controller,
+                    settings.dictionary,
                     scope,
-                    libraryState,
-                    levelLine = levelLine(libraryState, mastery),
-                    onOpen = { session -> stack = stack.push(Destination.Reading(session)) },
+                    progress,
+                    mastery,
+                    languageSettings,
+                    readingPreferences,
+                    lemmas,
+                    onBack = { stack = stack.back() },
+                    onOpenSettings = { stack = stack.replace(Destination.Settings) },
+                    onMarkFinished = {
+                        setFinished(environment, controller, changes, scope, bookId, finished = true)
+                        // The end panel flips to its marked face; the one live
+                        // region says the same fact to a screen reader (issue #339).
+                        announce?.announce(texts[TextKey.READING_STATE_FINISHED])
+                    },
+                    onMarkUnfinished = {
+                        setFinished(environment, controller, changes, scope, bookId, finished = false)
+                    },
+                    // The book does not stay behind the list: the reader leaves the book
+                    // for its words, and Back lands on the Library (issue #280).
+                    onSeeWords = {
+                        stack = stack.replace(
+                            Destination.Vocabulary(VocabularyBook(bookId, active.book.title)),
+                        )
+                    },
                 )
-
-                // Handled above: the reader is the one destination that leaves the shell.
-                is Destination.Reading -> Unit
-            }
-        }
+            },
+        )
     }
 }
 
@@ -796,6 +864,11 @@ private fun GuideDestination(
     val state = guide.state
     val sample = state.sample
     val scope = rememberCoroutineScope()
+    // The guide's demonstrated save is a level write like any other: it speaks the
+    // saved level's name through the app's one live region (issue #339), and only
+    // for a write that landed.
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     // The guide's speaker is a demonstration: a spoken word needs no receipt, and
     // the guide carries no line for a missing voice.
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { }
@@ -827,7 +900,14 @@ private fun GuideDestination(
                 onContinue = guide::advance,
                 onTapWord = guide::tapWord,
                 onDismissLookup = guide::dismissLookup,
-                onSaveWord = guide::save,
+                onSaveWord = { level ->
+                    guide.save(level)
+                    // `save` folds the outcome into its state: a landed write names
+                    // the level, a refusal leaves the old one.
+                    if (guide.state.savedLevel == level && !guide.state.saveFailed) {
+                        announce?.announce(texts.masteryName(level))
+                    }
+                },
                 onChooseBand = guide::chooseBand,
                 onBack = guide::back,
                 onSkip = onFinish,
@@ -873,12 +953,70 @@ private fun guideKey(event: KeyEvent, guide: GuideController, onFinish: () -> Un
 }
 
 /** The word whose lookup panel is open: the tapped word and its offline result. */
-private data class WordSelection(val tap: WordTap, val result: WordLookup)
+internal data class WordSelection(val tap: WordTap, val result: WordLookup)
 
-/** The reader destination over an opened session, with the lookup panel it owns. */
-@Suppress("LongParameterList", "LongMethod") // The reader wires its independent pieces; splitting scatters them.
+/**
+ * The reader destination: its screen is already on its way when the shelf is
+ * tapped, and the text arrives a moment later and fills the page, so the push is
+ * never delayed by a vault read or a parse. A destination that already carries its
+ * session — a test or a future restore — skips the load.
+ */
+@Suppress("LongParameterList") // The reader's independent pieces, passed through to its loaded screen.
 @Composable
 private fun ReaderDestination(
+    reading: Destination.Reading,
+    environment: AppEnvironment,
+    dictionary: DictionaryController?,
+    scope: CoroutineScope,
+    progress: ReadingProgressWriter,
+    mastery: MasteryController?,
+    languageSettings: LanguageSettingsController?,
+    readingPreferences: ReadingPreferencesController?,
+    lemmas: LemmaLookup,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onMarkFinished: () -> Unit,
+    onMarkUnfinished: () -> Unit,
+    onSeeWords: () -> Unit,
+) {
+    val book = reading.book
+    var loaded by remember(book.id) { mutableStateOf(reading.session) }
+    var failed by remember(book.id) { mutableStateOf(false) }
+    LaunchedEffect(book.id, reading.session) {
+        if (loaded == null) {
+            val opened = withContext(environment.dispatcher) {
+                environment.samples?.open(book.id) ?: environment.library.open(book.id)
+            }
+            if (opened == null) failed = true else loaded = opened
+        }
+    }
+    val session = loaded
+    if (session == null) {
+        ReaderOpening(book, onBack = onBack, failed = failed)
+    } else {
+        ReaderLoaded(
+            session = session,
+            environment = environment,
+            dictionary = dictionary,
+            scope = scope,
+            progress = progress,
+            mastery = mastery,
+            languageSettings = languageSettings,
+            readingPreferences = readingPreferences,
+            lemmas = lemmas,
+            onBack = onBack,
+            onOpenSettings = onOpenSettings,
+            onMarkFinished = onMarkFinished,
+            onMarkUnfinished = onMarkUnfinished,
+            onSeeWords = onSeeWords,
+        )
+    }
+}
+
+/** The reader over an opened session, with the lookup panel it owns. */
+@Suppress("LongParameterList", "LongMethod") // The reader wires its independent pieces; splitting scatters them.
+@Composable
+private fun ReaderLoaded(
     session: ReadingSession,
     environment: AppEnvironment,
     dictionary: DictionaryController?,
@@ -894,6 +1032,11 @@ private fun ReaderDestination(
     onMarkUnfinished: () -> Unit,
     onSeeWords: () -> Unit,
 ) {
+    // The reader's frame preceded this content while the text loaded; when the
+    // page takes over, the push's focus request must land on the same back
+    // control rather than being lost with the skeleton's title band.
+    val entry = LocalScreenEntry.current
+    LaunchedEffect(entry) { entry?.requestFocus() }
     var selection by remember { mutableStateOf<WordSelection?>(null) }
     var phrase by remember { mutableStateOf<PhraseSelection?>(null) }
     var speech by remember { mutableStateOf<SpeechResult?>(null) }
@@ -901,6 +1044,10 @@ private fun ReaderDestination(
     // footer instead of vanishing as an unhandled coroutine failure. Cleared when
     // another word is tapped and before each new attempt.
     var saveFailed by remember { mutableStateOf(false) }
+    // The one live region and its words: a landed level write speaks the saved
+    // level's name, once per write (issue #339).
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { result -> speech = result }
     val wordMastery = mastery?.mastery ?: environment.mastery
     val translation = rememberTranslation(environment, scope, languageSettings)
@@ -916,6 +1063,9 @@ private fun ReaderDestination(
                     saveFailed = false
                     saveWord(mastery, scope, environment, chosen, level, session.book.id) { landed ->
                         saveFailed = !landed
+                        // The footer states the fact; the one live region says the
+                        // level, and only for a write that landed (issue #339).
+                        if (landed) announce?.announce(texts.masteryName(level))
                     }
                 }
             },
@@ -943,9 +1093,8 @@ private fun ReaderDestination(
             translation.dismiss()
         },
     )
-    // Back closes the panel the reader raised before the shell sees it, so a
-    // lookup never costs the reader their page (issue #185).
-    PlatformBackHandler(enabled = lookup.hasPanel) { lookup.onDismiss() }
+    // The sheet host owns Back while a lookup is open, so a lookup never costs
+    // the reader their page (issue #185).
     ReaderSession(
         session = session,
         environment = environment,
@@ -964,6 +1113,58 @@ private fun ReaderDestination(
         },
     )
 }
+
+/**
+ * The reader's frame while its text is still being read from the vault: the same
+ * top band as the reader, a skeleton page and the way back. It is not a second
+ * screen — [ReaderDestination] swaps it out in place, so the push the shelf
+ * started is the only transition the reader sees.
+ */
+@Composable
+private fun ReaderOpening(book: Book, onBack: () -> Unit, failed: Boolean) {
+    val texts = LocalAppTexts.current
+    val theme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(theme.background)) {
+        ReaderTitle(book.title, onBack = onBack, onPreferences = {}, showPreferences = false)
+        if (failed) {
+            Text(
+                text = texts[TextKey.READER_OPEN_FAILED],
+                style = MaterialTheme.typography.bodyMedium,
+                color = theme.onSurfaceVariant,
+                modifier = Modifier.padding(LektoSpacing.ScreenEdge),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = LektoSpacing.ScreenEdge,
+                        end = LektoSpacing.ScreenEdge,
+                        top = LektoSpacing.InsidePanel,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            ) {
+                repeat(OPENING_LINES) { line ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth(if (line == OPENING_LINES - 1) OPENING_LAST_LINE_FRACTION else 1f)
+                            .height(10.dp)
+                            .background(theme.outline.copy(alpha = OPENING_LINE_ALPHA), LektoRadii.Control),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** How many skeleton lines stand in for the page while the book is read. */
+private const val OPENING_LINES = 8
+
+/** How faint the opening page's rules are: enough to say "page", not enough to read. */
+private const val OPENING_LINE_ALPHA = 0.18f
+
+/** The last skeleton line is shorter, the way a paragraph ends. */
+private const val OPENING_LAST_LINE_FRACTION = 0.55f
 
 /** The pronunciation control for the selected word, or a no-op when nothing is selected. */
 private fun pronunciationFor(
@@ -1015,7 +1216,7 @@ private fun saveWord(
  * and #87).
  */
 @Suppress("LongParameterList") // The reader's own pieces, bundled as one value; a second bundle only hides them.
-private class Lookup(
+internal class Lookup(
     val selection: WordSelection?,
     val phrase: PhraseSelection?,
     val pronunciation: Pronunciation,
@@ -1055,7 +1256,7 @@ private fun LibraryDestination(
     scope: CoroutineScope,
     state: LibraryUiState,
     levelLine: AppMessage?,
-    onOpen: (ReadingSession) -> Unit,
+    onOpen: (Book) -> Unit,
 ) {
     LibraryScreen(
         state = state,
@@ -1065,6 +1266,17 @@ private fun LibraryDestination(
         levelLine = levelLine,
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+/**
+ * Chooses [theme] and speaks the change through the app's one live region (issue
+ * #339): a reader who cannot see the paper change hears which one it became. An
+ * unwired store stays silent, because nothing changed.
+ */
+private fun chooseTheme(controller: AppThemeController?, theme: AppTheme, announce: Announcer?, texts: AppTexts) {
+    controller ?: return
+    controller.choose(theme)
+    announce?.announce(texts.message(AppMessage.of(TextKey.ANNOUNCE_THEME, texts.themeName(theme))))
 }
 
 /**
@@ -1114,6 +1326,11 @@ private fun VocabularyDestination(
     var query by remember { mutableStateOf("") }
     var masteryLevel by remember { mutableStateOf<MasteryLevel?>(null) }
     var openKey by remember { mutableStateOf<WordKey?>(null) }
+    var openOrigin by remember { mutableStateOf<FocusRequester?>(null) }
+    // The one live region and its words: a level write speaks the saved level's
+    // name, once per write (issue #339).
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     val all = mastery?.all().orEmpty()
     // Taken once, when the screen opens: leaving and returning takes a new one.
     val openingOrder = remember { VocabularyOrder(all) }
@@ -1137,37 +1354,49 @@ private fun VocabularyDestination(
         onDelete = { entry ->
             scope.launch { withContext(environment.dispatcher) { mastery?.delete(entry.key) } }
         },
-        onOpen = { entry -> openKey = entry.key },
+        onOpen = { entry, origin ->
+            openKey = entry.key
+            openOrigin = origin
+        },
     )
     val raise: (VocabularyEntry, MasteryLevel) -> Unit = { entry, level ->
-        raiseLevel(mastery, environment, scope, entry, level)
+        raiseLevel(mastery, environment, scope, entry, level) { saved ->
+            // The row's dot and name change at once; the live region says the
+            // level to a screen reader, once per write (issue #339).
+            announce?.announce(texts.masteryName(saved))
+        }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val list = VocabularyList(state, actions, open, raise, onDismiss = { openKey = null })
+        val list = VocabularyList(state, actions, open, raise, onDismiss = { openKey = null }, origin = openOrigin)
         if (maxWidth >= WIDE_WINDOW_BREAKPOINT) WideVocabulary(list) else NarrowVocabulary(list)
     }
-    // Back closes the open word before the shell sees it, so dismissing it never
-    // costs the reader their screen (docs/design.md §6).
-    PlatformBackHandler(enabled = open != null) { openKey = null }
 }
 
 /**
  * Saves [level] onto [entry]'s **stored** record (issue #178): the same save the
  * reader's panel makes, so the change signal fires and sync pushes it (ADR-0028),
  * and it starts from the stored entry, never the row's pack-derived copy, so a
- * derived translation never reaches the **Vault** (ADR-0032).
+ * derived translation never reaches the **Vault** (ADR-0032). [onSaved] runs only
+ * for a write that landed, so the live region never announces a level the vault
+ * refused (issue #339).
  */
-@Suppress("LongParameterList") // The composition's inputs; a bundle would only hide that.
+@Suppress("LongParameterList") // The composition's inputs and the write's receipt; a bundle would only hide that.
 private fun raiseLevel(
     mastery: MasteryController?,
     environment: AppEnvironment,
     scope: CoroutineScope,
     entry: VocabularyEntry,
     level: MasteryLevel,
+    onSaved: (MasteryLevel) -> Unit = {},
 ) {
     val levelWriter = mastery ?: return
     val stored = levelWriter.entryFor(entry.key) ?: return
-    scope.launch { withContext(environment.dispatcher) { levelWriter.save(stored.copy(mastery = level)) } }
+    scope.launch {
+        val landed = withContext(environment.dispatcher) {
+            levelWriter.save(stored.copy(mastery = level))
+        }
+        if (landed) onSaved(level)
+    }
 }
 
 /**
@@ -1201,12 +1430,14 @@ private fun vocabularyState(
  * takes, and the dismissal. A plain class, not a data class: a composable lambda
  * has no value equality, so a `copy` would compare two different ones as different.
  */
+@Suppress("LongParameterList") // The list's state, its actions, its open word, its write, its exit and its origin.
 private class VocabularyList(
     val state: VocabularyUiState,
     val actions: VocabularyActions,
     val open: VocabularyEntry?,
     val raise: (VocabularyEntry, MasteryLevel) -> Unit,
     val onDismiss: () -> Unit,
+    val origin: FocusRequester?,
 )
 
 /**
@@ -1226,6 +1457,7 @@ private fun WideVocabulary(list: VocabularyList) {
             entry = list.open,
             onSave = { level -> list.open?.let { entry -> list.raise(entry, level) } },
             onDismiss = list.onDismiss,
+            origin = list.origin,
         )
     }
 }
@@ -1233,13 +1465,17 @@ private fun WideVocabulary(list: VocabularyList) {
 /** The phone shape: the sheet raised from the bottom edge over the rows. */
 @Composable
 private fun NarrowVocabulary(list: VocabularyList) {
+    var lastEntry by remember { mutableStateOf(list.open) }
+    list.open?.let { shown -> lastEntry = shown }
     Box(Modifier.fillMaxSize()) {
         VocabularyScreen(state = list.state, actions = list.actions)
-        list.open?.let { entry ->
+        lastEntry?.let { entry ->
             VocabularyLevelSheet(
                 entry = entry,
-                onSave = { level -> list.raise(entry, level) },
+                onSave = { level -> list.open?.let { current -> list.raise(current, level) } },
                 onDismiss = list.onDismiss,
+                open = list.open != null,
+                origin = list.origin,
             )
         }
     }
@@ -1341,14 +1577,9 @@ private fun libraryActions(
             }
         }
     },
-    onOpen = { book ->
-        scope.launch {
-            val session = withContext(environment.dispatcher) {
-                environment.samples?.open(book.id) ?: environment.library.open(book.id)
-            }
-            session?.let(navigation.onOpen)
-        }
-    },
+    // The reader's screen is pushed at once and loads the text itself, so the
+    // shelf answers the tap without waiting for the vault and the parser.
+    onOpen = navigation.onOpen,
     onDelete = { book -> controller.delete(book.id) },
     onDismissSample = controller::dismissSample,
     onDismissError = controller::dismissError,
@@ -1359,7 +1590,7 @@ private fun libraryActions(
 )
 
 /** Where the library's taps lead, bundled so [libraryActions] stays within the parameter bound. */
-private class LibraryNavigation(val onOpen: (ReadingSession) -> Unit)
+private class LibraryNavigation(val onOpen: (Book) -> Unit)
 
 /**
  * Declares or undoes a book's **Finished** fact from the reader (issue #200;
@@ -1468,13 +1699,14 @@ private fun ReaderSession(
         // context column on desktop, the bottom sheet on a phone.
         context = ReaderContext(
             isLookupOpen = lookup.hasPanel,
-            panel = { modifier, inColumn ->
+            panel = { modifier, inColumn, origin ->
                 LookupOverlays(
                     lookup = lookup,
                     language = session.book.language,
                     openUrl = environment.openUrl,
                     inColumn = inColumn,
                     modifier = modifier,
+                    origin = origin,
                     onWordPanelHeight = { height -> wordPanelHeightPx = height },
                 )
             },
@@ -1482,18 +1714,124 @@ private fun ReaderSession(
     )
 }
 
+/**
+ * The two lookup panels the reader may show, and the switch between them: one
+ * kind leaves on its own 240 ms exit before the other mounts, so no panel is
+ * disposed mid-flight and two are never open together (ADR-0053).
+ */
+private class LookupPanels(initialWord: WordSelection?, initialPhrase: PhraseSelection?) {
+    var word by mutableStateOf(initialWord)
+    var wordOpen by mutableStateOf(initialWord != null)
+    var phrase by mutableStateOf(initialPhrase)
+    var phraseOpen by mutableStateOf(initialPhrase != null)
+    private var pendingWord by mutableStateOf<WordSelection?>(null)
+    private var pendingPhrase by mutableStateOf<PhraseSelection?>(null)
+
+    /** Follows the app's live lookup, keeping the outgoing panel until its exit reports. */
+    fun sync(nextWord: WordSelection?, nextPhrase: PhraseSelection?) {
+        when {
+            nextWord != null -> showWord(nextWord)
+            nextPhrase != null -> showPhrase(nextPhrase)
+            else -> close()
+        }
+    }
+
+    /** A word is live: replace it in place, or queue it behind a leaving phrase. */
+    private fun showWord(next: WordSelection) {
+        when {
+            word != null -> {
+                word = next
+                wordOpen = true
+                pendingWord = null
+            }
+
+            phrase != null || phraseOpen -> {
+                pendingWord = next
+                phraseOpen = false
+            }
+
+            else -> {
+                word = next
+                wordOpen = true
+            }
+        }
+    }
+
+    /** A phrase is live: replace it in place, or queue it behind a leaving word. */
+    private fun showPhrase(next: PhraseSelection) {
+        when {
+            phrase != null -> {
+                phrase = next
+                phraseOpen = true
+                pendingPhrase = null
+            }
+
+            word != null || wordOpen -> {
+                pendingPhrase = next
+                wordOpen = false
+            }
+
+            else -> {
+                phrase = next
+                phraseOpen = true
+            }
+        }
+    }
+
+    /** Nothing is live: let whichever panel is mounted leave, and forget what was queued. */
+    private fun close() {
+        wordOpen = false
+        phraseOpen = false
+        pendingWord = null
+        pendingPhrase = null
+    }
+
+    /** The word sheet finished its exit; show the phrase that was waiting for it, if still live. */
+    fun wordClosed(livePhrase: PhraseSelection?) {
+        word = null
+        wordOpen = false
+        pendingPhrase?.let { next ->
+            if (livePhrase == next) {
+                phrase = next
+                phraseOpen = true
+            }
+            pendingPhrase = null
+        }
+    }
+
+    /** The phrase sheet finished its exit; show the word that was waiting for it, if still live. */
+    fun phraseClosed(liveWord: WordSelection?) {
+        phrase = null
+        phraseOpen = false
+        pendingWord?.let { next ->
+            if (liveWord == next) {
+                word = next
+                wordOpen = true
+            }
+            pendingWord = null
+        }
+    }
+}
+
 /** The panel for the open word or phrase, in the context column or bottom-aligned over the reader. */
-@Suppress("LongParameterList") // The lookup, its host and its measured height are independent inputs.
+@Suppress("LongParameterList", "LongMethod") // The lookup, its host and its measured height; its two retained panels.
 @Composable
-private fun LookupOverlays(
+internal fun LookupOverlays(
     lookup: Lookup,
     language: String?,
     openUrl: (String) -> Unit,
     inColumn: Boolean,
     modifier: Modifier,
+    origin: FocusRequester,
     onWordPanelHeight: (Int) -> Unit,
 ) {
-    lookup.selection?.let { selected ->
+    // The sheet keeps the last word or phrase through its exit. A lookup of the
+    // other kind waits in a pending slot until the outgoing sheet reports that its
+    // exit finished, so neither panel is disposed mid-flight and two are never
+    // open together.
+    val panels = remember { LookupPanels(lookup.selection, lookup.phrase) }
+    panels.sync(lookup.selection, lookup.phrase)
+    panels.word?.let { selected ->
         LookupPanel(
             selected = selected,
             pronunciation = lookup.pronunciation,
@@ -1504,12 +1842,15 @@ private fun LookupOverlays(
             onDismiss = lookup.onDismiss,
             onPanelHeight = onWordPanelHeight,
             inColumn = inColumn,
+            origin = origin,
+            open = panels.wordOpen,
             modifier = modifier,
+            onClosed = { panels.wordClosed(lookup.phrase) },
         )
     }
-    lookup.phrase?.let { phrase ->
+    panels.phrase?.let { selected ->
         PhrasePanel(
-            phrase = phrase,
+            phrase = selected,
             language = language,
             translationLanguage = lookup.translationLanguage,
             openUrl = openUrl,
@@ -1517,7 +1858,10 @@ private fun LookupOverlays(
             onOpenSettings = lookup.onOpenSettings,
             onDismiss = lookup.onDismiss,
             inColumn = inColumn,
+            origin = origin,
+            open = panels.phraseOpen,
             modifier = modifier,
+            onClosed = { panels.phraseClosed(lookup.selection) },
         )
     }
 }
@@ -1535,7 +1879,10 @@ private fun LookupPanel(
     onDismiss: () -> Unit,
     onPanelHeight: (Int) -> Unit,
     inColumn: Boolean,
+    origin: FocusRequester,
+    open: Boolean,
     modifier: Modifier = Modifier,
+    onClosed: () -> Unit = {},
 ) {
     val token = selected.tap.token
     val language = token.key.language?.let { code -> baseLanguage(code) }
@@ -1553,8 +1900,12 @@ private fun LookupPanel(
         pronunciation = pronunciation,
         vocabulary = vocabulary,
         onOpenSettings = onOpenSettings,
-        modifier = modifier.onSizeChanged { size -> onPanelHeight(size.height) },
+        modifier = modifier,
         inColumn = inColumn,
+        open = open,
+        origin = origin,
+        onHeight = onPanelHeight,
+        onClosed = onClosed,
     )
 }
 
@@ -1574,7 +1925,10 @@ private fun PhrasePanel(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
     inColumn: Boolean,
+    origin: FocusRequester,
+    open: Boolean,
     modifier: Modifier = Modifier,
+    onClosed: () -> Unit = {},
 ) {
     val shortcut = remember(phrase, language, translationLanguage) {
         translationShortcut(
@@ -1594,6 +1948,9 @@ private fun PhrasePanel(
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         inColumn = inColumn,
+        open = open,
+        origin = origin,
+        onClosed = onClosed,
     )
 }
 

@@ -31,6 +31,7 @@ import app.lekto.core.text.BlockKind
 import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TextRun
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.theme.LektoMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -134,6 +135,35 @@ class ReadingPreferencesPanelSemanticsTest {
         compose.onNodeWithTag(READING_SMALLER_TAG).performClick()
 
         assertEquals(ReadingPreferences.MAX_SIZE - ReadingPreferences.SIZE_STEP, changed?.size)
+    }
+
+    @Test
+    fun thePanelLeavesOnTheSame240msTimerAsTheSheets() {
+        compose.mainClock.autoAdvance = false
+        var open by mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                ReadingPreferencesPanel(
+                    ReadingPreferences.DEFAULT,
+                    onChange = {},
+                    onDismiss = {},
+                    open = open,
+                )
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(LektoMotion.SheetIn.durationMillis.toLong())
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag(READING_PREFERENCES_PANEL_TAG).assertIsDisplayed()
+
+        open = false
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithTag(READING_PREFERENCES_PANEL_TAG).assertExists()
+
+        compose.mainClock.advanceTimeBy(LektoMotion.SheetOut.durationMillis.toLong())
+        repeat(5) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag(READING_PREFERENCES_PANEL_TAG).assertDoesNotExist()
     }
 
     @Test

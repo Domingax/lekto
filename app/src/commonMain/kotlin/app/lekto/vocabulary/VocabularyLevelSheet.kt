@@ -2,7 +2,6 @@ package app.lekto.vocabulary
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -17,8 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import app.lekto.core.MasteryLevel
 import app.lekto.core.vocabulary.VocabularyEntry
@@ -27,12 +26,11 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.WIDE_COLUMN_WIDTH
-import app.lekto.ui.DismissScrim
+import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
-import app.lekto.ui.LookupSheet
+import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
-
 /** The test tag on the level sheet, so a test can tell it from the list behind it. */
 internal const val VOCABULARY_LEVEL_SHEET_TAG: String = "vocabulary-level-sheet"
 
@@ -78,23 +76,26 @@ internal const val VOCABULARY_LEVEL_SHEET_MAX_HEIGHT_FRACTION: Float = 0.8f
  * departure is the confirmation, and there is no toast. The write itself is the
  * composition root's; this screen only raises the level.
  */
+@Suppress("LongParameterList") // The saved word, its write, its exit, the modifier, the intent and the origin.
 @Composable
 fun VocabularyLevelSheet(
     entry: VocabularyEntry,
     onSave: (MasteryLevel) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        DismissScrim(onDismiss, Modifier.testTag(VOCABULARY_LEVEL_SCRIM_TAG))
-        LookupSheet(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            sheetModifier = Modifier.testTag(VOCABULARY_LEVEL_SHEET_TAG),
-            maxHeightFraction = VOCABULARY_LEVEL_SHEET_MAX_HEIGHT_FRACTION,
-            onDismiss = onDismiss,
-        ) {
-            Panel(entry, onSave, onDismiss, stacked = false)
-        }
+    Sheet(
+        open = open,
+        onDismiss = onDismiss,
+        modifier = modifier.fillMaxSize(),
+        sheetModifier = Modifier.testTag(VOCABULARY_LEVEL_SHEET_TAG),
+        scrimModifier = Modifier.testTag(VOCABULARY_LEVEL_SCRIM_TAG),
+        maxHeightFraction = VOCABULARY_LEVEL_SHEET_MAX_HEIGHT_FRACTION,
+        origin = origin,
+    ) {
+        Panel(entry, onSave, LocalSheetDismiss.current, stacked = false)
     }
 }
 
@@ -111,7 +112,12 @@ fun VocabularyLevelSheet(
  * room for both on one line (the reader's column does the same, issue #199).
  */
 @Composable
-fun VocabularyLevelColumn(entry: VocabularyEntry?, onSave: (MasteryLevel) -> Unit, onDismiss: () -> Unit) {
+fun VocabularyLevelColumn(
+    entry: VocabularyEntry?,
+    onSave: (MasteryLevel) -> Unit,
+    onDismiss: () -> Unit,
+    origin: FocusRequester? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxHeight()
@@ -126,8 +132,14 @@ fun VocabularyLevelColumn(entry: VocabularyEntry?, onSave: (MasteryLevel) -> Uni
             if (entry == null) {
                 Hint()
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    Panel(entry, onSave, onDismiss, stacked = true)
+                Sheet(
+                    open = true,
+                    onDismiss = onDismiss,
+                    modifier = Modifier.fillMaxSize(),
+                    inColumn = true,
+                    origin = origin,
+                ) {
+                    Panel(entry, onSave, LocalSheetDismiss.current, stacked = true)
                 }
             }
         }

@@ -1,5 +1,10 @@
 package app.lekto.navigation
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,28 +14,37 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.lekto.text.LocalAppTexts
+import app.lekto.theme.FeedbackInk
+import app.lekto.theme.LektoMotion
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.handCursor
+import app.lekto.theme.LocalReduceMotion
+import app.lekto.theme.MotionPolicy
+import app.lekto.ui.SelectablePressable
 import app.lekto.ui.icons.BookOpen
 import app.lekto.ui.icons.Bookmark
 import app.lekto.ui.icons.LektoIcons
@@ -41,6 +55,9 @@ internal const val SHELL_NAV_TAG: String = "shell-nav"
 
 /** The test tag on the area the current screen fills, so a test can tell where the navigation sits. */
 internal const val SHELL_SCREEN_TAG: String = "shell-screen"
+
+/** The test tag on the phone bar's sliding pill, so a test can see where the current section's ink sits. */
+internal const val SHELL_PILL_TAG: String = "shell-pill"
 
 /** The test tag on one section's navigation item, so a UI test can reach exactly one. */
 internal fun shellSectionTag(section: ShellSection): String = "shell-section-${section.name.lowercase()}"
@@ -59,6 +76,20 @@ private val ShellRailWidth = 200.dp
 /** The bottom bar's height: a 24 dp icon over its label, well inside the 48 dp touch target. */
 private val ShellBarHeight = 64.dp
 
+/** The phone pill's frame: 64 × 32, the design's share of the bar under the current section (§6). */
+private val ShellPillWidth = 64.dp
+private val ShellPillHeight = 32.dp
+
+/** The pill's corner: half its height, so the ink reads as one lozenge rather than a box. */
+private val ShellPillShape = RoundedCornerShape(16.dp)
+
+/** How far the pill sits below the bar's top edge, the prototype's 8 px (§6). */
+private val ShellPillTop = 8.dp
+
+/** The current section's icon lifts by this much and scales to [CURRENT_ICON_SCALE] (§6). */
+private val CurrentIconLift = 1.dp
+private const val CURRENT_ICON_SCALE = 1.04f
+
 /**
  * The navigation shell (issue #185; docs/design.md §6): the three sections as a
  * bar under the screen on a phone, and as a fixed column beside it on desktop,
@@ -69,32 +100,63 @@ private val ShellBarHeight = 64.dp
  * full-screen. The bar is the only way between sections, which is why importing
  * stays the Library's action rather than a fourth item.
  *
- * An item is a [selectable] with the tab role, so a screen reader announces the
+ * Both shapes answer a press with the same [SelectablePressable]: the ink wash,
+ * the press-in and the native tick. The phone bar also carries the **pill** —
+ * a 64 × 32 wash sliding under the current section over [LektoMotion.Nav] — and
+ * lifts and scales the current icon as it arrives. The desktop rail keeps its
+ * selected ink rather than a pill.
+ *
+ * An item is a `selectable` with the tab role, so a screen reader announces the
  * current section and its label names the icon (docs/design.md §9).
  */
 @Composable
+@Suppress("LongParameterList") // The section, its tap, the frame, the base's travel and the screen are independent.
 internal fun AppShell(
     current: ShellSection,
     onSelect: (ShellSection) -> Unit,
     modifier: Modifier = Modifier,
+    contentOffset: () -> Float = { 0f },
     content: @Composable () -> Unit,
 ) {
     val navigation = ShellNavigation(current, onSelect)
+    val screenModifier = Modifier.screenOffset(contentOffset)
     BoxWithConstraints(modifier.fillMaxSize()) {
-        if (maxWidth >= ShellRailBreakpoint) {
+        val width = maxWidth
+        if (width >= ShellRailBreakpoint) {
             Row(Modifier.fillMaxSize()) {
                 ShellRail(navigation)
                 VerticalDivider(color = MaterialTheme.colorScheme.outline)
-                Box(Modifier.fillMaxHeight().weight(1f).testTag(SHELL_SCREEN_TAG)) { content() }
+                Box(Modifier.fillMaxHeight().weight(1f).then(screenModifier).testTag(SHELL_SCREEN_TAG)) { content() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(1f).testTag(SHELL_SCREEN_TAG)) { content() }
+                // The screen is composed before the bar, so later siblings draw on
+                // top of it — and on top of a sheet that is leaving the screen on
+                // its way out, which is the vocabulary sheet passing behind the bar
+                // (issue #331). Raising the screen's layer puts any overlay above
+                // the bar; the two do not overlap at rest, so an idle phone and the
+                // divider under it look exactly as they did.
+                Box(
+                    Modifier.zIndex(1f)
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .then(screenModifier)
+                        .testTag(SHELL_SCREEN_TAG),
+                ) { content() }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                ShellBar(navigation)
+                ShellBar(navigation, width)
             }
         }
     }
+}
+
+/**
+ * The base's travel behind a screen that covers the shell: a share of the screen
+ * area's width, read in the layer phase so an animation never recomposes the
+ * screen. The bar is not inside this area, so it keeps its place (issue #336).
+ */
+private fun Modifier.screenOffset(offset: () -> Float): Modifier = graphicsLayer {
+    translationX = -offset() * size.width
 }
 
 /**
@@ -126,19 +188,45 @@ private fun ShellRail(navigation: ShellNavigation) {
     }
 }
 
-/** The phone shape: three items sharing one row at the bottom, each a finger wide. */
+/**
+ * The phone shape: three items sharing one row at the bottom, each a finger wide,
+ * with the current section's ink sliding to it under the row.
+ */
 @Composable
-private fun ShellBar(navigation: ShellNavigation) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ShellBarHeight)
-            .testTag(SHELL_NAV_TAG),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ShellSection.entries.forEach { section ->
-            ShellBarItem(navigation, section, Modifier.weight(1f))
+private fun ShellBar(navigation: ShellNavigation, barWidth: Dp) {
+    val theme = MaterialTheme.colorScheme
+    val policy = MotionPolicy(LocalReduceMotion.current)
+    val slot = barWidth / ShellSection.entries.size.toFloat()
+    val index = ShellSection.entries.indexOf(navigation.current).coerceAtLeast(0)
+    val pill by animateDpAsState(
+        targetValue = slot * index + (slot - ShellPillWidth) / 2,
+        // Reduced motion drops the travel: the ink is already under the section
+        // it belongs to (docs/design.md §8).
+        animationSpec = if (policy.travelEnabled) {
+            tween(LektoMotion.Nav.durationMillis, easing = LektoMotion.Nav.easing)
+        } else {
+            snap()
+        },
+        label = "shell-pill",
+    )
+    Box(Modifier.fillMaxWidth().height(ShellBarHeight).testTag(SHELL_NAV_TAG)) {
+        // The pill is drawn behind the items and takes no pointer: the section's
+        // own item is the target, the ink only says which one is current.
+        Box(
+            modifier = Modifier
+                .offset(x = pill, y = ShellPillTop)
+                .size(ShellPillWidth, ShellPillHeight)
+                .background(FeedbackInk.of(theme).press(theme.onBackground), ShellPillShape)
+                .testTag(SHELL_PILL_TAG),
+        )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShellSection.entries.forEach { section ->
+                ShellBarItem(navigation, section, Modifier.weight(1f))
+            }
         }
     }
 }
@@ -147,16 +235,21 @@ private fun ShellBar(navigation: ShellNavigation) {
 @Composable
 private fun ShellRailItem(navigation: ShellNavigation, section: ShellSection) {
     val colour = navigation.colour(section)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shellItem(navigation, section)
-            .padding(horizontal = LektoSpacing.ScreenEdge),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+    SelectablePressable(
+        selected = navigation.current == section,
+        onClick = { navigation.onSelect(section) },
+        modifier = Modifier.fillMaxWidth().testTag(shellSectionTag(section)),
+        role = Role.Tab,
+        haptic = true,
     ) {
-        ShellIcon(section, colour)
-        ShellLabel(section, current = navigation.current == section, colour = colour)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        ) {
+            ShellIcon(section, current = navigation.current == section, colour = colour)
+            ShellLabel(section, current = navigation.current == section, colour = colour)
+        }
     }
 }
 
@@ -164,33 +257,56 @@ private fun ShellRailItem(navigation: ShellNavigation, section: ShellSection) {
 @Composable
 private fun ShellBarItem(navigation: ShellNavigation, section: ShellSection, modifier: Modifier = Modifier) {
     val colour = navigation.colour(section)
-    Column(
-        modifier = modifier
-            .shellItem(navigation, section)
-            .padding(vertical = LektoSpacing.BetweenRelatedLines),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+    SelectablePressable(
+        selected = navigation.current == section,
+        onClick = { navigation.onSelect(section) },
+        modifier = modifier.testTag(shellSectionTag(section)),
+        role = Role.Tab,
+        shape = ShellPillShape,
+        haptic = true,
+        contentAlignment = Alignment.Center,
     ) {
-        ShellIcon(section, colour)
-        ShellLabel(section, current = navigation.current == section, colour = colour)
+        Column(
+            modifier = Modifier.padding(vertical = LektoSpacing.BetweenRelatedLines),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+        ) {
+            ShellIcon(section, current = navigation.current == section, colour = colour)
+            ShellLabel(section, current = navigation.current == section, colour = colour)
+        }
     }
 }
 
-/** The item's shared shape: a full touch target, selectable, and findable by a test. */
-private fun Modifier.shellItem(navigation: ShellNavigation, section: ShellSection): Modifier = this
-    .heightIn(min = LektoSpacing.TouchTarget)
-    .handCursor()
-    .selectable(
-        selected = navigation.current == section,
-        role = Role.Tab,
-        onClick = { navigation.onSelect(section) },
-    )
-    .testTag(shellSectionTag(section))
-
-/** A section's icon at 24 dp, decorative: the label beside it names it (docs/design.md §9). */
+/**
+ * A section's icon at 24 dp, decorative: the label beside it names it
+ * (docs/design.md §9). The current section's icon lifts by a pixel and scales to
+ * 1.04 as it becomes current; reduced motion resolves both to the still icon.
+ */
 @Composable
-private fun ShellIcon(section: ShellSection, colour: Color) {
-    Icon(imageVector = section.icon, contentDescription = null, tint = colour)
+private fun ShellIcon(section: ShellSection, current: Boolean, colour: Color) {
+    val policy = MotionPolicy(LocalReduceMotion.current)
+    val moving = current && policy.scaleEnabled
+    val scale by animateFloatAsState(
+        targetValue = if (moving) CURRENT_ICON_SCALE else 1f,
+        animationSpec = tween(LektoMotion.PressOut.durationMillis, easing = LektoMotion.PressOut.easing),
+        label = "shell-icon-scale",
+    )
+    val lift by animateDpAsState(
+        targetValue = if (moving) CurrentIconLift else 0.dp,
+        animationSpec = tween(LektoMotion.PressOut.durationMillis, easing = LektoMotion.PressOut.easing),
+        label = "shell-icon-lift",
+    )
+    Icon(
+        imageVector = section.icon,
+        contentDescription = null,
+        tint = colour,
+        modifier = Modifier
+            .offset(y = -lift)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+    )
 }
 
 /** A section's word: 11 sp, medium while it is the section the reader is in (docs/design.md §3). */

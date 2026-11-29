@@ -20,9 +20,9 @@ import app.lekto.theme.LanguageHues
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.contentColorOn
 
-/** The language vignette's frame: 44 × 60 dp, the fallback plate where a cover may go (§7.1). */
-internal val LANGUAGE_VIGNETTE_WIDTH = 44.dp
-internal val LANGUAGE_VIGNETTE_HEIGHT = 60.dp
+/** A card's plate: 56 × 76 dp, the fallback frame where a cover may go (§7.1). */
+internal val BOOK_PLATE_WIDTH = 56.dp
+internal val BOOK_PLATE_HEIGHT = 76.dp
 
 /**
  * The book's cover, decoded off the main thread, or `null` while it loads or when
@@ -35,8 +35,8 @@ internal fun rememberCover(bookId: String, covers: BookCoverLoader): ImageBitmap
 
 /**
  * The book's plate (docs/design.md §7.1; issue #259): its cover when one decoded,
- * the language vignette otherwise. The frame is the same 44 × 60 either way, so a
- * shelf's columns stay aligned and a book is never a hole.
+ * the language vignette otherwise. The frame is the same 56 × 76 either way, so a
+ * shelf's cards stay aligned and a book is never a hole.
  */
 @Composable
 internal fun BookPlate(language: String?, cover: ImageBitmap?, modifier: Modifier = Modifier) {
@@ -46,8 +46,8 @@ internal fun BookPlate(language: String?, cover: ImageBitmap?, modifier: Modifie
             contentDescription = languageCode(language).ifEmpty { null },
             contentScale = ContentScale.Crop,
             modifier = modifier
-                .width(LANGUAGE_VIGNETTE_WIDTH)
-                .height(LANGUAGE_VIGNETTE_HEIGHT)
+                .width(BOOK_PLATE_WIDTH)
+                .height(BOOK_PLATE_HEIGHT)
                 .clip(LektoRadii.Control),
         )
     } else {
@@ -62,13 +62,13 @@ internal fun BookPlate(language: String?, cover: ImageBitmap?, modifier: Modifie
  * the hue never has to carry a meaning on its own.
  *
  * The size is a parameter because the resume block's plate is larger than a
- * row's (issue #288); the hue, the code and the radius are the same.
+ * card's (issue #288); the hue, the code and the radius are the same.
  */
 @Composable
 internal fun LanguageVignette(
     language: String?,
-    width: Dp = LANGUAGE_VIGNETTE_WIDTH,
-    height: Dp = LANGUAGE_VIGNETTE_HEIGHT,
+    width: Dp = BOOK_PLATE_WIDTH,
+    height: Dp = BOOK_PLATE_HEIGHT,
     modifier: Modifier = Modifier,
 ) {
     val fill = LanguageHues.fill(language, MaterialTheme.colorScheme)

@@ -1,5 +1,6 @@
 package app.lekto.navigation
 
+import app.lekto.core.book.Book
 import app.lekto.core.book.ReadingSession
 import app.lekto.text.TextKey
 import app.lekto.vocabulary.VocabularyBook
@@ -105,8 +106,17 @@ sealed interface Destination {
         override val section: ShellSection = ShellSection.SETTINGS
     }
 
-    /** The reader over an opened book: it covers the shell and has no section of its own. */
-    data class Reading(val session: ReadingSession) : Destination {
+    /**
+     * The reader over [book]: it covers the shell and has no section of its own.
+     *
+     * [session] is the opened text when the caller already has it. A shelf tap
+     * pushes the destination with the [book] alone, so the reader's transition
+     * starts at once and the text loads inside the screen rather than leaving the
+     * shelf still while the vault is read.
+     */
+    data class Reading(val book: Book, val session: ReadingSession? = null) : Destination {
+        constructor(session: ReadingSession) : this(session.book, session)
+
         override val section: ShellSection? = null
     }
 }

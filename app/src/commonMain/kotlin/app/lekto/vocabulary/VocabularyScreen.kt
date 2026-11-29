@@ -4,6 +4,7 @@ package app.lekto.vocabulary
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,10 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,10 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import app.lekto.core.MasteryLevel
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.navigation.ShellSection
 import app.lekto.reader.MasteryPalette
 import app.lekto.reader.readerColorOr
 import app.lekto.text.AppMessage
@@ -38,9 +41,11 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ChoiceChip
 import app.lekto.ui.ConfirmationDialog
+import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
+import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
-import app.lekto.ui.handCursor
+import app.lekto.ui.sectionTitle
 import app.lekto.ui.touchClient
 
 /** The test tag on the search field, so a UI test can type into it unambiguously. */
@@ -110,7 +115,7 @@ data class VocabularyActions(
     val onClearSearch: () -> Unit = {},
     val onClearBook: () -> Unit = {},
     val onDelete: (VocabularyEntry) -> Unit = {},
-    val onOpen: (VocabularyEntry) -> Unit = {},
+    val onOpen: (VocabularyEntry, FocusRequester) -> Unit = { _, _ -> },
 )
 
 /**
@@ -186,7 +191,7 @@ private fun Header(total: Int) {
         Text(
             text = LocalAppTexts.current[TextKey.VOCABULARY],
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.testTag(VOCABULARY_TITLE_TAG),
+            modifier = Modifier.testTag(VOCABULARY_TITLE_TAG).sectionTitle(ShellSection.VOCABULARY),
         )
         SavedWords(total)
     }
@@ -213,7 +218,7 @@ private fun ColumnScope.Results(
     state: VocabularyUiState.Results,
     actions: VocabularyActions,
     onDelete: (VocabularyEntry) -> Unit,
-    onOpen: (VocabularyEntry) -> Unit,
+    onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
     SearchField(
         query = state.query,
@@ -242,12 +247,20 @@ private fun ColumnScope.Results(
 private fun ColumnScope.VocabularyList(
     entries: List<VocabularyEntry>,
     onDelete: (VocabularyEntry) -> Unit,
-    onOpen: (VocabularyEntry) -> Unit,
+    onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
-    LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = LektoSpacing.BetweenRelatedLines)) {
-        items(entries, key = { entry -> entry.key.rowKey() }) { entry ->
-            VocabularyRow(entry, onDelete, onOpen)
+    // The list's own offset drives the scroll edge under the filter row (issue #339).
+    val rows = rememberLazyListState()
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(
+            state = rows,
+            modifier = Modifier.fillMaxSize().padding(top = LektoSpacing.BetweenRelatedLines),
+        ) {
+            items(entries, key = { entry -> entry.key.rowKey() }) { entry ->
+                VocabularyRow(entry, onDelete, onOpen)
+            }
         }
+        ScrollEdge(rows, Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -409,9 +422,9 @@ private fun NoWords(state: VocabularyUiState.Results, onClearSearch: () -> Unit)
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
             )
-            TextButton(
+            TextAction(
                 onClick = onClearSearch,
-                modifier = Modifier.handCursor().testTag(VOCABULARY_CLEAR_SEARCH_TAG),
+                modifier = Modifier.testTag(VOCABULARY_CLEAR_SEARCH_TAG),
             ) { Text(texts[TextKey.CLEAR_SEARCH]) }
         }
     }
