@@ -119,6 +119,10 @@ internal val LocalSheetDismiss = compositionLocalOf<() -> Unit> { {} }
  * the same focus contract. [onHeight] reports the raised sheet's measured height,
  * so the reader can lift its page by the room the panel really takes.
  *
+ * [onClosed] runs once the exit has finished and the panel has left the
+ * composition. A re-open during the exit cancels it, so it is the signal a caller
+ * uses to swap one panel for another only after the first has gone.
+ *
  * [content] is the panel's body. A tap that lands between its controls stops on
  * the panel's own surface ([swallowTaps]); only a tap on the scrim dismisses.
  */
@@ -135,6 +139,7 @@ internal fun Sheet(
     origin: FocusRequester? = null,
     handle: Boolean = true,
     onHeight: (Int) -> Unit = {},
+    onClosed: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val policy = MotionPolicy(LocalReduceMotion.current)
@@ -145,7 +150,7 @@ internal fun Sheet(
         returnFocus()
         onDismiss()
     }
-    val host = rememberSheetHost(open, policy, panelFocus, origin)
+    val host = rememberSheetHost(open, policy, panelFocus, origin, onClosed)
     if (!host.mounted) return
 
     PlatformBackHandler(enabled = open) { dismiss() }
@@ -190,10 +195,12 @@ private fun rememberSheetHost(
     policy: MotionPolicy,
     panelFocus: FocusRequester,
     origin: FocusRequester?,
+    onClosed: () -> Unit,
 ): SheetHost {
     val focusManager = LocalFocusManager.current
     val progress = remember { Animatable(0f) }
     var mounted by remember { mutableStateOf(open) }
+    val latestClosed by rememberUpdatedState(onClosed)
     LaunchedEffect(open, policy.travelEnabled) {
         if (open) {
             mounted = true
@@ -206,6 +213,8 @@ private fun rememberSheetHost(
             progress.animateOut(policy)
             mounted = false
             if (origin != null) origin.requestFocus() else focusManager.clearFocus()
+            // Only a finished exit reaches here; a re-open cancels this effect.
+            latestClosed()
         }
     }
     return SheetHost(mounted, progress)

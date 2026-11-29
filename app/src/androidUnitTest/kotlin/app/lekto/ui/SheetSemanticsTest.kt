@@ -102,6 +102,42 @@ class SheetSemanticsTest {
     }
 
     @Test
+    fun `a close reports closed only after the exit`() {
+        compose.mainClock.autoAdvance = false
+        var open by mutableStateOf(true)
+        var closed = 0
+        compose.setContent { Host(open, onDismiss = { open = false }, onClosed = { closed++ }) }
+        settleOpen()
+
+        open = false
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals("the exit has not finished yet", 0, closed)
+
+        settleClose()
+        assertEquals("the panel reports its leave once", 1, closed)
+    }
+
+    @Test
+    fun `a reopen during the exit does not report closed`() {
+        compose.mainClock.autoAdvance = false
+        var open by mutableStateOf(true)
+        var closed = 0
+        compose.setContent { Host(open, onDismiss = { open = false }, onClosed = { closed++ }) }
+        settleOpen()
+
+        open = false
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(120)
+        open = true
+        compose.waitForIdle()
+        settleOpen()
+
+        assertEquals("a re-open cancels the exit, so there is no close to report", 0, closed)
+        compose.onNodeWithTag(PANEL_TAG).assertIsDisplayed()
+    }
+
+    @Test
     fun `dragging past the distance dismisses once`() {
         compose.mainClock.autoAdvance = false
         var open by mutableStateOf(true)
@@ -344,7 +380,12 @@ class SheetSemanticsTest {
     }
 
     @Composable
-    private fun Host(open: Boolean, onDismiss: () -> Unit, origin: FocusRequester = remember { FocusRequester() }) {
+    private fun Host(
+        open: Boolean,
+        onDismiss: () -> Unit,
+        origin: FocusRequester = remember { FocusRequester() },
+        onClosed: () -> Unit = {},
+    ) {
         LektoTheme {
             Box(Modifier.size(PANEL_WIDTH, PANEL_HEIGHT).background(MaterialTheme.colorScheme.background)) {
                 Pressable(
@@ -358,6 +399,7 @@ class SheetSemanticsTest {
                     sheetModifier = Modifier.testTag(PANEL_TAG),
                     scrimModifier = Modifier.testTag(SCRIM_TAG),
                     origin = origin,
+                    onClosed = onClosed,
                 ) {
                     PanelBody()
                 }
