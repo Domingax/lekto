@@ -46,6 +46,7 @@ import app.lekto.ui.DeletingRow
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.Pressable
+import app.lekto.ui.cardHover
 import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.ChevronRight
@@ -122,7 +123,14 @@ internal fun BookCard(
     sample: Boolean = false,
 ) {
     val delete = DeleteAction(tag = libraryDeleteTag(book.id), onDelete = { actions.onDelete(book) })
-    DeletingRow(delete = delete, modifier = modifier, hoverDelete = false, verticalPadding = 0.dp) { content ->
+    DeletingRow(
+        delete = delete,
+        modifier = modifier,
+        hoverDelete = false,
+        // The card takes the hover itself, on its own surface and radius.
+        hoverWash = false,
+        verticalPadding = 0.dp,
+    ) { content ->
         BookCardFrame(book, progress, state, actions, covers, sample, delete, content)
     }
 }
@@ -161,6 +169,7 @@ private fun BookCardFrame(
             .focusReturnOrigin(cardKey)
             .hoverable(interaction)
             .background(theme.surface, LektoRadii.Surface)
+            .cardHover(hovered)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
             .semantics {
                 customActions = listOf(

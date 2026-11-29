@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +50,7 @@ import app.lekto.theme.contentColorOn
 import app.lekto.ui.ChipFrame
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.SEARCH_ICON_SIZE
+import app.lekto.ui.cardHover
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Search
@@ -100,6 +102,24 @@ class LibraryGoldenTest {
         onRoot().captureRoboImage("library-desktop-light.png")
     }
 
+    /** A card under the pointer: the wash follows its own surface and 12 dp radius, not a row band. */
+    @Test
+    fun hoveredCard() = runSkikoComposeUiTest(size = Size(SHELF_WIDTH.value, HOVER_HEIGHT.value)) {
+        setContent {
+            LektoTheme(theme = Light) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Light.background)
+                        .padding(LektoSpacing.ScreenEdge),
+                ) {
+                    CardPreview(PREVIEW_BOOKS.first(), hovered = true)
+                }
+            }
+        }
+        onRoot().captureRoboImage("library-hover-light.png")
+    }
+
     private fun shelfGolden(name: String, theme: ColorScheme) =
         runSkikoComposeUiTest(size = Size(SHELF_WIDTH.value, SHELF_HEIGHT.value)) {
             setContent { LektoTheme(theme = theme) { ShelfPreview(width = SHELF_WIDTH, height = SHELF_HEIGHT) } }
@@ -132,6 +152,9 @@ private val SHELF_HEIGHT = 1160.dp
 
 /** The desktop preview's window: the width where the shell shows its rail, and room for a grid of rows. */
 private val DESKTOP_HEIGHT = 900.dp
+
+/** One card and its screen air, for the hover golden. */
+private val HOVER_HEIGHT = 160.dp
 
 /** The bars that stand in for a card's title, its second line and the chrome's words. */
 private val TITLE_BAR = LineBar(height = 16.dp, share = 0.6f)
@@ -397,12 +420,13 @@ private fun SectionHeading(top: Dp) {
  * card is separated by the grid's own gap, not by a padding of its own.
  */
 @Composable
-private fun CardPreview(book: PreviewBook) {
+private fun CardPreview(book: PreviewBook, hovered: Boolean = false) {
     val theme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(theme.surface, LektoRadii.Surface)
+            .cardHover(hovered)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
             .padding(LektoSpacing.BetweenRows),
         verticalAlignment = Alignment.CenterVertically,

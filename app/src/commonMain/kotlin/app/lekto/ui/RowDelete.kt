@@ -76,13 +76,14 @@ internal fun DeletingRow(
     modifier: Modifier = Modifier,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     hoverDelete: Boolean = true,
+    hoverWash: Boolean = true,
     verticalPadding: Dp = LektoSpacing.BetweenRows,
     row: @Composable (Modifier) -> Unit,
 ) {
     // A drag is the touch idiom and only that: with a pointer, the delete waits
     // for the row's hover instead.
     if (!touchClient) {
-        DeleteRowFrame(delete, modifier, verticalAlignment, hoverDelete, verticalPadding, row)
+        DeleteRowFrame(delete, modifier, verticalAlignment, hoverDelete, hoverWash, verticalPadding, row)
         return
     }
     val dismiss = rememberSwipeToDismissBoxState()
@@ -99,7 +100,7 @@ internal fun DeletingRow(
         },
         backgroundContent = { SwipeDeleteBackground() },
     ) {
-        DeleteRowFrame(delete, Modifier, verticalAlignment, hoverDelete, verticalPadding, row)
+        DeleteRowFrame(delete, Modifier, verticalAlignment, hoverDelete, hoverWash, verticalPadding, row)
     }
 }
 
@@ -135,6 +136,7 @@ private fun DeleteRowFrame(
     modifier: Modifier,
     verticalAlignment: Alignment.Vertical,
     hoverDelete: Boolean,
+    hoverWash: Boolean,
     verticalPadding: Dp,
     row: @Composable (Modifier) -> Unit,
 ) {
@@ -149,7 +151,7 @@ private fun DeleteRowFrame(
         modifier = modifier
             .fillMaxWidth()
             .background(theme.background)
-            .rowHover(hovered)
+            .then(if (hoverWash) Modifier.rowHover(hovered) else Modifier)
             .padding(vertical = verticalPadding)
             .hoverable(interaction),
         verticalAlignment = verticalAlignment,

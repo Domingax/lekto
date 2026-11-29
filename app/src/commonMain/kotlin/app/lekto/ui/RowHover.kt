@@ -1,5 +1,6 @@
 package app.lekto.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -9,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.FeedbackInk
+import app.lekto.theme.LektoRadii
 
 /** The radius of a row's wash: soft enough that the band reads as a target, not a cell (§8). */
 private val HOVER_CORNER = 8.dp
@@ -50,4 +52,18 @@ internal fun Modifier.rowHover(hovered: Boolean): Modifier {
             cornerRadius = CornerRadius(HOVER_CORNER.toPx()),
         )
     }
+}
+
+/**
+ * The wash a **card** carries while the pointer rests on it: the card's own
+ * surface and radius, not the row's inset band. A card already has a border and a
+ * 12 dp shape, so an inner rectangle would read as a second, mismatched surface;
+ * tinting the whole card keeps the border as its edge and lets the corner trash
+ * appear on the same shape.
+ */
+@Composable
+internal fun Modifier.cardHover(hovered: Boolean): Modifier {
+    val theme = MaterialTheme.colorScheme
+    val wash = FeedbackInk.of(theme).hover(theme.onBackground)
+    return if (hovered) background(wash, LektoRadii.Surface) else this
 }

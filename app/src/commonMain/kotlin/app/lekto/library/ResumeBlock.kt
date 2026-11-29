@@ -48,6 +48,7 @@ import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.Pressable
+import app.lekto.ui.cardHover
 import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.touchClient
 
@@ -107,6 +108,8 @@ internal fun ResumeBlock(book: Book, facts: ResumeFacts, actions: BookCardAction
         // The card draws its own hover trash in the corner, so the row's reserved
         // slot would only narrow the card.
         hoverDelete = false,
+        // The card takes the hover itself, on its own surface and radius.
+        hoverWash = false,
         // The shelf's grid owns the gap between its cells.
         verticalPadding = 0.dp,
     ) { content ->
@@ -139,6 +142,7 @@ private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, m
         modifier = modifier
             .fillMaxWidth()
             .background(theme.surface, LektoRadii.Surface)
+            .cardHover(hovered)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
             .hoverable(interaction)
             .focusReturnOrigin(blockKey),
