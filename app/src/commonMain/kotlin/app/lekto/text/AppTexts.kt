@@ -54,6 +54,14 @@ class AppTexts internal constructor(
     }
 
     /**
+     * A count's line: the singular's own words at one, the plural's with the number
+     * otherwise. It is the app's one place for that choice, because a table cannot
+     * say "1 sélectionnés" in French and a count is the one text grammar touches.
+     */
+    fun count(count: Int, one: TextKey, many: TextKey): String =
+        if (count == 1) this[one] else message(AppMessage.of(many, count))
+
+    /**
      * A domain outcome's text: a known constant reads in this language, and
      * anything else — a free-text reason a transport or the platform supplied —
      * passes through, because it is not ours to translate.

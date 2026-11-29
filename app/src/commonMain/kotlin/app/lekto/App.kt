@@ -41,10 +41,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.AnkiBulkSend
 import app.lekto.anki.AnkiController
 import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiLibrary
 import app.lekto.anki.AnkiPanel
+import app.lekto.anki.AnkiResultSheet
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.languageFor
 import app.lekto.anki.sendRequest
@@ -107,6 +109,7 @@ import app.lekto.guide.GuideProgressController
 import app.lekto.guide.GuideScreen
 import app.lekto.guide.guideDocument
 import app.lekto.guide.guideNotes
+import app.lekto.integrations.anki.AnkiBatchResult
 import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.ankiDeckName
 import app.lekto.language.LanguageController
@@ -180,6 +183,7 @@ import app.lekto.ui.LocalScreenEntry
 import app.lekto.ui.ReaderHost
 import app.lekto.ui.ReaderPlace
 import app.lekto.ui.ScreenHost
+import app.lekto.vocabulary.SelectionMode
 import app.lekto.vocabulary.VocabularyActions
 import app.lekto.vocabulary.VocabularyBook
 import app.lekto.vocabulary.VocabularyController
@@ -1281,6 +1285,15 @@ private fun ankiPanel(
 }
 
 /**
+ * The one sentence the app's live region speaks for a finished batch (ticket
+ * #351): the same three counts the sheet shows, so the sheet and the region
+ * cannot drift.
+ */
+private fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String = texts.message(
+    AppMessage.of(TextKey.ANKI_RESULT_ANNOUNCED, result.added, result.skipped, result.failed),
+)
+
+/**
  * Saves the word behind [selection] at [level] (issue #22): the entry carries the
  * token's identity — the lemma when the dictionary knew one — its translation
  * and context sentence, so an inflected form updates its lemma's entry. [bookId]
@@ -1439,6 +1452,14 @@ private fun VocabularyDestination(
     // words.
     var ankiSending by remember { mutableStateOf(false) }
     var ankiFeedback by remember { mutableStateOf<AnkiFeedback?>(null) }
+    // The bulk send's selection (ticket #351): the mode and its picks in their own
+    // holder, the batch in flight, and the result the sheet shows. View state only
+    // — the Vault is never written — and it dies with the screen, so leaving the
+    // list leaves selection too. A bridge that lands after the first frame
+    // replaces the holder, empty.
+    var bulkSending by remember { mutableStateOf(false) }
+    var bulkResult by remember { mutableStateOf<AnkiBatchResult?>(null) }
+    val selection = remember(ankiState.available) { SelectionMode(ankiState.available) }
     // The one live region and its words: a level write speaks the saved level's
     // name, once per write (issue #339).
     val announce = LocalAnnouncer.current
@@ -1476,7 +1497,42 @@ private fun VocabularyDestination(
         ankiPanel(ankiState, ankiLibrary, entry, ankiSending, ankiFeedback, send)
     }
 
-    val state = vocabularyState(filterByBook(shown, book?.id), query, masteryLevel, all.size, book)
+    val entries = filterByMastery(searchVocabulary(filterByBook(shown, book?.id), query), masteryLevel)
+    val state = vocabularyState(
+        entries = entries,
+        query = query,
+        masteryLevel = masteryLevel,
+        total = all.size,
+        book = book,
+        canSelect = ankiState.available,
+        selecting = selection.selecting,
+        selected = selection.selected,
+    )
+    // The filters narrow what a send may take, so changing one drops the picks: a
+    // hidden word must never ride along on a bar that still counts it. The mode
+    // stays on, which leaves Send (0) disabled and in place (ticket #351).
+    LaunchedEffect(query, masteryLevel, book?.id) { selection.clear() }
+    // A word the list no longer shows is pruned from the picks rather than sent
+    // blind, and a list with no row left leaves the mode so the empty and no-match
+    // states keep their own shape.
+    LaunchedEffect(entries) { selection.sync(entries) }
+    val bulk = AnkiBulkSend(
+        bridge = anki,
+        library = ankiLibrary,
+        cards = ankiState.cards,
+        mastery = mastery,
+        available = ankiState.available,
+        scope = scope,
+        onStarted = { bulkSending = true },
+        onFinished = { result ->
+            bulkSending = false
+            bulkResult = result
+            // The result is the receipt: leaving selection here means closing the
+            // sheet lands on the ordinary list.
+            selection.exit()
+            announce?.announce(bulkAnnouncement(texts, result))
+        },
+    )
     val actions = VocabularyActions(
         onSearch = { text -> query = text },
         onFilter = { chosen -> masteryLevel = chosen },
@@ -1490,6 +1546,20 @@ private fun VocabularyDestination(
             openOrigin = origin
             ankiFeedback = null
         },
+        // The long press is the only way in: it takes the pressed row and closes
+        // any open word, because the list is now a picking surface.
+        onLongPress = { entry ->
+            selection.longPress(entry) {
+                openKey = null
+                ankiFeedback = null
+            }
+        },
+        onToggleSelection = selection::toggle,
+        // The filtered list, never the whole Vault (issue #344).
+        onSelectAll = { selection.selectAll(entries) },
+        onClearSelection = selection::clear,
+        onSendSelected = { bulk.send(entries, selection.selected, bulkSending) },
+        onExitSelection = selection::exit,
     )
     val raise: (VocabularyEntry, MasteryLevel) -> Unit = { entry, level ->
         raiseLevel(mastery, environment, scope, entry, level) { saved ->
@@ -1512,6 +1582,7 @@ private fun VocabularyDestination(
             origin = openOrigin,
         )
         if (maxWidth >= WIDE_WINDOW_BREAKPOINT) WideVocabulary(list) else NarrowVocabulary(list)
+        AnkiResultSheet(result = bulkResult, onDismiss = { bulkResult = null })
     }
 }
 
@@ -1543,27 +1614,36 @@ private fun raiseLevel(
 }
 
 /**
- * The list's state: the search and the level filter applied to [shown], and the
- * vocabulary's own count beside the title — the count is not the narrowed list's
- * (docs/design.md §7.4). [book] is the book the list was reached from, carried so
- * the screen can name it and widen back; [shown] is already narrowed to it.
+ * The list's state: the entries the search, the level filter and the book leave,
+ * and the vocabulary's own count beside the title — the count is not the narrowed
+ * list's (docs/design.md §7.4). [book] is the book the list was reached from,
+ * carried so the screen can name it and widen back.
+ *
+ * [canSelect], [selecting] and [selected] are ticket #351's view state: whether a
+ * long press may enter selection at all, whether it has, and which words it holds.
  */
-@Suppress("LongParameterList") // The list's filters and count are independent inputs.
+@Suppress("LongParameterList") // The filtered rows, the filters, the count and the selection are independent.
 private fun vocabularyState(
-    shown: List<VocabularyEntry>,
+    entries: List<VocabularyEntry>,
     query: String,
     masteryLevel: MasteryLevel?,
     total: Int,
     book: VocabularyBook?,
+    canSelect: Boolean,
+    selecting: Boolean,
+    selected: Set<WordKey>,
 ): VocabularyUiState = if (total == 0) {
     VocabularyUiState.Empty
 } else {
     VocabularyUiState.Results(
-        entries = filterByMastery(searchVocabulary(shown, query), masteryLevel),
+        entries = entries,
         query = query,
         masteryLevel = masteryLevel,
         total = total,
         book = book,
+        canSelect = canSelect,
+        selecting = selecting,
+        selected = selected,
     )
 }
 

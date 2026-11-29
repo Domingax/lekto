@@ -172,6 +172,24 @@ class VocabularyScreenSemanticsTest {
     }
 
     @Test
+    fun aRowAtRestKeepsItsTapAndItsDeleteWhenSelectionIsAvailable() {
+        var opened: VocabularyEntry? = null
+        compose.setContent {
+            MaterialTheme {
+                VocabularyScreen(
+                    state = VocabularyUiState.Results(listOf(lantern), "", canSelect = true),
+                    actions = VocabularyActions(onOpen = { entry, _ -> opened = entry }),
+                )
+            }
+        }
+
+        compose.onNodeWithTag(vocabularyRowTag(lantern.key)).performClick()
+        assertEquals(lantern, opened)
+        compose.onNodeWithTag(vocabularyRowTag(lantern.key)).performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Delete « lantern »?").assertIsDisplayed()
+    }
+
+    @Test
     fun aRowTapRaisesTheWordAndNotTheSwipeOnAndroid() {
         // The touch lane's two gestures: a tap opens the word's level sheet, a
         // swipe still only asks to delete (issue #178; docs/design.md §7.4).

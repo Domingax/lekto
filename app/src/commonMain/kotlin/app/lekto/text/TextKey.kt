@@ -413,6 +413,31 @@ enum class TextKey {
     ANKI_FAILED_INCOMPATIBLE,
     ANKI_DECK,
 
+    // Bulk send by long-press selection (issue #344; ticket #351): the selection
+    // bar's count and send action, the select-all row with what it covers, the
+    // hint under the filters, the two names a row's tap takes while selecting,
+    // the way out of selection, and the result sheet's title, three counts,
+    // footnote and the one sentence the live region speaks.
+    ANKI_SELECTED_COUNT_ONE,
+    ANKI_SELECTED_COUNT,
+    ANKI_SEND_COUNT,
+    ANKI_SELECT_ALL,
+    ANKI_FILTERED_COUNT_ONE,
+    ANKI_FILTERED_COUNT,
+    ANKI_SELECTION_HINT,
+    ANKI_SELECT,
+    ANKI_DESELECT,
+    ANKI_EXIT_SELECTION,
+    ANKI_RESULT_TITLE,
+    ANKI_RESULT_ADDED_ONE,
+    ANKI_RESULT_ADDED,
+    ANKI_RESULT_SKIPPED_ONE,
+    ANKI_RESULT_SKIPPED,
+    ANKI_RESULT_FAILED_ONE,
+    ANKI_RESULT_FAILED,
+    ANKI_RESULT_FOOTNOTE,
+    ANKI_RESULT_ANNOUNCED,
+
     // The app's one live region (issue #339): a screen change to the reader, which
     // is not one of the shell's places, and a chosen theme. The other three
     // messages reuse the words the screen already shows — a level's name, the

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -30,6 +31,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import app.lekto.anki.ANKI_RESULT_CLOSE_TAG
+import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
@@ -205,6 +208,11 @@ import app.lekto.vocabulary.VOCABULARY_BOOK_CHIP_TAG
 import app.lekto.vocabulary.VOCABULARY_LEVEL_COLUMN_TAG
 import app.lekto.vocabulary.VOCABULARY_LEVEL_SHEET_TAG
 import app.lekto.vocabulary.VOCABULARY_SEARCH_TAG
+import app.lekto.vocabulary.VOCABULARY_SELECTED_COUNT_TAG
+import app.lekto.vocabulary.VOCABULARY_SELECTION_BAR_TAG
+import app.lekto.vocabulary.VOCABULARY_SELECTION_HINT_TAG
+import app.lekto.vocabulary.VOCABULARY_SELECT_ALL_TAG
+import app.lekto.vocabulary.VOCABULARY_SEND_SELECTED_TAG
 import app.lekto.vocabulary.VOCABULARY_TITLE_TAG
 import app.lekto.vocabulary.vocabularyDeleteTag
 import app.lekto.vocabulary.vocabularyFilterTag
@@ -981,6 +989,108 @@ class AppSemanticsTest {
         assertEquals(vocabulary.all().single(), bridge.requests.single().entry)
         onNodeWithText("Added to Anki").assertIsDisplayed()
         assertEquals(1, vocabulary.all().size)
+    }
+
+    @Test
+    fun aLongPressSelectsTheFilteredRowsAndSendsThemToAnki() = runComposeUiTest {
+        // Ticket #351 end to end: the long press is the only entry, `Select all`
+        // takes the list, and the batch's result is a sheet with its counts. The
+        // Vault is untouched — a send is not a write (ADR-0053).
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge()
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertIsDisplayed()
+
+        onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+
+        onNodeWithTag(VOCABULARY_SELECTED_COUNT_TAG).assertTextEquals("1 selected")
+        onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        onNodeWithTag(VOCABULARY_SELECTED_COUNT_TAG).assertTextEquals("2 selected")
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithText("2 added").assertIsDisplayed()
+        onNodeWithText("0 failed").assertIsDisplayed()
+        onNodeWithText("Existing notes are never modified.").assertIsDisplayed()
+        assertEquals(2, bridge.requests.size, "every picked word is one request")
+        assertEquals(2, vocabulary.all().size, "a send must not change the vocabulary")
+        assertEquals(
+            "2 added, 0 already there, 0 failed.",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+
+        // The result is the receipt: closing it lands on the ordinary list, not
+        // on a mode still holding the words that were just sent.
+        onNodeWithTag(ANKI_RESULT_CLOSE_TAG).performClick()
+        onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFilterChangeClearsThePickedWordsAndLeavesSendDisabled() = runComposeUiTest {
+        // A hidden word must not ride along: narrowing the list drops the picks,
+        // and Send (0) stays in place, disabled (ticket #351).
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val key = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge()
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(key)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        onNodeWithTag(VOCABULARY_SELECTED_COUNT_TAG).assertTextEquals("1 selected")
+
+        onNodeWithTag(VOCABULARY_SEARCH_TAG).performTextInput("harb")
+        onNodeWithTag(VOCABULARY_SELECTED_COUNT_TAG).assertTextEquals("0 selected")
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertIsNotEnabled()
+        assertEquals(0, bridge.requests.size, "nothing is sent from a list that no longer shows a pick")
+
+        // A search that matches nothing leaves selection: the no-match state has
+        // its own shape and nothing to pick.
+        onNodeWithTag(VOCABULARY_SEARCH_TAG).performTextInput("zzzz")
+        onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutABridgeAVocabularyLongPressSelectsNothing() = runComposeUiTest {
+        // No AnkiDroid, no hint and no mode: the list stays the list it was, with
+        // no disabled control standing in for an action that cannot happen.
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
+
+        onNodeWithTag(vocabularyRowTag(key)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+
+        onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertDoesNotExist()
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -2297,6 +2407,19 @@ internal fun environment(
     sync = sync,
     anki = anki,
 )
+
+/** A vocabulary with two words ready for a bulk send (ticket #351). */
+private fun inMemoryVocabularyForBulkSend(): Vocabulary = inMemoryVocabulary().apply {
+    save(
+        VocabularyEntry(
+            WordKey("en", "lantern"),
+            "lantern",
+            translation = "lanterne",
+            mastery = MasteryLevel.RECOGNIZED,
+        ),
+    )
+    save(VocabularyEntry(WordKey("en", "harbour"), "harbour", translation = "port", mastery = MasteryLevel.RECOGNIZED))
+}
 
 /**
  * A bridge that records each request and reports a note added, so an app flow can

@@ -108,6 +108,49 @@ class AnkiControllerTest {
         assertEquals(1, answer.failed)
         assertEquals(requests, bridge.batches.single())
     }
+
+    @Test
+    fun `a middle failure is kept and the batch continues`() = runTest {
+        // The port's own fold is what a driver gets by default: a word the
+        // provider refused never aborts the rest, and the counts add up to the
+        // selection (ticket #351's partial failure).
+        val bridge = SequencedAnkiBridge(
+            results = listOf(
+                AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+                AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED),
+                AnkiSendResult.AlreadyThere,
+            ),
+        )
+        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
+        val requests = listOf("one", "two", "three").map { word ->
+            AnkiSendRequest(
+                entry = VocabularyEntry(WordKey("fr", word), word),
+                bookTitle = null,
+                target = AnkiTarget("fr"),
+            )
+        }
+
+        val answer = controller.sendAll(requests)
+
+        assertEquals(1, answer.added)
+        assertEquals(1, answer.skipped)
+        assertEquals(1, answer.failed)
+        assertEquals(listOf(AnkiWordFailure("two", AnkiFailure.PERMISSION_DENIED)), answer.failures)
+        assertEquals(requests, bridge.sent, "every request is forwarded, in order")
+    }
+}
+
+/** A bridge with no batch override, so the port's own fold runs and a middle failure is kept. */
+private class SequencedAnkiBridge(private val results: List<AnkiSendResult>) : AnkiBridge {
+
+    val sent = mutableListOf<AnkiSendRequest>()
+
+    override fun availability(): AnkiAvailability = AnkiAvailability.AVAILABLE
+
+    override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
+        sent += request
+        return results[sent.lastIndex]
+    }
 }
 
 /** A bridge that records what the controller hands it and answers with the fixed outcome. */

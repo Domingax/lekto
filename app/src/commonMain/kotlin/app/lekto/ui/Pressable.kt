@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // The press layer's whole vocabulary: three variants, one surface, one gesture.
+
 package app.lekto.ui
 
 import androidx.compose.animation.core.Animatable
@@ -6,6 +8,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -33,8 +37,17 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.FeedbackInk
@@ -56,6 +69,18 @@ private const val LIFT_SHADOW_ALPHA = 0.10f
 
 /** How far a lifted surface stands off its paper while the finger is down. */
 internal val LIFT_ELEVATION: Dp = 6.dp
+
+/**
+ * How long a finger must rest before a press becomes a long press (issue #344;
+ * ticket #351).
+ *
+ * It is 420 ms because the spec names it, not because the platform does:
+ * `combinedClickable` cannot be told a duration and its constant differs between
+ * Android and desktop, which would give the same row two rhythms. So the gesture
+ * lives here beside the wash — the one file the press rules allow a raw gesture
+ * in — and waits this duration on both clients.
+ */
+internal const val LONG_PRESS_MILLIS: Long = 420
 
 /** The stroke a keyboard's focus ring takes, drawn inside the surface's edge. */
 private val FOCUS_RING_WIDTH: Dp = 2.dp
@@ -110,6 +135,12 @@ private const val WASH_STILL_RELEASE_MILLIS = 160
  * The Material indication is always `null`: the ripple that starts at the centre
  * of a rectangle is the visual language ADR-0053 rejected. [haptic] is the native
  * tick a primary action may carry; rows do not ask for it.
+ *
+ * [onLongPress] adds a second gesture — the one #344's selection mode is entered
+ * by — after [LONG_PRESS_MILLIS] with the finger held still. It is the same ink
+ * wash while it waits, and the release it swallows is not also a tap, so a long
+ * press never opens the row it selected. [onLongPressLabel] names it to a screen
+ * reader; a surface with no long press has neither the gesture nor the action.
  */
 @Composable
 @Suppress("LongParameterList") // A press's action, its shape, its three answers and its semantics are independent.
@@ -119,6 +150,8 @@ internal fun Pressable(
     enabled: Boolean = true,
     role: Role? = Role.Button,
     onClickLabel: String? = null,
+    onLongPress: (() -> Unit)? = null,
+    onLongPressLabel: String? = null,
     shape: Shape = LektoRadii.Control,
     ripple: Boolean = true,
     lift: Boolean = false,
@@ -140,6 +173,7 @@ internal fun Pressable(
             onClickLabel = onClickLabel,
             onClick = onClick,
         )
+        .longPress(enabled, onLongPress, onLongPressLabel)
     PressSurface(
         gesture = gesture,
         modifier = modifier,
@@ -209,6 +243,16 @@ internal fun SelectablePressable(
  * The set variant of [Pressable] (a checkbox): [checked] and [onCheckedChange]
  * keep the `checked` state and the toggle role, so a filter chip still announces
  * whether it is on.
+ *
+ * [onClickLabel] names the tap when the row's meaning changes with its state — a
+ * Vocabulary row says `Select` at rest in selection mode and `Deselect` once it is
+ * picked (ticket #351). `toggleable` cannot carry a label, so a labelled toggle is
+ * a `clickable` that sets the same checkbox state: a screen reader hears the role,
+ * the state and the action's own name, and the call sites that pass no label keep
+ * `toggleable` and its keyboard handling untouched.
+ *
+ * [onLongPress] and [onLongPressLabel] are [Pressable]'s second gesture, for a
+ * surface that both toggles and opens a mode.
  */
 @Composable
 @Suppress("LongParameterList") // The same independent values [Pressable] takes, plus the state it keeps.
@@ -218,6 +262,9 @@ internal fun ToggleablePressable(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     role: Role? = Role.Checkbox,
+    onClickLabel: String? = null,
+    onLongPress: (() -> Unit)? = null,
+    onLongPressLabel: String? = null,
     shape: Shape = LektoRadii.Control,
     ripple: Boolean = true,
     lift: Boolean = false,
@@ -229,16 +276,8 @@ internal fun ToggleablePressable(
 ) {
     val gesture = Modifier
         .handCursor(enabled)
-        .toggleable(
-            value = checked,
-            interactionSource = interactionSource,
-            // The ink below is this surface's answer; Material's centre-started
-            // ripple is the second language ADR-0053 rejected.
-            indication = null,
-            enabled = enabled,
-            role = role,
-            onValueChange = onCheckedChange,
-        )
+        .toggleGesture(checked, onCheckedChange, enabled, role, onClickLabel, interactionSource)
+        .longPress(enabled, onLongPress, onLongPressLabel)
     PressSurface(
         gesture = gesture,
         modifier = modifier,
@@ -252,6 +291,40 @@ internal fun ToggleablePressable(
         contentAlignment = contentAlignment,
         content = content,
     )
+}
+
+/**
+ * The toggle's gesture: Material's [toggleable], or — when the call site names the
+ * action — a [clickable] carrying that name and the same checkbox state.
+ */
+@Suppress("LongParameterList") // The state a toggle keeps, its role and its gesture source are independent.
+private fun Modifier.toggleGesture(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    role: Role?,
+    onClickLabel: String?,
+    interactionSource: MutableInteractionSource,
+): Modifier = if (onClickLabel == null) {
+    toggleable(
+        value = checked,
+        interactionSource = interactionSource,
+        // The ink below is this surface's answer; Material's centre-started
+        // ripple is the second language ADR-0053 rejected.
+        indication = null,
+        enabled = enabled,
+        role = role,
+        onValueChange = onCheckedChange,
+    )
+} else {
+    clickable(
+        interactionSource = interactionSource,
+        indication = null,
+        enabled = enabled,
+        role = role,
+        onClickLabel = onClickLabel,
+        onClick = { onCheckedChange(!checked) },
+    ).semantics { toggleableState = if (checked) ToggleableState.On else ToggleableState.Off }
 }
 
 /**
@@ -315,6 +388,72 @@ private fun PressSurface(
         contentAlignment = contentAlignment,
         content = { content() },
     )
+}
+
+/**
+ * The long press a surface enters selection mode with (issue #344; ticket #351):
+ * a finger held still for [LONG_PRESS_MILLIS], seen on the **initial** pass so it
+ * precedes the surface's own click, and the release it swallows so the row it
+ * selected is not also tapped.
+ *
+ * The gesture is added only when a call site asks for one and the surface is
+ * enabled, and its semantics carry the action and its label, so a screen reader
+ * reaches a long press without a thumb.
+ */
+@Suppress("LongParameterList") // The surface's state and its one extra gesture are independent.
+private fun Modifier.longPress(
+    enabled: Boolean,
+    onLongPress: (() -> Unit)?,
+    onLongPressLabel: String?,
+): Modifier = if (onLongPress == null || !enabled) {
+    this
+} else {
+    pointerInput(onLongPress, onLongPressLabel) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!awaitLongPress(down)) return@awaitEachGesture
+            onLongPress()
+            // The finger is still down: swallow the rest of the gesture so the
+            // release is not read as a tap by the click beside this one.
+            consumeUntilUp(down)
+        }
+    }.semantics {
+        onLongClick(label = onLongPressLabel) {
+            onLongPress()
+            true
+        }
+    }
+}
+
+/**
+ * Waits out [LONG_PRESS_MILLIS] with the finger still, on the **initial** pass:
+ * returns true when the press became a long press, false when the finger lifted
+ * or wandered past the touch slop first.
+ */
+private suspend fun AwaitPointerEventScope.awaitLongPress(down: PointerInputChange): Boolean {
+    val slop = viewConfiguration.touchSlop
+    return try {
+        withTimeout(LONG_PRESS_MILLIS) {
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed) return@withTimeout false
+                if ((change.position - down.position).getDistance() > slop) return@withTimeout false
+            }
+            @Suppress("UNREACHABLE_CODE")
+            false
+        }
+    } catch (_: PointerEventTimeoutCancellationException) {
+        true
+    }
+}
+
+/** Swallows the pointer's events after a long press, up to and including the release. */
+private suspend fun AwaitPointerEventScope.consumeUntilUp(down: PointerInputChange) {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: return
+        change.consume()
+        if (!change.pressed) return
+    }
 }
 
 /**

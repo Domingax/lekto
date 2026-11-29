@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import app.lekto.core.MasteryLevel
+import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.navigation.ShellSection
 import app.lekto.reader.MasteryPalette
@@ -41,10 +46,14 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ChoiceChip
 import app.lekto.ui.ConfirmationDialog
+import app.lekto.ui.FilledAction
+import app.lekto.ui.Pressable
 import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
 import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
+import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.icons.X
 import app.lekto.ui.sectionTitle
 import app.lekto.ui.touchClient
 
@@ -65,6 +74,27 @@ internal fun vocabularyFilterTag(level: MasteryLevel?): String = "vocabulary-fil
 
 /** The test tag on the book chip, present only while the list is reached from a book (issue #280). */
 internal const val VOCABULARY_BOOK_CHIP_TAG: String = "vocabulary-book-chip"
+
+/** The test tag on the selection bar, so a test can tell selection mode from the list's own header. */
+internal const val VOCABULARY_SELECTION_BAR_TAG: String = "vocabulary-selection-bar"
+
+/** The test tag on the action that leaves selection mode. */
+internal const val VOCABULARY_SELECTION_CLOSE_TAG: String = "vocabulary-selection-close"
+
+/** The test tag on `n selected` in the selection bar. */
+internal const val VOCABULARY_SELECTED_COUNT_TAG: String = "vocabulary-selected-count"
+
+/** The test tag on **Send (n)**, so a test can prove it is disabled at zero rather than gone. */
+internal const val VOCABULARY_SEND_SELECTED_TAG: String = "vocabulary-send-selected"
+
+/** The test tag on `Select all`, the quiet action that takes the filtered list. */
+internal const val VOCABULARY_SELECT_ALL_TAG: String = "vocabulary-select-all"
+
+/** The test tag on the filtered count beside `Select all`, so a test reads what the action covers. */
+internal const val VOCABULARY_FILTERED_COUNT_TAG: String = "vocabulary-filtered-count"
+
+/** The test tag on the hint under the filters, present only when the Anki bridge is available. */
+internal const val VOCABULARY_SELECTION_HINT_TAG: String = "vocabulary-selection-hint"
 
 /**
  * The book a `See the words` opening narrows the Vocabulary to (issue #280):
@@ -92,6 +122,14 @@ sealed interface VocabularyUiState {
      * [total] is how many words the vocabulary holds, which is not
      * [entries]`size` while a filter narrows the list: the count beside the
      * title counts the vocabulary, not the rows the reader narrowed it to.
+     *
+     * [canSelect] is whether a long press may enter selection mode at all — the
+     * Anki bridge's availability, read once at composition, so a bridge that is
+     * never wired and an absent AnkiDroid show neither the hint nor the gesture
+     * (issue #344; ticket #351). [selecting] and [selected] are the mode itself:
+     * view state the composition root owns, cleared when a filter changes and
+     * pruned when a selected word leaves the list. At rest — [selecting] false —
+     * the list is exactly what it was before selection existed.
      */
     data class Results(
         val entries: List<VocabularyEntry>,
@@ -99,6 +137,9 @@ sealed interface VocabularyUiState {
         val masteryLevel: MasteryLevel? = null,
         val total: Int = entries.size,
         val book: VocabularyBook? = null,
+        val canSelect: Boolean = false,
+        val selecting: Boolean = false,
+        val selected: Set<WordKey> = emptySet(),
     ) : VocabularyUiState
 }
 
@@ -108,6 +149,12 @@ sealed interface VocabularyUiState {
  * the query, widen the list back from a book (issue #280), delete an entry, and open
  * an entry's level sheet (issue #178). It is a section of the shell now, so the bar
  * replaces its back action (issue #185).
+ *
+ * The selection actions are ticket #351's bulk send: a long press on a row enters
+ * the mode and selects it, a tap toggles while selecting, `Select all` takes the
+ * filtered list, and **Send (n)** hands the selected keys to the composition root.
+ * They all default to nothing, so a screen or a test that knows nothing about
+ * selection renders the list exactly as it was.
  */
 data class VocabularyActions(
     val onSearch: (String) -> Unit = {},
@@ -116,6 +163,12 @@ data class VocabularyActions(
     val onClearBook: () -> Unit = {},
     val onDelete: (VocabularyEntry) -> Unit = {},
     val onOpen: (VocabularyEntry, FocusRequester) -> Unit = { _, _ -> },
+    val onLongPress: (VocabularyEntry) -> Unit = {},
+    val onToggleSelection: (VocabularyEntry) -> Unit = {},
+    val onSelectAll: () -> Unit = {},
+    val onClearSelection: () -> Unit = {},
+    val onSendSelected: () -> Unit = {},
+    val onExitSelection: () -> Unit = {},
 )
 
 /**
@@ -149,20 +202,24 @@ fun VocabularyScreen(
     Column(modifier.fillMaxSize().padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel)) {
         // One count for both states: nothing saved is `0 words`, which is honest
         // and keeps the header from moving when the first word lands.
-        val total = when (state) {
-            VocabularyUiState.Empty -> 0
-            is VocabularyUiState.Results -> state.total
-        }
-        Header(total)
         when (state) {
-            VocabularyUiState.Empty -> EmptyVocabulary()
+            VocabularyUiState.Empty -> {
+                Header(0)
+                EmptyVocabulary()
+            }
 
-            is VocabularyUiState.Results -> Results(
-                state,
-                actions,
-                onDelete = { target -> pendingDelete = target },
-                onOpen = actions.onOpen,
-            )
+            // Selection replaces the title with its own bar (ticket #351): the
+            // count of saved words has nothing to say while the reader is
+            // picking rows, and the bar must not appear on the empty state.
+            is VocabularyUiState.Results -> {
+                if (state.selecting) SelectionBar(state, actions) else Header(state.total)
+                Results(
+                    state,
+                    actions,
+                    onDelete = { target -> pendingDelete = target },
+                    onOpen = actions.onOpen,
+                )
+            }
         }
     }
 
@@ -202,14 +259,114 @@ private fun Header(total: Int) {
 private fun SavedWords(total: Int) {
     val texts = LocalAppTexts.current
     Text(
-        text = if (total == 1) {
-            texts[TextKey.VOCABULARY_COUNT_ONE]
-        } else {
-            texts.message(AppMessage.of(TextKey.VOCABULARY_COUNT_MANY, total))
-        },
+        text = texts.count(total, TextKey.VOCABULARY_COUNT_ONE, TextKey.VOCABULARY_COUNT_MANY),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(VOCABULARY_COUNT_TAG),
+    )
+}
+
+/**
+ * The selection bar (issue #344; ticket #351; plate C3): the way out, the count of
+ * picked words and **Send (n)**, in the place the title usually takes. It is the
+ * screen's own bar because the shell draws no content bar, so the rows below keep
+ * their header position and the list does not jump.
+ *
+ * **Send (0)** is disabled, never hidden: at zero the controls would otherwise
+ * move under the finger the moment the last word was unpicked.
+ */
+@Composable
+private fun SelectionBar(state: VocabularyUiState.Results, actions: VocabularyActions) {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag(VOCABULARY_SELECTION_BAR_TAG),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectionSummary(state.selected.size, actions.onExitSelection)
+        FilledAction(
+            onClick = actions.onSendSelected,
+            enabled = state.selected.isNotEmpty(),
+            modifier = Modifier.testTag(VOCABULARY_SEND_SELECTED_TAG),
+        ) {
+            Text(
+                text = LocalAppTexts.current.message(AppMessage.of(TextKey.ANKI_SEND_COUNT, state.selected.size)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/** The bar's leading half: the way out of the mode, then how many words it holds. */
+@Composable
+private fun SelectionSummary(count: Int, onExit: () -> Unit) {
+    val texts = LocalAppTexts.current
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Pressable(
+            onClick = onExit,
+            modifier = Modifier.size(LektoSpacing.TouchTarget).testTag(VOCABULARY_SELECTION_CLOSE_TAG),
+            shape = CircleShape,
+        ) {
+            Icon(
+                imageVector = LektoIcons.X,
+                contentDescription = texts[TextKey.ANKI_EXIT_SELECTION],
+            )
+        }
+        Text(
+            text = texts.count(count, TextKey.ANKI_SELECTED_COUNT_ONE, TextKey.ANKI_SELECTED_COUNT),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.testTag(VOCABULARY_SELECTED_COUNT_TAG),
+        )
+    }
+}
+
+/**
+ * `Select all` and what it covers (plate C3): a quiet action and the filtered
+ * count beside it, so the reader can see it takes the rows the filters leave and
+ * never the whole **Vault** (issue #344; ticket #351).
+ */
+@Composable
+private fun SelectAllRow(count: Int, onSelectAll: () -> Unit) {
+    val texts = LocalAppTexts.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = LektoSpacing.BetweenRelatedLines),
+        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextAction(onClick = onSelectAll, modifier = Modifier.testTag(VOCABULARY_SELECT_ALL_TAG)) {
+            Text(
+                text = texts[TextKey.ANKI_SELECT_ALL],
+                style = MaterialTheme.typography.bodyMedium,
+                textDecoration = TextDecoration.Underline,
+            )
+        }
+        Text(
+            text = texts.count(count, TextKey.ANKI_FILTERED_COUNT_ONE, TextKey.ANKI_FILTERED_COUNT),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(VOCABULARY_FILTERED_COUNT_TAG),
+        )
+    }
+}
+
+/**
+ * The one line that says a long press selects (issue #344; ticket #351). It is a
+ * hint, not an entry point: there is no `Select` button anywhere, and it is drawn
+ * only when the bridge is available and there is a row to press, because without
+ * AnkiDroid there is nothing to select for.
+ */
+@Composable
+private fun SelectionHint() {
+    Text(
+        text = LocalAppTexts.current[TextKey.ANKI_SELECTION_HINT],
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.BetweenRelatedLines)
+            .testTag(VOCABULARY_SELECTION_HINT_TAG),
     )
 }
 
@@ -220,6 +377,9 @@ private fun ColumnScope.Results(
     onDelete: (VocabularyEntry) -> Unit,
     onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
+    // The plate puts `Select all` directly under the bar, above the search, so the
+    // action is found before the filters it obeys and never scrolls out of reach.
+    if (state.selecting) SelectAllRow(state.entries.size, actions.onSelectAll)
     SearchField(
         query = state.query,
         onSearch = actions.onSearch,
@@ -238,14 +398,33 @@ private fun ColumnScope.Results(
     if (state.entries.isEmpty()) {
         NoWords(state, onClearSearch = actions.onClearSearch)
     } else {
-        VocabularyList(state.entries, onDelete, onOpen)
+        if (state.canSelect && !state.selecting) SelectionHint()
+        VocabularyList(state.entries, selectionOf(state, actions), onDelete, onOpen)
     }
 }
+
+/**
+ * The gesture a row raises, or `null` when the bridge is unavailable: a row with no
+ * bridge has no second gesture and no label for one, so the list is exactly the
+ * list it was before selection existed.
+ */
+private fun selectionOf(state: VocabularyUiState.Results, actions: VocabularyActions): VocabularySelection? =
+    if (state.canSelect) {
+        VocabularySelection(
+            selecting = state.selecting,
+            selected = state.selected,
+            onLongPress = actions.onLongPress,
+            onToggle = actions.onToggleSelection,
+        )
+    } else {
+        null
+    }
 
 /** The rows, each keyed by its word so the lazy list can reuse it, and parted by a hairline (§4). */
 @Composable
 private fun ColumnScope.VocabularyList(
     entries: List<VocabularyEntry>,
+    selection: VocabularySelection?,
     onDelete: (VocabularyEntry) -> Unit,
     onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
@@ -257,7 +436,7 @@ private fun ColumnScope.VocabularyList(
             modifier = Modifier.fillMaxSize().padding(top = LektoSpacing.BetweenRelatedLines),
         ) {
             items(entries, key = { entry -> entry.key.rowKey() }) { entry ->
-                VocabularyRow(entry, onDelete, onOpen)
+                VocabularyRow(entry, onDelete, onOpen, selection)
             }
         }
         ScrollEdge(rows, Modifier.align(Alignment.TopCenter))
