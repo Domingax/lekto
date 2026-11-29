@@ -137,6 +137,7 @@ import app.lekto.settings.VaultTransfer
 import app.lekto.settings.VaultTransferController
 import app.lekto.settings.VaultUiState
 import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
@@ -148,7 +149,10 @@ import app.lekto.translation.PhraseLookupActions
 import app.lekto.translation.PhraseLookupPanel
 import app.lekto.translation.PhraseTranslationUiState
 import app.lekto.translation.rememberTranslation
+import app.lekto.ui.Announcements
+import app.lekto.ui.Announcer
 import app.lekto.ui.FocusReturn
+import app.lekto.ui.LocalAnnouncer
 import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.ReaderHost
 import app.lekto.ui.ReaderPlace
@@ -531,9 +535,16 @@ fun App(
     // cutout — is kept out of every screen. An app targeting Android 15+ draws
     // edge to edge whether it asks to or not, so without this the chrome sits
     // under the status bar and the system, which owns that strip, eats its taps.
+    //
+    // The one live region belongs here, above the guide and the shell, so every
+    // screen — and the guide — speaks through the same region (issue #339).
+    val announcer = remember { Announcer() }
     LektoTheme(theme = theme) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(windowInsets)) {
-            CompositionLocalProvider(LocalAppTexts provides appTextsFor(languageSettings?.appLanguage)) {
+            CompositionLocalProvider(
+                LocalAppTexts provides appTextsFor(languageSettings?.appLanguage),
+                LocalAnnouncer provides announcer,
+            ) {
                 if (activeGuide != null) {
                     GuideDestination(
                         guide = activeGuide,
@@ -567,6 +578,7 @@ fun App(
                         },
                     )
                 }
+                Announcements(announcer)
             }
         }
     }
@@ -599,6 +611,11 @@ private fun AppScreens(
     // recomposition and not a history kept somewhere else.
     var stack by remember { mutableStateOf(BackStack.Root) }
     val destination = stack.current
+    // The app's one live region and its words (issue #339): a screen change is
+    // spoken by the hosts, and the changes a screen causes — a level write, a
+    // theme, a finished book — speak here, where the write is wired.
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     // The shell's own stack: a reader covers the shell and is not one of its
     // places, so the bar keeps the section the reader left (issue #336).
     val shell = stack.shell
@@ -732,7 +749,7 @@ private fun AppScreens(
                             Destination.Appearance -> AppearanceScreen(
                                 current = appTheme?.theme ?: AppTheme.DEFAULT,
                                 actions = AppearanceActions(
-                                    onSelect = { chosen -> appTheme?.choose(chosen) },
+                                    onSelect = { chosen -> chooseTheme(appTheme, chosen, announce, texts) },
                                     onBack = { stack = stack.back() },
                                 ),
                             )
@@ -788,6 +805,9 @@ private fun AppScreens(
                     onOpenSettings = { stack = stack.replace(Destination.Settings) },
                     onMarkFinished = {
                         setFinished(environment, controller, changes, scope, bookId, finished = true)
+                        // The end panel flips to its marked face; the one live
+                        // region says the same fact to a screen reader (issue #339).
+                        announce?.announce(texts[TextKey.READING_STATE_FINISHED])
                     },
                     onMarkUnfinished = {
                         setFinished(environment, controller, changes, scope, bookId, finished = false)
@@ -830,6 +850,11 @@ private fun GuideDestination(
     val state = guide.state
     val sample = state.sample
     val scope = rememberCoroutineScope()
+    // The guide's demonstrated save is a level write like any other: it speaks the
+    // saved level's name through the app's one live region (issue #339), and only
+    // for a write that landed.
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     // The guide's speaker is a demonstration: a spoken word needs no receipt, and
     // the guide carries no line for a missing voice.
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { }
@@ -861,7 +886,14 @@ private fun GuideDestination(
                 onContinue = guide::advance,
                 onTapWord = guide::tapWord,
                 onDismissLookup = guide::dismissLookup,
-                onSaveWord = guide::save,
+                onSaveWord = { level ->
+                    guide.save(level)
+                    // `save` folds the outcome into its state: a landed write names
+                    // the level, a refusal leaves the old one.
+                    if (guide.state.savedLevel == level && !guide.state.saveFailed) {
+                        announce?.announce(texts.masteryName(level))
+                    }
+                },
                 onChooseBand = guide::chooseBand,
                 onBack = guide::back,
                 onSkip = onFinish,
@@ -935,6 +967,10 @@ private fun ReaderDestination(
     // footer instead of vanishing as an unhandled coroutine failure. Cleared when
     // another word is tapped and before each new attempt.
     var saveFailed by remember { mutableStateOf(false) }
+    // The one live region and its words: a landed level write speaks the saved
+    // level's name, once per write (issue #339).
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { result -> speech = result }
     val wordMastery = mastery?.mastery ?: environment.mastery
     val translation = rememberTranslation(environment, scope, languageSettings)
@@ -950,6 +986,9 @@ private fun ReaderDestination(
                     saveFailed = false
                     saveWord(mastery, scope, environment, chosen, level, session.book.id) { landed ->
                         saveFailed = !landed
+                        // The footer states the fact; the one live region says the
+                        // level, and only for a write that landed (issue #339).
+                        if (landed) announce?.announce(texts.masteryName(level))
                     }
                 }
             },
@@ -1101,6 +1140,17 @@ private fun LibraryDestination(
 }
 
 /**
+ * Chooses [theme] and speaks the change through the app's one live region (issue
+ * #339): a reader who cannot see the paper change hears which one it became. An
+ * unwired store stays silent, because nothing changed.
+ */
+private fun chooseTheme(controller: AppThemeController?, theme: AppTheme, announce: Announcer?, texts: AppTexts) {
+    controller ?: return
+    controller.choose(theme)
+    announce?.announce(texts.message(AppMessage.of(TextKey.ANNOUNCE_THEME, texts.themeName(theme))))
+}
+
+/**
  * The shelf's "level not set" reminder (issue #277): after the guide, the sample
  * stays on the shelf with no **Reader level**, so the shelf says where the level
  * is set and the line goes when it exists. A shelf with no sample has no line:
@@ -1148,6 +1198,10 @@ private fun VocabularyDestination(
     var masteryLevel by remember { mutableStateOf<MasteryLevel?>(null) }
     var openKey by remember { mutableStateOf<WordKey?>(null) }
     var openOrigin by remember { mutableStateOf<FocusRequester?>(null) }
+    // The one live region and its words: a level write speaks the saved level's
+    // name, once per write (issue #339).
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     val all = mastery?.all().orEmpty()
     // Taken once, when the screen opens: leaving and returning takes a new one.
     val openingOrder = remember { VocabularyOrder(all) }
@@ -1177,7 +1231,11 @@ private fun VocabularyDestination(
         },
     )
     val raise: (VocabularyEntry, MasteryLevel) -> Unit = { entry, level ->
-        raiseLevel(mastery, environment, scope, entry, level)
+        raiseLevel(mastery, environment, scope, entry, level) { saved ->
+            // The row's dot and name change at once; the live region says the
+            // level to a screen reader, once per write (issue #339).
+            announce?.announce(texts.masteryName(saved))
+        }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val list = VocabularyList(state, actions, open, raise, onDismiss = { openKey = null }, origin = openOrigin)
@@ -1189,19 +1247,27 @@ private fun VocabularyDestination(
  * Saves [level] onto [entry]'s **stored** record (issue #178): the same save the
  * reader's panel makes, so the change signal fires and sync pushes it (ADR-0028),
  * and it starts from the stored entry, never the row's pack-derived copy, so a
- * derived translation never reaches the **Vault** (ADR-0032).
+ * derived translation never reaches the **Vault** (ADR-0032). [onSaved] runs only
+ * for a write that landed, so the live region never announces a level the vault
+ * refused (issue #339).
  */
-@Suppress("LongParameterList") // The composition's inputs; a bundle would only hide that.
+@Suppress("LongParameterList") // The composition's inputs and the write's receipt; a bundle would only hide that.
 private fun raiseLevel(
     mastery: MasteryController?,
     environment: AppEnvironment,
     scope: CoroutineScope,
     entry: VocabularyEntry,
     level: MasteryLevel,
+    onSaved: (MasteryLevel) -> Unit = {},
 ) {
     val levelWriter = mastery ?: return
     val stored = levelWriter.entryFor(entry.key) ?: return
-    scope.launch { withContext(environment.dispatcher) { levelWriter.save(stored.copy(mastery = level)) } }
+    scope.launch {
+        val landed = withContext(environment.dispatcher) {
+            levelWriter.save(stored.copy(mastery = level))
+        }
+        if (landed) onSaved(level)
+    }
 }
 
 /**

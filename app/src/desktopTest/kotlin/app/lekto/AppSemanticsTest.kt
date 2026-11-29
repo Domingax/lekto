@@ -191,7 +191,11 @@ import app.lekto.translation.PHRASE_CLOSE_TAG
 import app.lekto.translation.TRANSLATION_RESULT_TAG
 import app.lekto.translation.TRANSLATION_SETTINGS_TAG
 import app.lekto.translation.TRANSLATION_SHORTCUT_TAG
+import app.lekto.ui.ANNOUNCEMENTS_TAG
+import app.lekto.ui.AnnouncementCount
+import app.lekto.ui.AnnouncementMessage
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
+import app.lekto.ui.SCROLL_EDGE_TAG
 import app.lekto.vocabulary.VOCABULARY_BOOK_CHIP_TAG
 import app.lekto.vocabulary.VOCABULARY_LEVEL_COLUMN_TAG
 import app.lekto.vocabulary.VOCABULARY_LEVEL_SHEET_TAG
@@ -892,6 +896,58 @@ class AppSemanticsTest {
     }
 
     @Test
+    fun aScreenChangeAnnouncesOneSentence() = runComposeUiTest {
+        // The app's one live region speaks a move once (issue #339): opening the
+        // book is one Push, so it is one sentence naming the book.
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library)) }
+
+        openBook()
+
+        val region = onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode()
+        assertEquals("Reading The Lantern Keeper", region.config[AnnouncementMessage])
+        assertEquals(1, region.config[AnnouncementCount], "one move is one sentence")
+    }
+
+    @Test
+    fun twoIdenticalLevelWritesAreAnnouncedTwice() = runComposeUiTest {
+        // The acceptance (issue #339): the words are the same both times, so the
+        // counter is what makes the second write reach a screen reader.
+        val vocabulary = inMemoryVocabulary()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library, vocabulary = vocabulary)) }
+
+        openBook()
+        tapWord("On")
+        val before = onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementCount]
+
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            announcementCount() == before + 1
+        }
+        assertEquals("Familiar", onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage])
+
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            announcementCount() == before + 2
+        }
+        assertEquals("Familiar", onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage])
+    }
+
+    @Test
+    fun theReaderHasNoScrollEdge() = runComposeUiTest {
+        // The reader is paginated, not scrolled, so the rule never appears there
+        // (issue #339).
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library)) }
+
+        openBook()
+        onNodeWithTag(READER_NEXT_PAGE_TAG).performClick()
+
+        onNodeWithTag(SCROLL_EDGE_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun savingAWordThenFinishingTheBookLeadsToItsWords() = runComposeUiTest {
         // The whole loop (issue #280): a word saved while reading remembers the
         // book, the end state reports the book's two numbers, and `See the words`
@@ -1199,6 +1255,11 @@ class AppSemanticsTest {
             vocabulary.all().single().mastery == MasteryLevel.KNOWN
         }
         onNodeWithTag(vocabularyLevelTag(MasteryLevel.KNOWN)).assertIsSelected()
+        // The list's own write speaks through the app's one region (issue #339).
+        assertEquals(
+            "Known",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
     }
 
     @Test
@@ -2188,6 +2249,11 @@ private fun ComposeUiTest.readerProgress(): Int {
         .joinToString(" ") { line -> line.text }
     return Regex("(\\d+)\\s*%").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: -1
 }
+
+/** How many sentences the app's one live region has spoken (issue #339). */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.announcementCount(): Int =
+    onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementCount]
 
 /**
  * Opens the one book every test imports and waits for its reader.

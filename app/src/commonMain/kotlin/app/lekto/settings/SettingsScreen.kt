@@ -3,6 +3,7 @@ package app.lekto.settings
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.Pressable
+import app.lekto.ui.ScrollEdge
 import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.rowHover
 import app.lekto.ui.sectionTitle
@@ -83,15 +85,22 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     now: Instant = Clock.System.now(),
 ) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel),
-        verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenBlocks),
-    ) {
-        Header()
-        ReadingGroup(state, actions)
-        DataGroup(state, actions, now)
-        ApplicationGroup(actions)
+    // The column's own offset drives the header's scroll edge (issue #339).
+    val scroll = rememberScrollState()
+    Box(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenBlocks),
+        ) {
+            Header()
+            ReadingGroup(state, actions)
+            DataGroup(state, actions, now)
+            ApplicationGroup(actions)
+        }
+        ScrollEdge(scroll, Modifier.align(Alignment.TopCenter))
     }
 }
 
