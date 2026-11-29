@@ -149,7 +149,7 @@ internal fun ReaderHost(
             shell { progress.value * LektoMotion.PUSH_PARALLAX }
         }
         if (entering) {
-            shown?.let { screen -> ReaderLayer(progress, place, reading, entry, screen, content) }
+            ReaderLayer(progress, place, reading, entry, shown, content)
         }
     }
 }
@@ -162,9 +162,12 @@ private fun ReaderLayer(
     place: ReaderPlace,
     reading: Destination.Reading?,
     entry: FocusRequester,
-    screen: Destination.Reading,
+    screen: Destination.Reading?,
     content: @Composable (Destination.Reading) -> Unit,
 ) {
+    // The entering flag is only true while a reader is present or leaving, so a
+    // null here has nothing to draw; the guard keeps the invariant local.
+    if (screen == null) return
     Layer(
         modifier = Modifier.readerLayer(progress, reading == null && place.move == ScreenMove.Replace),
         active = reading != null,
