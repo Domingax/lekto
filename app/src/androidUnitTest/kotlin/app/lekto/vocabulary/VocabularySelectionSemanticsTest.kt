@@ -135,6 +135,15 @@ class VocabularySelectionSemanticsTest {
     }
 
     @Test
+    fun aRestingRowOffersTheLongPressToAScreenReader() {
+        compose.setContent { Selection(listOf(lantern)) }
+
+        val row = compose.onNodeWithTag(vocabularyRowTag(lantern.key)).fetchSemanticsNode()
+
+        assertEquals("Select", row.config[SemanticsActions.OnLongClick].label)
+    }
+
+    @Test
     fun sendIsDisabledAtZeroAndEnabledWithASelection() {
         compose.setContent { Selection(listOf(lantern), selecting = true) }
 

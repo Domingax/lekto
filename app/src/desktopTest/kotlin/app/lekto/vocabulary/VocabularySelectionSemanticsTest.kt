@@ -134,6 +134,17 @@ class VocabularySelectionSemanticsTest {
     }
 
     @Test
+    fun aRestingRowOffersTheLongPressToAScreenReader() = runComposeUiTest {
+        // A screen reader cannot hold a finger still, so the gesture is also an
+        // action with a name: the row says what a long press will do (ticket #351).
+        setContent { Selection(listOf(lantern)) }
+
+        val row = onNodeWithTag(vocabularyRowTag(lantern.key)).fetchSemanticsNode()
+
+        assertEquals("Select", row.config[SemanticsActions.OnLongClick].label)
+    }
+
+    @Test
     fun sendIsDisabledAtZeroAndEnabledWithASelection() = runComposeUiTest {
         // The place does not move: `Send (0)` greys, it does not disappear.
         setContent { Selection(listOf(lantern), selecting = true) }
