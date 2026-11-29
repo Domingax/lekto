@@ -25,10 +25,21 @@ the JDK; a clean checkout needs only a JVM. Change a version in the catalog.
 ```
 
 `check` builds every module, runs every JVM suite and enforces ktlint and detekt.
-The Android host lanes and `:app:lint` join when an Android SDK is present. Run
-`check` once on the final diff; use the targeted commands above while iterating,
-and rerun only the failing task after a failure. A merge or review of an unchanged
-tree does not rerun `check`; CI validates it.
+The Android host lanes and `:app:lint` join when an Android SDK is present. It is
+the landing gate; the workflow that schedules it lives in
+[`deliver-spec`](../.agents/skills/deliver-spec/SKILL.md), not here.
+
+`scripts/gradlew-locked` refuses `check` on a `feat/*` or `fix/*` branch, because
+that is the iteration loop where only the touched suites should run. The landing
+gate runs it on purpose:
+
+```sh
+LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true
+```
+
+Every permitted run is appended to `${TMPDIR:-/tmp}/lekto-final-gates.log`, so a
+branch that repeats it is visible. A merge or review of an unchanged tree does
+not rerun `check`; CI validates it.
 
 Two Gradle builds on one machine start two daemons, each with its own heap. Run
 one build at a time across worktrees and do not enable `--parallel`.
@@ -113,6 +124,13 @@ owns enters the build; Kover is the only new build dependency (AGPL-compatible,
 ADR-0011). A fork carries no `SONAR_TOKEN`, so the scan is skipped there and only
 the reports are produced. ADR-0012 records the decision.
 
+`scripts/sonar-pr` reads the pull request's quality gate and open issues from the
+SonarCloud API. It never scans or edits anything: it is the detailed read that
+belongs beside the reviews, on the frozen commit, so every finding is fixed in one
+commit instead of one push per finding. The project key comes from
+`sonar-project.properties`; the script exits non-zero when the API call fails,
+never when it finds issues.
+
 ## What runs where
 
 | Suite | Source set | Task | Needs |
@@ -130,6 +148,25 @@ the reports are produced. ADR-0012 records the decision.
 
 The Android host lanes require the SDK. Without one, the modules build as JVM-only
 and those lanes are skipped; `check` still runs the rest.
+
+## Lane schedule
+
+The table above is the whole matrix. Which columns run depends on where the change
+is:
+
+| Moment | Lanes | How |
+| ------ | ----- | --- |
+| Iteration | touched desktop suite, its Android twin class, architecture, ktlint and detekt | targeted `--tests` calls |
+| Landing | every lane plus the goldens | `LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true` |
+| CI | every lane plus coverage and the unsigned release APK | the `fast` lane in `.github/workflows/ci.yml` |
+| Nightly | instrumented Android | `nightly.yml` on an emulator |
+
+The Android host lanes are 46 % of the test time (161 s of 351 s on the last full
+run), so iteration runs only the twin class of the screen it touched, not the
+whole lane. The full lane still runs at landing and in CI: an Android-only
+constraint is caught there, not on every edit. The `check` task remains the one
+landing gate; its schedule is in
+[`deliver-spec`](../.agents/skills/deliver-spec/SKILL.md).
 
 ## UI lanes
 
@@ -188,11 +225,21 @@ vocabulary, settings, languages, guide and launcher plates, plus the interaction
 layer's own `pressable-*`, `screen-host-*`, `sheet-*` and `scroll-edge-*` families;
 that directory is the catalogue.
 
-Record or update them with `./gradlew :app:recordRoborazziDesktop`; verify with
-`./gradlew :app:verifyRoborazziDesktop`. The CI `fast` lane instead passes
-`-Proborazzi.test.verify=true` to `check`, so the goldens are compared in the
-`desktopTest` run `check` already triggers. `app/build.gradle.kts` sets
-`separateOutputDirs`, so the record and verify tasks cannot race.
+Record or update one family with
+`scripts/gradlew-locked :app:recordRoborazziDesktop --tests "<GoldenTest>"`;
+verify one with
+`scripts/gradlew-locked :app:desktopTest -Proborazzi.test.verify=true --tests "<GoldenTest>"`.
+The CI `fast` lane instead passes `-Proborazzi.test.verify=true` to `check`, so
+every golden is compared in the `desktopTest` run `check` already triggers.
+Recording the whole task re-records every plate and pays for the whole suite;
+name the class you changed. `app/build.gradle.kts` sets `separateOutputDirs`, so
+the record and verify tasks cannot race.
+
+A still golden pins one frame; the `pressable-frame-*` family pins the motion
+itself, sampling the press at 0, 60, 120 and 240 ms and the release at 0, 80, 160
+and 240 ms. Read the eight plates in order as the contact sheet of a tap before
+reviewing a change to the interaction layer — the eye catches a jump that no
+single state plate shows.
 
 A golden pins a colour; `MasteryPaletteContrastTest` pins its readability. The
 mastery ramps keep a 4.5:1 floor against the paper and a 1.25:1 floor between any
@@ -301,6 +348,10 @@ fails `check` rather than the next review:
 - A desktop `*SemanticsTest` has a same-named twin under `app/src/androidUnitTest`,
   same package, different lane.
 - Every clickable control carries the hand cursor.
+- Every press goes through `Pressable` or its two variants: a raw Material
+  `Button`, `IconButton`, `DropdownMenuItem` or a raw `clickable`/`toggleable`/
+  `selectable` outside `app/src/commonMain/kotlin/app/lekto/ui/Pressable.kt` is a
+  violation (ADR-0053).
 - Every manifest the repository ships has a `.github/dependabot.yml` entry.
 
 `tools/dictionaries` is standalone and cannot depend on `testkit`, so its shared

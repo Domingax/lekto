@@ -71,3 +71,15 @@ potential-bugs:
     active: true
   UnusedUnaryOperator:
     active: true
+
+  # SonarCloud's S6619 ("useless null check") reports a guard, a `?.` or a `!!`
+  # that the data flow proves unnecessary. These three rules cover the same
+  # shape locally, so the class is caught before the push instead of in a late
+  # Sonar cycle. `UnnecessaryNotNullCheck` is off in detekt's defaults; the
+  # other two are on there and named here so the intent is explicit.
+  UnnecessaryNotNullCheck:
+    active: true
+  UnnecessaryNotNullOperator:
+    active: true
+  UnnecessarySafeCall:
+    active: true

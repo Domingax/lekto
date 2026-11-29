@@ -383,6 +383,95 @@ class ArchitectureViolationTest :
 
             rules(repository) shouldNotContain Rules.HAND_CURSOR
         }
+
+        test("a Material button bypasses Pressable") {
+            val repository = repository(sources = listOf(appSource("Button(onClick = {}) { Text(\"Save\") }")))
+
+            rules(repository) shouldContain Rules.PRESS_ANSWER
+        }
+
+        test("a Material icon button bypasses Pressable") {
+            val repository = repository(sources = listOf(appSource("IconButton(onClick = {}) { Icon() }")))
+
+            rules(repository) shouldContain Rules.PRESS_ANSWER
+        }
+
+        test("a Material menu item bypasses Pressable") {
+            val repository = repository(
+                sources = listOf(appSource("DropdownMenuItem(text = { Text(\"One\") }, onClick = { choose() })")),
+            )
+
+            rules(repository) shouldContain Rules.PRESS_ANSWER
+        }
+
+        test("a raw clickable bypasses Pressable") {
+            val repository = repository(sources = listOf(appSource("Modifier.fillMaxWidth().clickable { open() }")))
+
+            rules(repository) shouldContain Rules.PRESS_ANSWER
+        }
+
+        test("a raw selectable bypasses Pressable") {
+            val repository = repository(
+                sources = listOf(appSource("Modifier.selectable(selected = true, onClick = { choose() })")),
+            )
+
+            rules(repository) shouldContain Rules.PRESS_ANSWER
+        }
+
+        test("a raw toggleable bypasses Pressable") {
+            val repository = repository(
+                sources = listOf(appSource("Modifier.toggleable(value = on, onValueChange = { it }) { open() }")),
+            )
+
+            rules(repository) shouldContain Rules.PRESS_ANSWER
+        }
+
+        test("a Pressable call conforms") {
+            val repository =
+                repository(sources = listOf(appSource("Pressable(onClick = { open() }) { Text(\"Save\") }")))
+
+            rules(repository) shouldNotContain Rules.PRESS_ANSWER
+        }
+
+        test("the press primitive itself may use the raw gestures") {
+            val repository = repository(
+                sources = listOf(
+                    appSourceAt(
+                        "app/src/commonMain/kotlin/app/lekto/ui/Pressable.kt",
+                        "Modifier.clickable(indication = null) { open() }",
+                    ),
+                ),
+            )
+
+            rules(repository) shouldNotContain Rules.PRESS_ANSWER
+        }
+
+        test("a comment or label naming a button does not trip the rule") {
+            val repository = repository(
+                sources = listOf(
+                    appSource("val label = \"Button(onClick = {})\"\n// Button(onClick = {}) { Save() }"),
+                ),
+            )
+
+            rules(repository) shouldNotContain Rules.PRESS_ANSWER
+        }
+
+        test("only the app's commonMain sources must use Pressable") {
+            val repository = repository(
+                sources = listOf(
+                    KotlinSource(
+                        path = "core/src/commonMain/kotlin/app/lekto/core/Preview.kt",
+                        module = Modules.CORE,
+                        sourceSet = "commonMain",
+                        packageName = "app.lekto.core",
+                        imports = emptyList(),
+                        text = "Button(onClick = {}) { Text(\"Save\") }",
+                    ),
+                ),
+            )
+
+            rules(repository) shouldNotContain Rules.PRESS_ANSWER
+        }
     })
 
 private fun repository(
@@ -406,6 +495,15 @@ private fun source(path: String, sourceSet: String, packageName: String, vararg 
 
 private fun appSource(text: String): KotlinSource = KotlinSource(
     path = "app/src/commonMain/kotlin/app/lekto/Preview.kt",
+    module = Modules.APP,
+    sourceSet = "commonMain",
+    packageName = "app.lekto",
+    imports = emptyList(),
+    text = text,
+)
+
+private fun appSourceAt(path: String, text: String): KotlinSource = KotlinSource(
+    path = path,
     module = Modules.APP,
     sourceSet = "commonMain",
     packageName = "app.lekto",

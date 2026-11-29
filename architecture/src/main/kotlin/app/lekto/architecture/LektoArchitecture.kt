@@ -27,6 +27,7 @@ object Rules {
     const val TEST_PLACEMENT = "test-placement"
     const val UI_TEST_PARITY = "ui-test-parity"
     const val HAND_CURSOR = "hand-cursor"
+    const val PRESS_ANSWER = "press-answer"
     const val DEPENDABOT_WATCH = "dependabot-watch"
 }
 
@@ -123,6 +124,7 @@ object LektoArchitecture {
         addAll(ImportRules.check(repository))
         addAll(UiTestParityRules.check(repository))
         addAll(HandCursorRules.check(repository))
+        addAll(PressAnswerRules.check(repository))
     }
 
     private fun checkModulePolicies(repository: Repository): List<Violation> {

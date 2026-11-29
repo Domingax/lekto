@@ -1,11 +1,52 @@
 #!/usr/bin/env sh
 # Run Gradle through one machine-wide lock. Agent builds use this so two
 # worktrees cannot start two daemons and exhaust the machine's memory.
+#
+# A full `check` is the landing gate, not an iteration step. It is refused on a
+# ticket branch (`feat/*`, `fix/*`) unless the caller says it is the gate:
+#
+#   LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true
+#
+# Every permitted run is appended to `${TMPDIR:-/tmp}/lekto-final-gates.log`.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 uid=$(id -u 2>/dev/null || printf 'user')
 lock_dir="${LEKTO_GRADLE_LOCK:-${TMPDIR:-/tmp}/lekto-gradle-lock-$uid}"
+gate_log="${LEKTO_FINAL_GATE_LOG:-${TMPDIR:-/tmp}/lekto-final-gates.log}"
+
+branch=$(git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+wants_check=0
+for arg in "$@"; do
+    case "$arg" in
+        check | *:check) wants_check=1 ;;
+    esac
+done
+
+if [ "$wants_check" = 1 ]; then
+    case "$branch" in
+        feat/* | fix/*)
+            if [ "${LEKTO_FINAL_GATE:-}" != 1 ]; then
+                cat >&2 <<'EOF'
+The full `check` builds every module and runs every test lane; it is the landing
+gate, not an iteration step. This is a ticket branch, so the gate refuses it.
+
+Iterate with targeted invocations, for example:
+
+    scripts/gradlew-locked :app:desktopTest :app:testDebugUnitTest \
+        --tests "app.lekto.library.LibraryScreenSemanticsTest"
+    scripts/gradlew-locked ktlintFormat detekt :architecture:test
+
+If you are the final gate, run it on purpose:
+
+    LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true
+EOF
+                exit 1
+            fi
+            ;;
+    esac
+    printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${branch:-detached}" "$root" >>"$gate_log" 2>/dev/null || true
+fi
 
 while ! mkdir "$lock_dir" 2>/dev/null; do
     pid=$(cat "$lock_dir/pid" 2>/dev/null || true)
@@ -17,7 +58,7 @@ while ! mkdir "$lock_dir" 2>/dev/null; do
     sleep 2
 done
 
-printf '%s\n' "$$" > "$lock_dir/pid"
+printf '%s\n' "$$" >"$lock_dir/pid"
 cleanup() { rm -rf "$lock_dir"; }
 trap cleanup EXIT HUP INT TERM
 

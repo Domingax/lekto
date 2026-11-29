@@ -1,0 +1,76 @@
+#!/usr/bin/env sh
+# Print the SonarCloud quality gate and open issues of one pull request.
+#
+#   scripts/sonar-pr [pr-number]
+#
+# Read-only: it never scans, edits or triggers CI. Run it once the pull request's
+# `sonar` job has finished, beside the reviews on the same frozen commit, then
+# fix every finding in one commit instead of one push per finding.
+#
+# The project key and host come from `sonar-project.properties`, so the read
+# cannot drift from the scan. Set SONAR_TOKEN to read a private project.
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+properties="$root/sonar-project.properties"
+project=$(sed -n 's/^sonar\.projectKey=//p' "$properties")
+host=$(sed -n 's/^sonar\.host\.url=//p' "$properties")
+host=${SONAR_HOST_URL:-${host:-https://sonarcloud.io}}
+
+if [ -z "$project" ]; then
+    printf 'sonar-pr: sonar.projectKey is missing from %s\n' "$properties" >&2
+    exit 2
+fi
+
+pull_request=${1:-}
+if [ -z "$pull_request" ]; then
+    pull_request=$(gh pr view --json number --jq .number 2>/dev/null || true)
+fi
+if [ -z "$pull_request" ]; then
+    printf 'usage: scripts/sonar-pr <pr-number>\n' >&2
+    exit 2
+fi
+
+auth=
+if [ -n "${SONAR_TOKEN:-}" ]; then
+    auth="-u ${SONAR_TOKEN}:"
+fi
+
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT HUP INT TERM
+
+# shellcheck disable=SC2086 # $auth is one curl option, empty when anonymous.
+curl -fsS $auth "$host/api/qualitygates/project_status?projectKey=$project&pullRequest=$pull_request" \
+    >"$dir/gate.json"
+# shellcheck disable=SC2086
+curl -fsS $auth "$host/api/issues/search?componentKeys=$project&pullRequest=$pull_request&resolved=false&ps=500" \
+    >"$dir/issues.json"
+
+python3 - "$dir" "$project" "$pull_request" <<'PY'
+import json
+import sys
+
+directory, project, pull_request = sys.argv[1:4]
+
+with open(f"{directory}/gate.json", encoding="utf-8") as handle:
+    gate = json.load(handle).get("projectStatus", {})
+with open(f"{directory}/issues.json", encoding="utf-8") as handle:
+    issues = json.load(handle)
+
+print(f"Pull request #{pull_request} — quality gate {gate.get('status', 'UNKNOWN')}")
+for condition in gate.get("conditions", []):
+    if condition.get("status") != "OK":
+        print(
+            f"  {condition.get('metricKey')}: {condition.get('actualValue')} "
+            f"({condition.get('status')}, threshold {condition.get('errorThreshold')})"
+        )
+
+found = issues.get("issues", [])
+print(f"\n{issues.get('total', len(found))} open issue(s)")
+for issue in sorted(found, key=lambda item: (item.get("severity", ""), item.get("component", ""))):
+    component = issue.get("component", "").removeprefix(project + ":")
+    line = issue.get("line")
+    location = f"{component}:{line}" if line else component
+    print(f"  {issue.get('severity', '?'):8} {issue.get('rule', '?'):20} {location}")
+    print(f"           {issue.get('message', '')}")
+PY
