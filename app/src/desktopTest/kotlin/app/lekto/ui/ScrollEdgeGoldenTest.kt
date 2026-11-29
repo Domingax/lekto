@@ -42,8 +42,10 @@ import kotlin.test.Test
  * either is caught here; the semantics suite covers the two-pixel threshold and
  * the re-read on a navigation.
  *
- * Record with `scripts/gradlew-locked :app:recordRoborazziDesktop`; verify with
- * `scripts/gradlew-locked :app:desktopTest -Proborazzi.test.verify=true`.
+ * Record with
+ * `scripts/gradlew-locked :app:recordRoborazziDesktop --tests "app.lekto.ui.ScrollEdgeGoldenTest"`;
+ * verify with `scripts/gradlew-locked :app:desktopTest -Proborazzi.test.verify=true
+ * --tests "app.lekto.ui.ScrollEdgeGoldenTest"`.
  */
 @OptIn(ExperimentalTestApi::class)
 class ScrollEdgeGoldenTest {

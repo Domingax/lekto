@@ -51,7 +51,9 @@ import kotlin.test.assertTrue
 /**
  * The press primitive in the screenshot lane (docs/design.md §8; ADR-0053): the
  * five states a surface can be in — at rest, pressed at 90 ms, just released, a
- * keyboard's focus, and disabled — on the identity's three papers.
+ * keyboard's focus, and disabled — on the identity's three papers. Two more tests
+ * walk the movement: the press and the release, sampled over eight
+ * `pressable-frame-*` plates, so a jump between two states cannot hide.
  *
  * It is deliberately text-free, like every other golden: the two surfaces carry
  * bars instead of words, and the ink, the radii, the spacing and the transient
@@ -63,8 +65,10 @@ import kotlin.test.assertTrue
  * reduced-motion answer, and [aReleasedPressStopsPaintingQuickly] pins the release
  * that ends the answer with the touch.
  *
- * Record with `./gradlew :app:recordRoborazziDesktop`; verify with
- * `./gradlew :app:verifyRoborazziDesktop`.
+ * Record with
+ * `scripts/gradlew-locked :app:recordRoborazziDesktop --tests "app.lekto.ui.PressableGalleryTest"`;
+ * verify with `scripts/gradlew-locked :app:desktopTest -Proborazzi.test.verify=true
+ * --tests "app.lekto.ui.PressableGalleryTest"`.
  */
 @OptIn(ExperimentalTestApi::class)
 @Suppress("TooManyFunctions") // One plate, one helper per state and per measured origin; splitting hides the surface.
@@ -209,6 +213,56 @@ class PressableGalleryTest {
             stillCentre < movingCentre,
             "a lift-only surface must still answer under reduced motion: $stillCentre vs $movingCentre",
         )
+    }
+
+    @Test
+    fun thePressSequence() = PRESS_FRAMES.forEach { millis ->
+        captureFrame("pressable-frame-press-${millis.toString().padStart(3, '0')}-light", pressMillis = millis)
+    }
+
+    @Test
+    fun theReleaseSequence() = RELEASE_FRAMES.forEach { millis ->
+        captureFrame(
+            "pressable-frame-release-${millis.toString().padStart(3, '0')}-light",
+            pressMillis = PRESS_SAMPLE_MILLIS,
+            releaseMillis = millis,
+        )
+    }
+
+    /**
+     * One plate of the movement: the paper surface held down for [pressMillis]
+     * and, when asked, released for [releaseMillis]. Read the family in order as
+     * the contact sheet of a tap; a single state plate cannot show a jump.
+     */
+    private fun captureFrame(fileName: String, pressMillis: Long, releaseMillis: Long? = null) = runComposeUiTest {
+        mainClock.autoAdvance = false
+        setContent {
+            CompositionLocalProvider(
+                LocalReduceMotion provides false,
+                LocalInputModeManager provides FakeInputMode(InputMode.Touch),
+            ) {
+                LektoTheme {
+                    Box(Modifier.size(WASH_WIDTH, WASH_HEIGHT).background(Color.White)) {
+                        Pressable(
+                            onClick = {},
+                            modifier = Modifier
+                                .size(WASH_SURFACE_WIDTH, WASH_SURFACE_HEIGHT)
+                                .background(MaterialTheme.colorScheme.background)
+                                .testTag(WASH_TAG),
+                            shape = RoundedCornerShape(0.dp),
+                        ) {}
+                    }
+                }
+            }
+        }
+        onNodeWithTag(WASH_TAG).performTouchInput { down(PRESS_AT) }
+        waitForIdle()
+        mainClock.advanceTimeBy(pressMillis)
+        if (releaseMillis != null) {
+            onNodeWithTag(WASH_TAG).performTouchInput { up() }
+            mainClock.advanceTimeBy(releaseMillis)
+        }
+        onNodeWithTag(WASH_TAG).captureRoboImage("$fileName.png")
     }
 
     private fun golden(name: String, theme: ColorScheme, state: GalleryState) = runComposeUiTest {
@@ -431,6 +485,12 @@ class PressableGalleryTest {
 
         /** How far under the paper a sample must fall to count as painted. */
         const val WASH_FLOOR = 0.005f
+
+        /** The press frames, in milliseconds after the finger lands. */
+        val PRESS_FRAMES = listOf(0L, 60L, 120L, 240L)
+
+        /** The release frames, in milliseconds after the finger lifts. */
+        val RELEASE_FRAMES = listOf(0L, 80L, 160L, 240L)
 
         /** A point under the wash's origin, clear of the surface's edges at every scale. */
         val PRESS_AT = Offset(20f, 24f)

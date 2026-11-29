@@ -77,8 +77,10 @@ import kotlin.test.Test
  * a spacing step that moves is caught here — the semantics suite covers the text
  * and the cover's fallback.
  *
- * Record with `scripts/gradlew-locked :app:recordRoborazziDesktop`; verify with
- * `scripts/gradlew-locked :app:desktopTest -Proborazzi.test.verify=true`.
+ * Record with
+ * `scripts/gradlew-locked :app:recordRoborazziDesktop --tests "app.lekto.library.LibraryGoldenTest"`;
+ * verify with `scripts/gradlew-locked :app:desktopTest -Proborazzi.test.verify=true
+ * --tests "app.lekto.library.LibraryGoldenTest"`.
  */
 @OptIn(ExperimentalTestApi::class)
 class LibraryGoldenTest {
