@@ -148,15 +148,29 @@ internal fun ReaderHost(
         Box(Modifier.fillMaxSize().inert(reading != null)) {
             shell { progress.value * LektoMotion.PUSH_PARALLAX }
         }
-        if (entering && shown != null) {
-            Layer(
-                modifier = Modifier.readerLayer(progress, reading == null && place.move == ScreenMove.Replace),
-                active = reading != null,
-                entry = entry,
-            ) {
-                content(shown)
-            }
+        if (entering) {
+            shown?.let { screen -> ReaderLayer(progress, place, reading, entry, screen, content) }
         }
+    }
+}
+
+/** The reader's layer: the screen that covers the shell, with its one move's travel. */
+@Composable
+@Suppress("LongParameterList") // The host's travel, its place, its focus and the screen it carries are independent.
+private fun ReaderLayer(
+    progress: State<Float>,
+    place: ReaderPlace,
+    reading: Destination.Reading?,
+    entry: FocusRequester,
+    screen: Destination.Reading,
+    content: @Composable (Destination.Reading) -> Unit,
+) {
+    Layer(
+        modifier = Modifier.readerLayer(progress, reading == null && place.move == ScreenMove.Replace),
+        active = reading != null,
+        entry = entry,
+    ) {
+        content(screen)
     }
 }
 
