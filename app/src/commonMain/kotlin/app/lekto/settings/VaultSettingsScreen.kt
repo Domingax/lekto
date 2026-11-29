@@ -35,7 +35,6 @@ import app.lekto.ui.ScreenHeader
 import app.lekto.ui.TextAction
 import app.lekto.ui.icons.Info
 import app.lekto.ui.icons.LektoIcons
-import app.lekto.ui.touchClient
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -211,8 +210,7 @@ private fun SyncForm(state: SyncUiState, actions: SettingsActions, now: Instant)
 private fun ServerWarningButton(onClick: () -> Unit) {
     Pressable(
         onClick = onClick,
-        // A thumb gets the 48 dp target; a pointer gets the compact label-row size.
-        modifier = Modifier.size(if (touchClient) 48.dp else 24.dp)
+        modifier = Modifier.size(LektoSpacing.TouchTarget)
             .testTag(SYNC_WARNING_INFO_TAG),
         shape = CircleShape,
     ) {

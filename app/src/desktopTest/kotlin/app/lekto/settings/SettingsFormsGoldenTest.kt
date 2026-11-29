@@ -107,7 +107,7 @@ private fun FieldPreview() {
         Bar(width = 0.22f, height = LABEL_HEIGHT, muted = true)
         Box(Modifier.height(LektoSpacing.InsideLabelPair))
         Row(
-            modifier = Modifier.fillMaxWidth().height(COMPACT_FIELD_HEIGHT),
+            modifier = Modifier.fillMaxWidth().height(FIELD_HEIGHT),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Bar(width = 0.55f, height = VALUE_HEIGHT)
@@ -206,9 +206,9 @@ private fun Hairline() {
 /** The preview's phone width: the frame the design's planche gives each screen. */
 private val SCREEN_WIDTH = 360.dp
 
-/** The heights that stand in for type and controls, matching the compact desktop field. */
+/** The heights that stand in for type and controls, matching the shared 48 dp field target. */
 private val LABEL_HEIGHT = 11.dp
 private val VALUE_HEIGHT = 15.dp
 private val BUTTON_HEIGHT = 44.dp
-private val COMPACT_FIELD_HEIGHT = 32.dp
+private val FIELD_HEIGHT = LektoSpacing.TouchTarget
 private val HAIRLINE_GAP = 2.dp

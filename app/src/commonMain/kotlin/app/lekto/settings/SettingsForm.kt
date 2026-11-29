@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
@@ -37,7 +38,6 @@ import app.lekto.ui.icons.Check
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.rowHover
-import app.lekto.ui.touchClient
 
 /**
  * One field of a printed form (docs/design.md §7.5): the label in the small
@@ -63,7 +63,7 @@ internal fun FormField(
     Column(Modifier.fillMaxWidth()) {
         FormLabel(label, labelTrailing)
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = fieldHeight()),
+            modifier = Modifier.fillMaxWidth().height(LektoSpacing.TouchTarget),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
@@ -75,9 +75,9 @@ internal fun FormField(
                 cursorBrush = SolidColor(theme.primary),
                 keyboardOptions = keyboardOptions,
                 visualTransformation = visualTransformation,
-                modifier = modifier.weight(1f),
+                modifier = modifier.weight(1f).fillMaxHeight(),
                 decorationBox = { field ->
-                    Box {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty() && placeholder != null) {
                             Text(
                                 text = placeholder,
@@ -167,14 +167,8 @@ private fun MutedLabel(text: String) {
     )
 }
 
-/** A desktop pointer gets the mockup's tighter field; a thumb keeps the 48 dp target. */
-private fun fieldHeight() = if (touchClient) LektoSpacing.TouchTarget else COMPACT_FIELD_HEIGHT
-
 /** The gap under a value before the hairline that closes the field. */
 private val HAIRLINE_GAP = 2.dp
-
-/** The field's height under a pointer, closer to the mockup than the thumb's 48 dp. */
-private val COMPACT_FIELD_HEIGHT = 32.dp
 
 /** The hairline that closes one field and parts it from the next. */
 @Composable
