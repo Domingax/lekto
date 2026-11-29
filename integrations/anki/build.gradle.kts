@@ -15,6 +15,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // `core` never names Anki, and only the app composes the bridge (ARCHITECTURE.md).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    // The card choice is one app-private JSON document (ticket #352), encoded
+    // with the same kotlinx.serialization the rest of the device-local settings
+    // use (ADR-0023).
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.androidKotlinMultiplatformLibrary) apply false
 }
 
@@ -65,6 +69,9 @@ kotlin {
         getByName("jvmTest").dependencies {
             implementation(kotlin("test"))
             implementation(libs.junit.jupiter)
+            // The in-memory byte store the settings document is proved against,
+            // so the format is tested without a disk.
+            implementation(project(":testkit"))
         }
         if (androidEnabled) {
             // The Android driver's lane on the runtime Android uses: JUnit 4 and

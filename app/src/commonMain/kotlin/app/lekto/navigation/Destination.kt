@@ -94,6 +94,14 @@ sealed interface Destination {
     }
 
     /**
+     * The **Anki** settings screen (issue #344; ticket #352): the card choice and
+     * the read-only target decks, an entry inside **Settings**.
+     */
+    data object AnkiSettings : Destination {
+        override val section: ShellSection = ShellSection.SETTINGS
+    }
+
+    /**
      * The attribution screen (issue #149), reached from the **Languages** surface
      * for the data it offers and from the Settings index (issue #214).
      */

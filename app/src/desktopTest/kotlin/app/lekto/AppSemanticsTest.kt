@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -106,8 +107,10 @@ import app.lekto.guide.GUIDE_SKIP_TAG
 import app.lekto.guide.guideLanguageRowTag
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiCards
 import app.lekto.integrations.anki.AnkiSendRequest
 import app.lekto.integrations.anki.AnkiSendResult
+import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.language.LANGUAGES_ATTRIBUTION_TAG
 import app.lekto.language.LANGUAGES_BACK_TAG
 import app.lekto.language.LANGUAGES_RELOAD_TAG
@@ -141,6 +144,9 @@ import app.lekto.reader.READING_PREFERENCES_TAG
 import app.lekto.settings.ABOUT_LINK_TAG
 import app.lekto.settings.ABOUT_SOURCE_TAG
 import app.lekto.settings.ABOUT_VERSION_TAG
+import app.lekto.settings.ANKI_LINK_TAG
+import app.lekto.settings.ANKI_SETTINGS_BACK_TAG
+import app.lekto.settings.ANKI_SETTINGS_TITLE_TAG
 import app.lekto.settings.API_KEY_FIELD_TAG
 import app.lekto.settings.APPEARANCE_LINK_TAG
 import app.lekto.settings.APP_LANGUAGE_BACK_TAG
@@ -164,6 +170,7 @@ import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
+import app.lekto.settings.ankiCardsOptionTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
 import app.lekto.testkit.FakeDictionaryPackFiles
@@ -1091,6 +1098,61 @@ class AppSemanticsTest {
 
         onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertDoesNotExist()
         onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsAnkiOpensTheCardChoiceWhenTheBridgeIsAvailable() = runComposeUiTest {
+        // The acceptance of ticket #352: Réglages ▸ Anki is reachable once the
+        // bridge answers, and it holds the card choice.
+        setContent { App(environment(InMemoryLibrary(), anki = FakeAnkiBridge())) }
+
+        tapSection(ShellSection.SETTINGS)
+        awaitAnkiRowEnabled()
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
+        onNodeWithTag(ankiCardsOptionTag(AnkiCards.BOTH)).assertIsSelected()
+    }
+
+    @Test
+    fun settingsAnkiStaysInertWithoutABridge() = runComposeUiTest {
+        // No AnkiDroid, no way in — and no explanation: the row is greyed and
+        // inert, and tapping it leaves the index where it was.
+        setContent { App(environment(InMemoryLibrary())) }
+
+        tapSection(ShellSection.SETTINGS)
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsNotEnabled()
+        onNodeWithTag(ANKI_LINK_TAG).performClick()
+
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun changingTheCardChoiceAppliesToTheNextSend() = runComposeUiTest {
+        // The choice is read when the send is built, so a word sent after the tap
+        // carries it — and nothing else about the word moves (ticket #352).
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge()
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.SETTINGS)
+        awaitAnkiRowEnabled()
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(ankiCardsOptionTag(AnkiCards.RECOGNITION)).performScrollTo().performClick()
+        onNodeWithTag(ANKI_SETTINGS_BACK_TAG).performClick()
+        tapSection(ShellSection.VOCABULARY)
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(key)).performClick()
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        assertEquals(AnkiCards.RECOGNITION, bridge.requests.single().target.cards)
+        assertEquals(1, vocabulary.all().size, "a send must not change the vocabulary")
     }
 
     @Test
@@ -2232,6 +2294,18 @@ class AppSemanticsTest {
         onNodeWithTag(APP_LANGUAGE_LINK_TAG).performScrollTo().performClick()
     }
 
+    /**
+     * Waits until the bridge's availability read has reached the **Anki** row
+     * (ticket #352): the read runs on the injected dispatcher, so the row is
+     * inert for the first frames even when a driver is wired.
+     */
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.awaitAnkiRowEnabled() {
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            runCatching { onNodeWithTag(ANKI_LINK_TAG).assertIsEnabled() }.isSuccess
+        }
+    }
+
     /** Reaches the **LLM provider** screen from Settings and its doorway (issue #213). */
     private fun ComposeUiTest.openProvider() {
         tapSection(ShellSection.SETTINGS)
@@ -2382,6 +2456,7 @@ internal fun environment(
     llm: LlmServices? = null,
     sync: SyncServices? = null,
     anki: AnkiBridge? = null,
+    ankiSettings: AnkiSettingsStore? = null,
 ) = AppEnvironment(
     segmenter = WhitespaceTextSegmenter(),
     library = library,
@@ -2406,6 +2481,7 @@ internal fun environment(
     llm = llm,
     sync = sync,
     anki = anki,
+    ankiSettings = ankiSettings,
 )
 
 /** A vocabulary with two words ready for a bulk send (ticket #351). */

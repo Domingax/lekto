@@ -367,6 +367,23 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_FAILED to "{0} failed",
     TextKey.ANKI_RESULT_FOOTNOTE to "Existing notes are never modified.",
     TextKey.ANKI_RESULT_ANNOUNCED to "{0} added, {1} already there, {2} failed.",
+    TextKey.SECTION_ANKI to "Anki",
+    TextKey.ANKI_CARDS_TITLE to "Cards created",
+    TextKey.ANKI_CARDS_BOTH to "Both",
+    TextKey.ANKI_CARDS_BOTH_DETAIL to "Recognition and context",
+    TextKey.ANKI_CARDS_RECOGNITION to "Recognition",
+    TextKey.ANKI_CARDS_RECOGNITION_DETAIL to "The word, then the translation",
+    TextKey.ANKI_CARDS_CONTEXT to "Context",
+    TextKey.ANKI_CARDS_CONTEXT_DETAIL to "The sentence with a blank",
+    TextKey.ANKI_TARGET_DECK to "Target deck",
+    TextKey.ANKI_TARGET_DECK_NOTE to
+        "One deck per reading language, named from its endonym. No override in v1.",
+    TextKey.ANKI_NOTE_TYPE to "Note type",
+    TextKey.ANKI_NOTE_TYPE_VALUE to "Lekto · 6 fields",
+    TextKey.ANKI_SETTINGS_NOTE to
+        "The choice applies to new sends; existing notes are not changed.",
+    TextKey.ANKI_NO_READING_LANGUAGE to
+        "No reading language yet, so there is no target deck. It appears after your first book.",
 
     // The app's one live region (issue #339).
     TextKey.ANNOUNCE_READING to "Reading {0}",

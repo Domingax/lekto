@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,16 +18,20 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.APP_VERSION
+import app.lekto.anki.AnkiUiState
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
 import app.lekto.core.sync.SyncSettings
 import app.lekto.core.theme.AppTheme
+import app.lekto.integrations.anki.AnkiAvailability
+import app.lekto.integrations.anki.AnkiCards
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -186,6 +191,53 @@ class SettingsScreenSemanticsTest {
         onNodeWithTag(LANGUAGES_LINK_TAG).assertTextContains("English, German")
     }
 
+    @Test
+    fun theAnkiRowIsAlwaysVisibleEvenWithoutABridge() = runComposeUiTest {
+        settings(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
+
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed()
+        // The disabled row still names the choice and never says "Not available":
+        // its inert state is the whole explanation (ticket #352).
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "Both")
+    }
+
+    @Test
+    fun anUnavailableBridgeLeavesTheAnkiRowInert() = runComposeUiTest {
+        var opened = false
+        settings(actions = SettingsActions(onOpenAnki = { opened = true }))
+
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        assertFalse(opened, "an unavailable bridge must not open the Anki screen")
+        onNodeWithTag(ANKI_LINK_TAG).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theAnkiRowOpensItsScreenWhenTheBridgeIsAvailable() = runComposeUiTest {
+        var opened = false
+        settings(
+            anki = AnkiUiState(availability = AnkiAvailability.AVAILABLE),
+            actions = SettingsActions(onOpenAnki = { opened = true }),
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun theAnkiRowNamesTheCardChoiceAndTheFirstTargetDeck() = runComposeUiTest {
+        settings(
+            anki = AnkiUiState(
+                availability = AnkiAvailability.AVAILABLE,
+                cards = AnkiCards.CONTEXT,
+                decks = mapOf("fr" to "Lekto::Français"),
+            ),
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Context · Lekto::Français")
+    }
+
     /** Renders the settings index in the app theme, sized like a phone. */
     @Suppress("LongParameterList") // One test helper mirroring the screen's state bundles.
     private fun ComposeUiTest.settings(
@@ -194,6 +246,7 @@ class SettingsScreenSemanticsTest {
         readingLanguages: List<String> = emptyList(),
         provider: ProviderUiState = ProviderUiState(),
         sync: SyncUiState = SyncUiState(),
+        anki: AnkiUiState = AnkiUiState(),
         actions: SettingsActions = SettingsActions(),
         texts: AppTexts? = null,
         now: Instant = Instant.fromEpochMilliseconds(TWO_MINUTES_MILLIS),
@@ -206,6 +259,7 @@ class SettingsScreenSemanticsTest {
                     readingLanguages = readingLanguages,
                     provider = provider,
                     sync = sync,
+                    anki = anki,
                 ),
                 actions = actions,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),
