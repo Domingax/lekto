@@ -4,8 +4,8 @@ The Android surfaces of the one-way Anki bridge (ADR-0053, spec #344) on the
 visual language of [`docs/design.md`](../../design.md). Sends are simulated in
 memory: nothing is written to AnkiDroid or to the **Vault**.
 
-The interactive source (`App.jsx`, `frames/android.jsx`, `DESIGN.md`) stays on
-the branch; the plates below are its reviewable rendering.
+The interactive source (`App.jsx`, `frames/android.jsx`, `DESIGN.md`) is the
+branch's working-tree mockup; the plates below are its reviewable rendering.
 
 ## Plates
 
