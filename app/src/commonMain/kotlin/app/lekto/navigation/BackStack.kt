@@ -51,9 +51,11 @@ data class BackStack private constructor(private val entries: List<Destination>)
      *
      * The kind is read from the two stacks — their depth and the place each is in —
      * rather than from the move that produced them, because the bar's [select] both
-     * unwinds (a pop) and opens a new section (a switch). A [push] that changes the
-     * shell's section is a section switch too; the reader, which has no section,
-     * stays a push because it covers the shell instead.
+     * unwinds (a pop) and opens a new section (a switch), and an unwind can itself
+     * be a switch: a bar tap from Settings back to the Library crosses over, it
+     * does not pop like leaving a sub-screen. A [push] that changes the shell's
+     * section is a section switch too; the reader, which has no section, stays a
+     * push because it covers the shell instead.
      *
      * `null` [previous] is the first composition, and a stack that came back to the
      * same place did not move: both are [ScreenMove.Root], which animates nothing.
@@ -72,9 +74,22 @@ data class BackStack private constructor(private val entries: List<Destination>)
             }
         }
 
-        depth < previous.depth -> ScreenMove.Pop
+        depth < previous.depth -> if (crossesSections(previous)) ScreenMove.Select else ScreenMove.Pop
 
         else -> ScreenMove.Replace
+    }
+
+    /**
+     * Whether a shrinking stack is a switch between two shell sections rather than a
+     * walk back through one: both the place left and the place arrived at must
+     * belong to a section, and the sections must differ. The reader has none, so
+     * closing it always pops; Settings' own sub-screens belong to Settings, so
+     * closing one of those pops too.
+     */
+    private fun crossesSections(previous: BackStack): Boolean {
+        val before = previous.current.section
+        val after = current.section
+        return before != null && after != null && before != after
     }
 
     /**
