@@ -7,6 +7,17 @@ memory: nothing is written to AnkiDroid or to the **Vault**.
 The interactive source (`App.jsx`, `frames/android.jsx`, `DESIGN.md`) is the
 branch's working-tree mockup; the plates below are its reviewable rendering.
 
+## What this mockup is — and is not
+
+**It is** a behaviour and hierarchy reference: the states, the actions, the
+copy and the edge cases the Android bridge must hold.
+
+**It is not** a pixel spec. The Compose app is the source of truth for layout,
+type metrics, touch targets and accessibility; [`docs/design.md`](../../design.md)
+is the source of truth for the visual language. Do not copy CSS values from
+`App.jsx` into the app — use the existing components, and the app's goldens for
+visual review.
+
 ## Plates
 
 | Plate | What it shows | Ticket | Image |
