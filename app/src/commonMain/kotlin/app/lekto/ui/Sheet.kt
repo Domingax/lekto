@@ -189,6 +189,7 @@ private class SheetHost(val mounted: Boolean, val progress: Animatable<Float, *>
  * mounts, focuses and rises; turn it false and it leaves before unmounting. A
  * re-open during the exit cancels the leave and reverses from the current travel.
  */
+@Suppress("LongParameterList") // The host's intent, its motion, its focus and its close signal are independent.
 @Composable
 private fun rememberSheetHost(
     open: Boolean,
