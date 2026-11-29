@@ -70,8 +70,16 @@ private const val WASH_END = 1f
 private const val WASH_OPAQUE = 1f
 private const val WASH_CLEAR = 0f
 
-/** How long a lifted finger's wash takes to leave: the answer ends with the touch, not the load. */
-private const val WASH_RELEASE_MILLIS = 120
+/**
+ * How long a released wash takes to reach the far corner. A quick tap barely grows
+ * the disc while the finger is down; letting it finish spreading as it fades is
+ * what makes the answer visible at all, and 240 ms is short enough to stop
+ * painting while the tapped screen loads.
+ */
+private const val WASH_RELEASE_MILLIS = 240
+
+/** How long a still tint — reduced motion — takes to leave after the finger lifts. */
+private const val WASH_STILL_RELEASE_MILLIS = 160
 
 /**
  * The one press primitive of the interaction layer (ADR-0053; docs/design.md §8):
@@ -324,9 +332,9 @@ private class PressFeedback(
 
 /**
  * The wash a surface remembers between presses: where the finger landed, how far
- * the ink has opened and how much of it is still opaque. A release runs the fade
- * to clear at the radius the wash has reached; a new press cancels that fade and
- * restarts the growth.
+ * the ink has opened and how much of it is still opaque. A release finishes the
+ * spread as it fades (or, under reduced motion, fades the still tint); a new press
+ * cancels that flight and restarts the growth.
  */
 private class PressWash {
     var origin by mutableStateOf(Offset.Unspecified)
@@ -336,24 +344,41 @@ private class PressWash {
     /** Answers one interaction, returning once its animation is cancelled or complete. */
     suspend fun answer(interaction: PressInteraction, paintsWash: Boolean, ripple: Boolean, policy: MotionPolicy) {
         when (interaction) {
-            is PressInteraction.Press -> {
-                origin = interaction.pressPosition
-                if (paintsWash) fade.snapTo(WASH_OPAQUE)
-                if (ripple && policy.rippleEnabled) {
-                    progress.snapTo(WASH_START)
-                    progress.animateTo(
-                        targetValue = WASH_END,
-                        animationSpec = tween(
-                            durationMillis = LektoMotion.Ripple.durationMillis,
-                            easing = LektoMotion.Ripple.easing,
-                        ),
-                    )
-                }
-            }
+            is PressInteraction.Press -> press(interaction.pressPosition, paintsWash, ripple, policy)
+            is PressInteraction.Release, is PressInteraction.Cancel -> release(paintsWash, ripple, policy)
+        }
+    }
 
-            is PressInteraction.Release, is PressInteraction.Cancel -> {
-                if (paintsWash) fade.animateTo(WASH_CLEAR, tween(durationMillis = WASH_RELEASE_MILLIS))
-            }
+    /** Starts the answer: remember the finger, make the ink opaque and let it open. */
+    private suspend fun press(origin: Offset, paintsWash: Boolean, ripple: Boolean, policy: MotionPolicy) {
+        this.origin = origin
+        if (paintsWash) fade.snapTo(WASH_OPAQUE)
+        if (!ripple || !policy.rippleEnabled) return
+        progress.snapTo(WASH_START)
+        progress.animateTo(
+            targetValue = WASH_END,
+            animationSpec = tween(
+                durationMillis = LektoMotion.Ripple.durationMillis,
+                easing = LektoMotion.Ripple.easing,
+            ),
+        )
+    }
+
+    /**
+     * Ends the answer. A finger can lift before the disc has opened, so the spread
+     * finishes as it fades — a quick tap stays visible without leaving the card
+     * washed while its book loads. A still tint (reduced motion) has no spread to
+     * finish and simply leaves.
+     */
+    private suspend fun release(paintsWash: Boolean, ripple: Boolean, policy: MotionPolicy) {
+        if (!paintsWash) return
+        if (ripple && policy.rippleEnabled) {
+            progress.animateTo(
+                targetValue = WASH_END,
+                animationSpec = tween(durationMillis = WASH_RELEASE_MILLIS),
+            )
+        } else {
+            fade.animateTo(WASH_CLEAR, tween(durationMillis = WASH_STILL_RELEASE_MILLIS))
         }
     }
 }

@@ -141,6 +141,20 @@ class PressableGalleryTest {
     }
 
     @Test
+    fun aQuickTapStillShowsTheWashAsItClears() {
+        // A finger that lifts after 90 ms has barely grown the disc; the release
+        // finishes the spread, so the tap is still visible away from the fingertip.
+        val image = washImage(pressAt = PRESS_AT, reduceMotion = false, releaseAfterMillis = 60L)
+        val paper = Light.background.luminance()
+        val besideTheFinger = Offset(PRESS_AT.x + 40f, PRESS_AT.y)
+
+        assertTrue(
+            image.inkLuminance(besideTheFinger) < paper - WASH_FLOOR,
+            "a quick tap still paints the card: ${image.inkLuminance(besideTheFinger)} vs $paper",
+        )
+    }
+
+    @Test
     fun aPressAnimatesTheLayerWithoutRecomposingTheSurface() {
         val inputMode = FakeInputMode(InputMode.Touch)
         runComposeUiTest {
@@ -406,11 +420,11 @@ class PressableGalleryTest {
         /** The moment the pressed golden samples: the press-in has landed, the wash is opening. */
         const val PRESS_SAMPLE_MILLIS = 90L
 
-        /** The moment the released golden samples: the overshoot is at its peak and the wash has left. */
+        /** The moment the released golden samples: the quick clear is under way, the wash still visible. */
         const val RELEASE_SAMPLE_MILLIS = 120L
 
-        /** How long after a release the paint check reads: past the wash's 120 ms fade. */
-        const val RELEASE_CHECK_MILLIS = 150L
+        /** How long after a release the paint check reads: past the wash's 240 ms release spread. */
+        const val RELEASE_CHECK_MILLIS = 300L
 
         /** A frame step inside the 90 ms press-in, where the scale is still moving. */
         const val PRESS_ANIMATION_STEP_MILLIS = 30L

@@ -661,8 +661,9 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 whole vocabulary:
 
 - an **ink wash** from the point touched — 10 % of the ink on Light, 12 % on Sepia, 14 % on
-  Dark — opening over 460 ms and fading as it reaches the far corner, and clearing over 120 ms
-  from the radius it has reached when the finger lifts, so the answer ends with the touch;
+  Dark — opening over 460 ms and fading as it reaches the far corner. A quick tap finishes
+  spreading over 240 ms as it clears, so the answer is visible even when the finger lifts early,
+  and it ends with the touch rather than the screen load;
 - a **press-in** to `0.972` over 90 ms, released over 260 ms with a slight overshoot;
 - a **transient shadow** under a card or a filled control — `0 6dp 16dp` at 10 % ink — only while
   the finger is down. Nothing keeps a shadow once the touch ends.
