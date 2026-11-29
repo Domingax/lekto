@@ -338,6 +338,17 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.LOOKUP_STATE_FAILED to "Couldn't save",
     TextKey.LOOKUP_INSTALL_DICTIONARY to "Install the offline dictionary",
 
+    // Sending a saved word to Anki (issue #344; ticket #350).
+    TextKey.ANKI_SEND to "Send to Anki",
+    TextKey.ANKI_SENT to "Added to Anki",
+    TextKey.ANKI_ALREADY_THERE to "Already in this deck",
+    TextKey.ANKI_FALLBACK to "No context: recognition card created.",
+    TextKey.ANKI_FAILED to "Couldn't send to Anki.",
+    TextKey.ANKI_FAILED_UNAVAILABLE to "AnkiDroid isn't available.",
+    TextKey.ANKI_FAILED_PERMISSION to "AnkiDroid access wasn't allowed.",
+    TextKey.ANKI_FAILED_INCOMPATIBLE to "The Lekto note type in Anki isn't compatible.",
+    TextKey.ANKI_DECK to "Deck {0}",
+
     // The app's one live region (issue #339).
     TextKey.ANNOUNCE_READING to "Reading {0}",
     TextKey.ANNOUNCE_THEME to "Theme: {0}",

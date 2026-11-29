@@ -81,6 +81,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core"))
+            // The Anki bridge (issue #344; ticket #350): the outbound port the
+            // reader's and Vocabulary's lookup panels hand a saved word to. The
+            // module has a JVM target, so the desktop build still compiles while
+            // it wires no bridge.
+            implementation(project(":integrations:anki"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

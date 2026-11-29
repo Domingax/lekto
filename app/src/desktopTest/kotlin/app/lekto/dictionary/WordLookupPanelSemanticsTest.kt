@@ -16,6 +16,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -32,6 +34,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.ANKI_FEEDBACK_TAG
+import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.AnkiFeedback
+import app.lekto.anki.AnkiPanel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionarySense
@@ -42,6 +48,7 @@ import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoTheme
 import app.lekto.ui.LOOKUP_HANDLE_TAG
 import kotlin.math.abs
@@ -398,6 +405,105 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
+    fun anUnsavedWordOffersNoSendEvenWithABridge() = runComposeUiTest {
+        // The word must be stored: saving is one tap and sending is a second,
+        // deliberate one (ticket #350).
+        setContent { Panel(WordLookup.NotInDictionary("zzzz", "en"), anki = ankiPanel()) }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun anUnavailableBridgeOffersNoSend() = runComposeUiTest {
+        // `AnkiPanel` is null exactly when the bridge is unavailable, as the app
+        // builds it; the panel then has no action and no feedback.
+        setContent {
+            Panel(WordLookup.NotInDictionary("zzzz", "en"), entry = blorpleEntry(MasteryLevel.LEARNED))
+        }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithText("Send to Anki").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSavedWordSendsFromBesideItsSavedState() = runComposeUiTest {
+        var sent = false
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(onSend = { sent = true }),
+            )
+        }
+
+        onNodeWithText("Saved · Learned").assertIsDisplayed()
+        onNodeWithText("Send to Anki").assertIsDisplayed()
+        val state = onNodeWithTag(LOOKUP_LEVEL_TAG).getUnclippedBoundsInRoot()
+        val action = onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
+        assertTrue(
+            action.top >= state.top && action.bottom <= state.bottom,
+            "the action sits on the state line: $state then $action",
+        )
+
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        assertTrue(sent, "the action must reach the send seam")
+    }
+
+    @Test
+    fun aSendInFlightDisablesTheActionInPlace() = runComposeUiTest {
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(sending = true),
+            )
+        }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun everySendOutcomeLeavesItsOneLine() = runComposeUiTest {
+        val texts = appTextsFor("en")
+        var feedback by mutableStateOf(AnkiFeedback.SENT)
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(feedback = feedback),
+            )
+        }
+
+        AnkiFeedback.entries.forEach { outcome ->
+            feedback = outcome
+            waitForIdle()
+
+            onNodeWithTag(ANKI_FEEDBACK_TAG).assertIsDisplayed()
+            onNodeWithText(texts[outcome.key]).assertIsDisplayed()
+            onNodeWithTag(ANKI_FEEDBACK_TAG).assert(
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion),
+            )
+        }
+    }
+
+    @Test
+    fun theSendActionStaysASecondaryAction() = runComposeUiTest {
+        // The action is a quiet text action beside the saved state, never a filled
+        // button competing with the level chips (ticket #350; plate C1).
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(),
+            )
+        }
+
+        onNodeWithText("Saved · Learned").assertIsDisplayed()
+        onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
     fun aOneSenseWordOpensAShorterSheetThanTheOldFortyFivePercent() = runComposeUiTest {
         // A word with one sense and no translation: the content-sized sheet still
         // carries the header, the sense, the references and the pinned level, and
@@ -624,6 +730,7 @@ class WordLookupPanelSemanticsTest {
         entry: VocabularyEntry? = null,
         suggestedLevel: MasteryLevel? = null,
         saveFailed: Boolean = false,
+        anki: AnkiPanel? = null,
         referenceShortcuts: List<DictionaryShortcut> = shortcuts,
         onOpenShortcut: (DictionaryShortcut) -> Unit = {},
         onSpeak: () -> Unit = {},
@@ -646,6 +753,7 @@ class WordLookupPanelSemanticsTest {
                     onSave = onSave,
                     suggestedLevel = suggestedLevel,
                     saveFailed = saveFailed,
+                    anki = anki,
                 ),
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier.size(width = width, height = height),
@@ -669,6 +777,18 @@ class WordLookupPanelSemanticsTest {
     /** The saved entry for the panel's word at [level]. */
     private fun blorpleEntry(level: MasteryLevel): VocabularyEntry =
         VocabularyEntry(WordKey("en", "blorple"), "blorple", mastery = level)
+
+    /** The send controls the panel shows when the bridge is available. */
+    private fun ankiPanel(
+        onSend: () -> Unit = {},
+        sending: Boolean = false,
+        feedback: AnkiFeedback? = null,
+    ): AnkiPanel = AnkiPanel(
+        deckName = "Lekto::English",
+        onSend = onSend,
+        sending = sending,
+        feedback = feedback,
+    )
 
     /**
      * The darkest pixel the state line draws, which is its ink: an antialiased edge

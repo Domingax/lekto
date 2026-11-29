@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -25,6 +27,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.ANKI_FEEDBACK_TAG
+import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.AnkiFeedback
+import app.lekto.anki.AnkiPanel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionarySense
@@ -35,6 +41,7 @@ import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoTheme
 import app.lekto.ui.LOOKUP_HANDLE_TAG
 import org.junit.Assert.assertEquals
@@ -557,6 +564,99 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
+    fun `an unsaved word offers no send even with a bridge`() {
+        compose.setContent { Panel(WordLookup.NotInDictionary("zzzz", "en"), anki = ankiPanel()) }
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an unavailable bridge offers no send`() {
+        compose.setContent {
+            Panel(WordLookup.NotInDictionary("zzzz", "en"), entry = blorpleEntry(MasteryLevel.LEARNED))
+        }
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        compose.onNodeWithText("Send to Anki").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a saved word sends from beside its saved state`() {
+        var sent = false
+        compose.setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(onSend = { sent = true }),
+            )
+        }
+
+        compose.onNodeWithText("Saved · Learned").assertIsDisplayed()
+        compose.onNodeWithText("Send to Anki").assertIsDisplayed()
+        val state = compose.onNodeWithTag(LOOKUP_LEVEL_TAG).getUnclippedBoundsInRoot()
+        val action = compose.onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
+        assertTrue(
+            "the action sits on the state line: $state then $action",
+            action.top >= state.top && action.bottom <= state.bottom,
+        )
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        assertTrue("the action must reach the send seam", sent)
+    }
+
+    @Test
+    fun `a send in flight disables the action in place`() {
+        compose.setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(sending = true),
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `every send outcome leaves its one line`() {
+        val texts = appTextsFor("en")
+        var feedback by mutableStateOf(AnkiFeedback.SENT)
+        compose.setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(feedback = feedback),
+            )
+        }
+
+        AnkiFeedback.entries.forEach { outcome ->
+            feedback = outcome
+            compose.waitForIdle()
+
+            compose.onNodeWithTag(ANKI_FEEDBACK_TAG).assertIsDisplayed()
+            compose.onNodeWithText(texts[outcome.key]).assertIsDisplayed()
+            compose.onNodeWithTag(ANKI_FEEDBACK_TAG).assert(
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion),
+            )
+        }
+    }
+
+    @Test
+    fun `the send action stays a secondary action`() {
+        compose.setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(),
+            )
+        }
+
+        compose.onNodeWithText("Saved · Learned").assertIsDisplayed()
+        compose.onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
     fun `the references start at the content edge`() {
         compose.setContent { Panel(WordLookup.NotInDictionary("zzzz", "en")) }
 
@@ -597,6 +697,7 @@ class WordLookupPanelSemanticsTest {
         entry: VocabularyEntry? = null,
         suggestedLevel: MasteryLevel? = null,
         saveFailed: Boolean = false,
+        anki: AnkiPanel? = null,
         referenceShortcuts: List<DictionaryShortcut> = shortcuts,
         onOpenShortcut: (DictionaryShortcut) -> Unit = {},
         onSpeak: () -> Unit = {},
@@ -618,6 +719,7 @@ class WordLookupPanelSemanticsTest {
                     onSave = onSave,
                     suggestedLevel = suggestedLevel,
                     saveFailed = saveFailed,
+                    anki = anki,
                 ),
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier.size(width = width, height = height),
@@ -640,6 +742,18 @@ class WordLookupPanelSemanticsTest {
     /** The saved entry for the panel's word at [level]. */
     private fun blorpleEntry(level: MasteryLevel): VocabularyEntry =
         VocabularyEntry(WordKey("en", "blorple"), "blorple", mastery = level)
+
+    /** The send controls the panel shows when the bridge is available. */
+    private fun ankiPanel(
+        onSend: () -> Unit = {},
+        sending: Boolean = false,
+        feedback: AnkiFeedback? = null,
+    ): AnkiPanel = AnkiPanel(
+        deckName = "Lekto::English",
+        onSend = onSend,
+        sending = sending,
+        feedback = feedback,
+    )
 
     private companion object {
         val PANEL_WIDTH = 360.dp

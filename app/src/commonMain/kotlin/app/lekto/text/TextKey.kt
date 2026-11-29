@@ -400,6 +400,19 @@ enum class TextKey {
     // where a missing Dictionary pack is installed.
     LOOKUP_INSTALL_DICTIONARY,
 
+    // Sending a saved word to Anki (issue #344; ticket #350): the secondary
+    // action, its transient outcomes, one line per typed failure, and the target
+    // deck the Vocabulary panel names. ANKI_DECK interpolates the deck's name.
+    ANKI_SEND,
+    ANKI_SENT,
+    ANKI_ALREADY_THERE,
+    ANKI_FALLBACK,
+    ANKI_FAILED,
+    ANKI_FAILED_UNAVAILABLE,
+    ANKI_FAILED_PERMISSION,
+    ANKI_FAILED_INCOMPATIBLE,
+    ANKI_DECK,
+
     // The app's one live region (issue #339): a screen change to the reader, which
     // is not one of the shell's places, and a chosen theme. The other three
     // messages reuse the words the screen already shows — a level's name, the

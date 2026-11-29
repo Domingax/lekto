@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,6 +24,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.AnkiFeedbackLine
+import app.lekto.anki.AnkiPanel
+import app.lekto.anki.AnkiSendAction
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionaryShortcut
@@ -88,6 +93,12 @@ data class VocabularyPanel(
     val onSave: (MasteryLevel) -> Unit,
     val suggestedLevel: MasteryLevel? = null,
     val saveFailed: Boolean = false,
+    /**
+     * The per-word Anki controls (ticket #350), or `null` when the bridge is
+     * unavailable or the word is not saved — the two cases the action is hidden
+     * for. Saving stays one tap; sending is a second, deliberate one.
+     */
+    val anki: AnkiPanel? = null,
 ) {
     /** The level the word is saved at, or `null` while it is not — the fact the footer states. */
     val savedLevel: MasteryLevel? get() = entry?.mastery
@@ -284,14 +295,22 @@ private fun Meta(entries: List<DictionaryEntry>) {
 @Composable
 private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
     SheetDivider()
+    val anki = vocabulary.anki?.takeIf { vocabulary.entry != null }
     MasterySelector(
         level = vocabulary.savedLevel,
         onSelect = vocabulary.onSave,
         chipTag = ::masteryTag,
         levelTag = LOOKUP_LEVEL_TAG,
         modifier = Modifier.padding(horizontal = LektoSpacing.InsidePanel),
-        stacked = inColumn,
-        name = { StateLine(vocabulary) },
+        // The send action stands beside the state line, so the line needs the
+        // whole width: the chips move under it rather than squeezing both.
+        stacked = inColumn || anki != null,
+        name = { StateLine(vocabulary, anki) },
+    )
+    AnkiFeedbackLine(
+        // `null` when the word is not saved, so feedback never outlives its word.
+        anki,
+        Modifier.padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsideLabelPair),
     )
 }
 
@@ -301,12 +320,30 @@ private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
  * and `Not saved` when there is none. A suggestion is never marked like a fact,
  * so the level is muted until it is true.
  *
+ * When a send is wired, **Send to Anki** sits at the trailing edge of the same
+ * line (ticket #350): the saved state and the deliberate second action are read
+ * together, and the action never appears before the word is saved.
+ *
  * The line is the receipt a sighted reader sees. It is **not** its own live
  * region: a level write is announced once, by the app's one region (issue #339),
  * so the sheet does not say the same thing a second time.
  */
 @Composable
-private fun StateLine(vocabulary: VocabularyPanel) {
+private fun StateLine(vocabulary: VocabularyPanel, anki: AnkiPanel?) {
+    if (anki == null) {
+        StateText(vocabulary)
+        return
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        StateText(vocabulary, Modifier.weight(1f, fill = false))
+        Spacer(Modifier.weight(1f))
+        AnkiSendAction(anki)
+    }
+}
+
+/** The state line's words and ink, shared by both footer arrangements. */
+@Composable
+private fun StateText(vocabulary: VocabularyPanel, modifier: Modifier = Modifier) {
     val saved = vocabulary.savedLevel
     Text(
         text = stateText(vocabulary, saved),
@@ -316,6 +353,7 @@ private fun StateLine(vocabulary: VocabularyPanel) {
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
+        modifier = modifier,
     )
 }
 

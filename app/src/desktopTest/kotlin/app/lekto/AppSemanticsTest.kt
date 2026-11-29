@@ -30,6 +30,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
@@ -100,6 +101,10 @@ import app.lekto.guide.GUIDE_PAGE_TAG
 import app.lekto.guide.GUIDE_PAGE_TEXT_TAG
 import app.lekto.guide.GUIDE_SKIP_TAG
 import app.lekto.guide.guideLanguageRowTag
+import app.lekto.integrations.anki.AnkiAvailability
+import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiSendRequest
+import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.language.LANGUAGES_ATTRIBUTION_TAG
 import app.lekto.language.LANGUAGES_BACK_TAG
 import app.lekto.language.LANGUAGES_RELOAD_TAG
@@ -893,6 +898,89 @@ class AppSemanticsTest {
         // No toast, no dialog and no Save control: the reader's colour is the
         // confirmation, and the footer states the fact (issue #279).
         onNodeWithText("Saved · Familiar").assertIsDisplayed()
+    }
+
+    @Test
+    fun sendingASavedWordFromTheReaderAddsItToAnkiAndLeavesTheVocabularyAlone() = runComposeUiTest {
+        // The acceptance of ticket #350: saving stays one tap, sending is the
+        // second, deliberate tap, and a send is not a Vault write.
+        val vocabulary = inMemoryVocabulary()
+        val bridge = FakeAnkiBridge()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library, vocabulary = vocabulary, anki = bridge)) }
+
+        openBook()
+        tapWord("On")
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        onNodeWithText("Added to Anki").assertIsDisplayed()
+        // The app's one polite region says the same sentence once (issue #339).
+        assertEquals(
+            "Added to Anki",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+        val request = bridge.requests.single()
+        assertEquals("on", request.entry.key.key)
+        assertEquals(MasteryLevel.FAMILIAR, request.entry.mastery)
+        assertEquals("The Lantern Keeper", request.bookTitle)
+        assertEquals("Lekto::English", request.target.deckName)
+        assertEquals(1, vocabulary.all().size, "a send must not change the vocabulary")
+    }
+
+    @Test
+    fun aSavedWordOffersNoSendWithoutABridge() = runComposeUiTest {
+        // No AnkiDroid, no affordance — not a disabled action and not an
+        // explanation (docs/design.md §8; ticket #350).
+        val vocabulary = inMemoryVocabulary()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library, vocabulary = vocabulary)) }
+
+        openBook()
+        tapWord("On")
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        onNodeWithText("Saved · Familiar").assertIsDisplayed()
+
+        assertEquals(
+            0,
+            onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size,
+            "an unavailable bridge hides the action",
+        )
+    }
+
+    @Test
+    fun aVocabularyRowsTapOpensThePanelAndTheRowItselfNeverSends() = runComposeUiTest {
+        // The row has one gesture: open the word's panel (ticket #350). The send
+        // lives in the panel and starts from the stored entry.
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge()
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(
+            0,
+            onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size,
+            "the row carries no send action and no overflow menu",
+        )
+
+        onNodeWithTag(vocabularyRowTag(key)).performClick()
+        onNodeWithTag(VOCABULARY_LEVEL_SHEET_TAG).assertIsDisplayed()
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        assertEquals(vocabulary.all().single(), bridge.requests.single().entry)
+        onNodeWithText("Added to Anki").assertIsDisplayed()
+        assertEquals(1, vocabulary.all().size)
     }
 
     @Test
@@ -2183,6 +2271,7 @@ internal fun environment(
     secrets: SecretStore? = null,
     llm: LlmServices? = null,
     sync: SyncServices? = null,
+    anki: AnkiBridge? = null,
 ) = AppEnvironment(
     segmenter = WhitespaceTextSegmenter(),
     library = library,
@@ -2206,7 +2295,27 @@ internal fun environment(
     secrets = secrets,
     llm = llm,
     sync = sync,
+    anki = anki,
 )
+
+/**
+ * A bridge that records each request and reports a note added, so an app flow can
+ * prove what the reader's send resolved without a device (ticket #350).
+ */
+private class FakeAnkiBridge(
+    private val availability: AnkiAvailability = AnkiAvailability.AVAILABLE,
+    private val result: AnkiSendResult = AnkiSendResult.Added(true, true, false),
+) : AnkiBridge {
+
+    val requests = mutableListOf<AnkiSendRequest>()
+
+    override fun availability(): AnkiAvailability = availability
+
+    override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
+        requests += request
+        return result
+    }
+}
 
 /**
  * Sync services over [vault] and [target], turned on with a stored password, so

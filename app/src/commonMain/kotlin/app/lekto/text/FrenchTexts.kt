@@ -353,6 +353,17 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.LOOKUP_STATE_FAILED to "Impossible d'enregistrer",
     TextKey.LOOKUP_INSTALL_DICTIONARY to "Installer le dictionnaire hors ligne",
 
+    // Envoyer un mot enregistré vers Anki (issue #344 ; ticket #350).
+    TextKey.ANKI_SEND to "Envoyer à Anki",
+    TextKey.ANKI_SENT to "Ajouté à Anki",
+    TextKey.ANKI_ALREADY_THERE to "Déjà dans ce paquet",
+    TextKey.ANKI_FALLBACK to "Pas de contexte : carte de reconnaissance créée.",
+    TextKey.ANKI_FAILED to "L'envoi vers Anki a échoué.",
+    TextKey.ANKI_FAILED_UNAVAILABLE to "AnkiDroid n'est pas disponible.",
+    TextKey.ANKI_FAILED_PERMISSION to "L'accès à AnkiDroid n'a pas été autorisé.",
+    TextKey.ANKI_FAILED_INCOMPATIBLE to "Le type de note Lekto dans Anki n'est pas compatible.",
+    TextKey.ANKI_DECK to "Paquet {0}",
+
     // The app's one live region (issue #339).
     TextKey.ANNOUNCE_READING to "Lecture de {0}",
     TextKey.ANNOUNCE_THEME to "Thème : {0}",

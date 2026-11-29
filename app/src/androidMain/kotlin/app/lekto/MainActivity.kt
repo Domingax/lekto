@@ -19,6 +19,8 @@ import app.lekto.core.secret.AndroidSecretStore
 import app.lekto.core.speech.AndroidPronouncer
 import app.lekto.core.text.IcuTextSegmenter
 import app.lekto.core.vocabulary.Vocabulary
+import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiDroidBridge
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,6 +33,16 @@ class MainActivity : ComponentActivity() {
 
     /** The paper already painted on the window, so a recomposition is not a repaint. */
     private var windowPaper: Int? = null
+
+    /** The request in flight, so the launcher's callback can hand the answer back (ticket #350). */
+    private var ankiPermission: AndroidAnkiPermission? = null
+
+    // Registered before `onCreate`'s `setContent`, as the Activity Result API
+    // requires, so the first send can prompt without waiting for a recreation.
+    private val ankiPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            ankiPermission?.resolve(granted)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The App theme's paper becomes the window background (ADR-0036) before the
@@ -46,7 +58,16 @@ class MainActivity : ComponentActivity() {
         // The device's language is read before composition and handed in, so the
         // first-launch default is a value rather than a locale read in a composable.
         val systemLanguage = Locale.getDefault().language
-        setContent { LektoApp(library, samples, vocabulary, pronouncer, systemLanguage, ::applyWindowPaper) }
+        // The Anki bridge (issue #344; ticket #350): the real AnkiDroid provider
+        // driver, with the Activity's permission prompt behind it. Without
+        // AnkiDroid the bridge reports unavailable and every send affordance stays
+        // hidden.
+        val permission = AndroidAnkiPermission(this, ankiPermissionLauncher)
+        ankiPermission = permission
+        val anki = AnkiDroidBridge(applicationContext, permission)
+        setContent {
+            LektoApp(library, samples, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
+        }
     }
 
     /**
@@ -88,6 +109,7 @@ private fun LektoApp(
     vocabulary: Vocabulary,
     speech: AndroidPronouncer?,
     systemLanguage: String,
+    anki: AnkiBridge?,
     onWindowBackgroundChange: (Color) -> Unit,
 ) {
     val context = LocalContext.current
@@ -141,6 +163,7 @@ private fun LektoApp(
             secrets = AndroidSecretStore(context),
             llm = androidLlm(context),
             sync = sync,
+            anki = anki,
         ),
         onWindowBackgroundChange = onWindowBackgroundChange,
     )

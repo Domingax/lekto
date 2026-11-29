@@ -4,9 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -16,9 +21,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.ANKI_FEEDBACK_TAG
+import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.AnkiFeedback
+import app.lekto.anki.AnkiPanel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.testkit.testVocabularyEntry
+import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import kotlin.test.Test
@@ -104,6 +114,59 @@ class VocabularyLevelSheetSemanticsTest {
     }
 
     @Test
+    fun anUnavailableBridgeLeavesThePanelAsItWas() = runComposeUiTest {
+        setContent { Sheet(lantern) }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithTag(ANKI_FEEDBACK_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun anAvailableBridgeSendsFromThePanelAndNamesItsDeck() = runComposeUiTest {
+        var sent = false
+        setContent { Sheet(lantern, anki = ankiPanel(onSend = { sent = true })) }
+
+        onNodeWithText("Send to Anki").assertIsDisplayed()
+        onNodeWithText("Deck Lekto::English").assertIsDisplayed()
+
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        assertTrue(sent, "the panel's action must reach the send seam")
+    }
+
+    @Test
+    fun aSendInFlightDisablesTheActionInPlace() = runComposeUiTest {
+        setContent { Sheet(lantern, anki = ankiPanel(sending = true)) }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithText("Send to Anki").assertIsDisplayed()
+    }
+
+    @Test
+    fun everySendOutcomeLeavesItsOneLine() = runComposeUiTest {
+        val texts = appTextsFor("en")
+        var feedback by mutableStateOf(AnkiFeedback.SENT)
+        setContent { Sheet(lantern, anki = ankiPanel(feedback = feedback)) }
+
+        AnkiFeedback.entries.forEach { outcome ->
+            feedback = outcome
+            waitForIdle()
+
+            onNodeWithTag(ANKI_FEEDBACK_TAG).assertIsDisplayed()
+            onNodeWithText(texts[outcome.key]).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun theColumnCarriesTheSameSendAction() = runComposeUiTest {
+        setContent { Column(lantern, anki = ankiPanel()) }
+
+        onNodeWithTag(VOCABULARY_LEVEL_COLUMN_TAG).assertIsDisplayed()
+        onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
+        onNodeWithText("Deck Lekto::English").assertIsDisplayed()
+    }
+
+    @Test
     fun everyLevelChipIsAtLeastTheMinimumTouchTarget() = runComposeUiTest {
         // The chips are compact, so the target is what makes them reachable
         // (docs/design.md §9).
@@ -152,23 +215,46 @@ class VocabularyLevelSheetSemanticsTest {
     }
 
     @Composable
-    private fun Sheet(entry: VocabularyEntry, onSave: (MasteryLevel) -> Unit = {}, onDismiss: () -> Unit = {}) {
+    private fun Sheet(
+        entry: VocabularyEntry,
+        onSave: (MasteryLevel) -> Unit = {},
+        onDismiss: () -> Unit = {},
+        anki: AnkiPanel? = null,
+    ) {
         MaterialTheme {
             VocabularyLevelSheet(
                 entry = entry,
                 onSave = onSave,
                 onDismiss = onDismiss,
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
+                anki = anki,
             )
         }
     }
 
     @Composable
-    private fun Column(entry: VocabularyEntry?, onSave: (MasteryLevel) -> Unit = {}, onDismiss: () -> Unit = {}) {
+    private fun Column(
+        entry: VocabularyEntry?,
+        onSave: (MasteryLevel) -> Unit = {},
+        onDismiss: () -> Unit = {},
+        anki: AnkiPanel? = null,
+    ) {
         MaterialTheme {
             Box(Modifier.size(width = WIDE_COLUMN_WIDTH, height = 640.dp)) {
-                VocabularyLevelColumn(entry = entry, onSave = onSave, onDismiss = onDismiss)
+                VocabularyLevelColumn(entry = entry, onSave = onSave, onDismiss = onDismiss, anki = anki)
             }
         }
     }
+
+    /** The send controls the panel shows when the bridge is available. */
+    private fun ankiPanel(
+        onSend: () -> Unit = {},
+        sending: Boolean = false,
+        feedback: AnkiFeedback? = null,
+    ): AnkiPanel = AnkiPanel(
+        deckName = "Lekto::English",
+        onSend = onSend,
+        sending = sending,
+        feedback = feedback,
+    )
 }
