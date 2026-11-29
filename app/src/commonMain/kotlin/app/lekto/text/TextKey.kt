@@ -397,6 +397,13 @@ enum class TextKey {
     // where a missing Dictionary pack is installed.
     LOOKUP_INSTALL_DICTIONARY,
 
+    // The app's one live region (issue #339): a screen change to the reader, which
+    // is not one of the shell's places, and a chosen theme. The other three
+    // messages reuse the words the screen already shows — a level's name, the
+    // Reading progress and "Finished" — so the region and the page cannot drift.
+    ANNOUNCE_READING,
+    ANNOUNCE_THEME,
+
     // The first-launch guide (issue #277): the language question, the page's two
     // beats and its four notes, the tap, the reading level, the background
     // download's line, and the shelf's "level not set" reminder.

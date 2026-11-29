@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.IntOffset
 import app.lekto.navigation.BackStack
 import app.lekto.navigation.Destination
 import app.lekto.navigation.ScreenMove
+import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
+import app.lekto.text.LocalAppTexts
+import app.lekto.text.TextKey
 import app.lekto.theme.LektoMotion
 import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
@@ -64,6 +68,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun ScreenHost(stack: BackStack, modifier: Modifier = Modifier, content: @Composable (Destination) -> Unit) {
     val focus = LocalFocusReturn.current
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     val policy = MotionPolicy(LocalReduceMotion.current)
     val entry = remember(stack) { FocusRequester() }
     var previous by remember { mutableStateOf(stack) }
@@ -71,6 +77,9 @@ internal fun ScreenHost(stack: BackStack, modifier: Modifier = Modifier, content
         val move = stack.movementFrom(previous)
         previous = stack
         focus?.arrive(move, stack.current, stack.depth)
+        // One sentence per move, spoken by the app's one live region (issue #339):
+        // the place the app has just entered, never the two layers mid-transition.
+        if (move != ScreenMove.Root) announce?.announce(placeSentence(texts, stack.current))
     }
     AnimatedContent(
         targetState = stack,
@@ -81,7 +90,9 @@ internal fun ScreenHost(stack: BackStack, modifier: Modifier = Modifier, content
     ) { shown ->
         val active = shown.current == stack.current
         Layer(active = active, entry = if (active) entry else null) {
-            content(shown.current)
+            CompositionLocalProvider(LocalScreenPlace provides shown.current) {
+                content(shown.current)
+            }
         }
     }
 }
@@ -106,6 +117,8 @@ internal fun ReaderHost(
     content: @Composable (Destination.Reading) -> Unit,
 ) {
     val focus = LocalFocusReturn.current
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     val policy = MotionPolicy(LocalReduceMotion.current)
     val reading = place.reading
     var lastReading by remember { mutableStateOf(reading) }
@@ -122,6 +135,9 @@ internal fun ReaderHost(
 
     LaunchedEffect(reading) {
         arriveFor(place, wasReading, focus)
+        // The reader is not one of the shell's places, so its arrival and its
+        // return are announced here rather than by [ScreenHost] (issue #339).
+        announcedReaderPlace(place, wasReading)?.let { place -> announce?.announce(placeSentence(texts, place)) }
         wasReading = reading
         if (reading != null) lastReading = reading
     }
@@ -162,6 +178,37 @@ private fun arriveFor(place: ReaderPlace, before: Destination.Reading?, focus: F
         place.reading == null && before != null && place.move == ScreenMove.Pop ->
             focus?.arrive(ScreenMove.Pop, place.shellDestination, place.depth)
     }
+}
+
+/**
+ * The place a reader's move has just entered, for the live region (issue #339): the
+ * reader when it opens, the shell place it uncovers when it pops. A `replace` speaks
+ * from [ScreenHost] — the shell's stack moved — so the reader stays silent there and
+ * one move is one sentence.
+ */
+private fun announcedReaderPlace(place: ReaderPlace, before: Destination.Reading?): Destination? = when {
+    place.reading != null && before == null -> place.reading
+    place.reading == null && before != null && place.move == ScreenMove.Pop -> place.shellDestination
+    else -> null
+}
+
+/**
+ * The one sentence a move speaks (issue #339; `docs/design.md` §8): the place's own
+ * title, which is the words a screen reader would have met on the screen's title,
+ * and `Reading <title>` for the reader, which has no section title of its own.
+ */
+internal fun placeSentence(texts: AppTexts, destination: Destination): String = when (destination) {
+    is Destination.Reading -> texts.message(AppMessage.of(TextKey.ANNOUNCE_READING, destination.session.book.title))
+    Destination.Library -> texts[TextKey.LIBRARY]
+    is Destination.Vocabulary -> texts[TextKey.VOCABULARY]
+    Destination.Settings -> texts[TextKey.SETTINGS]
+    Destination.Languages -> texts[TextKey.LANGUAGES]
+    Destination.Appearance -> texts[TextKey.SECTION_APPEARANCE]
+    Destination.AppLanguage -> texts[TextKey.SECTION_APP_LANGUAGE]
+    Destination.ProviderSettings -> texts[TextKey.SECTION_LLM_PROVIDER]
+    Destination.VaultSettings -> texts[TextKey.VAULT_AND_SYNC]
+    Destination.Attribution -> texts[TextKey.ATTRIBUTION]
+    Destination.About -> texts[TextKey.ABOUT]
 }
 
 /** The reader's presence as the animation's target: covering the window, or gone. */

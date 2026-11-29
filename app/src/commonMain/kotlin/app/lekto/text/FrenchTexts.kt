@@ -352,6 +352,10 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.LOOKUP_STATE_FAILED to "Impossible d'enregistrer",
     TextKey.LOOKUP_INSTALL_DICTIONARY to "Installer le dictionnaire hors ligne",
 
+    // The app's one live region (issue #339).
+    TextKey.ANNOUNCE_READING to "Lecture de {0}",
+    TextKey.ANNOUNCE_THEME to "Thème : {0}",
+
     // First launch: the guide's five screens.
     TextKey.GUIDE to "Guide",
     TextKey.GUIDE_SKIP to "Passer",

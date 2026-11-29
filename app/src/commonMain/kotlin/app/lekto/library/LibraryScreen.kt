@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,7 @@ import app.lekto.theme.MotionPolicy
 import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.Pressable
+import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
 import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
@@ -382,39 +385,45 @@ private fun ColumnScope.LibraryList(
     val firstBookIndex = if (sample == null) 0 else 1
     val texts = LocalAppTexts.current
     val shelf = ShelfContext(state, BookCardActions(onOpen = onOpen, onDelete = onDelete), entrance)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(LIBRARY_CARD_MIN_WIDTH),
-        modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f)
-            .padding(top = LektoSpacing.BetweenRelatedLines)
-            .testTag(LIBRARY_LIST_TAG),
-        verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
-    ) {
-        // The shelf's first-run sentence is the only thing above the sample when
-        // the vault holds no book: one sentence, and the sample as the first card,
-        // rather than the empty state's second set of words (issue #278).
-        if (state.vaultEmpty) {
-            fullWidthItem(key = FIRST_RUN_KEY) { FirstRunShelf() }
-        }
-        sample?.let { card ->
-            item(key = SAMPLE_ROW_KEY) {
-                SampleShelfCard(card, onOpen, onSampleDelete, Modifier.shelfEntrance(entrance, 0))
+    // The grid's own offset drives the header's scroll edge, so the state is read
+    // here rather than inside the lazy layout (issue #339).
+    val grid = rememberLazyGridState()
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(LIBRARY_CARD_MIN_WIDTH),
+            state = grid,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = LektoSpacing.BetweenRelatedLines)
+                .testTag(LIBRARY_LIST_TAG),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+        ) {
+            // The shelf's first-run sentence is the only thing above the sample when
+            // the vault holds no book: one sentence, and the sample as the first card,
+            // rather than the empty state's second set of words (issue #278).
+            if (state.vaultEmpty) {
+                fullWidthItem(key = FIRST_RUN_KEY) { FirstRunShelf() }
+            }
+            sample?.let { card ->
+                item(key = SAMPLE_ROW_KEY) {
+                    SampleShelfCard(card, onOpen, onSampleDelete, Modifier.shelfEntrance(entrance, 0))
+                }
+            }
+            // The sample is on the shelf but no Reader level colours it yet (issue
+            // #277): the line says where that level is set, and goes when it exists.
+            levelLine?.let { message ->
+                fullWidthItem(key = LEVEL_LINE_KEY) { LevelNotSetLine(message) }
+            }
+            if (!state.vaultEmpty && state.visibleBooks.isEmpty()) {
+                fullWidthItem(key = NO_MATCHES_KEY) { LibraryNoMatches(state, actions) }
+            } else if (state.searching) {
+                bookItems(state.visibleBooks, shelf, firstBookIndex)
+            } else {
+                shelfGroups(shelf, texts, firstBookIndex)
             }
         }
-        // The sample is on the shelf but no Reader level colours it yet (issue
-        // #277): the line says where that level is set, and goes when it exists.
-        levelLine?.let { message ->
-            fullWidthItem(key = LEVEL_LINE_KEY) { LevelNotSetLine(message) }
-        }
-        if (!state.vaultEmpty && state.visibleBooks.isEmpty()) {
-            fullWidthItem(key = NO_MATCHES_KEY) { LibraryNoMatches(state, actions) }
-        } else if (state.searching) {
-            bookItems(state.visibleBooks, shelf, firstBookIndex)
-        } else {
-            shelfGroups(shelf, texts, firstBookIndex)
-        }
+        ScrollEdge(grid, Modifier.align(Alignment.TopCenter))
     }
 }
 

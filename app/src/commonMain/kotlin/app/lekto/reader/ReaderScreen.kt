@@ -53,6 +53,7 @@ import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.text.ImageRef
 import app.lekto.core.vocabulary.BookWords
 import app.lekto.navigation.PlatformBackHandler
+import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LocalReduceMotion
@@ -60,6 +61,7 @@ import app.lekto.theme.MotionPolicy
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.ui.DismissScrim
+import app.lekto.ui.LocalAnnouncer
 import app.lekto.ui.LocalScreenEntry
 import kotlin.math.roundToInt
 
@@ -240,6 +242,15 @@ private fun ReaderContent(
     // keys working after a word link or a band control takes focus.
     val keys = remember { FocusRequester() }
     val panelOpen = state.preferencesVisible || state.chaptersVisible || state.endVisible
+    // A page turn speaks its position through the app's one live region (issue
+    // #339): the turns the reader asked for, never a resume, a reflow or a
+    // chapter jump, because only [ReaderState.turn] records an explicit turn.
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
+    LaunchedEffect(state.turn) {
+        if (state.turn == null) return@LaunchedEffect
+        announce?.announce(texts.message(AppMessage.of(TextKey.READING_PROGRESS, state.progress)))
+    }
     // A pushed reader lands on its back control (issue #336); the page takes focus
     // when the reader stands alone and again whenever a panel closes. The first
     // composition of a pushed screen must not steal the entry focus back.
