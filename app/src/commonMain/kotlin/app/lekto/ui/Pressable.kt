@@ -76,11 +76,11 @@ private const val WASH_END = 1f
  * no recomposition moves the text under the finger. [onInk] swaps it for white at
  * 28 %, because ink on ink is invisible on a filled control.
  *
- * [ripple] false keeps the press-in and the lift: a card answers with its shadow
- * rather than a wash drawn over its art. Under reduced motion, where those two
- * are dropped, it still paints the ink as a still tint, so a card is never
- * silent. [lift] adds the transient `0 6dp 16dp` shadow while the finger is down
- * and nothing at rest.
+ * [ripple] false keeps the press-in and the lift and paints no wash while motion
+ * is allowed, for a surface whose own artwork must stay untouched under the
+ * finger. Under reduced motion, where the press-in and the lift are dropped, it
+ * still paints the ink as a still tint, so it is never silent. [lift] adds the
+ * transient `0 6dp 16dp` shadow while the finger is down and nothing at rest.
  *
  * The target is never smaller than the 48 dp floor (§9), the pointer gets the
  * pointing hand, and a keyboard gets a focus ring — a thumb never paints one,

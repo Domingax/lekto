@@ -141,13 +141,15 @@ private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, m
             .background(theme.surface, LektoRadii.Surface)
             .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
             .hoverable(interaction)
-            .focusReturnOrigin(blockKey)
-            .padding(LektoSpacing.InsidePanel),
+            .focusReturnOrigin(blockKey),
         shape = LektoRadii.Surface,
-        ripple = false,
+        ripple = true,
         lift = true,
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        // The padding sits inside the press target rather than outside it, so the
+        // card's own air answers the finger too: the block is one item, and a tap
+        // anywhere on it resumes (docs/design.md §7.1, §8).
+        Column(Modifier.fillMaxWidth().padding(LektoSpacing.InsidePanel)) {
             Box(Modifier.fillMaxWidth()) {
                 BlockFacts(book, facts, open)
                 // A thumb swipes the card; a mouse gets the row's hover trash, which
