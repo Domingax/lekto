@@ -44,6 +44,7 @@ import app.lekto.theme.Sepia
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -58,8 +59,9 @@ import kotlin.test.assertTrue
  * a primary action answers with; the paper surface shows the theme ink's wash,
  * and the two are pressed at different points so the plate itself proves the wash
  * starts where the finger landed. [twoPressPointsStartTheWashWhereTheFingerLanded]
- * measures that origin, and [reducedMotionKeepsTheWashAsAStillTint] pins the
- * platform's reduced-motion answer.
+ * measures that origin, [reducedMotionKeepsTheWashAsAStillTint] pins the platform's
+ * reduced-motion answer, and [aReleasedPressStopsPaintingQuickly] pins the release
+ * that ends the answer with the touch.
  *
  * Record with `./gradlew :app:recordRoborazziDesktop`; verify with
  * `./gradlew :app:verifyRoborazziDesktop`.
@@ -110,6 +112,68 @@ class PressableGalleryTest {
             stillFarCorner < animatedFarCorner,
             "the still tint covers the whole surface: $stillFarCorner vs $animatedFarCorner",
         )
+    }
+
+    @Test
+    fun aReleasedPressStopsPaintingQuickly() {
+        listOf(false, true).forEach { reduceMotion ->
+            val pressed = washImage(pressAt = PRESS_AT, reduceMotion = reduceMotion)
+            val released = washImage(
+                pressAt = PRESS_AT,
+                reduceMotion = reduceMotion,
+                releaseAfterMillis = RELEASE_CHECK_MILLIS,
+            )
+            val paper = Light.background.luminance()
+
+            // The wash is visible under the finger, then leaves soon after it lifts:
+            // a have-finished-pressing card must not keep painting while its book loads.
+            assertTrue(
+                pressed.inkLuminance(PRESS_AT) < paper - WASH_FLOOR,
+                "the press paints the paper (reduced motion=$reduceMotion): " +
+                    "${pressed.inkLuminance(PRESS_AT)} vs $paper",
+            )
+            assertTrue(
+                abs(released.inkLuminance(PRESS_AT) - paper) < WASH_FLOOR,
+                "the wash leaves once the finger lifts (reduced motion=$reduceMotion): " +
+                    "${released.inkLuminance(PRESS_AT)} vs $paper",
+            )
+        }
+    }
+
+    @Test
+    fun aPressAnimatesTheLayerWithoutRecomposingTheSurface() {
+        val inputMode = FakeInputMode(InputMode.Touch)
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                CompositionLocalProvider(LocalInputModeManager provides inputMode) {
+                    LektoTheme {
+                        Pressable(
+                            onClick = {},
+                            modifier = Modifier
+                                .size(WASH_SURFACE_WIDTH, WASH_SURFACE_HEIGHT)
+                                .testTag(WASH_TAG),
+                        ) {
+                            Box(Modifier.size(LABEL_WIDTH, LABEL_HEIGHT))
+                        }
+                    }
+                }
+            }
+            onNodeWithTag(WASH_TAG).performTouchInput { down(PRESS_AT) }
+            waitForIdle()
+            mainClock.advanceTimeBy(PRESS_ANIMATION_STEP_MILLIS)
+            val readsAfterFirstFrame = inputMode.reads
+            mainClock.advanceTimeBy(PRESS_ANIMATION_STEP_MILLIS)
+            mainClock.advanceTimeBy(PRESS_ANIMATION_STEP_MILLIS)
+
+            // PressSurface reads the input mode while it composes, so this probe counts
+            // its recompositions: the press-in must invalidate the layer, not the surface.
+            assertEquals(
+                readsAfterFirstFrame,
+                inputMode.reads,
+                "the press-in must invalidate the layer, not recompose the surface every frame",
+            )
+        }
     }
 
     @Test
@@ -222,12 +286,17 @@ class PressableGalleryTest {
         )
     }
 
-    /** The paper surface alone, pressed at [pressAt] and sampled at 90 ms. */
+    /**
+     * The paper surface pressed at [pressAt] and sampled at 90 ms, or
+     * [releaseAfterMillis] after the finger lifts when a release is asked for.
+     */
+    @Suppress("LongParameterList") // The sample's point, motion policy, two surface answers and release moment.
     private fun washImage(
         pressAt: Offset,
         reduceMotion: Boolean,
         ripple: Boolean = true,
         lift: Boolean = false,
+        releaseAfterMillis: Long? = null,
     ): ImageBitmap {
         var image: ImageBitmap? = null
         runComposeUiTest {
@@ -256,10 +325,17 @@ class PressableGalleryTest {
             onNodeWithTag(WASH_TAG).performTouchInput { down(pressAt) }
             waitForIdle()
             mainClock.advanceTimeBy(PRESS_SAMPLE_MILLIS)
+            if (releaseAfterMillis != null) {
+                onNodeWithTag(WASH_TAG).performTouchInput { up() }
+                mainClock.advanceTimeBy(releaseAfterMillis)
+            }
             image = onNodeWithTag(WASH_TAG).captureToImage()
         }
         return image ?: error("the wash was not captured")
     }
+
+    /** The luminance of the pixel under [at], in the sample surface's own pixels. */
+    private fun ImageBitmap.inkLuminance(at: Offset): Float = toPixelMap()[at.x.toInt(), at.y.toInt()].luminance()
 
     /** The luminance under the middle of the surface, clear of the lift's shadow at its edges. */
     private fun ImageBitmap.centreLuminance(): Float = toPixelMap()[width / 2, height / 2].luminance()
@@ -297,9 +373,20 @@ class PressableGalleryTest {
         DISABLED("disabled"),
     }
 
-    /** A fixed input mode, so the focus ring is the keyboard's whatever the host last did. */
+    /**
+     * A fixed input mode, so the focus ring is the keyboard's whatever the host
+     * last did. [reads] counts how often composition asks for it, which lets a
+     * test observe whether a surface recomposed.
+     */
     private class FakeInputMode(private val mode: InputMode) : InputModeManager {
-        override val inputMode: InputMode get() = mode
+        var reads: Int = 0
+            private set
+
+        override val inputMode: InputMode
+            get() {
+                reads++
+                return mode
+            }
 
         override fun requestInputMode(inputMode: InputMode): Boolean = true
     }
@@ -319,8 +406,20 @@ class PressableGalleryTest {
         /** The moment the pressed golden samples: the press-in has landed, the wash is opening. */
         const val PRESS_SAMPLE_MILLIS = 90L
 
-        /** The moment the released golden samples: the overshoot is at its peak. */
+        /** The moment the released golden samples: the overshoot is at its peak and the wash has left. */
         const val RELEASE_SAMPLE_MILLIS = 120L
+
+        /** How long after a release the paint check reads: past the wash's 120 ms fade. */
+        const val RELEASE_CHECK_MILLIS = 150L
+
+        /** A frame step inside the 90 ms press-in, where the scale is still moving. */
+        const val PRESS_ANIMATION_STEP_MILLIS = 30L
+
+        /** How far under the paper a sample must fall to count as painted. */
+        const val WASH_FLOOR = 0.005f
+
+        /** A point under the wash's origin, clear of the surface's edges at every scale. */
+        val PRESS_AT = Offset(20f, 24f)
 
         const val FILLED_TAG = "gallery-filled"
         const val PAPER_TAG = "gallery-paper"
