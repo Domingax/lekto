@@ -5,6 +5,7 @@ import app.lekto.core.vocabulary.VocabularyEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The batch verb on the port (issue #344): a partial failure names the words it
@@ -18,7 +19,7 @@ class AnkiBridgeTest {
         val bridge = FakeAnkiBridge()
         bridge.willAnswer(
             AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
-            AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED),
+            AnkiSendResult.Failed(AnkiFailure.FAILED),
             AnkiSendResult.AlreadyThere,
         )
 
@@ -27,7 +28,8 @@ class AnkiBridgeTest {
         assertEquals(1, result.added)
         assertEquals(1, result.skipped)
         assertEquals(1, result.failed)
-        assertEquals(listOf(AnkiWordFailure("bonjour", AnkiFailure.PERMISSION_DENIED)), result.failures)
+        assertEquals(listOf(AnkiWordFailure("bonjour", AnkiFailure.FAILED)), result.failures)
+        assertEquals(null, result.aborted)
         assertEquals(
             listOf("antichambre", "bonjour", "chat"),
             bridge.requests.map { request -> request.entry.surface },
@@ -39,6 +41,38 @@ class AnkiBridgeTest {
         val result = FakeAnkiBridge().sendAll(emptyList())
 
         assertEquals(AnkiBatchResult(added = 0, skipped = 0, failures = emptyList()), result)
+    }
+
+    @Test
+    fun `a whole-batch failure stops the batch and names no word`() = runBlocking {
+        // A permission denial is a property of the batch, not of the word: the
+        // batch stops there so the reader reads one line, not one per selection.
+        val bridge = FakeAnkiBridge()
+        bridge.willAnswer(
+            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+            AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED),
+            AnkiSendResult.AlreadyThere,
+        )
+
+        val result = bridge.sendAll(listOf(request("un"), request("deux"), request("trois")))
+
+        assertEquals(1, result.added)
+        assertEquals(0, result.skipped)
+        assertEquals(1, result.failed, "the refusal is one failure, not one per remaining word")
+        assertTrue(result.failures.isEmpty(), "no word is named for a whole-batch refusal")
+        assertEquals(AnkiFailure.PERMISSION_DENIED, result.aborted)
+        assertEquals(listOf("un", "deux"), bridge.requests.map { request -> request.entry.surface })
+    }
+
+    @Test
+    fun `every batch-wide failure aborts and a per-word failure does not`() {
+        AnkiFailure.entries.forEach { failure ->
+            assertEquals(
+                failure != AnkiFailure.FAILED,
+                failure.abortsBatch,
+                "$failure must say whether it stops a batch",
+            )
+        }
     }
 
     private fun request(surface: String): AnkiSendRequest = AnkiSendRequest(

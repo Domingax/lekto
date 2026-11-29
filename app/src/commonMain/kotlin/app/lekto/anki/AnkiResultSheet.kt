@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import app.lekto.integrations.anki.AnkiBatchResult
+import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.integrations.anki.AnkiWordFailure
 import app.lekto.text.AppTexts
@@ -43,6 +44,9 @@ internal const val ANKI_RESULT_FAILED_TAG: String = "anki-result-failed"
 /** The test tag on the line that says existing notes are never modified. */
 internal const val ANKI_RESULT_FOOTNOTE_TAG: String = "anki-result-footnote"
 
+/** The test tag on the one line that says why a batch stopped early (ticket #353). */
+internal const val ANKI_RESULT_ABORTED_TAG: String = "anki-result-aborted"
+
 /** The test tag on one named failure, in the batch's own order. */
 internal fun ankiResultFailureTag(index: Int): String = "anki-result-failure-$index"
 
@@ -60,6 +64,10 @@ internal const val ANKI_RESULT_MAX_HEIGHT_FRACTION: Float = 0.8f
  * so the body never empties mid-flight and the exit has something to carry away.
  * A failure's reason is the same localised [AnkiFeedback] line the per-word panel
  * uses, so a provider's own words never reach the reader.
+ *
+ * When the batch stopped at a whole-batch condition — a denied permission, an
+ * unreachable bridge — the sheet says that once, as one line, instead of naming
+ * every word that was never attempted (ticket #353).
  */
 @Composable
 internal fun AnkiResultSheet(result: AnkiBatchResult?, onDismiss: () -> Unit) {
@@ -76,7 +84,7 @@ internal fun AnkiResultSheet(result: AnkiBatchResult?, onDismiss: () -> Unit) {
     }
 }
 
-/** The sheet's body: its title and close, the three counts, each failure, then the footnote. */
+/** The sheet's body: its title and close, the three counts, the abort line, each failure, then the footnote. */
 @Composable
 private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
     val texts = LocalAppTexts.current
@@ -97,6 +105,7 @@ private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
             .padding(bottom = LektoSpacing.BetweenRows),
     ) {
         Counts(result, texts)
+        result.aborted?.let { reason -> AbortedLine(reason, texts) }
         result.failures.forEachIndexed { index, failure -> FailureLine(failure, index, texts) }
         Text(
             text = texts[TextKey.ANKI_RESULT_FOOTNOTE],
@@ -158,6 +167,25 @@ private fun FailureLine(failure: AnkiWordFailure, index: Int, texts: AppTexts) {
             .fillMaxWidth()
             .padding(top = LektoSpacing.InsideLabelPair)
             .testTag(ankiResultFailureTag(index)),
+    )
+}
+
+/**
+ * Why the batch stopped: one line, with no word in front of it, because the
+ * refusal belonged to the whole batch and the words after it were never tried
+ * (ticket #353).
+ */
+@Composable
+private fun AbortedLine(reason: AnkiFailure, texts: AppTexts) {
+    val feedback = AnkiFeedback.of(AnkiSendResult.Failed(reason))
+    Text(
+        text = texts[feedback.key],
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.InsideLabelPair)
+            .testTag(ANKI_RESULT_ABORTED_TAG),
     )
 }
 

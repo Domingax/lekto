@@ -108,7 +108,7 @@ private fun CardsSection(state: AnkiUiState, actions: AnkiSettingsActions) {
             AnkiCards.entries.forEachIndexed { index, cards ->
                 CardsEntry(
                     cards = cards,
-                    selected = cards == state.cards,
+                    selected = state.cardsLoaded && cards == state.cards,
                     enabled = state.available,
                     onClick = { actions.onSelectCards(cards) },
                 )

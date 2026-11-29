@@ -181,7 +181,9 @@ sent, plus that a note in another deck does not match. The Robolectric path
 worked, so the recording-`ContentResolver` fallback was not needed. The fake is
 deliberately permissive where the real provider is defensive (it does not model
 permissions or note-type compatibility); the production tests belong in
-`integrations/anki`.
+`integrations/anki`. The throwaway file was deleted with ticket #353, once
+`integrations/anki`'s `androidHostTest` owned the same fake and assertions; this
+section stays as the record of what the spike proved.
 
 ## Constraints for #348-#353
 

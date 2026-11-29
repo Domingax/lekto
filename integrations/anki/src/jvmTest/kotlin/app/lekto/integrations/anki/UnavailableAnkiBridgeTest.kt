@@ -19,7 +19,7 @@ class UnavailableAnkiBridgeTest {
     }
 
     @Test
-    fun `a send fails as unavailable and a batch names every word`() = runBlocking {
+    fun `a send fails as unavailable and a batch stops with one refusal`() = runBlocking {
         val request = AnkiSendRequest(
             entry = VocabularyEntry(key = WordKey("fr", "bonjour"), surface = "bonjour"),
             bookTitle = null,
@@ -30,12 +30,9 @@ class UnavailableAnkiBridgeTest {
             AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE),
             UnavailableAnkiBridge.send(request),
         )
+        // An absent bridge is the batch's condition: one refusal, no word named.
         assertEquals(
-            AnkiBatchResult(
-                added = 0,
-                skipped = 0,
-                failures = listOf(AnkiWordFailure("bonjour", AnkiFailure.UNAVAILABLE)),
-            ),
+            AnkiBatchResult(added = 0, skipped = 0, failures = emptyList(), aborted = AnkiFailure.UNAVAILABLE),
             UnavailableAnkiBridge.sendAll(listOf(request)),
         )
     }

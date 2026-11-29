@@ -158,7 +158,12 @@ class AnkiSettingsScreenSemanticsTest {
 private fun available(
     cards: AnkiCards = AnkiCards.BOTH,
     decks: Map<String, String> = mapOf("fr" to "Lekto::Français"),
-): AnkiUiState = AnkiUiState(availability = AnkiAvailability.AVAILABLE, cards = cards, decks = decks)
+): AnkiUiState = AnkiUiState(
+    availability = AnkiAvailability.AVAILABLE,
+    cards = cards,
+    cardsLoaded = true,
+    decks = decks,
+)
 
 /** Renders the screen in the app theme, sized like a phone. */
 @OptIn(ExperimentalTestApi::class)

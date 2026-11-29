@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -31,9 +32,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import app.lekto.anki.ANKI_RESULT_ABORTED_TAG
 import app.lekto.anki.ANKI_RESULT_CLOSE_TAG
 import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.ankiResultFailureTag
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
@@ -106,6 +109,7 @@ import app.lekto.guide.guideLanguageRowTag
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.AnkiCards
+import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendRequest
 import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.integrations.anki.AnkiSettingsStore
@@ -210,6 +214,7 @@ import app.lekto.ui.AnnouncementMessage
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
 import app.lekto.ui.SCROLL_EDGE_TAG
 import app.lekto.vocabulary.VOCABULARY_BOOK_CHIP_TAG
+import app.lekto.vocabulary.VOCABULARY_LEVEL_CLOSE_TAG
 import app.lekto.vocabulary.VOCABULARY_LEVEL_SHEET_TAG
 import app.lekto.vocabulary.VOCABULARY_SEARCH_TAG
 import app.lekto.vocabulary.VOCABULARY_SELECTED_COUNT_TAG
@@ -222,6 +227,10 @@ import app.lekto.vocabulary.vocabularyFilterTag
 import app.lekto.vocabulary.vocabularyLevelTag
 import app.lekto.vocabulary.vocabularyMasteryTag
 import app.lekto.vocabulary.vocabularyRowTag
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1090,13 +1099,13 @@ class AppSemanticsTest {
 
     @Test
     fun settingsAnkiStaysInertWithoutABridge() {
-        // No AnkiDroid, no way in — and no explanation: the row is greyed and
-        // inert, and tapping it leaves the index where it was.
+        // No AnkiDroid, no way in — and no explanation: the row is visibly a fact,
+        // not a disabled button, so it carries no click action for a screen reader
+        // or a test to invoke (ticket #353).
         compose.setContent { App(environment(InMemoryLibrary())) }
 
         compose.tapSection(ShellSection.SETTINGS)
-        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag(ANKI_LINK_TAG).performClick()
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
 
         compose.onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
     }
@@ -1127,6 +1136,284 @@ class AppSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
         assertEquals(AnkiCards.RECOGNITION, bridge.requests.single().target.cards)
         assertEquals("a send must not change the vocabulary", 1, vocabulary.all().size)
+    }
+
+    @Test
+    fun apiDisabledHidesEverySendAffordanceAndLeavesSettingsInert() {
+        assertAnkiUnavailable(AnkiAvailability.API_DISABLED)
+    }
+
+    @Test
+    fun notInstalledHidesEverySendAffordanceAndLeavesSettingsInert() {
+        assertAnkiUnavailable(AnkiAvailability.NOT_INSTALLED)
+    }
+
+    @Test
+    fun availableShowsTheSendAffordancesInBothSurfaces() {
+        // The third arm of the matrix (issue #344; ticket #353): with AnkiDroid
+        // installed and its API on, the reader and the Vocabulary panel both offer
+        // the send, and the list says how selection is entered.
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library, vocabulary = vocabulary, anki = bridge)) }
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 0 }
+
+        compose.openBook()
+        compose.tapFirstWord()
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(READER_BACK_TAG).performClick()
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(vocabularyRowTag(key)).performClick()
+        compose.onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Deck Lekto::English").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDeniedPermissionLeavesTheWordSavedAndShowsOneLine() {
+        // The failure matrix (issue #344; ticket #353): a denial abandons the send
+        // with one line, keeps the word saved, and opens no setup screen.
+        val vocabulary = inMemoryVocabulary()
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED))
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library, vocabulary = vocabulary, anki = bridge)) }
+
+        compose.openBook()
+        compose.tapFirstWord()
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        compose.onNodeWithText("AnkiDroid access wasn't allowed.").assertIsDisplayed()
+        compose.onNodeWithTag(LOOKUP_PANEL_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+        assertEquals("the word stays saved in Lekto", 1, vocabulary.all().size)
+    }
+
+    @Test
+    fun aDeniedPermissionStopsTheWholeBatchWithOneLine() {
+        // A denial is the batch's condition, not a word's: the batch stops and the
+        // sheet says it once instead of naming every word it never tried.
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED))
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(ANKI_RESULT_ABORTED_TAG).assertTextEquals("AnkiDroid access wasn't allowed.")
+        compose.onNodeWithText("1 failed").assertIsDisplayed()
+        assertEquals("the batch stops at the first refusal", 1, bridge.requests.size)
+        assertEquals("a refusal is not a Vault write", 2, vocabulary.all().size)
+        assertEquals(
+            "AnkiDroid access wasn't allowed.",
+            compose.onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+    }
+
+    @Test
+    fun aFailedSendReportsOneLineAndLeavesTheVocabularyAlone() {
+        // A provider failure is stated once and never costs the saved word.
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val before = vocabulary.all()
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.FAILED))
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(key)).performClick()
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        compose.onNodeWithText("Couldn't send to Anki.").assertIsDisplayed()
+        assertEquals("a failed send must not change the vocabulary", before, vocabulary.all())
+    }
+
+    @Test
+    fun theSameWordSentTwiceIsAlreadyThereTheSecondTime() {
+        // The duplicate rule through the panel (issue #344): the second send reads
+        // "Already in this deck" and there is still one word in Lekto.
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge()
+        bridge.willAnswer(
+            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+            AnkiSendResult.AlreadyThere,
+        )
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(key)).performClick()
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        compose.onNodeWithText("Added to Anki").assertIsDisplayed()
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 2 }
+        compose.onNodeWithText("Already in this deck").assertIsDisplayed()
+        assertEquals(1, vocabulary.all().size)
+    }
+
+    @Test
+    fun aBulkSelectionReportsItsCountsAndLeavesTheVaultAlone() {
+        // Added, skipped and failed each have a count, and the failure names its
+        // word; the Vault is the same before and after (issue #344; ticket #353).
+        val vocabulary = inMemoryVocabularyForThreeWayBulkSend()
+        val before = vocabulary.all()
+        val bridge = FakeAnkiBridge()
+        bridge.willAnswer(
+            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+            AnkiSendResult.AlreadyThere,
+            AnkiSendResult.Failed(AnkiFailure.FAILED),
+        )
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(WordKey("en", "lantern"))).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(WordKey("en", "lantern"))).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("1 added").assertIsDisplayed()
+        compose.onNodeWithText("1 already there").assertIsDisplayed()
+        compose.onNodeWithText("1 failed").assertIsDisplayed()
+        val refused = bridge.requests.last().entry.surface
+        compose.onNodeWithTag(ankiResultFailureTag(0)).assertTextEquals("$refused — Couldn't send to Anki.")
+        assertEquals(3, bridge.requests.size)
+        assertEquals("a batch is not a Vault write", before, vocabulary.all())
+    }
+
+    @Test
+    fun sendIsDisabledWhileItsBatchRunsAndASecondTapStartsNothing() {
+        // Send (n) keeps its place and greys while the batch is in flight; the
+        // second tap neither starts a second batch nor repeats a word.
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = GatedAnkiBridge()
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        bridge.release()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("the second tap started nothing", 2, bridge.requests.size)
+    }
+
+    @Test
+    fun availabilityIsRereadOnResumeSoTheSendActionAppears() {
+        // Enabling AnkiDroid's API mid-session must show the affordances without a
+        // relaunch (ticket #353).
+        val vocabulary = inMemoryVocabulary()
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.NOT_INSTALLED)
+        val resumes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library, vocabulary = vocabulary, anki = bridge, onResume = resumes)) }
+
+        compose.openBook()
+        compose.tapFirstWord()
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.onNodeWithText("Saved · Familiar").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size)
+
+        bridge.availability = AnkiAvailability.AVAILABLE
+        resumes.tryEmit(Unit)
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun availabilityDroppingWhileSelectingLeavesSelectionAndHidesTheHint() {
+        // Disabling the API mid-session retracts the affordances, and selection
+        // cannot outlive the bridge it belongs to (ticket #353).
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge()
+        val resumes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        compose.setContent {
+            App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge, onResume = resumes))
+        }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
+
+        bridge.availability = AnkiAvailability.API_DISABLED
+        resumes.tryEmit(Unit)
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(VOCABULARY_SELECTION_BAR_TAG).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
+        assertEquals(0, compose.onAllNodesWithTag(VOCABULARY_SEND_SELECTED_TAG).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -2241,6 +2528,65 @@ class AppSemanticsTest {
         }
     }
 
+    /**
+     * Asserts the whole availability matrix for one unavailable state (issue #344;
+     * ticket #353): no send in the reader, no send in the Vocabulary panel, no
+     * hint, no selection entry point, and a Settings row that is visible but has no
+     * press at all.
+     */
+    private fun assertAnkiUnavailable(availability: AnkiAvailability) {
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge(availability = availability)
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent { App(environment(library, vocabulary = vocabulary, anki = bridge)) }
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 0 }
+
+        assertNoReaderSend(availability)
+        assertNoVocabularySend(key, availability)
+        compose.tapSection(ShellSection.SETTINGS)
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+    }
+
+    /** The reader's saved word offers no send with [availability] (ticket #353). */
+    private fun assertNoReaderSend(availability: AnkiAvailability) {
+        compose.openBook()
+        compose.tapFirstWord()
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.onNodeWithText("Saved · Familiar").assertIsDisplayed()
+        assertEquals(
+            "the reader hides the send with $availability",
+            0,
+            compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size,
+        )
+        compose.onNodeWithTag(READER_BACK_TAG).performClick()
+    }
+
+    /** The Vocabulary list offers no send, hint or selection with [availability] (ticket #353). */
+    private fun assertNoVocabularySend(key: WordKey, availability: AnkiAvailability) {
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(vocabularyRowTag(key)).performClick()
+        compose.onNodeWithTag(VOCABULARY_LEVEL_SHEET_TAG).assertIsDisplayed()
+        assertEquals(
+            "the Vocabulary panel hides the send with $availability",
+            0,
+            compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size,
+        )
+        compose.onNodeWithTag(VOCABULARY_LEVEL_CLOSE_TAG).performClick()
+        compose.onNodeWithTag(vocabularyRowTag(key)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertDoesNotExist()
+    }
+
     /** Reaches the **LLM provider** screen from Settings and its doorway (issue #213). */
     private fun ComposeTestRule.openProvider() {
         tapSection(ShellSection.SETTINGS)
@@ -2411,6 +2757,7 @@ internal fun environment(
     sync: SyncServices? = null,
     anki: AnkiBridge? = null,
     ankiSettings: AnkiSettingsStore? = null,
+    onResume: Flow<Unit> = emptyFlow(),
 ) = AppEnvironment(
     segmenter = WhitespaceTextSegmenter(),
     library = library,
@@ -2436,6 +2783,7 @@ internal fun environment(
     sync = sync,
     anki = anki,
     ankiSettings = ankiSettings,
+    onResume = onResume,
 )
 
 /** A vocabulary with two words ready for a bulk send (ticket #351). */
@@ -2451,22 +2799,60 @@ private fun inMemoryVocabularyForBulkSend(): Vocabulary = inMemoryVocabulary().a
     save(VocabularyEntry(WordKey("en", "harbour"), "harbour", translation = "port", mastery = MasteryLevel.RECOGNIZED))
 }
 
+/** A vocabulary with one word each for added, already-there and failed (ticket #353). */
+private fun inMemoryVocabularyForThreeWayBulkSend(): Vocabulary = inMemoryVocabularyForBulkSend().apply {
+    save(VocabularyEntry(WordKey("en", "caprice"), "caprice", translation = "whim", mastery = MasteryLevel.RECOGNIZED))
+}
+
 /**
  * A bridge that records each request and reports a note added, so an app flow can
- * prove what the reader's send resolved without a device (ticket #350).
+ * prove what the reader's send resolved without a device (ticket #350). Its
+ * availability is mutable, so a resume test can enable or disable AnkiDroid's API
+ * mid-session, and [willAnswer] scripts each send's outcome (ticket #353).
  */
 private class FakeAnkiBridge(
-    private val availability: AnkiAvailability = AnkiAvailability.AVAILABLE,
+    var availability: AnkiAvailability = AnkiAvailability.AVAILABLE,
     private val result: AnkiSendResult = AnkiSendResult.Added(true, true, false),
 ) : AnkiBridge {
 
     val requests = mutableListOf<AnkiSendRequest>()
+    var availabilityReads = 0
 
-    override fun availability(): AnkiAvailability = availability
+    private val scripted = ArrayDeque<AnkiSendResult>()
+
+    /** Answers the next sends with [results] in order, then with [result]. */
+    fun willAnswer(vararg results: AnkiSendResult) {
+        scripted.addAll(results)
+    }
+
+    override fun availability(): AnkiAvailability {
+        availabilityReads++
+        return availability
+    }
 
     override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
         requests += request
-        return result
+        return scripted.removeFirstOrNull() ?: result
+    }
+}
+
+/** A bridge whose sends wait for the test, so a batch can be observed in flight. */
+private class GatedAnkiBridge : AnkiBridge {
+
+    private val gate = CompletableDeferred<Unit>()
+    val requests = mutableListOf<AnkiSendRequest>()
+
+    override fun availability(): AnkiAvailability = AnkiAvailability.AVAILABLE
+
+    override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
+        requests += request
+        gate.await()
+        return AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false)
+    }
+
+    /** Lets every waiting send finish. */
+    fun release() {
+        gate.complete(Unit)
     }
 }
 

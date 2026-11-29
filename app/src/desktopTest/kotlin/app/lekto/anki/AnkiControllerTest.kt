@@ -2,7 +2,10 @@ package app.lekto.anki
 
 import app.lekto.core.MasteryLevel
 import app.lekto.core.text.WordKey
+import app.lekto.core.vault.DeviceId
+import app.lekto.core.vocabulary.VaultVocabulary
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.core.vocabulary.VocabularyRecord
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBatchResult
 import app.lekto.integrations.anki.AnkiBridge
@@ -14,7 +17,11 @@ import app.lekto.integrations.anki.AnkiSettings
 import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.integrations.anki.AnkiTarget
 import app.lekto.integrations.anki.AnkiWordFailure
+import app.lekto.testkit.InMemoryTombstoneStore
+import app.lekto.testkit.InMemoryVaultStore
+import app.lekto.testkit.deterministicSeams
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -23,12 +30,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The app's Anki state holder (issue #344; ticket #350): it publishes the
- * bridge's availability off the composition thread and forwards one send or a
- * batch unchanged. It never writes the **Vault**, so nothing here produces a
+ * The app's Anki state holder (issue #344; tickets #350, #353): it publishes the
+ * bridge's availability off the composition thread, reads and writes the card
+ * choice without crashing on a disk failure, and forwards one send or a batch
+ * unchanged. It never writes the **Vault**, so nothing here produces a
  * `LocalChanges` signal.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("TooManyFunctions") // One case per seam: availability, the choice, a send, a batch and the vault.
 class AnkiControllerTest {
 
     private val request = AnkiSendRequest(
@@ -93,12 +102,59 @@ class AnkiControllerTest {
     }
 
     @Test
-    fun `the card choice is loaded from the store`() = runTest {
+    fun `the card choice is read from the store off the composition thread`() = runTest {
         val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.CONTEXT))
         val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
 
+        assertFalse(controller.state.value.cardsLoaded, "the constructor must not read the disk")
+        assertEquals(AnkiCards.BOTH, controller.state.value.cards)
+
+        controller.loadSettings()
+
         assertEquals(AnkiCards.CONTEXT, controller.state.value.cards)
+        assertTrue(controller.state.value.cardsLoaded)
         assertEquals(AnkiCards.CONTEXT, controller.cards)
+    }
+
+    @Test
+    fun `a choice is not shown until its read lands`() = runTest {
+        // A slow disk must not flash the default and then replace it: the state
+        // stays "not loaded" until the store answers (ticket #353).
+        val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.RECOGNITION))
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+
+        val load = launch { controller.loadSettings() }
+
+        assertFalse(controller.state.value.cardsLoaded)
+        load.join()
+        assertEquals(AnkiCards.RECOGNITION, controller.state.value.cards)
+        assertTrue(controller.state.value.cardsLoaded)
+    }
+
+    @Test
+    fun `a read the disk refuses keeps the last good choice`() = runTest {
+        val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.RECOGNITION))
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+        controller.loadSettings()
+        store.failLoad = true
+
+        controller.loadSettings()
+
+        assertEquals(AnkiCards.RECOGNITION, controller.state.value.cards)
+        assertTrue(controller.state.value.cardsLoaded, "the landed choice is still good")
+    }
+
+    @Test
+    fun `a read the disk refuses before any read leaves the default choice`() = runTest {
+        // With no last good value the store's own fallback is the honest answer,
+        // and the Settings row is not left permanently blank (ticket #353).
+        val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.CONTEXT)).apply { failLoad = true }
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+
+        controller.loadSettings()
+
+        assertEquals(AnkiCards.BOTH, controller.state.value.cards)
+        assertTrue(controller.state.value.cardsLoaded)
     }
 
     @Test
@@ -109,7 +165,21 @@ class AnkiControllerTest {
         controller.chooseCards(AnkiCards.RECOGNITION)
 
         assertEquals(AnkiCards.RECOGNITION, controller.state.value.cards)
+        assertTrue(controller.state.value.cardsLoaded)
         assertEquals(AnkiSettings(cards = AnkiCards.RECOGNITION), store.stored)
+    }
+
+    @Test
+    fun `a write the disk refuses keeps the previous choice`() = runTest {
+        val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.RECOGNITION))
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+        controller.loadSettings()
+        store.failSave = true
+
+        controller.chooseCards(AnkiCards.CONTEXT)
+
+        assertEquals(AnkiSettings(cards = AnkiCards.RECOGNITION), store.stored)
+        assertEquals(AnkiCards.RECOGNITION, controller.state.value.cards, "the state never claims an unstored choice")
     }
 
     @Test
@@ -133,7 +203,7 @@ class AnkiControllerTest {
 
         controller.chooseCards(AnkiCards.CONTEXT)
 
-        assertEquals(before.copy(cards = AnkiCards.CONTEXT), controller.state.value)
+        assertEquals(before.copy(cards = AnkiCards.CONTEXT, cardsLoaded = true), controller.state.value)
         assertTrue(bridge.sent.isEmpty(), "choosing cards must not send anything")
     }
 
@@ -158,6 +228,30 @@ class AnkiControllerTest {
     }
 
     @Test
+    fun `a failed send never changes the vault`() = runTest {
+        // The failure matrix (issue #344; ticket #353): every kind of refusal
+        // reports its line and leaves the saved word exactly as it was.
+        val vault = InMemoryVaultStore()
+        val vocabulary = VaultVocabulary(vault, InMemoryTombstoneStore(), deterministicSeams(), DeviceId("device-a"))
+        val saved = VocabularyEntry(WordKey("fr", "lanterne"), "lanterne", mastery = MasteryLevel.LEARNED)
+        vocabulary.save(saved)
+        val before = vocabulary.all()
+
+        AnkiFailure.entries.forEach { failure ->
+            val controller = AnkiController(
+                FakeAnkiBridge(result = AnkiSendResult.Failed(failure)),
+                StandardTestDispatcher(testScheduler),
+            )
+
+            val answer = controller.send(request.copy(entry = saved))
+
+            assertEquals(AnkiSendResult.Failed(failure), answer)
+            assertEquals(before, vocabulary.all(), "a $failure must not touch the vault")
+            assertEquals(1, vault.all().count { record -> record.kind == VocabularyRecord.KIND })
+        }
+    }
+
+    @Test
     fun `a middle failure is kept and the batch continues`() = runTest {
         // The port's own fold is what a driver gets by default: a word the
         // provider refused never aborts the rest, and the counts add up to the
@@ -165,7 +259,7 @@ class AnkiControllerTest {
         val bridge = SequencedAnkiBridge(
             results = listOf(
                 AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
-                AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED),
+                AnkiSendResult.Failed(AnkiFailure.FAILED),
                 AnkiSendResult.AlreadyThere,
             ),
         )
@@ -183,7 +277,7 @@ class AnkiControllerTest {
         assertEquals(1, answer.added)
         assertEquals(1, answer.skipped)
         assertEquals(1, answer.failed)
-        assertEquals(listOf(AnkiWordFailure("two", AnkiFailure.PERMISSION_DENIED)), answer.failures)
+        assertEquals(listOf(AnkiWordFailure("two", AnkiFailure.FAILED)), answer.failures)
         assertEquals(requests, bridge.sent, "every request is forwarded, in order")
     }
 }
@@ -230,9 +324,17 @@ private class FakeAnkiSettingsStore(initial: AnkiSettings = AnkiSettings()) : An
     var stored: AnkiSettings = initial
         private set
 
-    override fun load(): AnkiSettings = stored
+    var failLoad = false
+    var failSave = false
 
-    override fun save(settings: AnkiSettings) {
+    override fun load(): AnkiSettings {
+        if (failLoad) error("the disk is busy")
+        return stored
+    }
+
+    override fun save(settings: AnkiSettings): Boolean {
+        if (failSave) return false
         stored = settings
+        return true
     }
 }

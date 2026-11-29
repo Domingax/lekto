@@ -19,18 +19,22 @@ import kotlinx.coroutines.withContext
 /**
  * What the app renders about the Anki bridge (issue #344; tickets #350, #352).
  *
- * [availability] starts [AnkiAvailability.NOT_INSTALLED] and is read once at
+ * [availability] starts [AnkiAvailability.NOT_INSTALLED] and is read at
  * composition, so a bridge that is never wired and an absent AnkiDroid look the
  * same: every send affordance stays hidden, with no nag and no explanation, and
  * the Settings row is visible but inert.
  * [cards] is the device's card choice, loaded from the app-private store and
- * applied to new sends only. [decks] maps each **Reading language** to the deck a
- * send creates there; the app fills it from the reader's languages, so it never
- * enters the **Vault**.
+ * applied to new sends only. [cardsLoaded] says whether that read has landed: a
+ * slow disk must not flash the wrong choice, so the surfaces show nothing until
+ * the choice is known rather than the default followed by the stored one.
+ * [decks] maps each **Reading language** to the deck a send creates there; the app
+ * fills it from the reader's languages, so it never enters the **Vault**.
  */
 data class AnkiUiState(
     val availability: AnkiAvailability = AnkiAvailability.NOT_INSTALLED,
     val cards: AnkiCards = AnkiCards.BOTH,
+    /** Whether [cards] was read from the store; false until the read lands. */
+    val cardsLoaded: Boolean = false,
     /** The target deck per reading language, filled by the composition root. */
     val decks: Map<String, String> = emptyMap(),
 ) {
@@ -51,8 +55,10 @@ data class AnkiUiState(
  *
  * [settings] is the app-private store the choice is read from and written to; it
  * is optional so a build or a test without one still holds the choice in memory.
- * Loading and saving are small file reads in the same synchronous style as the
- * other device-local settings controllers.
+ * The store is read by [loadSettings], not by the constructor, so a slow disk
+ * never holds up composition (ticket #353). A read the disk refuses leaves the
+ * current choice — and [AnkiUiState.cardsLoaded] — alone, and a write it refuses
+ * keeps the previous choice rather than claiming one the device did not store.
  *
  * The [dispatcher] is injected because the driver blocks, and a hard-coded one
  * cannot be driven by virtual time (docs/development.md, "Deterministic seams").
@@ -63,7 +69,7 @@ class AnkiController(
     private val settings: AnkiSettingsStore? = null,
 ) {
 
-    private val _state = MutableStateFlow(AnkiUiState(cards = settings?.load()?.cards ?: AnkiCards.BOTH))
+    private val _state = MutableStateFlow(AnkiUiState())
     val state: StateFlow<AnkiUiState> = _state.asStateFlow()
 
     /** The card choice in force for a new send, so a send never uses a stale one. */
@@ -72,7 +78,9 @@ class AnkiController(
     /**
      * Reads whether the bridge can reach Anki and publishes it. The check is a
      * cheap platform read, but it is still a platform call, so it runs on
-     * [dispatcher] rather than the composition thread.
+     * [dispatcher] rather than the composition thread. The app reads it again
+     * whenever it returns to the foreground, because AnkiDroid's API can be
+     * enabled or disabled mid-session (ticket #353).
      */
     suspend fun refreshAvailability() {
         val availability = withContext(dispatcher) { bridge.availability() }
@@ -80,15 +88,33 @@ class AnkiController(
     }
 
     /**
+     * Reads the card choice off the composition thread. A store that is absent
+     * leaves the in-memory default as the truth. A read that throws keeps the last
+     * good choice — or the default before any read — and still marks the choice as
+     * read, so the Settings row never sticks on an unknown (ticket #353).
+     */
+    suspend fun loadSettings() {
+        val store = settings ?: run {
+            _state.update { current -> current.copy(cardsLoaded = true) }
+            return
+        }
+        val loaded = withContext(dispatcher) { runCatching { store.load() }.getOrNull() }
+        _state.update { current -> current.copy(cards = loaded?.cards ?: current.cards, cardsLoaded = true) }
+    }
+
+    /**
      * Makes [cards] the choice for every following send (ticket #352). It applies
-     * at once — the choice is reversible, so it needs no confirmation — and is
-     * written to the store before the state moves. Notes already in Anki are
-     * untouched: the choice is read when a send is built, never applied to one
-     * that landed.
+     * at once — the choice is reversible, so it needs no confirmation — once the
+     * store has taken it. A write the disk refuses keeps the previous choice,
+     * because the reader would otherwise see a setting that would not survive a
+     * relaunch (ticket #353). Notes already in Anki are untouched: the choice is
+     * read when a send is built, never applied to one that landed.
      */
     fun chooseCards(cards: AnkiCards) {
-        settings?.save(AnkiSettings(cards))
-        _state.update { current -> current.copy(cards = cards) }
+        val store = settings
+        val saved = store == null || runCatching { store.save(AnkiSettings(cards)) }.getOrDefault(false)
+        if (!saved) return
+        _state.update { current -> current.copy(cards = cards, cardsLoaded = true) }
     }
 
     /** Sends one saved word and reports what happened to its note. */

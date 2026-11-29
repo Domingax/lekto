@@ -111,6 +111,7 @@ import app.lekto.guide.guideDocument
 import app.lekto.guide.guideNotes
 import app.lekto.integrations.anki.AnkiBatchResult
 import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.integrations.anki.ankiDeckName
 import app.lekto.language.LanguageController
@@ -492,16 +493,27 @@ fun App(
         }
     })
     val syncState = sync?.state?.collectAsState()?.value ?: SyncUiState()
-    // The Anki bridge (issue #344; tickets #350, #352): availability is read once
-    // at composition, off the UI thread, so every send affordance is hidden until
-    // the platform driver says Anki is reachable. A null bridge leaves the
-    // default, unavailable state and no surface ever offers a send. The card
-    // choice is loaded from the app-private store, so it survives a relaunch.
+    // The Anki bridge (issue #344; tickets #350, #352, #353): availability and the
+    // card choice are read at composition, off the UI thread, so every send
+    // affordance is hidden until the platform driver says Anki is reachable. A
+    // null bridge leaves the default, unavailable state and no surface ever offers
+    // a send. Availability is read again whenever the app resumes, because
+    // AnkiDroid's API can be enabled or disabled while the app is in the
+    // foreground — the affordances must follow it without a relaunch.
     val anki = remember(environment.anki, environment.ankiSettings, environment.dispatcher) {
         environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher, environment.ankiSettings) }
     }
     val ankiState = anki?.state?.collectAsState()?.value ?: AnkiUiState()
-    LaunchedEffect(anki) { anki?.refreshAvailability() }
+    LaunchedEffect(anki) {
+        // The choice is read before availability, so the moment the Settings row
+        // can be opened its value is the stored one: no flash of the default
+        // (ticket #353).
+        anki?.loadSettings()
+        anki?.refreshAvailability()
+    }
+    LaunchedEffect(anki, environment.onResume) {
+        environment.onResume.collect { anki?.refreshAvailability() }
+    }
     // The first-launch guide (issue #277): its document's live state, the download
     // that starts after the language answer, and the flow over the sample #278
     // materialises. A build with no sample catalogue has no guide to show, so the
@@ -1314,11 +1326,16 @@ private fun ankiPanel(
 /**
  * The one sentence the app's live region speaks for a finished batch (ticket
  * #351): the same three counts the sheet shows, so the sheet and the region
- * cannot drift.
+ * cannot drift — or, when the batch stopped at a whole-batch condition, that one
+ * reason instead of counts that would hide why (ticket #353).
  */
-private fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String = texts.message(
-    AppMessage.of(TextKey.ANKI_RESULT_ANNOUNCED, result.added, result.skipped, result.failed),
-)
+private fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String {
+    val aborted = result.aborted
+        ?: return texts.message(
+            AppMessage.of(TextKey.ANKI_RESULT_ANNOUNCED, result.added, result.skipped, result.failed),
+        )
+    return texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).key]
+}
 
 /**
  * Saves the word behind [selection] at [level] (issue #22): the entry carries the
@@ -1534,6 +1551,7 @@ private fun VocabularyDestination(
         canSelect = ankiState.available,
         selecting = selection.selecting,
         selected = selection.selected,
+        sending = bulkSending,
     )
     // The filters narrow what a send may take, so changing one drops the picks: a
     // hidden word must never ride along on a bar that still counts it. The mode
@@ -1646,8 +1664,9 @@ private fun raiseLevel(
  * list's (docs/design.md §7.4). [book] is the book the list was reached from,
  * carried so the screen can name it and widen back.
  *
- * [canSelect], [selecting] and [selected] are ticket #351's view state: whether a
- * long press may enter selection at all, whether it has, and which words it holds.
+ * [canSelect], [selecting], [selected] and [sending] are ticket #351's view state:
+ * whether a long press may enter selection at all, whether it has, which words it
+ * holds, and whether its batch is in flight (ticket #353).
  */
 @Suppress("LongParameterList") // The filtered rows, the filters, the count and the selection are independent.
 private fun vocabularyState(
@@ -1659,6 +1678,7 @@ private fun vocabularyState(
     canSelect: Boolean,
     selecting: Boolean,
     selected: Set<WordKey>,
+    sending: Boolean,
 ): VocabularyUiState = if (total == 0) {
     VocabularyUiState.Empty
 } else {
@@ -1671,6 +1691,7 @@ private fun vocabularyState(
         canSelect = canSelect,
         selecting = selecting,
         selected = selected,
+        sending = sending,
     )
 }
 

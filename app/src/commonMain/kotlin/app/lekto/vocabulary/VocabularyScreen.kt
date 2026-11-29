@@ -124,12 +124,14 @@ sealed interface VocabularyUiState {
      * title counts the vocabulary, not the rows the reader narrowed it to.
      *
      * [canSelect] is whether a long press may enter selection mode at all — the
-     * Anki bridge's availability, read once at composition, so a bridge that is
-     * never wired and an absent AnkiDroid show neither the hint nor the gesture
-     * (issue #344; ticket #351). [selecting] and [selected] are the mode itself:
-     * view state the composition root owns, cleared when a filter changes and
-     * pruned when a selected word leaves the list. At rest — [selecting] false —
-     * the list is exactly what it was before selection existed.
+     * Anki bridge's availability, read at composition and re-read on resume, so a
+     * bridge that is never wired and an absent AnkiDroid show neither the hint nor
+     * the gesture (issue #344; tickets #351, #353). [selecting] and [selected] are
+     * the mode itself: view state the composition root owns, cleared when a filter
+     * changes and pruned when a selected word leaves the list. [sending] disables
+     * **Send (n)** while its batch runs, so a second tap cannot start another
+     * (ticket #353). At rest — [selecting] false — the list is exactly what it was
+     * before selection existed.
      */
     data class Results(
         val entries: List<VocabularyEntry>,
@@ -140,6 +142,7 @@ sealed interface VocabularyUiState {
         val canSelect: Boolean = false,
         val selecting: Boolean = false,
         val selected: Set<WordKey> = emptySet(),
+        val sending: Boolean = false,
     ) : VocabularyUiState
 }
 
@@ -285,7 +288,7 @@ private fun SelectionBar(state: VocabularyUiState.Results, actions: VocabularyAc
         SelectionSummary(state.selected.size, actions.onExitSelection)
         FilledAction(
             onClick = actions.onSendSelected,
-            enabled = state.selected.isNotEmpty(),
+            enabled = state.selected.isNotEmpty() && !state.sending,
             modifier = Modifier.testTag(VOCABULARY_SEND_SELECTED_TAG),
         ) {
             Text(

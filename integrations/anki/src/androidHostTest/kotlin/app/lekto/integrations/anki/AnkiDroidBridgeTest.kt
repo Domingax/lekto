@@ -255,6 +255,11 @@ class AnkiDroidBridgeTest {
             AnkiSendResult.Added(recognition = true, context = false, fallbackToRecognition = false),
             send(newBridge(), request(entry = entry(context = null), cards = AnkiCards.RECOGNITION)),
         )
+        // An empty `ContextBlank` is what makes Anki create no context card; the
+        // recognition note and its word are still there (issue #344).
+        val fields = provider.notesInDeck(FRENCH_DECK).single()
+        assertEquals("bonjour", fields[WORD_FIELD_INDEX])
+        assertEquals("", fields[CONTEXT_BLANK_FIELD_INDEX])
         assertTrue(provider.suspendedOrds(onlyNoteId()).isEmpty())
         assertFalse(provider.calls.any { it.uri == "$ANKI_AUTHORITY_URI/schedule" })
     }
@@ -290,6 +295,20 @@ class AnkiDroidBridgeTest {
     @Test
     fun `a rejected duplicate insert is already there`() {
         provider.bulkInsertFailure = IllegalArgumentException("duplicate key: notes.flds")
+
+        assertEquals(AnkiSendResult.AlreadyThere, send(newBridge(), request()))
+        assertEquals(0, provider.noteCount)
+    }
+
+    @Test
+    fun `a duplicate reported on a wrapped cause is still already there`() {
+        // The provider may wrap its insert failure, and the wording is its own:
+        // the driver reads the whole cause chain, case-insensitively, so a race
+        // is `Already there` rather than a failure the reader could retry forever.
+        provider.bulkInsertFailure = IllegalStateException(
+            "the insert was rejected",
+            IllegalArgumentException("Duplicate note: this card was already added"),
+        )
 
         assertEquals(AnkiSendResult.AlreadyThere, send(newBridge(), request()))
         assertEquals(0, provider.noteCount)
@@ -371,6 +390,10 @@ class AnkiDroidBridgeTest {
         const val READ_WRITE_PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
         const val RECOGNITION_ORDINAL = 0
         const val CONTEXT_ORDINAL = 1
+
+        // `Word` is field 0 and `ContextBlank` is field 3 of the `Lekto` type.
+        const val WORD_FIELD_INDEX = 0
+        const val CONTEXT_BLANK_FIELD_INDEX = 3
 
         // An existing `Lekto` with a truncated field list or a third card is the
         // shape the bridge must refuse without touching the user's type.

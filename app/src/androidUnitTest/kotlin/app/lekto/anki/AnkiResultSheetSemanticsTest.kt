@@ -86,6 +86,26 @@ class AnkiResultSheetSemanticsTest {
     }
 
     @Test
+    fun aWholeBatchRefusalIsOneLineRatherThanOnePerWord() {
+        // A denied permission is the batch's condition, so the sheet says it once
+        // and names no word it never tried (ticket #353).
+        compose.setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 1,
+                    skipped = 0,
+                    failures = emptyList(),
+                    aborted = AnkiFailure.PERMISSION_DENIED,
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_RESULT_ABORTED_TAG).assertTextEquals("AnkiDroid access wasn't allowed.")
+        compose.onNodeWithTag(ANKI_RESULT_FAILED_TAG).assertTextEquals("1 failed")
+        compose.onNodeWithTag(ankiResultFailureTag(0)).assertDoesNotExist()
+    }
+
+    @Test
     fun theSheetSaysExistingNotesAreNeverModified() {
         compose.setContent { Sheet(AnkiBatchResult(added = 1, skipped = 0, failures = emptyList())) }
 

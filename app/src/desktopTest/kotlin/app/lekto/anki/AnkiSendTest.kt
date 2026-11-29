@@ -7,9 +7,11 @@ import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.integrations.anki.AnkiCards
 import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendResult
+import app.lekto.integrations.anki.noteFor
 import app.lekto.text.TextKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -103,6 +105,55 @@ class AnkiSendTest {
         val language = library.withBook(session).languageFor(entry(language = null, bookIds = listOf("b2")))
 
         assertEquals("fr", language)
+    }
+
+    @Test
+    fun `a request for a word without translation or context sends empty fields`() {
+        // The missing-field matrix (issue #344; ticket #353): a bare saved word is
+        // still a send, with empty fields and no context card.
+        val library = libraryOf(book("b1", "The Lantern Keeper", "en"))
+        val bare =
+            VocabularyEntry(WordKey("en", "lantern"), "lantern", mastery = app.lekto.core.MasteryLevel.RECOGNIZED)
+
+        val request = library.sendRequest(bare)
+        val mapping = noteFor(request.entry, request.bookTitle, request.target)
+
+        assertEquals("", mapping.note.translation)
+        assertEquals("", mapping.note.context)
+        assertEquals("", mapping.note.contextBlank)
+        assertFalse(mapping.note.hasContextCard)
+        assertFalse(mapping.fallbackToRecognition, "both cards is still both; Anki simply has no context card")
+    }
+
+    @Test
+    fun `a surface absent from the saved context sends empty context fields`() {
+        val library = libraryOf(book("b1", "The Lantern Keeper", "en"))
+        val bare = VocabularyEntry(
+            WordKey("en", "lantern"),
+            "lantern",
+            contextSentence = "the keeper lit a lamp",
+            mastery = app.lekto.core.MasteryLevel.RECOGNIZED,
+        )
+
+        val mapping = noteFor(bare, library.sendRequest(bare).bookTitle, library.sendRequest(bare).target)
+
+        assertEquals("", mapping.note.context)
+        assertEquals("", mapping.note.contextBlank)
+        assertFalse(mapping.note.hasContextCard)
+    }
+
+    @Test
+    fun `the context setting without a context falls back and says so`() {
+        val library = libraryOf(book("b1", "The Lantern Keeper", "en"))
+        val bare =
+            VocabularyEntry(WordKey("en", "lantern"), "lantern", mastery = app.lekto.core.MasteryLevel.RECOGNIZED)
+
+        val request = library.sendRequest(bare, AnkiCards.CONTEXT)
+        val mapping = noteFor(request.entry, request.bookTitle, request.target)
+
+        assertEquals(AnkiCards.RECOGNITION, mapping.cards)
+        assertTrue(mapping.fallbackToRecognition)
+        assertEquals(AnkiFeedback.FALLBACK, AnkiFeedback.of(AnkiSendResult.Added(true, false, true)))
     }
 
     @Test

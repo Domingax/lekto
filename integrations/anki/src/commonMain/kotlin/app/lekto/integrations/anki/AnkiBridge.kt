@@ -58,21 +58,26 @@ data class AnkiSendRequest(val entry: VocabularyEntry, val bookTitle: String?, v
  * Why a send did not add a note. These are typed so the app maps each to its own
  * localised line; a driver never leaks a provider or exception message into the
  * UI.
+ *
+ * [abortsBatch] says whether a bulk send must stop at this failure instead of
+ * trying the next word: a denial, an unreachable bridge or an unusable note type
+ * is a property of the whole batch, so trying again would only repeat the same
+ * line. A per-note [FAILED] leaves the rest of the batch alone.
  */
-enum class AnkiFailure {
+enum class AnkiFailure(val abortsBatch: Boolean = false) {
     /** AnkiDroid is absent or its API is disabled; the send never reached the provider. */
-    UNAVAILABLE,
+    UNAVAILABLE(abortsBatch = true),
 
     /** The provider was reachable but answered that its API is off. */
-    BRIDGE_DISABLED,
+    BRIDGE_DISABLED(abortsBatch = true),
 
     /** The `READ_WRITE_DATABASE` permission was denied, so the send was abandoned. */
-    PERMISSION_DENIED,
+    PERMISSION_DENIED(abortsBatch = true),
 
     /** An existing `Lekto` note type has a shape the bridge cannot use. */
-    INCOMPATIBLE_NOTE_TYPE,
+    INCOMPATIBLE_NOTE_TYPE(abortsBatch = true),
 
-    /** Any other provider failure, including a duplicate the provider rejected. */
+    /** Any other provider failure. A duplicate the provider rejects is `AlreadyThere`, not a failure. */
     FAILED,
 }
 
@@ -97,11 +102,28 @@ sealed interface AnkiSendResult {
 /** One word a batch could not send, named so the result sheet can list it. */
 data class AnkiWordFailure(val word: String, val reason: AnkiFailure)
 
-/** What a batch did: how many notes were added and skipped, and each failure in order. */
-data class AnkiBatchResult(val added: Int, val skipped: Int, val failures: List<AnkiWordFailure>) {
+/**
+ * What a batch did: how many notes were added and skipped, each per-word failure
+ * in order, and — when the batch could not continue — [aborted].
+ *
+ * [aborted] is a whole-batch condition ([AnkiFailure.abortsBatch]): the batch
+ * stopped at it, so there is no per-word failure to name and the words after it
+ * were never attempted. The app reports it as one line instead of repeating the
+ * same reason once per selected word.
+ */
+data class AnkiBatchResult(
+    val added: Int,
+    val skipped: Int,
+    val failures: List<AnkiWordFailure>,
+    val aborted: AnkiFailure? = null,
+) {
 
-    /** How many words failed, so the three counts always add up to the selection. */
-    val failed: Int get() = failures.size
+    /**
+     * How many words failed: every named failure, plus the batch's one refusal
+     * when it stopped early. The words after an abort were never attempted, so
+     * the counts do not add up to the selection — [aborted] says why.
+     */
+    val failed: Int get() = failures.size + if (aborted == null) 0 else 1
 }
 
 /**
@@ -121,10 +143,13 @@ interface AnkiBridge {
     suspend fun send(request: AnkiSendRequest): AnkiSendResult
 
     /**
-     * Sends [requests] in order and keeps going past a failure, so a partial
-     * batch reports every word it could not send instead of aborting the rest.
-     * The default folds [send]; a driver may override it to share setup (a deck
-     * lookup, a note-type check) across the whole batch.
+     * Sends [requests] in order and keeps going past a per-word failure, so a
+     * partial batch reports every word it could not send instead of aborting the
+     * rest. A failure that is a whole-batch condition — a denied permission, an
+     * unreachable bridge, an unusable note type — stops the batch and lands in
+     * [AnkiBatchResult.aborted], because every later word would report the same
+     * line. The default folds [send]; a driver may override it to share setup (a
+     * deck lookup, a note-type check) across the whole batch.
      */
     suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
         var added = 0
@@ -137,7 +162,16 @@ interface AnkiBridge {
                 AnkiSendResult.AlreadyThere -> skipped++
 
                 is AnkiSendResult.Failed ->
-                    failures += AnkiWordFailure(request.entry.surface, result.reason)
+                    if (result.reason.abortsBatch) {
+                        return AnkiBatchResult(
+                            added = added,
+                            skipped = skipped,
+                            failures = failures,
+                            aborted = result.reason,
+                        )
+                    } else {
+                        failures += AnkiWordFailure(request.entry.surface, result.reason)
+                    }
             }
         }
         return AnkiBatchResult(added = added, skipped = skipped, failures = failures)

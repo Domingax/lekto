@@ -6,8 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -215,10 +215,12 @@ class SettingsScreenSemanticsTest {
         var opened = false
         render(actions = SettingsActions(onOpenAnki = { opened = true }))
 
-        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+        // Not a disabled button: the row is a printed row with no press semantics
+        // at all, so neither a screen reader action nor a test click can reach it
+        // (ticket #353).
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertHasNoClickAction()
 
         assertFalse("an unavailable bridge must not open the Anki screen", opened)
-        compose.onNodeWithTag(ANKI_LINK_TAG).assertIsNotEnabled()
     }
 
     @Test
@@ -240,6 +242,7 @@ class SettingsScreenSemanticsTest {
             anki = AnkiUiState(
                 availability = AnkiAvailability.AVAILABLE,
                 cards = AnkiCards.CONTEXT,
+                cardsLoaded = true,
                 decks = mapOf("fr" to "Lekto::Français"),
             ),
         )

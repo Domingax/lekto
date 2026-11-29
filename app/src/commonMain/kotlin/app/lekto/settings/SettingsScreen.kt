@@ -269,12 +269,18 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
  * deck — `Les deux · Lekto::Français`. The deck is absent before the first book,
  * so the row reads the choice alone; it never says "not available", because the
  * disabled row is already the whole explanation.
+ *
+ * While the choice is being read from the store the enabled row shows no value
+ * (ticket #353): a slow disk must not flash the default and then replace it with
+ * the stored choice. A disabled row still names the choice, because nothing there
+ * can be acted on.
  */
 @Composable
-private fun ankiValue(state: AnkiUiState): String {
+private fun ankiValue(state: AnkiUiState): String? {
+    if (state.available && !state.cardsLoaded) return null
     val cards = LocalAppTexts.current.ankiCardsName(state.cards)
-    val deck = state.decks.values.firstOrNull() ?: return cards
-    return "$cards · $deck"
+    val deck = state.decks.values.firstOrNull()
+    return if (deck == null) cards else "$cards · $deck"
 }
 
 /**
@@ -287,41 +293,56 @@ private fun ankiValue(state: AnkiUiState): String {
  *
  * A row whose screen the platform cannot wire — **Anki** without AnkiDroid
  * (ticket #352) — keeps its place, its value and its chevron, but dims to the
- * muted ink, drops hover and focus, and answers no press: `Pressable`'s disabled
- * state is the only explanation.
+ * muted ink and answers no press. It is not a disabled button: it is a printed
+ * row with no press semantics at all (ticket #353), because `clickable(enabled =
+ * false)` still advertises an `OnClick` action a screen reader can invoke and a
+ * test can click.
  */
 @Composable
 private fun IndexRow(row: IndexEntry) {
+    val padding = Modifier.padding(vertical = LektoSpacing.BetweenRows)
+    if (!row.enabled) {
+        IndexRowLine(
+            row,
+            padding
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+                .testTag(row.tag),
+        )
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focus = LocalFocusReturn.current
-    val titleColour = if (row.enabled) {
-        MaterialTheme.colorScheme.onBackground
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
     Pressable(
         onClick = {
             focus?.opened(row.tag)
             row.onClick()
         },
-        enabled = row.enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .rowHover(hovered && row.enabled)
+            .rowHover(hovered)
             .focusReturnOrigin(row.tag)
             .semantics(mergeDescendants = true) {}
             .testTag(row.tag),
         role = Role.Button,
         interactionSource = interaction,
     ) {
-        Row(
-            modifier = Modifier.padding(vertical = LektoSpacing.BetweenRows),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IndexRowText(row, titleColour, Modifier.weight(1f))
-            Chevron()
-        }
+        IndexRowLine(row, padding)
+    }
+}
+
+/** A row's line: its name and value, then the chevron that promises a screen. */
+@Composable
+private fun IndexRowLine(row: IndexEntry, modifier: Modifier = Modifier) {
+    val titleColour = if (row.enabled) {
+        MaterialTheme.colorScheme.onBackground
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        IndexRowText(row, titleColour, Modifier.weight(1f))
+        Chevron()
     }
 }
 

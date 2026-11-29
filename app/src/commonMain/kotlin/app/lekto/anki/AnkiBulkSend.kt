@@ -16,12 +16,15 @@ import kotlinx.coroutines.launch
  * It carries the rules the per-word send already settled: a request starts from
  * `mastery.entryFor(key)`, never a row's pack-derived copy, because a derived
  * translation must not reach Anki (ticket #350); a key with no record is simply
- * not in the batch; and the port's own `sendAll` keeps going past a failure, so a
- * partial batch still reports the rest.
+ * not in the batch; and the port's own `sendAll` keeps going past a per-word
+ * failure, so a partial batch still reports the rest. A whole-batch condition — a
+ * denied permission, say — stops it and comes back as the batch's one refusal
+ * (ticket #353).
  *
  * [onFinished] runs with the batch's result on the composition's thread, once per
  * send. [available] and [sending] are read here rather than by the screen, so a
- * second tap during a send is dropped instead of stacking a batch behind it.
+ * second tap during a send is dropped instead of stacking a batch behind it; the
+ * screen also disables **Send (n)** while [sending].
  */
 @Suppress("LongParameterList") // The bridge, the library, the card setting, the Vault and the two receipts.
 internal class AnkiBulkSend(
