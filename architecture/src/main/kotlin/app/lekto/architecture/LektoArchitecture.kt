@@ -39,6 +39,7 @@ object Modules {
     const val CORE = ":core"
     const val TESTKIT = ":testkit"
     const val WEBDAV = ":integrations:webdav"
+    const val ANKI = ":integrations:anki"
     const val APP = ":app"
     const val DICTIONARIES = ":tools:dictionaries"
     const val ARCHITECTURE = ":architecture"
@@ -85,10 +86,17 @@ object LektoArchitecture {
             testDependencies = setOf(Modules.TESTKIT),
         ),
         ModulePolicy(
+            path = Modules.ANKI,
+            kind = ModuleKind.INTEGRATION,
+            packageRoot = "app.lekto.integrations.anki",
+            mainDependencies = setOf(Modules.CORE),
+            testDependencies = setOf(Modules.TESTKIT),
+        ),
+        ModulePolicy(
             path = Modules.APP,
             kind = ModuleKind.APPLICATION,
             packageRoot = "app.lekto",
-            mainDependencies = setOf(Modules.CORE, Modules.WEBDAV),
+            mainDependencies = setOf(Modules.CORE, Modules.WEBDAV, Modules.ANKI),
             testDependencies = setOf(Modules.TESTKIT),
         ),
         ModulePolicy(

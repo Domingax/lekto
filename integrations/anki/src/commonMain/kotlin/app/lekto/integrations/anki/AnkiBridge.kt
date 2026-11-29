@@ -1,0 +1,145 @@
+package app.lekto.integrations.anki
+
+import app.lekto.core.vocabulary.VocabularyEntry
+
+/**
+ * Whether Lekto may offer to send a word to Anki (issue #344).
+ *
+ * The product treats everything except [AVAILABLE] the same way: the send
+ * affordances are hidden and the Settings row is visible but inert, with no nag
+ * and no explanation. The three values stay distinct because the Settings row
+ * and the failure copy may later want to say why a send cannot happen.
+ */
+enum class AnkiAvailability {
+    /** AnkiDroid is installed, its API is enabled and the provider speaks spec 2. */
+    AVAILABLE,
+
+    /** AnkiDroid is installed but its API is disabled, so the provider cannot be resolved. */
+    API_DISABLED,
+
+    /** AnkiDroid is not installed; the bridge has nothing to talk to. */
+    NOT_INSTALLED,
+}
+
+/**
+ * Which cards a send creates (issue #344). The setting is global and applies to
+ * new sends only: notes already in Anki are never updated or deleted.
+ */
+enum class AnkiCards {
+    /** A recognition card and a context fill-in-the-blank card, when the note has a context. */
+    BOTH,
+
+    /** A recognition card only. */
+    RECOGNITION,
+
+    /** A context fill-in-the-blank card only, falling back to recognition without a context. */
+    CONTEXT,
+}
+
+/**
+ * Where a send goes: the **Reading language** whose deck receives the note and
+ * the card choice in force when it is sent.
+ *
+ * [language] is resolved by the app before a send — the entry's own language,
+ * or the current reading language for an entry saved before languages were
+ * recorded. It is a BCP-47 tag; the deck, the tag and the `Key` all use its base
+ * form, so `fr-CA` and `fr` name the same deck and the same note.
+ */
+data class AnkiTarget(val language: String, val cards: AnkiCards = AnkiCards.BOTH) {
+
+    /** The deck a send creates its note in, e.g. `Lekto::Français`. */
+    val deckName: String get() = ankiDeckName(language)
+}
+
+/** One word the user asked to send, with the book it was saved from. */
+data class AnkiSendRequest(val entry: VocabularyEntry, val bookTitle: String?, val target: AnkiTarget)
+
+/**
+ * Why a send did not add a note. These are typed so the app maps each to its own
+ * localised line; a driver never leaks a provider or exception message into the
+ * UI.
+ */
+enum class AnkiFailure {
+    /** AnkiDroid is absent or its API is disabled; the send never reached the provider. */
+    UNAVAILABLE,
+
+    /** The provider was reachable but answered that its API is off. */
+    BRIDGE_DISABLED,
+
+    /** The `READ_WRITE_DATABASE` permission was denied, so the send was abandoned. */
+    PERMISSION_DENIED,
+
+    /** An existing `Lekto` note type has a shape the bridge cannot use. */
+    INCOMPATIBLE_NOTE_TYPE,
+
+    /** Any other provider failure, including a duplicate the provider rejected. */
+    FAILED,
+}
+
+/** What one send did. */
+sealed interface AnkiSendResult {
+
+    /**
+     * The note was added. [recognition] and [context] say which cards exist;
+     * [fallbackToRecognition] is true when the context card was asked for but
+     * the note had no context prompt, so only recognition was created.
+     */
+    data class Added(val recognition: Boolean, val context: Boolean, val fallbackToRecognition: Boolean) :
+        AnkiSendResult
+
+    /** The target deck already holds a note with this word's `Key`; nothing was added. */
+    data object AlreadyThere : AnkiSendResult
+
+    /** The send failed for [reason]; the word stays saved in Lekto. */
+    data class Failed(val reason: AnkiFailure) : AnkiSendResult
+}
+
+/** One word a batch could not send, named so the result sheet can list it. */
+data class AnkiWordFailure(val word: String, val reason: AnkiFailure)
+
+/** What a batch did: how many notes were added and skipped, and each failure in order. */
+data class AnkiBatchResult(val added: Int, val skipped: Int, val failures: List<AnkiWordFailure>) {
+
+    /** How many words failed, so the three counts always add up to the selection. */
+    val failed: Int get() = failures.size
+}
+
+/**
+ * The outbound Anki port (issue #344; ADR-0053): one-way, optional and explicit.
+ *
+ * The driver behind it is AnkiDroid's `ContentProvider` on Android and, later,
+ * AnkiConnect on desktop. The port deliberately has no read-back method: Lekto
+ * never learns Anki's scheduling, and no Anki id or "sent" flag reaches the
+ * Vault. The app composes the bridge; `core` never names Anki.
+ */
+interface AnkiBridge {
+
+    /** Whether the platform driver can reach a usable Anki. Cheap enough to read at composition. */
+    fun availability(): AnkiAvailability
+
+    /** Sends one saved word and reports what happened to its note. */
+    suspend fun send(request: AnkiSendRequest): AnkiSendResult
+
+    /**
+     * Sends [requests] in order and keeps going past a failure, so a partial
+     * batch reports every word it could not send instead of aborting the rest.
+     * The default folds [send]; a driver may override it to share setup (a deck
+     * lookup, a note-type check) across the whole batch.
+     */
+    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
+        var added = 0
+        var skipped = 0
+        val failures = mutableListOf<AnkiWordFailure>()
+        for (request in requests) {
+            when (val result = send(request)) {
+                is AnkiSendResult.Added -> added++
+
+                AnkiSendResult.AlreadyThere -> skipped++
+
+                is AnkiSendResult.Failed ->
+                    failures += AnkiWordFailure(request.entry.surface, result.reason)
+            }
+        }
+        return AnkiBatchResult(added = added, skipped = skipped, failures = failures)
+    }
+}

@@ -99,7 +99,8 @@ its ISC and Feather/MIT notices live in `THIRD-PARTY-NOTICES.md`.
 
 Coverage is measured with **Kover** (Apache-2.0), JetBrains' Kotlin coverage
 engine and the KMP-native alternative to JaCoCo. The root project is Kover's
-*merging* module, so one report covers `core`, `integrations/webdav` and `app`.
+*merging* module, so one report covers `core`, `integrations/webdav`,
+`integrations/anki` and `app`.
 The `koverXmlReport` task runs the JVM tests it needs and writes a
 JaCoCo-compatible report to
 `build/reports/kover/report.xml`. Applying Kover instruments the JVM test runs, so
@@ -144,6 +145,8 @@ never when it finds issues.
 | Dictionary pack | `tools/dictionaries/src/test` | `:tools:dictionaries:test` | a JVM |
 | WebDAV integration | `integrations/webdav/src/jvmTest` | `:integrations:webdav:jvmTest` | a JVM; the container cases add Docker and skip without |
 | WebDAV on Android | `integrations/webdav/src/androidHostTest` | `:integrations:webdav:testAndroidHostTest` | a JVM + an Android SDK |
+| Anki integration | `integrations/anki/src/jvmTest` | `:integrations:anki:jvmTest` | a JVM |
+| Anki on Android | `integrations/anki/src/androidHostTest` | `:integrations:anki:testAndroidHostTest` | a JVM + an Android SDK |
 | Android instrumented | `app/androidInstrumentedTest` | `:app:connectedCheck` | an emulator (nightly) |
 
 The Android host lanes require the SDK. Without one, the modules build as JVM-only
