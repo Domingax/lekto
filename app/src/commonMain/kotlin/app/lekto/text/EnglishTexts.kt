@@ -103,6 +103,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.BACK_TO_LIBRARY to "Back to Library",
     TextKey.CHAPTERS to "Chapters",
     TextKey.NO_CHAPTERS to "This book has no chapter list.",
+    TextKey.READER_OPEN_FAILED to "This book could not be opened.",
     TextKey.READING_PREFERENCES to "Aa",
     TextKey.READING_TEXT to "Text",
     TextKey.READING_FACE to "Text face",

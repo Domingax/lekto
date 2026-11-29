@@ -205,7 +205,7 @@ private fun announcedReaderPlace(place: ReaderPlace, before: Destination.Reading
  */
 @Suppress("CyclomaticComplexMethod") // One branch per destination: a table, not a decision.
 private fun placeSentence(texts: AppTexts, destination: Destination): String = when (destination) {
-    is Destination.Reading -> texts.message(AppMessage.of(TextKey.ANNOUNCE_READING, destination.session.book.title))
+    is Destination.Reading -> texts.message(AppMessage.of(TextKey.ANNOUNCE_READING, destination.book.title))
     Destination.Library -> texts[TextKey.LIBRARY]
     is Destination.Vocabulary -> texts[TextKey.VOCABULARY]
     Destination.Settings -> texts[TextKey.SETTINGS]

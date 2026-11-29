@@ -2,16 +2,24 @@
 
 package app.lekto
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,8 +40,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
+import app.lekto.core.book.Book
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.ReadingPosition
 import app.lekto.core.book.ReadingSession
@@ -113,6 +123,7 @@ import app.lekto.reader.ReaderDocument
 import app.lekto.reader.ReaderRenderer
 import app.lekto.reader.ReaderScreen
 import app.lekto.reader.ReaderText
+import app.lekto.reader.ReaderTitle
 import app.lekto.reader.ReadingPreferencesController
 import app.lekto.reader.WordTap
 import app.lekto.settings.AboutActions
@@ -142,6 +153,8 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.theme.AppThemeController
+import app.lekto.theme.LektoRadii
+import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.theme.appThemeScheme
@@ -154,6 +167,7 @@ import app.lekto.ui.Announcer
 import app.lekto.ui.FocusReturn
 import app.lekto.ui.LocalAnnouncer
 import app.lekto.ui.LocalFocusReturn
+import app.lekto.ui.LocalScreenEntry
 import app.lekto.ui.ReaderHost
 import app.lekto.ui.ReaderPlace
 import app.lekto.ui.ScreenHost
@@ -780,7 +794,7 @@ private fun AppScreens(
                                 scope,
                                 libraryState,
                                 levelLine = levelLine(libraryState, mastery),
-                                onOpen = { session -> stack = stack.push(Destination.Reading(session)) },
+                                onOpen = { book -> stack = stack.push(Destination.Reading(book)) },
                             )
 
                             // The shell's stack never holds the reader; it covers it.
@@ -790,9 +804,9 @@ private fun AppScreens(
                 }
             },
             content = { active ->
-                val bookId = active.session.book.id
+                val bookId = active.book.id
                 ReaderDestination(
-                    active.session,
+                    active,
                     environment,
                     settings.dictionary,
                     scope,
@@ -816,7 +830,7 @@ private fun AppScreens(
                     // for its words, and Back lands on the Library (issue #280).
                     onSeeWords = {
                         stack = stack.replace(
-                            Destination.Vocabulary(VocabularyBook(bookId, active.session.book.title)),
+                            Destination.Vocabulary(VocabularyBook(bookId, active.book.title)),
                         )
                     },
                 )
@@ -941,10 +955,68 @@ private fun guideKey(event: KeyEvent, guide: GuideController, onFinish: () -> Un
 /** The word whose lookup panel is open: the tapped word and its offline result. */
 internal data class WordSelection(val tap: WordTap, val result: WordLookup)
 
-/** The reader destination over an opened session, with the lookup panel it owns. */
-@Suppress("LongParameterList", "LongMethod") // The reader wires its independent pieces; splitting scatters them.
+/**
+ * The reader destination: its screen is already on its way when the shelf is
+ * tapped, and the text arrives a moment later and fills the page, so the push is
+ * never delayed by a vault read or a parse. A destination that already carries its
+ * session — a test or a future restore — skips the load.
+ */
+@Suppress("LongParameterList") // The reader's independent pieces, passed through to its loaded screen.
 @Composable
 private fun ReaderDestination(
+    reading: Destination.Reading,
+    environment: AppEnvironment,
+    dictionary: DictionaryController?,
+    scope: CoroutineScope,
+    progress: ReadingProgressWriter,
+    mastery: MasteryController?,
+    languageSettings: LanguageSettingsController?,
+    readingPreferences: ReadingPreferencesController?,
+    lemmas: LemmaLookup,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onMarkFinished: () -> Unit,
+    onMarkUnfinished: () -> Unit,
+    onSeeWords: () -> Unit,
+) {
+    val book = reading.book
+    var loaded by remember(book.id) { mutableStateOf(reading.session) }
+    var failed by remember(book.id) { mutableStateOf(false) }
+    LaunchedEffect(book.id, reading.session) {
+        if (loaded == null) {
+            val opened = withContext(environment.dispatcher) {
+                environment.samples?.open(book.id) ?: environment.library.open(book.id)
+            }
+            if (opened == null) failed = true else loaded = opened
+        }
+    }
+    val session = loaded
+    if (session == null) {
+        ReaderOpening(book, onBack = onBack, failed = failed)
+    } else {
+        ReaderLoaded(
+            session = session,
+            environment = environment,
+            dictionary = dictionary,
+            scope = scope,
+            progress = progress,
+            mastery = mastery,
+            languageSettings = languageSettings,
+            readingPreferences = readingPreferences,
+            lemmas = lemmas,
+            onBack = onBack,
+            onOpenSettings = onOpenSettings,
+            onMarkFinished = onMarkFinished,
+            onMarkUnfinished = onMarkUnfinished,
+            onSeeWords = onSeeWords,
+        )
+    }
+}
+
+/** The reader over an opened session, with the lookup panel it owns. */
+@Suppress("LongParameterList", "LongMethod") // The reader wires its independent pieces; splitting scatters them.
+@Composable
+private fun ReaderLoaded(
     session: ReadingSession,
     environment: AppEnvironment,
     dictionary: DictionaryController?,
@@ -960,6 +1032,11 @@ private fun ReaderDestination(
     onMarkUnfinished: () -> Unit,
     onSeeWords: () -> Unit,
 ) {
+    // The reader's frame preceded this content while the text loaded; when the
+    // page takes over, the push's focus request must land on the same back
+    // control rather than being lost with the skeleton's title band.
+    val entry = LocalScreenEntry.current
+    LaunchedEffect(entry) { entry?.requestFocus() }
     var selection by remember { mutableStateOf<WordSelection?>(null) }
     var phrase by remember { mutableStateOf<PhraseSelection?>(null) }
     var speech by remember { mutableStateOf<SpeechResult?>(null) }
@@ -1036,6 +1113,58 @@ private fun ReaderDestination(
         },
     )
 }
+
+/**
+ * The reader's frame while its text is still being read from the vault: the same
+ * top band as the reader, a skeleton page and the way back. It is not a second
+ * screen — [ReaderDestination] swaps it out in place, so the push the shelf
+ * started is the only transition the reader sees.
+ */
+@Composable
+private fun ReaderOpening(book: Book, onBack: () -> Unit, failed: Boolean) {
+    val texts = LocalAppTexts.current
+    val theme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(theme.background)) {
+        ReaderTitle(book.title, onBack = onBack, onPreferences = {}, showPreferences = false)
+        if (failed) {
+            Text(
+                text = texts[TextKey.READER_OPEN_FAILED],
+                style = MaterialTheme.typography.bodyMedium,
+                color = theme.onSurfaceVariant,
+                modifier = Modifier.padding(LektoSpacing.ScreenEdge),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = LektoSpacing.ScreenEdge,
+                        end = LektoSpacing.ScreenEdge,
+                        top = LektoSpacing.InsidePanel,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+            ) {
+                repeat(OPENING_LINES) { line ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth(if (line == OPENING_LINES - 1) OPENING_LAST_LINE_FRACTION else 1f)
+                            .height(10.dp)
+                            .background(theme.outline.copy(alpha = OPENING_LINE_ALPHA), LektoRadii.Control),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** How many skeleton lines stand in for the page while the book is read. */
+private const val OPENING_LINES = 8
+
+/** How faint the opening page's rules are: enough to say "page", not enough to read. */
+private const val OPENING_LINE_ALPHA = 0.18f
+
+/** The last skeleton line is shorter, the way a paragraph ends. */
+private const val OPENING_LAST_LINE_FRACTION = 0.55f
 
 /** The pronunciation control for the selected word, or a no-op when nothing is selected. */
 private fun pronunciationFor(
@@ -1127,7 +1256,7 @@ private fun LibraryDestination(
     scope: CoroutineScope,
     state: LibraryUiState,
     levelLine: AppMessage?,
-    onOpen: (ReadingSession) -> Unit,
+    onOpen: (Book) -> Unit,
 ) {
     LibraryScreen(
         state = state,
@@ -1448,14 +1577,9 @@ private fun libraryActions(
             }
         }
     },
-    onOpen = { book ->
-        scope.launch {
-            val session = withContext(environment.dispatcher) {
-                environment.samples?.open(book.id) ?: environment.library.open(book.id)
-            }
-            session?.let(navigation.onOpen)
-        }
-    },
+    // The reader's screen is pushed at once and loads the text itself, so the
+    // shelf answers the tap without waiting for the vault and the parser.
+    onOpen = navigation.onOpen,
     onDelete = { book -> controller.delete(book.id) },
     onDismissSample = controller::dismissSample,
     onDismissError = controller::dismissError,
@@ -1466,7 +1590,7 @@ private fun libraryActions(
 )
 
 /** Where the library's taps lead, bundled so [libraryActions] stays within the parameter bound. */
-private class LibraryNavigation(val onOpen: (ReadingSession) -> Unit)
+private class LibraryNavigation(val onOpen: (Book) -> Unit)
 
 /**
  * Declares or undoes a book's **Finished** fact from the reader (issue #200;

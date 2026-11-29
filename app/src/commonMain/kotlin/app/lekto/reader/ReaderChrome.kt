@@ -63,7 +63,12 @@ private const val DISABLED_ALPHA = 0.38f
  * in the theme's muted ink, and the **Aa** control. Nothing else.
  */
 @Composable
-internal fun ReaderTitle(title: String, onBack: (() -> Unit)?, onPreferences: () -> Unit) {
+internal fun ReaderTitle(
+    title: String,
+    onBack: (() -> Unit)?,
+    onPreferences: () -> Unit,
+    showPreferences: Boolean = true,
+) {
     val texts = LocalAppTexts.current
     Row(
         modifier = Modifier.fillMaxWidth().height(CHROME_HEIGHT).padding(horizontal = LektoSpacing.BarInset),
@@ -93,13 +98,16 @@ internal fun ReaderTitle(title: String, onBack: (() -> Unit)?, onPreferences: ()
                 .testTag(READER_TITLE_TAG),
         )
         // The `Aa` icon, not its two letters: the identity's set carries it, and
-        // its description names the control for a screen reader.
-        Pressable(
-            onClick = onPreferences,
-            modifier = Modifier.testTag(READING_PREFERENCES_TAG),
-            shape = CircleShape,
-        ) {
-            Icon(imageVector = LektoIcons.ALargeSmall, contentDescription = texts[TextKey.READING_PREFERENCES])
+        // its description names the control for a screen reader. A reader still
+        // opening its book has no preferences to change yet, so the control waits.
+        if (showPreferences) {
+            Pressable(
+                onClick = onPreferences,
+                modifier = Modifier.testTag(READING_PREFERENCES_TAG),
+                shape = CircleShape,
+            ) {
+                Icon(imageVector = LektoIcons.ALargeSmall, contentDescription = texts[TextKey.READING_PREFERENCES])
+            }
         }
     }
 }
