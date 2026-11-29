@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,10 +48,18 @@ internal fun LookupHeader(content: @Composable RowScope.() -> Unit) {
     )
 }
 
-/** The close action every lookup sheet carries, as the icon the design draws (§7.3). */
+/**
+ * The close action every lookup sheet carries, as the icon the design draws
+ * (§7.3). It takes the 48 dp floor explicitly: Material's `IconButton` is 40 dp
+ * on a pointer platform, and a target that is a finger's size on one client and
+ * not on the other is the drift the audit exists to catch (issue #340, §9).
+ */
 @Composable
 internal fun LookupCloseButton(onDismiss: () -> Unit, tag: String) {
-    IconButton(onClick = onDismiss, modifier = Modifier.handCursor().testTag(tag)) {
+    IconButton(
+        onClick = onDismiss,
+        modifier = Modifier.size(LektoSpacing.TouchTarget).handCursor().testTag(tag),
+    ) {
         Icon(imageVector = LektoIcons.X, contentDescription = LocalAppTexts.current[TextKey.CLOSE])
     }
 }

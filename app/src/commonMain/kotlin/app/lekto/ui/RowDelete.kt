@@ -54,7 +54,7 @@ internal data class DeleteAction(val tag: String, val onDelete: () -> Unit)
  *
  * On a touch screen the row is swiped from its trailing edge, and the swipe
  * uncovers the red plate with the trash and the word. With a pointer the row
- * takes the theme ink's 5 % wash and a trash appears in a slot already reserved
+ * takes the paper ink's measured hover wash and a trash appears in a slot already reserved
  * for it, so revealing it never shifts the row. Neither path deletes anything:
  * both call [DeleteAction.onDelete], which opens the confirmation, because there
  * is no undo.
@@ -149,7 +149,7 @@ private fun DeleteRowFrame(
         modifier = modifier
             .fillMaxWidth()
             .background(theme.background)
-            .rowHover(hovered, theme.onBackground)
+            .rowHover(hovered)
             .padding(vertical = verticalPadding)
             .hoverable(interaction),
         verticalAlignment = verticalAlignment,

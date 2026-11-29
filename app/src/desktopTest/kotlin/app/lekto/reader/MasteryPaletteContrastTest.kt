@@ -90,15 +90,16 @@ class MasteryPaletteContrastTest {
     }
 
     @Test
-    fun everyColouredLevelStillReadsThroughItsSelectedWash() {
+    fun everyColouredLevelStillReadsThroughEveryFeedbackWash() {
         forEachPaper { paper, ramp ->
-            val washedPaper = selectedWash(paper).compositeOver(paper.theme.background)
-            highlightedLevels().forEach { level ->
-                val ratio = contrast(level.readerColor(ramp), washedPaper)
-                assertTrue(
-                    ratio >= MINIMUM_TINTED_CONTRAST,
-                    "${paper.name} ${level.name}: $ratio:1 over the selected wash",
-                )
+            washes(paper).forEach { (name, washedPaper) ->
+                highlightedLevels().forEach { level ->
+                    val ratio = contrast(level.readerColor(ramp), washedPaper)
+                    assertTrue(
+                        ratio >= MINIMUM_TINTED_CONTRAST,
+                        "${paper.name} ${level.name}: $ratio:1 over the $name wash",
+                    )
+                }
             }
         }
     }
@@ -106,10 +107,7 @@ class MasteryPaletteContrastTest {
     @Test
     fun interfaceInkClearsItsBarOverEveryFeedbackWash() {
         forEachPaper { paper, _ ->
-            val ink = FeedbackInk.of(paper.theme)
-            listOf("hover" to ink.hoverAlpha, "press" to ink.pressAlpha).forEach { (name, alpha) ->
-                val washedPaper = paper.theme.onBackground.copy(alpha = alpha)
-                    .compositeOver(paper.theme.background)
+            washes(paper).forEach { (name, washedPaper) ->
                 val ratio = contrast(paper.theme.onBackground, washedPaper)
                 assertTrue(
                     ratio >= MINIMUM_PAPER_CONTRAST,
@@ -119,7 +117,26 @@ class MasteryPaletteContrastTest {
         }
     }
 
-    private fun selectedWash(paper: Paper): Color = FeedbackInk.of(paper.theme).selected(paper.theme.onBackground)
+    @Test
+    fun theSelectedWashStaysUnderTheCeiling() {
+        forEachPaper { paper, _ ->
+            val selected = FeedbackInk.of(paper.theme).selectedAlpha
+            assertTrue(
+                selected <= FeedbackInk.MAXIMUM_SELECTED_ALPHA,
+                "${paper.name}'s selected wash is $selected, above the ${FeedbackInk.MAXIMUM_SELECTED_ALPHA} ceiling",
+            )
+        }
+    }
+
+    /** Each of a paper's three washes composited over its paper, named as the design names them. */
+    private fun washes(paper: Paper): List<Pair<String, Color>> {
+        val ink = FeedbackInk.of(paper.theme)
+        return listOf(
+            "press" to ink.press(paper.theme.onBackground),
+            "hover" to ink.hover(paper.theme.onBackground),
+            "selected" to ink.selected(paper.theme.onBackground),
+        ).map { (name, wash) -> name to wash.compositeOver(paper.theme.background) }
+    }
 
     private fun highlightedLevels(): List<MasteryLevel> = MasteryLevel.entries.filter { level -> level.highlighted }
 

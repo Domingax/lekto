@@ -261,7 +261,7 @@ private fun IndexRow(row: IndexEntry) {
         },
         modifier = Modifier
             .fillMaxWidth()
-            .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+            .rowHover(hovered)
             .focusReturnOrigin(row.tag)
             .semantics(mergeDescendants = true) {}
             .testTag(row.tag),

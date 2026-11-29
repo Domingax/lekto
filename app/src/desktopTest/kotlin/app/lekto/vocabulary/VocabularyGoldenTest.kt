@@ -44,6 +44,7 @@ import app.lekto.core.MasteryLevel
 import app.lekto.reader.MasteryPalette
 import app.lekto.reader.readerColorOr
 import app.lekto.theme.Dark
+import app.lekto.theme.FeedbackInk
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
@@ -51,7 +52,6 @@ import app.lekto.theme.Light
 import app.lekto.theme.Sepia
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.theme.contentColorOn
-import app.lekto.theme.hoverWash
 import app.lekto.ui.ChipFrame
 import app.lekto.ui.DELETE_ICON_SIZE
 import app.lekto.ui.FIRST_LINE_INSET
@@ -299,7 +299,7 @@ private fun PreviewRow(entry: PreviewEntry, hovered: Boolean) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (hovered) hoverWash(theme.onBackground) else Color.Transparent)
+                .background(if (hovered) FeedbackInk.of(theme).hover(theme.onBackground) else Color.Transparent)
                 .padding(vertical = LektoSpacing.BetweenRows),
             verticalAlignment = Alignment.Top,
         ) {

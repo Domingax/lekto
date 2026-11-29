@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +28,7 @@ import app.lekto.ui.DockedPanel
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.Pressable
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 import app.lekto.ui.swallowTaps
 
 /** The test tag on the reader's **Aa** control, so a UI test can open the panel exactly. */
@@ -110,9 +109,9 @@ private fun SheetHeader(onDismiss: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f),
         )
-        TextButton(
+        TextAction(
             onClick = onDismiss,
-            modifier = Modifier.handCursor().testTag(READING_PREFERENCES_CLOSE_TAG),
+            modifier = Modifier.testTag(READING_PREFERENCES_CLOSE_TAG),
         ) {
             Text(texts[TextKey.CLOSE])
         }

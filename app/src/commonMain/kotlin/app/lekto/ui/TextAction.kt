@@ -5,7 +5,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,7 +39,7 @@ internal fun TextAction(
     val hovered by interaction.collectIsHoveredAsState()
     Pressable(
         onClick = onClick,
-        modifier = modifier.rowHover(hovered, MaterialTheme.colorScheme.onBackground),
+        modifier = modifier.rowHover(hovered),
         enabled = enabled,
         role = Role.Button,
         onClickLabel = onClickLabel,
