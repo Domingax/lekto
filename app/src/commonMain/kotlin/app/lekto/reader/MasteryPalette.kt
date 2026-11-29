@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
 import app.lekto.core.MasteryLevel
+import app.lekto.theme.FeedbackInk
 import app.lekto.theme.isDarkPaper
 import app.lekto.theme.Sepia as SepiaScheme
 
@@ -72,13 +73,12 @@ object MasteryPalette {
 
 /**
  * The wash the tapped word carries while its lookup panel is open — the
- * `WordToken` `selected` state of the UX spec. The theme's own ink at 14 %, so
- * nothing new enters the screen and the level's colour still reads through.
+ * `WordToken` `selected` state of the UX spec. It is the daylight paper's own
+ * measured share ([FeedbackInk.Light]), so the legacy default and the reader's
+ * per-paper wash cannot drift apart; the reader itself reads
+ * `FeedbackInk.of(theme)` (`docs/design.md` §2.3).
  */
-fun selectionHighlight(ink: Color): Color = ink.copy(alpha = SELECTION_WASH_ALPHA)
-
-/** The share of the theme's ink the selected word carries (`docs/design.md` §2.3). */
-const val SELECTION_WASH_ALPHA: Float = 0.14f
+fun selectionHighlight(ink: Color): Color = FeedbackInk.Light.selected(ink)
 
 /** The colour a word at [level] is painted with; `Unspecified` means normal text. */
 fun MasteryLevel.readerColor(ramp: MasteryRamp): Color = when (this) {

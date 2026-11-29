@@ -84,7 +84,7 @@ class MasteryPaletteTest {
     @Test
     fun theSelectionWashIsTheThemeInkAt14Percent() {
         papers.forEach { theme ->
-            assertEquals(theme.onBackground.copy(alpha = SELECTION_WASH_ALPHA), selectionHighlight(theme.onBackground))
+            assertEquals(theme.onBackground.copy(alpha = 0.14f), selectionHighlight(theme.onBackground))
             // Compose quantises alpha to 8 bits, so the 14 % is within one step.
             assertEquals(0.14f, selectionHighlight(theme.onBackground).alpha, 1f / 255f)
         }
