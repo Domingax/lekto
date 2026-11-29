@@ -183,9 +183,10 @@ The goldens are Roborazzi images recorded from `app/desktopTest` and committed
 under `app/src/desktopTest/goldens/`. The desktop target renders with the host's
 Skia, so the goldens are deliberately text-free: a golden that renders text would
 depend on the fonts installed where it was recorded and would not verify on
-another machine. The theme, mastery, reader, library, lookup, vocabulary,
-settings, languages, guide and launcher sheets are the committed set; that
-directory is the catalogue.
+another machine. The committed set is the theme, mastery, reader, library, lookup,
+vocabulary, settings, languages, guide and launcher plates, plus the interaction
+layer's own `pressable-*`, `screen-host-*`, `sheet-*` and `scroll-edge-*` families;
+that directory is the catalogue.
 
 Record or update them with `./gradlew :app:recordRoborazziDesktop`; verify with
 `./gradlew :app:verifyRoborazziDesktop`. The CI `fast` lane instead passes
