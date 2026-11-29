@@ -661,7 +661,8 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 whole vocabulary:
 
 - an **ink wash** from the point touched — 10 % of the ink on Light, 12 % on Sepia, 14 % on
-  Dark — opening over 460 ms and fading as it reaches the far corner;
+  Dark — opening over 460 ms and fading as it reaches the far corner, and clearing over 120 ms
+  from the radius it has reached when the finger lifts, so the answer ends with the touch;
 - a **press-in** to `0.972` over 90 ms, released over 260 ms with a slight overshoot;
 - a **transient shadow** under a card or a filled control — `0 6dp 16dp` at 10 % ink — only while
   the finger is down. Nothing keeps a shadow once the touch ends.
@@ -719,9 +720,9 @@ disappeared — marking a book finished removes its card — the section title t
 
 **Reduced motion.** The platform's setting is honoured. Travel, scale and shadow are dropped —
 including the 0.972 press-in, the page slide and the sheet lift — and the ink wash stays as a
-**still** tint under the finger, because that is feedback rather than movement. Nothing becomes
-unreachable, and every panel still appears. A desktop window has no standard setting, so it stays
-on the full motion unless the platform exposes one.
+**still** tint under the finger, clearing when it lifts, because that is feedback rather than
+movement. Nothing becomes unreachable, and every panel still appears. A desktop window has no
+standard setting, so it stays on the full motion unless the platform exposes one.
 
 **Announcements.** Screen changes, level writes, theme changes, page turns and a finished book
 each write one short sentence to a polite live region. The message carries a counter, so the same

@@ -43,6 +43,8 @@ import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -64,6 +66,13 @@ private const val WASH_START = 0f
 /** The frame an ink wash ends on: the farthest corner, no ink left. */
 private const val WASH_END = 1f
 
+/** The fade's two frames: the wash present while the finger is down, gone once it lifts. */
+private const val WASH_OPAQUE = 1f
+private const val WASH_CLEAR = 0f
+
+/** How long a lifted finger's wash takes to leave: the answer ends with the touch, not the load. */
+private const val WASH_RELEASE_MILLIS = 120
+
 /**
  * The one press primitive of the interaction layer (ADR-0053; docs/design.md §8):
  * a surface answers a press with an ink wash from the finger, a press-in to
@@ -72,9 +81,11 @@ private const val WASH_END = 1f
  *
  * The wash is the paper's own ink at its measured share ([FeedbackInk]) and opens
  * from [PressInteraction.Press.pressPosition] to the farthest corner over
- * [LektoMotion.Ripple], fading as it arrives. It is drawn in the draw phase, so
- * no recomposition moves the text under the finger. [onInk] swaps it for white at
- * 28 %, because ink on ink is invisible on a filled control.
+ * [LektoMotion.Ripple], fading as it arrives; a lifted finger clears it over
+ * 120 ms at the radius it had reached, so the answer ends with the touch rather
+ * than running on while the next screen loads. It is drawn in the
+ * draw phase, so no recomposition moves the text under the finger. [onInk] swaps
+ * it for white at 28 %, because ink on ink is invisible on a filled control.
  *
  * [ripple] false keeps the press-in and the lift and paints no wash while motion
  * is allowed, for a surface whose own artwork must stay untouched under the
@@ -258,12 +269,12 @@ private fun PressSurface(
     val policy = MotionPolicy(LocalReduceMotion.current)
     val theme = MaterialTheme.colorScheme
     val feedback = rememberPressFeedback(interactionSource, ripple, policy, enabled, haptic)
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = pressScale(feedback.pressed, policy),
         animationSpec = pressSpec(feedback.pressed),
         label = "press-scale",
     )
-    val elevation by animateDpAsState(
+    val elevation = animateDpAsState(
         targetValue = pressLift(feedback.pressed, lift, policy),
         animationSpec = pressSpec(feedback.pressed),
         label = "press-lift",
@@ -275,9 +286,17 @@ private fun PressSurface(
         // The scale and the shadow wrap the caller's own decoration too — a
         // filled action's background has to press in with its label, not sit
         // still under a shrinking one. The clip then shapes both, and the wash is
-        // drawn over the fill but under the content.
+        // drawn over the fill but under the content. The scale and the lift are
+        // read inside the layer block, so an animation frame invalidates the
+        // layer rather than recomposing the whole surface and its content.
         modifier = Modifier
-            .pressLayer(scale, elevation, shape, lift, theme)
+            .pressLayer(
+                scale = { scale.value },
+                elevation = { elevation.value },
+                shape = shape,
+                lift = lift,
+                theme = theme,
+            )
             .clip(shape)
             .then(modifier)
             .defaultMinSize(minWidth = LektoSpacing.TouchTarget, minHeight = LektoSpacing.TouchTarget)
@@ -291,11 +310,53 @@ private fun PressSurface(
 }
 
 /**
- * The live state of one press: whether it is down, where it landed and how far its
- * wash has opened. It is one value so the surface reads it rather than repeating
- * three collectors, and every field is a state the draw phase observes.
+ * The live state of one press: whether it is down, where it landed, how far its
+ * wash has opened and how much of it is still opaque. It is one value so the
+ * surface reads the four together rather than threading them through, and every
+ * field is a state the draw phase observes.
  */
-private class PressFeedback(val pressed: Boolean, val origin: Offset, val wash: Animatable<Float, *>)
+private class PressFeedback(
+    val pressed: Boolean,
+    val origin: Offset,
+    val wash: Animatable<Float, *>,
+    val fade: Animatable<Float, *>,
+)
+
+/**
+ * The wash a surface remembers between presses: where the finger landed, how far
+ * the ink has opened and how much of it is still opaque. A release runs the fade
+ * to clear at the radius the wash has reached; a new press cancels that fade and
+ * restarts the growth.
+ */
+private class PressWash {
+    var origin by mutableStateOf(Offset.Unspecified)
+    val progress = Animatable(WASH_START)
+    val fade = Animatable(WASH_CLEAR)
+
+    /** Answers one interaction, returning once its animation is cancelled or complete. */
+    suspend fun answer(interaction: PressInteraction, paintsWash: Boolean, ripple: Boolean, policy: MotionPolicy) {
+        when (interaction) {
+            is PressInteraction.Press -> {
+                origin = interaction.pressPosition
+                if (paintsWash) fade.snapTo(WASH_OPAQUE)
+                if (ripple && policy.rippleEnabled) {
+                    progress.snapTo(WASH_START)
+                    progress.animateTo(
+                        targetValue = WASH_END,
+                        animationSpec = tween(
+                            durationMillis = LektoMotion.Ripple.durationMillis,
+                            easing = LektoMotion.Ripple.easing,
+                        ),
+                    )
+                }
+            }
+
+            is PressInteraction.Release, is PressInteraction.Cancel -> {
+                if (paintsWash) fade.animateTo(WASH_CLEAR, tween(durationMillis = WASH_RELEASE_MILLIS))
+            }
+        }
+    }
+}
 
 /** Collects a press's three answers and fires the platform tick once for each press. */
 @Composable
@@ -309,49 +370,46 @@ private fun rememberPressFeedback(
 ): PressFeedback {
     val pressed by interactionSource.collectIsPressedAsState()
     val tick = rememberHapticTick()
-    var origin by remember { mutableStateOf(Offset.Unspecified) }
-    val wash = remember { Animatable(WASH_START) }
+    val wash = remember { PressWash() }
+    val paintsWash = ripple || !policy.rippleEnabled
     // The finger's position reaches this collector; the draw phase reads it from
     // the state, so nothing between the two recomposes the content.
     LaunchedEffect(interactionSource, ripple, policy.rippleEnabled) {
-        interactionSource.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Press) {
-                origin = interaction.pressPosition
-                if (ripple && policy.rippleEnabled) {
-                    wash.snapTo(WASH_START)
-                    wash.animateTo(
-                        targetValue = WASH_END,
-                        animationSpec = tween(
-                            durationMillis = LektoMotion.Ripple.durationMillis,
-                            easing = LektoMotion.Ripple.easing,
-                        ),
-                    )
-                }
-            }
-        }
+        // A restarted effect (a source or policy change) begins from rest, so a
+        // half-faded disc from the last run never sits there with nothing to drive it.
+        wash.progress.snapTo(WASH_START)
+        wash.fade.snapTo(WASH_CLEAR)
+        interactionSource.interactions
+            // Hover and focus are other answers; cancelling a wash's flight for one
+            // of them would leave a half-faded disc behind.
+            .filterIsInstance<PressInteraction>()
+            .collectLatest { interaction -> wash.answer(interaction, paintsWash, ripple, policy) }
     }
     LaunchedEffect(pressed) {
         if (pressed && enabled && haptic) tick()
     }
-    return PressFeedback(pressed, origin, wash)
+    return PressFeedback(pressed, wash.origin, wash.progress, wash.fade)
 }
 
 /**
  * The layer that carries the press-in and, while the finger is down, the
  * transient shadow of a lifted surface. Its properties are the identity's at rest,
- * so no shadow is painted until a press asks for one.
+ * so no shadow is painted until a press asks for one. [scale] and [elevation] are
+ * read inside the layer block rather than passed as values, so an animation frame
+ * invalidates the layer only and never recomposes the surface's content.
  */
 @Suppress("LongParameterList") // The layer's four moving values and the paper its shadow takes.
 private fun Modifier.pressLayer(
-    scale: Float,
-    elevation: Dp,
+    scale: () -> Float,
+    elevation: () -> Dp,
     shape: Shape,
     lift: Boolean,
     theme: ColorScheme,
 ): Modifier = graphicsLayer {
-    scaleX = scale
-    scaleY = scale
-    shadowElevation = elevation.toPx()
+    val currentScale = scale()
+    scaleX = currentScale
+    scaleY = currentScale
+    shadowElevation = elevation().toPx()
     this.shape = shape
     clip = false
     if (lift) {
@@ -363,18 +421,19 @@ private fun Modifier.pressLayer(
 
 /**
  * The ink wash, in the draw phase: a circle from the finger to the farthest
- * corner, fading as it arrives. Reduced motion keeps the answer and drops the
- * travel, so the same ink is one still tint while the finger is down
- * (docs/design.md §8).
+ * corner, fading as it arrives and clearing quickly once the finger lifts.
+ * Reduced motion keeps the answer and drops the travel, so the same ink is one
+ * still tint while the finger is down (docs/design.md §8).
  */
 private fun DrawScope.drawInk(feedback: PressFeedback, policy: MotionPolicy, ripple: Boolean, colour: Color) {
     val growing = policy.rippleEnabled
     val progress = inkProgress(feedback, ripple, growing)
-    if (progress <= WASH_START) return
+    val fade = feedback.fade.value
+    if (progress <= WASH_START || fade <= WASH_CLEAR) return
     val centre = inkCentre(feedback.origin, center)
     val geometry = WashGeometry(centre, size, progress, growing)
     drawCircle(
-        color = colour.copy(alpha = colour.alpha * geometry.opacity),
+        color = colour.copy(alpha = colour.alpha * geometry.opacity * fade),
         radius = geometry.radius,
         center = centre,
     )
@@ -385,7 +444,8 @@ private fun DrawScope.drawInk(feedback: PressFeedback, policy: MotionPolicy, rip
  * surface that answers its press with a lift instead of a wash, or one whose
  * growing wash has already reached the far corner and faded out. Reduced motion
  * keeps the still tint at its full size — including on a surface that does not
- * ripple — because travel and shadow are what it drops, not the answer.
+ * ripple — because travel and shadow are what it drops, not the answer; the fade
+ * is what carries that tint away once the finger lifts.
  */
 private fun inkProgress(feedback: PressFeedback, ripple: Boolean, growing: Boolean): Float = when {
     // With motion allowed, a lift-only surface stays clean over its art.
@@ -395,7 +455,7 @@ private fun inkProgress(feedback: PressFeedback, ripple: Boolean, growing: Boole
 
     growing -> feedback.wash.value
 
-    feedback.pressed -> WASH_END
+    feedback.fade.value > WASH_CLEAR -> WASH_END
 
     else -> WASH_START
 }
