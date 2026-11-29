@@ -89,9 +89,11 @@ internal data class BookCardActions(val onOpen: (Book) -> Unit, val onDelete: (B
  * chevron. The **Sample book** carries its mark beside the title, and a finished
  * book carries a check and no rule.
  *
- * The card answers a press with [Pressable]'s lift rather than a ripple: the ink
- * wash would paint over the plate, so the transient shadow is the whole answer
- * (`lift = true, ripple = false`; ADR-0053).
+ * The card answers a press with all three of the interaction layer's answers
+ * (`docs/design.md` §8): the ink wash under the plate and the text, the press-in
+ * and the transient shadow. The wash is drawn in [Pressable]'s draw phase, below
+ * the caller's content, so it tints the card's surface and leaves the **Cover**'s
+ * art as it is (`ripple = true, lift = true`; ADR-0053).
  *
  * **Delete never sits on the shelf as a red word.** The card's delete is the
  * shared gesture every list row uses ([DeletingRow], issue #212): a swipe from
@@ -169,7 +171,7 @@ private fun BookCardFrame(
                 )
             },
         shape = LektoRadii.Surface,
-        ripple = false,
+        ripple = true,
         lift = true,
         contentAlignment = Alignment.Center,
     ) {

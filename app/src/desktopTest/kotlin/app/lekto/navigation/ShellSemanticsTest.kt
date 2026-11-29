@@ -1,14 +1,21 @@
 package app.lekto.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +27,15 @@ import app.lekto.theme.LektoTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+
+/** The ink a leaving sheet stands in with: a colour no theme paints, so the bar cannot be mistaken for it. */
+private val SHEET_INK = Color(0xFFE11D48)
+
+/** How far past the screen area the stand-in sheet paints: the bar's 64 dp and the divider, and then some. */
+private val SHEET_OVERHANG = 100.dp
+
+/** How far into the pill the sample reads, past its rounded cap and clear of the section's glyph. */
+private val PILL_SAMPLE_INSET = 6.dp
 
 /**
  * The navigation shell's shape and behaviour (issue #185; docs/design.md §6): the
@@ -103,6 +119,42 @@ class ShellSemanticsTest {
         assertEquals(32.dp, pill.bottom - pill.top)
         assertTrue(pill.left >= item.left, "the pill starts inside the current item: $pill vs $item")
         assertTrue(pill.right <= item.right, "the pill ends inside the current item: $pill vs $item")
+    }
+
+    @Test
+    fun thePhoneScreenDrawsOverTheBarSoASheetRidesAboveIt() = runComposeUiTest {
+        // The phone composes the screen before the bar, so later siblings would
+        // draw on top of a sheet leaving the screen (issue #331). The stand-in
+        // paints past the screen area's bottom edge, exactly as the vocabulary
+        // sheet does, and must win over the bar's own ink where they overlap.
+        setContent {
+            LektoTheme {
+                Box(Modifier.size(width = 360.dp, height = 640.dp)) {
+                    AppShell(current = ShellSection.LIBRARY, onSelect = {}) {
+                        Box(
+                            Modifier.fillMaxSize().drawBehind {
+                                drawRect(
+                                    color = SHEET_INK,
+                                    topLeft = Offset(0f, size.height),
+                                    size = Size(size.width, SHEET_OVERHANG.toPx()),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        val pill = onNodeWithTag(SHELL_PILL_TAG).getUnclippedBoundsInRoot()
+        val root = onRoot().getUnclippedBoundsInRoot()
+        val image = onRoot().captureToImage().toPixelMap()
+        val scale = image.width / (root.right - root.left).value
+        // Inside the pill's lozenge and clear of the section's icon and label: the
+        // one opaque mark the bar paints where the sheet's corner lands.
+        val x = ((pill.left.value + PILL_SAMPLE_INSET.value) * scale).toInt()
+        val y = (((pill.top + pill.bottom).value / 2) * scale).toInt()
+
+        assertEquals(SHEET_INK, image[x, y], "the sheet leaving the screen is in front of the bar")
     }
 }
 

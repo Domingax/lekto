@@ -193,11 +193,22 @@ class BackStackTest {
     fun walkingBackIsAPop() {
         val reading = BackStack.Root.push(Destination.Reading(session))
 
+        // The reader has no section of its own, so closing it is a pop even
+        // though the shelf behind it belongs to a section (docs/design.md §8).
         assertEquals(ScreenMove.Pop, reading.back().movementFrom(reading))
     }
 
     @Test
-    fun aBarTapThatUnwindsIsAPop() {
+    fun walkingBackThroughPushedScreensIsAPop() {
+        val languages = BackStack.Root
+            .select(ShellSection.SETTINGS)
+            .push(Destination.Languages)
+
+        assertEquals(ScreenMove.Pop, languages.back().movementFrom(languages))
+    }
+
+    @Test
+    fun aBarTapThatUnwindsWithinASectionIsAPop() {
         val languages = BackStack.Root
             .select(ShellSection.SETTINGS)
             .push(Destination.Languages)
@@ -218,14 +229,26 @@ class BackStackTest {
     }
 
     @Test
-    fun aBarTapThatUnwindsAcrossSectionsIsAPop() {
+    fun aBarTapThatUnwindsAcrossSectionsIsASelect() {
         // Vocabulary is behind the Settings screen, so the bar unwinds rather than
-        // stacking a second copy: the reader sees a pop, not a section switch.
+        // stacking a second copy — but the reader is changing section, and a
+        // section switch crosses over in both directions (docs/design.md §8).
         val settings = BackStack.Root.select(ShellSection.VOCABULARY).select(ShellSection.SETTINGS)
 
         val unwound = settings.select(ShellSection.VOCABULARY)
 
-        assertEquals(ScreenMove.Pop, unwound.movementFrom(settings))
+        assertEquals(ScreenMove.Select, unwound.movementFrom(settings))
+    }
+
+    @Test
+    fun aBarTapBackToTheLibraryFromSettingsIsASelect() {
+        // The reported case: the bar's Library item unwinds to the shelf that is
+        // already behind Settings, and that is a switch rather than a pop.
+        val settings = BackStack.Root.select(ShellSection.SETTINGS)
+
+        val library = settings.select(ShellSection.LIBRARY)
+
+        assertEquals(ScreenMove.Select, library.movementFrom(settings))
     }
 
     @Test
