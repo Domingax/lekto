@@ -29,9 +29,10 @@ data class PaperInk(val pressAlpha: Float, val hoverAlpha: Float, val selectedAl
  * source a press primitive, a sheet's scrim and the reader's selected word read,
  * superseding the single share the app carried before the interaction layer.
  *
- * The legacy `hoverWash` and `selectionHighlight` helpers keep their fixed share
- * for their pre-motion-layer call sites; a surface moves to this table as it
- * takes `ui/Pressable` (ADR-0053).
+ * The legacy `selectionHighlight` helper keeps its fixed 14 % share for the
+ * default `ReaderStyles` and the previews that predate the per-paper selected
+ * wash; the reader itself moves to this table through `ReaderStyles.of(theme)`
+ * (ADR-0053).
  */
 object FeedbackInk {
 

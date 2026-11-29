@@ -111,6 +111,8 @@ internal fun Pressable(
         .handCursor(enabled)
         .clickable(
             interactionSource = interactionSource,
+            // The ink below is this surface's answer; Material's centre-started
+            // ripple is the second language ADR-0053 rejected.
             indication = null,
             enabled = enabled,
             role = role,
@@ -160,6 +162,8 @@ internal fun SelectablePressable(
         .selectable(
             selected = selected,
             interactionSource = interactionSource,
+            // The ink below is this surface's answer; Material's centre-started
+            // ripple is the second language ADR-0053 rejected.
             indication = null,
             enabled = enabled,
             role = role,
@@ -207,6 +211,8 @@ internal fun ToggleablePressable(
         .toggleable(
             value = checked,
             interactionSource = interactionSource,
+            // The ink below is this surface's answer; Material's centre-started
+            // ripple is the second language ADR-0053 rejected.
             indication = null,
             enabled = enabled,
             role = role,

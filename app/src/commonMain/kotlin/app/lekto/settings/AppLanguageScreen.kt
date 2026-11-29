@@ -106,7 +106,7 @@ private fun LanguageEntry(language: String, selected: Boolean, onClick: () -> Un
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+            .rowHover(hovered)
             .testTag(appLanguageOptionTag(language)),
         role = Role.RadioButton,
         interactionSource = interaction,

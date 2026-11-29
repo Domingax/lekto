@@ -22,9 +22,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
+import app.lekto.theme.FeedbackInk
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.contentColorOn
-import app.lekto.theme.hoverWash
 import app.lekto.ui.Pressable
 
 /** The air inside the chip's frame: wide enough for a level's name, inside the 48 dp target. */
@@ -81,8 +81,8 @@ fun MasteryChip(
  * The numbered chip (issue #210's mockup): every level keeps its colour as a
  * filled frame, and the selected one adds an ink ring, so the ramp reads at once
  * and "which one is the word's level" is a second, separate signal. The hover is
- * the theme's ink at 5 % over the whole 48 dp target, so the pointer's row reads
- * as one control.
+ * the paper's ink at its measured hover share over the whole 48 dp target, so the
+ * pointer's row reads as one control.
  */
 @Suppress("LongParameterList") // The chip's frame, its colour, its state and its tap are independent.
 @Composable
@@ -99,7 +99,7 @@ private fun CompactChip(
     Pressable(
         onClick = onClick,
         modifier = Modifier
-            .background(if (hovered) hoverWash(theme.onSurface) else Color.Transparent)
+            .background(if (hovered) FeedbackInk.of(theme).hover(theme.onSurface) else Color.Transparent)
             .then(modifier),
         role = Role.Button,
         haptic = true,

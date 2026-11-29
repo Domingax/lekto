@@ -110,7 +110,7 @@ private fun ThemeEntry(theme: AppTheme, selected: Boolean, onClick: () -> Unit) 
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+            .rowHover(hovered)
             .testTag(appearanceOptionTag(theme)),
         role = Role.RadioButton,
         interactionSource = interaction,

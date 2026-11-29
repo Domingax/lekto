@@ -358,7 +358,7 @@ private fun LanguageRow(offered: OfferedLanguage, selected: Boolean, onSelect: (
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+            .rowHover(hovered)
             .testTag(guideLanguageRowTag(offered.language)),
         role = Role.Button,
         interactionSource = interaction,
@@ -613,7 +613,7 @@ private fun BandRow(level: CefrLevel, selected: Boolean, name: String, line: Str
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+            .rowHover(hovered)
             .testTag(guideBandTag(level)),
         role = Role.Button,
         interactionSource = interaction,

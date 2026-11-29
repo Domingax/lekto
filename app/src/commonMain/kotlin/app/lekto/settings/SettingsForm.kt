@@ -117,7 +117,7 @@ internal fun FormRow(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .rowHover(hovered, MaterialTheme.colorScheme.onBackground)
+                .rowHover(hovered)
                 .testTag(tag),
             role = Role.Button,
             interactionSource = interaction,

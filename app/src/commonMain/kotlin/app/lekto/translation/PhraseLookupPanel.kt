@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +27,7 @@ import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
 import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 
 /** The test tag on the phrase sheet itself, so a layout test can read how much of the screen it takes. */
 internal const val PHRASE_PANEL_TAG: String = "phrase-lookup-panel"
@@ -174,9 +173,9 @@ private fun NoProviderPrompt(onOpenSettings: () -> Unit) {
         texts[TextKey.CONNECT_PROVIDER_PROMPT],
         style = MaterialTheme.typography.bodyLarge,
     )
-    TextButton(
+    TextAction(
         onClick = onOpenSettings,
-        modifier = Modifier.handCursor().testTag(TRANSLATION_SETTINGS_TAG),
+        modifier = Modifier.testTag(TRANSLATION_SETTINGS_TAG),
     ) {
         Text(texts[TextKey.SET_UP_PROVIDER])
     }
@@ -222,9 +221,9 @@ private fun FailureResult(message: AppMessage) {
 private fun TranslationDisclosure(translation: PhraseTranslationUiState) {
     val texts = LocalAppTexts.current
     var expanded by remember(translation.context) { mutableStateOf(false) }
-    TextButton(
+    TextAction(
         onClick = { expanded = !expanded },
-        modifier = Modifier.handCursor().testTag(TRANSLATION_DISCLOSURE_TAG),
+        modifier = Modifier.testTag(TRANSLATION_DISCLOSURE_TAG),
     ) {
         Text(texts[if (expanded) TextKey.HIDE_WHAT_IS_SENT else TextKey.WHAT_IS_SENT])
     }
@@ -280,9 +279,9 @@ private fun ShortcutSection(shortcut: TranslationShortcut?, actions: PhraseLooku
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(
+            TextAction(
                 onClick = { actions.onOpenShortcut(shortcut) },
-                modifier = Modifier.handCursor().testTag(TRANSLATION_SHORTCUT_TAG),
+                modifier = Modifier.testTag(TRANSLATION_SHORTCUT_TAG),
             ) {
                 Text(shortcut.source.label)
             }

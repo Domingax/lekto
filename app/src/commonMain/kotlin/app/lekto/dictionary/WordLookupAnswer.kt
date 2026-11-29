@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,7 +20,7 @@ import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.handCursor
+import app.lekto.ui.TextAction
 
 /** The minimum column a sense's number occupies, so definitions start on the same line. */
 private val NumberWidth = 24.dp
@@ -94,9 +93,9 @@ internal fun Answer(result: WordLookup, onOpenSettings: () -> Unit) {
 /** The offline sheet's one quiet action: the door to Settings ▸ Languages, never a download here. */
 @Composable
 private fun InstallDictionary(onOpenSettings: () -> Unit) {
-    TextButton(
+    TextAction(
         onClick = onOpenSettings,
-        modifier = Modifier.handCursor().testTag(LOOKUP_INSTALL_TAG),
+        modifier = Modifier.testTag(LOOKUP_INSTALL_TAG),
     ) {
         Text(LocalAppTexts.current[TextKey.LOOKUP_INSTALL_DICTIONARY])
     }
