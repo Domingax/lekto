@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.lekto.text.LocalAppTexts
 import app.lekto.theme.FeedbackInk
 import app.lekto.theme.LektoMotion
@@ -129,7 +130,19 @@ internal fun AppShell(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(1f).then(screenModifier).testTag(SHELL_SCREEN_TAG)) { content() }
+                // The screen is composed before the bar, so later siblings draw on
+                // top of it — and on top of a sheet that is leaving the screen on
+                // its way out, which is the vocabulary sheet passing behind the bar
+                // (issue #331). Raising the screen's layer puts any overlay above
+                // the bar; the two do not overlap at rest, so an idle phone and the
+                // divider under it look exactly as they did.
+                Box(
+                    Modifier.zIndex(1f)
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .then(screenModifier)
+                        .testTag(SHELL_SCREEN_TAG),
+                ) { content() }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 ShellBar(navigation, width)
             }
