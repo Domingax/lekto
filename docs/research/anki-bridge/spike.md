@@ -1,10 +1,10 @@
 # AnkiDroid bridge spike (ticket #347)
 
 Answers the six open questions in [spec #344](https://github.com/Domingax/lekto/issues/344)
-with the calls the Android driver will make. Everything here is verified against
-AnkiDroid's current source unless marked otherwise. The throwaway proof lives in
-`app/src/androidUnitTest/kotlin/app/lekto/anki/`; ticket #348 owns the production
-module and its tests.
+with the calls the Android driver makes. Everything here is verified against
+AnkiDroid's current source unless marked otherwise. The production module and its
+Android host tests live in `integrations/anki` (tickets #348/#349); the #347
+throwaway proof remains in `app/src/androidUnitTest/kotlin/app/lekto/anki/`.
 
 Upstream files:
 

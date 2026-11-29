@@ -186,15 +186,17 @@ yet; it is empty.
 
 ## Android host lane
 
-Three host lanes run platform code on a simulated Android runtime through
+Four host lanes run platform code on a simulated Android runtime through
 Robolectric, on the host JVM and with no emulator:
 
 - `core/androidHostTest` (`:core:testAndroidHostTest`);
 - `app/androidUnitTest` (`:app:testDebugUnitTest`);
 - `integrations/webdav/androidHostTest`
-  (`:integrations:webdav:testAndroidHostTest`).
+  (`:integrations:webdav:testAndroidHostTest`);
+- `integrations/anki/androidHostTest`
+  (`:integrations:anki:testAndroidHostTest`).
 
-All three are part of `check` when the Android SDK is present, and the `fast` CI
+All four are part of `check` when the Android SDK is present, and the `fast` CI
 lane runs them. The app's release unit-test variant is disabled: the Compose test
 rule's host Activity is debug-only.
 
@@ -212,6 +214,12 @@ Bundle-saveable. The reader page and the whole application's flows
 (`AppSemanticsTest`, `AppVaultSemanticsTest`) run there through the same `App()`
 composable; taps are taken from the text layout (`GetTextLayoutResult`), not from
 guessed pixels.
+
+The `integrations/anki` lane drives the AnkiDroid `ContentProvider` driver
+against a fake provider registered under AnkiDroid's authority. It proves the
+provisioning sequence — deck, `Lekto` note type, note insert, duplicate search
+and card suspension — without AnkiDroid installed and without an emulator
+(ticket #349). A device run stays manual.
 
 Robolectric (MIT) and JUnit 4 (EPL-1.0) are test-scope and never linked into the
 shipped application. The first host run downloads Robolectric's `android-all`

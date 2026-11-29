@@ -4,12 +4,19 @@
     <!-- The dictionary pack is downloaded on demand from its release (issue #18). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- AnkiDroid defines this dangerous permission for its content provider. It is
+         requested on the first send (issue #344); without the declaration every
+         insert or update throws SecurityException. -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+
     <!-- Android 11+ package visibility: without this, TextToSpeech cannot see the
-         installed speech engines and pronunciation would silently find none (issue #21). -->
+         installed speech engines and pronunciation would silently find none (issue #21),
+         and the Anki bridge cannot resolve AnkiDroid's provider at all (issue #344). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="com.ichi2.anki" />
     </queries>
 
     <!-- The window theme of the App theme (ADR-0036): no fixed Light paper, so the

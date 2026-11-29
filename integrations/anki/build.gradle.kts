@@ -10,9 +10,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 //
 // The port and the mapping are Kotlin Multiplatform: `commonMain` is pure
 // Kotlin, `jvmMain` wires the desktop's unavailable driver until AnkiConnect has
-// its own spec, and `androidMain` is where the AnkiDroid `ContentProvider` driver
-// lands (tickets #349/#350). The module depends on `core` alone: `core` never
-// names Anki, and only the app composes the bridge (ARCHITECTURE.md).
+// its own spec, and `androidMain` holds the AnkiDroid `ContentProvider` driver
+// (ticket #349; the app wires it in #350). The module depends on `core` alone:
+// `core` never names Anki, and only the app composes the bridge (ARCHITECTURE.md).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary) apply false
@@ -49,7 +49,7 @@ kotlin {
             minSdk = libs.versions.android.minSdk.get().toInt()
             // Enables the `androidHostTest` source set, where the driver's
             // provider calls run against a fake provider under Robolectric
-            // (tickets #349/#350; docs/development.md#android-host-lane).
+            // (ticket #349; docs/development.md#android-host-lane).
             withHostTest {
                 isIncludeAndroidResources = true
             }
