@@ -71,8 +71,9 @@ fun AnkiLibrary.languageFor(entry: VocabularyEntry): String = entry.key.language
 /**
  * The request the app hands the bridge for one **stored** entry (ticket #350):
  * the word, the title of the newest book it was saved from, and the language's
- * deck. [cards] is the global setting #352 will supply; until then every send
- * asks for both cards.
+ * deck. [cards] is the card choice in force when the send is built (ticket
+ * #352), so a new send follows the Settings screen while a note already in Anki
+ * is never touched.
  *
  * The caller must pass `mastery.entryFor(key)`, never a list row's derived
  * translation: a send reads the Vault's own record.

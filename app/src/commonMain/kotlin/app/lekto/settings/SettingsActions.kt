@@ -1,14 +1,15 @@
 package app.lekto.settings
 
 import app.lekto.core.llm.LlmProvider
+import app.lekto.integrations.anki.AnkiCards
 
 /**
  * The actions the settings surface raises: choose the app's own language (ADR-0034),
  * export or import the vault, dismiss the vault's last outcome, the two screens
  * that carry a secret — the LLM provider (issues #88, #213) and the vault and sync
  * (issues #28, #213) — and the ways to the **Appearance** (ADR-0036),
- * **Languages**, **App language**, attribution and **About** surfaces (issue
- * #214). Each secret screen has one **Connection** action that carries the secret
+ * **Languages**, **App language**, **Anki** (ticket #352), attribution and
+ * **About** surfaces (issue #214). Each secret screen has one **Connection** action that carries the secret
  * the field owns, so a key or a password never enters a screen's state; the rest
  * come from the screen's own controls. Bundled so every screen's signature stays
  * small.
@@ -29,6 +30,8 @@ data class SettingsActions(
     val onOpenVault: () -> Unit = {},
     val onOpenAttribution: () -> Unit = {},
     val onOpenAbout: () -> Unit = {},
+    val onOpenAnki: () -> Unit = {},
+    val onSelectAnkiCards: (AnkiCards) -> Unit = {},
     val onOpenSource: () -> Unit = {},
     val onSelectAppLanguage: (String) -> Unit = {},
     val onExportVault: () -> Unit = {},

@@ -550,8 +550,8 @@ than behind a scrollbar.
 
 An **index**, not a form: a row per area, its name in the title style and its current value under
 it in the muted ink — `Appearance · Sepia`, `App language · French`, `Reading languages · English,
-Spanish`, `LLM provider · Anthropic, configured`, `Vault and sync · Synced 2 minutes ago`, then
-`Attribution` and `About · version`. A `chevron-right` closes each row, and a hairline parts two
+Spanish`, `LLM provider · Anthropic, configured`, `Vault and sync · Synced 2 minutes ago`,
+`Anki · Both · Lekto::Français`, then `Attribution` and `About · version`. A `chevron-right` closes each row, and a hairline parts two
 rows of one group, never one after the last.
 
 The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application*, in the small
@@ -573,7 +573,7 @@ costs a network call or writes a secret gets an explicit action; anything irreve
 in red. `Connection` is the explicit action for a secret: it tests first and writes only when the
 endpoint answered.
 
-### 7.6 Appearance, App language, Languages, LLM provider, Vault and sync, About
+### 7.6 Appearance, App language, Languages, LLM provider, Vault and sync, Anki, About
 
 - **Appearance** — the four theme entries, each *shown on its own paper*: a 48 × 34 preview with two
   lines of ink, System split down the middle. A theme is chosen by looking at it, and the current one
@@ -602,6 +602,11 @@ endpoint answered.
   caution lives behind the `info` icon beside **Server address**, not as a paragraph in the
   flow. The vault is **app-private** (ADR-0010): there is no folder to choose, and a
   "change location" control would describe an app that does not exist.
+- **Anki** — the card choice a new send creates — **Both**, **Recognition**, **Context** —
+  and, read-only, the target deck per **Reading language** (`Lekto::Français`) and the
+  `Lekto` note type. The choice applies to new sends; notes already in Anki are never
+  updated. The index row is always visible and is greyed and inert when AnkiDroid is absent
+  or its API is disabled, with no explanation beyond that.
 - **About** — the version an installed copy reports, the licence it is released under and the
   way to its source. The index's row carries the version, so the reader can read it without
   opening the screen.

@@ -6,9 +6,12 @@ import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBatchResult
 import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiCards
 import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendRequest
 import app.lekto.integrations.anki.AnkiSendResult
+import app.lekto.integrations.anki.AnkiSettings
+import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.integrations.anki.AnkiTarget
 import app.lekto.integrations.anki.AnkiWordFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,6 +93,51 @@ class AnkiControllerTest {
     }
 
     @Test
+    fun `the card choice is loaded from the store`() = runTest {
+        val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.CONTEXT))
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+
+        assertEquals(AnkiCards.CONTEXT, controller.state.value.cards)
+        assertEquals(AnkiCards.CONTEXT, controller.cards)
+    }
+
+    @Test
+    fun `choosing cards persists them and updates the state`() = runTest {
+        val store = FakeAnkiSettingsStore()
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+
+        controller.chooseCards(AnkiCards.RECOGNITION)
+
+        assertEquals(AnkiCards.RECOGNITION, controller.state.value.cards)
+        assertEquals(AnkiSettings(cards = AnkiCards.RECOGNITION), store.stored)
+    }
+
+    @Test
+    fun `a new send carries the chosen cards`() = runTest {
+        val bridge = FakeAnkiBridge()
+        val store = FakeAnkiSettingsStore()
+        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler), store)
+        controller.chooseCards(AnkiCards.CONTEXT)
+
+        controller.send(request.copy(target = request.target.copy(cards = controller.cards)))
+
+        assertEquals(AnkiCards.CONTEXT, bridge.sent.single().target.cards)
+    }
+
+    @Test
+    fun `changing the choice leaves availability and decks alone`() = runTest {
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.AVAILABLE)
+        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler), FakeAnkiSettingsStore())
+        controller.refreshAvailability()
+        val before = controller.state.value
+
+        controller.chooseCards(AnkiCards.CONTEXT)
+
+        assertEquals(before.copy(cards = AnkiCards.CONTEXT), controller.state.value)
+        assertTrue(bridge.sent.isEmpty(), "choosing cards must not send anything")
+    }
+
+    @Test
     fun `a batch reports its counts`() = runTest {
         val batch = AnkiBatchResult(
             added = 2,
@@ -130,5 +178,18 @@ private class FakeAnkiBridge(
     override suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
         batches += requests
         return batch
+    }
+}
+
+/** A settings store that keeps the card choice in memory, so a choice can be read back. */
+private class FakeAnkiSettingsStore(initial: AnkiSettings = AnkiSettings()) : AnkiSettingsStore {
+
+    var stored: AnkiSettings = initial
+        private set
+
+    override fun load(): AnkiSettings = stored
+
+    override fun save(settings: AnkiSettings) {
+        stored = settings
     }
 }

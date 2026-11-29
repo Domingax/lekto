@@ -123,6 +123,7 @@ private fun LektoApp(
     val languageSettings = remember { androidLanguageSettings(context) }
     val readingPreferences = remember { androidReadingPreferences(context) }
     val appTheme = remember { androidAppTheme(context) }
+    val ankiSettings = remember { androidAnkiSettings(context) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             picker.resolve(null)
@@ -164,6 +165,7 @@ private fun LektoApp(
             llm = androidLlm(context),
             sync = sync,
             anki = anki,
+            ankiSettings = ankiSettings,
         ),
         onWindowBackgroundChange = onWindowBackgroundChange,
     )

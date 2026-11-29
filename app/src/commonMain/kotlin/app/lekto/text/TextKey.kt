@@ -413,6 +413,24 @@ enum class TextKey {
     ANKI_FAILED_INCOMPATIBLE,
     ANKI_DECK,
 
+    // The Anki settings surface (issue #344; ticket #352): the card choice and
+    // its two detail lines, the read-only target deck and note type, and the two
+    // notes that say what the choice covers. Route label is SECTION_ANKI.
+    SECTION_ANKI,
+    ANKI_CARDS_TITLE,
+    ANKI_CARDS_BOTH,
+    ANKI_CARDS_BOTH_DETAIL,
+    ANKI_CARDS_RECOGNITION,
+    ANKI_CARDS_RECOGNITION_DETAIL,
+    ANKI_CARDS_CONTEXT,
+    ANKI_CARDS_CONTEXT_DETAIL,
+    ANKI_TARGET_DECK,
+    ANKI_TARGET_DECK_NOTE,
+    ANKI_NOTE_TYPE,
+    ANKI_NOTE_TYPE_VALUE,
+    ANKI_SETTINGS_NOTE,
+    ANKI_NO_READING_LANGUAGE,
+
     // The app's one live region (issue #339): a screen change to the reader, which
     // is not one of the shell's places, and a chosen theme. The other three
     // messages reuse the words the screen already shows — a level's name, the

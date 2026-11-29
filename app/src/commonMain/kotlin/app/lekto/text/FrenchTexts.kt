@@ -363,6 +363,23 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_FAILED_PERMISSION to "L'accès à AnkiDroid n'a pas été autorisé.",
     TextKey.ANKI_FAILED_INCOMPATIBLE to "Le type de note Lekto dans Anki n'est pas compatible.",
     TextKey.ANKI_DECK to "Paquet {0}",
+    TextKey.SECTION_ANKI to "Anki",
+    TextKey.ANKI_CARDS_TITLE to "Cartes créées",
+    TextKey.ANKI_CARDS_BOTH to "Les deux",
+    TextKey.ANKI_CARDS_BOTH_DETAIL to "Reconnaissance et contexte",
+    TextKey.ANKI_CARDS_RECOGNITION to "Reconnaissance",
+    TextKey.ANKI_CARDS_RECOGNITION_DETAIL to "Le mot, puis la traduction",
+    TextKey.ANKI_CARDS_CONTEXT to "Contexte",
+    TextKey.ANKI_CARDS_CONTEXT_DETAIL to "La phrase à trous",
+    TextKey.ANKI_TARGET_DECK to "Paquet cible",
+    TextKey.ANKI_TARGET_DECK_NOTE to
+        "Un paquet par langue de lecture, nommé d'après son endonyme. Aucune modification possible en v1.",
+    TextKey.ANKI_NOTE_TYPE to "Type de note",
+    TextKey.ANKI_NOTE_TYPE_VALUE to "Lekto · 6 champs",
+    TextKey.ANKI_SETTINGS_NOTE to
+        "Le choix s'applique aux nouveaux envois ; les notes existantes ne sont pas modifiées.",
+    TextKey.ANKI_NO_READING_LANGUAGE to
+        "Aucune langue de lecture pour l'instant : le paquet cible apparaîtra après votre premier livre.",
 
     // The app's one live region (issue #339).
     TextKey.ANNOUNCE_READING to "Lecture de {0}",

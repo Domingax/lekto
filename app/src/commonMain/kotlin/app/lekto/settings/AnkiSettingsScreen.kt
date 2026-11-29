@@ -1,0 +1,234 @@
+package app.lekto.settings
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import app.lekto.anki.AnkiUiState
+import app.lekto.integrations.anki.AnkiCards
+import app.lekto.text.LocalAppTexts
+import app.lekto.text.TextKey
+import app.lekto.theme.LektoSpacing
+import app.lekto.ui.ScreenHeader
+import app.lekto.ui.SelectablePressable
+import app.lekto.ui.rowHover
+
+/** The test tag on the way back to Settings, so a UI test can click exactly it. */
+internal const val ANKI_SETTINGS_BACK_TAG: String = "anki-settings-back"
+
+/** The test tag on the screen's title, so a test can tell the screen from the shell's bar. */
+internal const val ANKI_SETTINGS_TITLE_TAG: String = "anki-settings-title"
+
+/** The test tag on the read-only note type row, so a test can prove it is not a control. */
+internal const val ANKI_NOTE_TYPE_TAG: String = "anki-note-type"
+
+/** The test tag on one **Cartes créées** entry, so a UI test can choose exactly it. */
+internal fun ankiCardsOptionTag(cards: AnkiCards): String = "anki-cards-${cards.name.lowercase()}"
+
+/** The test tag on one reading language's read-only deck row. */
+internal fun ankiDeckTag(language: String): String = "anki-deck-$language"
+
+/**
+ * The actions the **Anki** screen raises (ticket #352): choose which cards a new
+ * send creates, or go back to Settings. The choice applies at once — it is
+ * reversible, so it needs no confirmation — and is persisted by the app.
+ */
+data class AnkiSettingsActions(val onSelectCards: (AnkiCards) -> Unit = {}, val onBack: () -> Unit = {})
+
+/**
+ * The **Anki** settings screen (issue #344; ticket #352; plate C5): **Cartes
+ * créées**, three selectable entries — **Les deux**, **Reconnaissance**,
+ * **Contexte** — and, read-only, **Paquet cible** per **Reading language** and
+ * the **Lekto** note type.
+ *
+ * The card choice is a global setting that applies to new sends only; the note
+ * under it says so, so the screen never promises to change a note already in
+ * Anki. The deck is derived from the language and has no override in v1, so its
+ * rows are printed facts, not controls: no chevron, no press semantics.
+ *
+ * The screen owns no state and raises [actions]. When the bridge is unavailable
+ * the index row is already inert; this screen still renders safely if it is
+ * reached — every choice is disabled — rather than offering a control that
+ * cannot work.
+ */
+@Composable
+fun AnkiSettingsScreen(
+    state: AnkiUiState,
+    actions: AnkiSettingsActions = AnkiSettingsActions(),
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = LektoSpacing.InsidePanel),
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenBlocks),
+    ) {
+        ScreenHeader(
+            title = LocalAppTexts.current[TextKey.SECTION_ANKI],
+            backTag = ANKI_SETTINGS_BACK_TAG,
+            titleTag = ANKI_SETTINGS_TITLE_TAG,
+            onBack = actions.onBack,
+        )
+        Column(
+            Modifier.padding(horizontal = LektoSpacing.ScreenEdge),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenBlocks),
+        ) {
+            CardsSection(state, actions)
+            DeckSection(state)
+        }
+    }
+}
+
+/** **Cartes créées**: the three choices, the current one checked, and the note that bounds them. */
+@Composable
+private fun CardsSection(state: AnkiUiState, actions: AnkiSettingsActions) {
+    val texts = LocalAppTexts.current
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+        FormGroupLabel(texts[TextKey.ANKI_CARDS_TITLE])
+        Column(Modifier.selectableGroup()) {
+            AnkiCards.entries.forEachIndexed { index, cards ->
+                CardsEntry(
+                    cards = cards,
+                    selected = cards == state.cards,
+                    enabled = state.available,
+                    onClick = { actions.onSelectCards(cards) },
+                )
+                if (index != AnkiCards.entries.lastIndex) FormHairline()
+            }
+        }
+        Text(
+            text = texts[TextKey.ANKI_SETTINGS_NOTE],
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** One card choice: its name, what it creates, and the check that marks the current one. */
+@Composable
+private fun CardsEntry(cards: AnkiCards, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    SelectablePressable(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .rowHover(hovered && enabled)
+            .testTag(ankiCardsOptionTag(cards)),
+        role = Role.RadioButton,
+        interactionSource = interaction,
+    ) {
+        Row(
+            Modifier.padding(vertical = LektoSpacing.BetweenRows),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.InsidePanel),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+                CardsEntryName(cards, selected, enabled)
+                Text(
+                    text = LocalAppTexts.current.ankiCardsDetail(cards),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selected) ChoiceCheck()
+        }
+    }
+}
+
+/** A card choice's name, weighted for the current one and dimmed when the bridge is inert. */
+@Composable
+private fun CardsEntryName(cards: AnkiCards, selected: Boolean, enabled: Boolean) {
+    Text(
+        text = LocalAppTexts.current.ankiCardsName(cards),
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+        color = if (enabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * **Paquet cible** and the note type: one read-only row per **Reading language**
+ * (`Lekto::Français`), then the single `Lekto` note type. With no reading
+ * language there is no deck to name, so the group says that instead of standing
+ * empty.
+ */
+@Composable
+private fun DeckSection(state: AnkiUiState) {
+    val texts = LocalAppTexts.current
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+        FormGroupLabel(texts[TextKey.ANKI_TARGET_DECK])
+        Column {
+            if (state.decks.isEmpty()) {
+                Text(
+                    text = texts[TextKey.ANKI_NO_READING_LANGUAGE],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = LektoSpacing.BetweenRows),
+                )
+                FormHairline()
+            } else {
+                state.decks.forEach { (language, deck) ->
+                    ReadOnlyRow(
+                        title = texts.languageName(language),
+                        value = deck,
+                        tag = ankiDeckTag(language),
+                    )
+                    FormHairline()
+                }
+            }
+            ReadOnlyRow(
+                title = texts[TextKey.ANKI_NOTE_TYPE],
+                value = texts[TextKey.ANKI_NOTE_TYPE_VALUE],
+                tag = ANKI_NOTE_TYPE_TAG,
+            )
+        }
+        Text(
+            text = texts[TextKey.ANKI_TARGET_DECK_NOTE],
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** One printed fact: its name at the start, its value at the trailing edge, and no press. */
+@Composable
+private fun ReadOnlyRow(title: String, value: String, tag: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = LektoSpacing.BetweenRows)
+            .semantics(mergeDescendants = true) {}
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

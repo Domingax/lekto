@@ -11,6 +11,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -101,8 +103,10 @@ import app.lekto.guide.GUIDE_SKIP_TAG
 import app.lekto.guide.guideLanguageRowTag
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiCards
 import app.lekto.integrations.anki.AnkiSendRequest
 import app.lekto.integrations.anki.AnkiSendResult
+import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.language.LANGUAGES_ATTRIBUTION_TAG
 import app.lekto.language.LANGUAGES_BACK_TAG
 import app.lekto.language.LANGUAGES_RELOAD_TAG
@@ -136,6 +140,9 @@ import app.lekto.reader.READING_PREFERENCES_TAG
 import app.lekto.settings.ABOUT_LINK_TAG
 import app.lekto.settings.ABOUT_SOURCE_TAG
 import app.lekto.settings.ABOUT_VERSION_TAG
+import app.lekto.settings.ANKI_LINK_TAG
+import app.lekto.settings.ANKI_SETTINGS_BACK_TAG
+import app.lekto.settings.ANKI_SETTINGS_TITLE_TAG
 import app.lekto.settings.API_KEY_FIELD_TAG
 import app.lekto.settings.APPEARANCE_LINK_TAG
 import app.lekto.settings.APP_LANGUAGE_BACK_TAG
@@ -159,6 +166,7 @@ import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
+import app.lekto.settings.ankiCardsOptionTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
 import app.lekto.testkit.FakeDictionaryPackFiles
@@ -963,6 +971,61 @@ class AppSemanticsTest {
         assertEquals(vocabulary.all().single(), bridge.requests.single().entry)
         compose.onNodeWithText("Added to Anki").assertIsDisplayed()
         assertEquals(1, vocabulary.all().size)
+    }
+
+    @Test
+    fun settingsAnkiOpensTheCardChoiceWhenTheBridgeIsAvailable() {
+        // The acceptance of ticket #352: Réglages ▸ Anki is reachable once the
+        // bridge answers, and it holds the card choice.
+        compose.setContent { App(environment(InMemoryLibrary(), anki = FakeAnkiBridge())) }
+
+        compose.tapSection(ShellSection.SETTINGS)
+        compose.awaitAnkiRowEnabled()
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        compose.onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(ankiCardsOptionTag(AnkiCards.BOTH)).assertIsSelected()
+    }
+
+    @Test
+    fun settingsAnkiStaysInertWithoutABridge() {
+        // No AnkiDroid, no way in — and no explanation: the row is greyed and
+        // inert, and tapping it leaves the index where it was.
+        compose.setContent { App(environment(InMemoryLibrary())) }
+
+        compose.tapSection(ShellSection.SETTINGS)
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(ANKI_LINK_TAG).performClick()
+
+        compose.onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun changingTheCardChoiceAppliesToTheNextSend() {
+        // The choice is read when the send is built, so a word sent after the tap
+        // carries it — and nothing else about the word moves (ticket #352).
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge()
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.SETTINGS)
+        compose.awaitAnkiRowEnabled()
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(ankiCardsOptionTag(AnkiCards.RECOGNITION)).performScrollTo().performClick()
+        compose.onNodeWithTag(ANKI_SETTINGS_BACK_TAG).performClick()
+        compose.tapSection(ShellSection.VOCABULARY)
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(key)).performClick()
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        assertEquals(AnkiCards.RECOGNITION, bridge.requests.single().target.cards)
+        assertEquals("a send must not change the vocabulary", 1, vocabulary.all().size)
     }
 
     @Test
@@ -2066,6 +2129,17 @@ class AppSemanticsTest {
         onNodeWithTag(APP_LANGUAGE_LINK_TAG).performScrollTo().performClick()
     }
 
+    /**
+     * Waits until the bridge's availability read has reached the **Anki** row
+     * (ticket #352): the read runs on the injected dispatcher, so the row is
+     * inert for the first frames even when a driver is wired.
+     */
+    private fun ComposeTestRule.awaitAnkiRowEnabled() {
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            runCatching { onNodeWithTag(ANKI_LINK_TAG).assertIsEnabled() }.isSuccess
+        }
+    }
+
     /** Reaches the **LLM provider** screen from Settings and its doorway (issue #213). */
     private fun ComposeTestRule.openProvider() {
         tapSection(ShellSection.SETTINGS)
@@ -2235,6 +2309,7 @@ internal fun environment(
     llm: LlmServices? = null,
     sync: SyncServices? = null,
     anki: AnkiBridge? = null,
+    ankiSettings: AnkiSettingsStore? = null,
 ) = AppEnvironment(
     segmenter = WhitespaceTextSegmenter(),
     library = library,
@@ -2259,6 +2334,7 @@ internal fun environment(
     llm = llm,
     sync = sync,
     anki = anki,
+    ankiSettings = ankiSettings,
 )
 
 /**

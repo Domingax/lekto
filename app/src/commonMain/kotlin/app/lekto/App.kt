@@ -108,6 +108,7 @@ import app.lekto.guide.GuideScreen
 import app.lekto.guide.guideDocument
 import app.lekto.guide.guideNotes
 import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.integrations.anki.ankiDeckName
 import app.lekto.language.LanguageController
 import app.lekto.language.LanguageSettingsController
@@ -137,6 +138,8 @@ import app.lekto.reader.ReadingPreferencesController
 import app.lekto.reader.WordTap
 import app.lekto.settings.AboutActions
 import app.lekto.settings.AboutScreen
+import app.lekto.settings.AnkiSettingsActions
+import app.lekto.settings.AnkiSettingsScreen
 import app.lekto.settings.AppLanguageActions
 import app.lekto.settings.AppLanguageScreen
 import app.lekto.settings.AppearanceActions
@@ -293,6 +296,12 @@ data class AppEnvironment(
      * and the app behaves as if Anki were not installed.
      */
     val anki: AnkiBridge? = null,
+    /**
+     * The app-private Anki card choice (issue #344; ticket #352): which cards a
+     * new send creates, device-local and never a **Vault** record. `null` when
+     * the platform wires none, so the choice lives in memory for this run.
+     */
+    val ankiSettings: AnkiSettingsStore? = null,
     /**
      * A signal the app returned to the foreground (issue #121): each emission asks
      * sync to run if it is on. Desktop raises it on window focus; a platform with
@@ -479,12 +488,13 @@ fun App(
         }
     })
     val syncState = sync?.state?.collectAsState()?.value ?: SyncUiState()
-    // The Anki bridge (issue #344; ticket #350): availability is read once at
-    // composition, off the UI thread, so every send affordance is hidden until
+    // The Anki bridge (issue #344; tickets #350, #352): availability is read once
+    // at composition, off the UI thread, so every send affordance is hidden until
     // the platform driver says Anki is reachable. A null bridge leaves the
-    // default, unavailable state and no surface ever offers a send.
-    val anki = remember(environment.anki, environment.dispatcher) {
-        environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher) }
+    // default, unavailable state and no surface ever offers a send. The card
+    // choice is loaded from the app-private store, so it survives a relaunch.
+    val anki = remember(environment.anki, environment.ankiSettings, environment.dispatcher) {
+        environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher, environment.ankiSettings) }
     }
     val ankiState = anki?.state?.collectAsState()?.value ?: AnkiUiState()
     LaunchedEffect(anki) { anki?.refreshAvailability() }
@@ -553,6 +563,7 @@ fun App(
         sync?.start()
         environment.onResume.collect { sync?.onResumed() }
     }
+    val readingLanguages = readingLanguagesOf(state.books)
     val settings = Settings(
         dictionary = dictionary,
         mastery = mastery,
@@ -566,7 +577,13 @@ fun App(
             sync = syncState,
             appLanguage = languageSettings?.appLanguage ?: AppLanguages.ENGLISH,
             appTheme = appTheme?.theme ?: AppTheme.DEFAULT,
-            readingLanguages = readingLanguagesOf(state.books),
+            readingLanguages = readingLanguages,
+            // The target deck is derived, never stored (ticket #352): one deck
+            // per **Reading language**, named the way the bridge will name it, so
+            // the index, the Anki screen and the send cannot drift.
+            anki = ankiState.copy(
+                decks = readingLanguages.associateWith { language -> ankiDeckName(language) },
+            ),
         ),
     )
 
@@ -721,6 +738,8 @@ private fun AppScreens(
                     onOpenVault = { stack = stack.push(Destination.VaultSettings) },
                     onOpenAttribution = { stack = stack.push(Destination.Attribution) },
                     onOpenAbout = { stack = stack.push(Destination.About) },
+                    onOpenAnki = { stack = stack.push(Destination.AnkiSettings) },
+                    onSelectAnkiCards = { cards -> anki?.chooseCards(cards) },
                     onOpenGuide = onOpenGuide,
                     onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
                     onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
@@ -790,6 +809,14 @@ private fun AppScreens(
                                 actions = settingsActions,
                                 onBack = { stack = stack.back() },
                                 now = now,
+                            )
+
+                            Destination.AnkiSettings -> AnkiSettingsScreen(
+                                state = settings.state.anki,
+                                actions = AnkiSettingsActions(
+                                    onSelectCards = settingsActions.onSelectAnkiCards,
+                                    onBack = { stack = stack.back() },
+                                ),
                             )
 
                             Destination.Appearance -> AppearanceScreen(
@@ -1114,7 +1141,7 @@ private fun ReaderLoaded(
             sending = true
             ankiFeedback = null
             scope.launch {
-                val feedback = AnkiFeedback.of(controller.send(sendLibrary.sendRequest(word)))
+                val feedback = AnkiFeedback.of(controller.send(sendLibrary.sendRequest(word, controller.cards)))
                 ankiFeedback = feedback
                 sending = false
                 announce?.announce(texts[feedback.key])
@@ -1465,7 +1492,7 @@ private fun VocabularyDestination(
             ankiSending = true
             ankiFeedback = null
             scope.launch {
-                val feedback = AnkiFeedback.of(controller.send(ankiLibrary.sendRequest(word)))
+                val feedback = AnkiFeedback.of(controller.send(ankiLibrary.sendRequest(word, controller.cards)))
                 ankiFeedback = feedback
                 ankiSending = false
                 announce?.announce(texts[feedback.key])
