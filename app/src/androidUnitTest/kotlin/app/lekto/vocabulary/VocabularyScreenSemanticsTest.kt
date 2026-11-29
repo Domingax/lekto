@@ -181,7 +181,10 @@ class VocabularyScreenSemanticsTest {
             MaterialTheme {
                 VocabularyScreen(
                     state = VocabularyUiState.Results(listOf(lantern), ""),
-                    actions = VocabularyActions(onDelete = { deleted = it }, onOpen = { opened = it }),
+                    actions = VocabularyActions(
+                        onDelete = { deleted = it },
+                        onOpen = { entry, _ -> opened = entry },
+                    ),
                 )
             }
         }

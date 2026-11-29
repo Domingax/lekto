@@ -15,15 +15,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
+import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
-import app.lekto.ui.LookupSheet
+import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
 import app.lekto.ui.handCursor
 
@@ -84,13 +87,19 @@ fun PhraseLookupPanel(
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     inColumn: Boolean = false,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
 ) {
-    LookupSheet(
+    Sheet(
+        open = open,
+        onDismiss = actions.onDismiss,
         modifier = modifier,
         sheetModifier = Modifier.testTag(PHRASE_PANEL_TAG),
         inColumn = inColumn,
-        onDismiss = actions.onDismiss,
+        maxHeightFraction = LOOKUP_SHEET_MAX_HEIGHT_FRACTION,
+        origin = origin,
     ) {
+        val dismiss = LocalSheetDismiss.current
         // The phrase and the answer share one scroll and sit under the sheet's
         // cap; the shortcut stays pinned below it, so the one answer that needs
         // nothing configured is always reachable.
@@ -100,7 +109,7 @@ fun PhraseLookupPanel(
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
         ) {
-            PhraseHeader(phrase, actions.onDismiss)
+            PhraseHeader(phrase, dismiss)
             SheetDivider()
             Column(
                 Modifier

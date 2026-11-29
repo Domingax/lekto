@@ -157,11 +157,15 @@ class ReaderChaptersTest {
     @Test
     fun choosingAChapterSavesItsFirstBlockAndShowsItAtOnce() = runComposeUiTest {
         var saved = -1
+        var writes = 0
         setContent {
             Reader(
                 book,
                 initialOffset = blockStartOffset(blocks, SECOND_CHAPTER_BLOCK),
-                onPositionChange = { offset -> saved = offset },
+                onPositionChange = { offset ->
+                    saved = offset
+                    writes++
+                },
             )
         }
 
@@ -177,6 +181,7 @@ class ReaderChaptersTest {
             saved,
             "a jump saves the chapter's first block",
         )
+        assertEquals(1, writes, "a choice writes the new position exactly once")
     }
 
     @Test

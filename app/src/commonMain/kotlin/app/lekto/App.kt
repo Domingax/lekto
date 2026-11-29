@@ -32,7 +32,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onSizeChanged
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.book.BookLibrary
@@ -138,6 +137,7 @@ import app.lekto.settings.VaultTransfer
 import app.lekto.settings.VaultTransferController
 import app.lekto.settings.VaultUiState
 import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
@@ -749,19 +749,7 @@ private fun AppScreens(
                             Destination.Appearance -> AppearanceScreen(
                                 current = appTheme?.theme ?: AppTheme.DEFAULT,
                                 actions = AppearanceActions(
-                                    onSelect = { chosen ->
-                                        if (appTheme != null) {
-                                            appTheme.choose(chosen)
-                                            announce?.announce(
-                                                texts.message(
-                                                    AppMessage.of(
-                                                        TextKey.ANNOUNCE_THEME,
-                                                        texts.themeName(chosen),
-                                                    ),
-                                                ),
-                                            )
-                                        }
-                                    },
+                                    onSelect = { chosen -> chooseTheme(appTheme, chosen, announce, texts) },
                                     onBack = { stack = stack.back() },
                                 ),
                             )
@@ -862,6 +850,11 @@ private fun GuideDestination(
     val state = guide.state
     val sample = state.sample
     val scope = rememberCoroutineScope()
+    // The guide's demonstrated save is a level write like any other: it speaks the
+    // saved level's name through the app's one live region (issue #339), and only
+    // for a write that landed.
+    val announce = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
     // The guide's speaker is a demonstration: a spoken word needs no receipt, and
     // the guide carries no line for a missing voice.
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { }
@@ -893,7 +886,14 @@ private fun GuideDestination(
                 onContinue = guide::advance,
                 onTapWord = guide::tapWord,
                 onDismissLookup = guide::dismissLookup,
-                onSaveWord = guide::save,
+                onSaveWord = { level ->
+                    guide.save(level)
+                    // `save` folds the outcome into its state: a landed write names
+                    // the level, a refusal leaves the old one.
+                    if (guide.state.savedLevel == level && !guide.state.saveFailed) {
+                        announce?.announce(texts.masteryName(level))
+                    }
+                },
                 onChooseBand = guide::chooseBand,
                 onBack = guide::back,
                 onSkip = onFinish,
@@ -1016,9 +1016,8 @@ private fun ReaderDestination(
             translation.dismiss()
         },
     )
-    // Back closes the panel the reader raised before the shell sees it, so a
-    // lookup never costs the reader their page (issue #185).
-    PlatformBackHandler(enabled = lookup.hasPanel) { lookup.onDismiss() }
+    // The sheet host owns Back while a lookup is open, so a lookup never costs
+    // the reader their page (issue #185).
     ReaderSession(
         session = session,
         environment = environment,
@@ -1141,6 +1140,17 @@ private fun LibraryDestination(
 }
 
 /**
+ * Chooses [theme] and speaks the change through the app's one live region (issue
+ * #339): a reader who cannot see the paper change hears which one it became. An
+ * unwired store stays silent, because nothing changed.
+ */
+private fun chooseTheme(controller: AppThemeController?, theme: AppTheme, announce: Announcer?, texts: AppTexts) {
+    controller ?: return
+    controller.choose(theme)
+    announce?.announce(texts.message(AppMessage.of(TextKey.ANNOUNCE_THEME, texts.themeName(theme))))
+}
+
+/**
  * The shelf's "level not set" reminder (issue #277): after the guide, the sample
  * stays on the shelf with no **Reader level**, so the shelf says where the level
  * is set and the line goes when it exists. A shelf with no sample has no line:
@@ -1187,6 +1197,7 @@ private fun VocabularyDestination(
     var query by remember { mutableStateOf("") }
     var masteryLevel by remember { mutableStateOf<MasteryLevel?>(null) }
     var openKey by remember { mutableStateOf<WordKey?>(null) }
+    var openOrigin by remember { mutableStateOf<FocusRequester?>(null) }
     // The one live region and its words: a level write speaks the saved level's
     // name, once per write (issue #339).
     val announce = LocalAnnouncer.current
@@ -1214,7 +1225,10 @@ private fun VocabularyDestination(
         onDelete = { entry ->
             scope.launch { withContext(environment.dispatcher) { mastery?.delete(entry.key) } }
         },
-        onOpen = { entry -> openKey = entry.key },
+        onOpen = { entry, origin ->
+            openKey = entry.key
+            openOrigin = origin
+        },
     )
     val raise: (VocabularyEntry, MasteryLevel) -> Unit = { entry, level ->
         raiseLevel(mastery, environment, scope, entry, level) { saved ->
@@ -1224,12 +1238,9 @@ private fun VocabularyDestination(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val list = VocabularyList(state, actions, open, raise, onDismiss = { openKey = null })
+        val list = VocabularyList(state, actions, open, raise, onDismiss = { openKey = null }, origin = openOrigin)
         if (maxWidth >= WIDE_WINDOW_BREAKPOINT) WideVocabulary(list) else NarrowVocabulary(list)
     }
-    // Back closes the open word before the shell sees it, so dismissing it never
-    // costs the reader their screen (docs/design.md §6).
-    PlatformBackHandler(enabled = open != null) { openKey = null }
 }
 
 /**
@@ -1290,12 +1301,14 @@ private fun vocabularyState(
  * takes, and the dismissal. A plain class, not a data class: a composable lambda
  * has no value equality, so a `copy` would compare two different ones as different.
  */
+@Suppress("LongParameterList") // The list's state, its actions, its open word, its write, its exit and its origin.
 private class VocabularyList(
     val state: VocabularyUiState,
     val actions: VocabularyActions,
     val open: VocabularyEntry?,
     val raise: (VocabularyEntry, MasteryLevel) -> Unit,
     val onDismiss: () -> Unit,
+    val origin: FocusRequester?,
 )
 
 /**
@@ -1315,6 +1328,7 @@ private fun WideVocabulary(list: VocabularyList) {
             entry = list.open,
             onSave = { level -> list.open?.let { entry -> list.raise(entry, level) } },
             onDismiss = list.onDismiss,
+            origin = list.origin,
         )
     }
 }
@@ -1322,13 +1336,17 @@ private fun WideVocabulary(list: VocabularyList) {
 /** The phone shape: the sheet raised from the bottom edge over the rows. */
 @Composable
 private fun NarrowVocabulary(list: VocabularyList) {
+    var lastEntry by remember { mutableStateOf(list.open) }
+    list.open?.let { shown -> lastEntry = shown }
     Box(Modifier.fillMaxSize()) {
         VocabularyScreen(state = list.state, actions = list.actions)
-        list.open?.let { entry ->
+        lastEntry?.let { entry ->
             VocabularyLevelSheet(
                 entry = entry,
-                onSave = { level -> list.raise(entry, level) },
+                onSave = { level -> list.open?.let { current -> list.raise(current, level) } },
                 onDismiss = list.onDismiss,
+                open = list.open != null,
+                origin = list.origin,
             )
         }
     }
@@ -1557,13 +1575,14 @@ private fun ReaderSession(
         // context column on desktop, the bottom sheet on a phone.
         context = ReaderContext(
             isLookupOpen = lookup.hasPanel,
-            panel = { modifier, inColumn ->
+            panel = { modifier, inColumn, origin ->
                 LookupOverlays(
                     lookup = lookup,
                     language = session.book.language,
                     openUrl = environment.openUrl,
                     inColumn = inColumn,
                     modifier = modifier,
+                    origin = origin,
                     onWordPanelHeight = { height -> wordPanelHeightPx = height },
                 )
             },
@@ -1572,7 +1591,7 @@ private fun ReaderSession(
 }
 
 /** The panel for the open word or phrase, in the context column or bottom-aligned over the reader. */
-@Suppress("LongParameterList") // The lookup, its host and its measured height are independent inputs.
+@Suppress("LongParameterList", "LongMethod") // The lookup, its host and its measured height; its two retained panels.
 @Composable
 private fun LookupOverlays(
     lookup: Lookup,
@@ -1580,9 +1599,22 @@ private fun LookupOverlays(
     openUrl: (String) -> Unit,
     inColumn: Boolean,
     modifier: Modifier,
+    origin: FocusRequester,
     onWordPanelHeight: (Int) -> Unit,
 ) {
-    lookup.selection?.let { selected ->
+    // The sheet keeps the last word or phrase through its exit; a new lookup of
+    // the other kind replaces it at once, so two panels never stand together.
+    var word by remember { mutableStateOf<WordSelection?>(lookup.selection) }
+    var phrase by remember { mutableStateOf<PhraseSelection?>(lookup.phrase) }
+    lookup.selection?.let { shown ->
+        word = shown
+        phrase = null
+    }
+    lookup.phrase?.let { shown ->
+        phrase = shown
+        word = null
+    }
+    word?.let { selected ->
         LookupPanel(
             selected = selected,
             pronunciation = lookup.pronunciation,
@@ -1593,12 +1625,14 @@ private fun LookupOverlays(
             onDismiss = lookup.onDismiss,
             onPanelHeight = onWordPanelHeight,
             inColumn = inColumn,
+            origin = origin,
+            open = lookup.selection != null,
             modifier = modifier,
         )
     }
-    lookup.phrase?.let { phrase ->
+    phrase?.let { selected ->
         PhrasePanel(
-            phrase = phrase,
+            phrase = selected,
             language = language,
             translationLanguage = lookup.translationLanguage,
             openUrl = openUrl,
@@ -1606,6 +1640,8 @@ private fun LookupOverlays(
             onOpenSettings = lookup.onOpenSettings,
             onDismiss = lookup.onDismiss,
             inColumn = inColumn,
+            origin = origin,
+            open = lookup.phrase != null,
             modifier = modifier,
         )
     }
@@ -1624,6 +1660,8 @@ private fun LookupPanel(
     onDismiss: () -> Unit,
     onPanelHeight: (Int) -> Unit,
     inColumn: Boolean,
+    origin: FocusRequester,
+    open: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val token = selected.tap.token
@@ -1642,8 +1680,11 @@ private fun LookupPanel(
         pronunciation = pronunciation,
         vocabulary = vocabulary,
         onOpenSettings = onOpenSettings,
-        modifier = modifier.onSizeChanged { size -> onPanelHeight(size.height) },
+        modifier = modifier,
         inColumn = inColumn,
+        open = open,
+        origin = origin,
+        onHeight = onPanelHeight,
     )
 }
 
@@ -1663,6 +1704,8 @@ private fun PhrasePanel(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
     inColumn: Boolean,
+    origin: FocusRequester,
+    open: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val shortcut = remember(phrase, language, translationLanguage) {
@@ -1683,6 +1726,8 @@ private fun PhrasePanel(
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         inColumn = inColumn,
+        open = open,
+        origin = origin,
     )
 }
 

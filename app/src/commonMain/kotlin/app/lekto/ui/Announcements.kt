@@ -70,7 +70,7 @@ internal class Announcer {
      * every announcement, so the same words twice still change the node a screen
      * reader watches and are spoken twice.
      */
-    internal val spoken: String get() = message + NONCE_MARKS[count % NONCE_MARKS.size]
+    val spoken: String get() = message + NONCE_MARKS[count % NONCE_MARKS.size]
 }
 
 /**

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
@@ -33,10 +34,12 @@ import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
+import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
-import app.lekto.ui.LookupSheet
 import app.lekto.ui.Pressable
+import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Volume2
@@ -137,13 +140,21 @@ fun WordLookupPanel(
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     inColumn: Boolean = false,
+    open: Boolean = true,
+    origin: FocusRequester? = null,
+    onHeight: (Int) -> Unit = {},
 ) {
-    LookupSheet(
+    Sheet(
+        open = open,
+        onDismiss = actions.onDismiss,
         modifier = modifier,
         sheetModifier = Modifier.testTag(LOOKUP_PANEL_TAG),
         inColumn = inColumn,
-        onDismiss = actions.onDismiss,
+        maxHeightFraction = LOOKUP_SHEET_MAX_HEIGHT_FRACTION,
+        origin = origin,
+        onHeight = onHeight,
     ) {
+        val dismiss = LocalSheetDismiss.current
         SheetContent(
             term,
             result,
@@ -151,7 +162,7 @@ fun WordLookupPanel(
             shortcuts,
             context,
             actions.onOpenShortcut,
-            actions.onDismiss,
+            dismiss,
             onOpenSettings,
         )
         Footer(vocabulary, inColumn)

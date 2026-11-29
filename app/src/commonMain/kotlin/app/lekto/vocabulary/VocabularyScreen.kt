@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import app.lekto.core.MasteryLevel
@@ -114,7 +115,7 @@ data class VocabularyActions(
     val onClearSearch: () -> Unit = {},
     val onClearBook: () -> Unit = {},
     val onDelete: (VocabularyEntry) -> Unit = {},
-    val onOpen: (VocabularyEntry) -> Unit = {},
+    val onOpen: (VocabularyEntry, FocusRequester) -> Unit = { _, _ -> },
 )
 
 /**
@@ -217,7 +218,7 @@ private fun ColumnScope.Results(
     state: VocabularyUiState.Results,
     actions: VocabularyActions,
     onDelete: (VocabularyEntry) -> Unit,
-    onOpen: (VocabularyEntry) -> Unit,
+    onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
     SearchField(
         query = state.query,
@@ -246,7 +247,7 @@ private fun ColumnScope.Results(
 private fun ColumnScope.VocabularyList(
     entries: List<VocabularyEntry>,
     onDelete: (VocabularyEntry) -> Unit,
-    onOpen: (VocabularyEntry) -> Unit,
+    onOpen: (VocabularyEntry, FocusRequester) -> Unit,
 ) {
     // The list's own offset drives the scroll edge under the filter row (issue #339).
     val rows = rememberLazyListState()

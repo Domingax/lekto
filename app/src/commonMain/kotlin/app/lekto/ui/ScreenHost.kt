@@ -137,7 +137,9 @@ internal fun ReaderHost(
         arriveFor(place, wasReading, focus)
         // The reader is not one of the shell's places, so its arrival and its
         // return are announced here rather than by [ScreenHost] (issue #339).
-        announcedReaderPlace(place, wasReading)?.let { place -> announce?.announce(placeSentence(texts, place)) }
+        announcedReaderPlace(place, wasReading)?.let { announced ->
+            announce?.announce(placeSentence(texts, announced))
+        }
         wasReading = reading
         if (reading != null) lastReading = reading
     }
@@ -196,8 +198,13 @@ private fun announcedReaderPlace(place: ReaderPlace, before: Destination.Reading
  * The one sentence a move speaks (issue #339; `docs/design.md` §8): the place's own
  * title, which is the words a screen reader would have met on the screen's title,
  * and `Reading <title>` for the reader, which has no section title of its own.
+ *
+ * The flat `when` is a lookup table of the app's places rather than a decision
+ * tree, so the complexity rule is suppressed: its branch count is the map of
+ * screens, not logic that a reader has to hold at once.
  */
-internal fun placeSentence(texts: AppTexts, destination: Destination): String = when (destination) {
+@Suppress("CyclomaticComplexMethod") // One branch per destination: a table, not a decision.
+private fun placeSentence(texts: AppTexts, destination: Destination): String = when (destination) {
     is Destination.Reading -> texts.message(AppMessage.of(TextKey.ANNOUNCE_READING, destination.session.book.title))
     Destination.Library -> texts[TextKey.LIBRARY]
     is Destination.Vocabulary -> texts[TextKey.VOCABULARY]
