@@ -21,6 +21,11 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 **Implementer subagents** should be run in the background where possible for maximum concurrency. They use `read`/`grep`/`glob` for files and `shell` for builds, git and GitHub — a `cat`, `ls` or `grep` through the shell spends context on what a dedicated tool returns cleanly.
 
+## Waiting
+
+- **Dispatch and stop.** A `subagent` call returns a session id, not a result. After dispatching, end the turn with one line; the harness reports when a child goes idle. Never `sleep`, poll `ps`, read the child's worktree, or re-run `git status`/`git log` while it runs: those calls spend context without moving the work.
+- **Wait for CI with one blocking command.** `scripts/ci-wait <pr>` wraps `gh pr checks --watch` and prints the final table. Use it instead of a `sleep` loop, and before `scripts/sonar-pr --wait`.
+
 ## Build budget
 
 A full `check` builds every module and runs every test lane. It is the landing
@@ -45,7 +50,8 @@ gate, not an iteration step.
   rerunning it.
 - **Never background a gate and poll a PID.** A command that reports when it
   exits needs no watcher; a `while kill -0 …` loop is how a merger hangs for an
-  hour after its build has finished.
+  hour after its build has finished. A gate runs in the foreground; there is
+  nothing to `sleep` for.
 
 ## Merge and review
 
@@ -56,9 +62,10 @@ gate, not an iteration step.
 - **Freeze before reviewing.** Once the integration branch is pushed, nobody
   edits it. The standards review, the spec review, the docs audit and the Sonar
   read all run read-only against that same commit.
-- **Read Sonar as a reviewer, not a second workstream.** `scripts/sonar-pr`
-  prints the pull request's open issues once the scan has finished; run it beside
-  the reviews, on the frozen commit.
+- **Read Sonar as a reviewer, not a second workstream.** `scripts/sonar-pr --wait`
+  prints the pull request's open issues once `fast` and the `sonar` lane have
+  finished; run it beside the reviews, on the frozen commit. Without `--wait`,
+  run `scripts/ci-wait <pr>` first.
 - **Aggregate, then fix once.** Hand every review, docs and Sonar finding to one
   implementer, land one commit, then re-run the gate and the scan on that commit.
   Review the delta only. No code changes land while a review is reading the tree.
@@ -66,15 +73,16 @@ gate, not an iteration step.
 ## Steps
 
 1. Read the spec and tickets to understand the task graph.
-2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
+2. (optional) Use a writable **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Use a `general` subagent when the notes must be saved: the `explore` agent is read-only, so with it the parent writes the notes. The notes go in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
 3. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - calls the Skill tool with `tdd` and `clean-code` to build the ticket;
+   - includes its docs in the same branch: a user-visible change updates `guide/` and `docs/design.md`, a new term updates `CONTEXT.md`, a module or arrow updates `ARCHITECTURE.md`. The final docs audit checks the tree; it does not write the guide for the first time;
    - merges the integration branch tip into its own branch before reporting done
-5. Once an **implementer subagent** completes, merge its work to the integration branch. A conflict-free merge whose branch contains the integration tip is done directly by the parent; a **merger subagent** handles a conflict. Run the full gate once on the result (see [Build budget](#build-budget)), then push; the `fast` lane validates it again.
+5. Once an **implementer subagent** completes, merge its work to the integration branch. A conflict-free merge whose branch contains the integration tip is done directly by the parent; a **merger subagent** handles a conflict. Run the full gate once on the result (see [Build budget](#build-budget)), then push; the `fast` lane validates it again. When you need the lane's answer, use `scripts/ci-wait <pr>` once instead of polling.
 6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
-7. Once all tickets are complete, push the integration branch and freeze it. Run the Skill tool with `code-review` and `sync-docs` read-only on that commit, and `scripts/sonar-pr` for the pull request's detailed findings. Aggregate every finding and hand the list to one fresh **implementer subagent**; land one commit, then re-run the gate and the scan on it.
+7. Once all tickets are complete, push the integration branch and freeze it. Run the Skill tool with `code-review` and `sync-docs` read-only on that commit, and `scripts/sonar-pr --wait` for the pull request's detailed findings. Aggregate every finding and hand the list to one fresh **implementer subagent**; land one commit, then re-run the gate and the scan on it.
 8. If a draft PR exists, mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 9. Clean up all **implementer subagent** worktrees.
 10. Close with a novice summary, in the user's language. A short summary a  

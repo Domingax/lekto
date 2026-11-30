@@ -1,11 +1,13 @@
 #!/usr/bin/env sh
 # Print the SonarCloud quality gate and open issues of one pull request.
 #
-#   scripts/sonar-pr [pr-number]
+#   scripts/sonar-pr [--wait] [pr-number]
 #
-# Read-only: it never scans, edits or triggers CI. Run it once the pull request's
-# `sonar` job has finished, beside the reviews on the same frozen commit, then
-# fix every finding in one commit instead of one push per finding.
+# Read-only: it never scans, edits or triggers CI. `--wait` runs
+# `scripts/ci-wait` first, so the read happens after `fast` and the `sonar` lane
+# have finished; without it, run it once the pull request's `sonar` job has
+# finished, beside the reviews on the same frozen commit, then fix every finding
+# in one commit instead of one push per finding.
 #
 # The project key and host come from `sonar-project.properties`, so the read
 # cannot drift from the scan. Set SONAR_TOKEN to read a private project.
@@ -22,13 +24,23 @@ if [ -z "$project" ]; then
     exit 2
 fi
 
+wait_for_checks=0
+if [ "${1:-}" = "--wait" ]; then
+    wait_for_checks=1
+    shift
+fi
+
 pull_request=${1:-}
 if [ -z "$pull_request" ]; then
     pull_request=$(gh pr view --json number --jq .number 2>/dev/null || true)
 fi
 if [ -z "$pull_request" ]; then
-    printf 'usage: scripts/sonar-pr <pr-number>\n' >&2
+    printf 'usage: scripts/sonar-pr [--wait] <pr-number>\n' >&2
     exit 2
+fi
+
+if [ "$wait_for_checks" = 1 ]; then
+    "$root/scripts/ci-wait" "$pull_request"
 fi
 
 auth=

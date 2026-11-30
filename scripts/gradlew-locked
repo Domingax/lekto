@@ -8,12 +8,16 @@
 #   LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true
 #
 # Every permitted run is appended to `${TMPDIR:-/tmp}/lekto-final-gates.log`.
+# A lock wait of two seconds or more is appended to
+# `${TMPDIR:-/tmp}/lekto-gradle-waits.log`, so contention between worktrees is
+# measured rather than guessed.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 uid=$(id -u 2>/dev/null || printf 'user')
 lock_dir="${LEKTO_GRADLE_LOCK:-${TMPDIR:-/tmp}/lekto-gradle-lock-$uid}"
 gate_log="${LEKTO_FINAL_GATE_LOG:-${TMPDIR:-/tmp}/lekto-final-gates.log}"
+wait_log="${LEKTO_GRADLE_WAIT_LOG:-${TMPDIR:-/tmp}/lekto-gradle-waits.log}"
 
 branch=$(git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 wants_check=0
@@ -48,6 +52,7 @@ EOF
     printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${branch:-detached}" "$root" >>"$gate_log" 2>/dev/null || true
 fi
 
+wait_started=$(date +%s)
 while ! mkdir "$lock_dir" 2>/dev/null; do
     pid=$(cat "$lock_dir/pid" 2>/dev/null || true)
     if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
@@ -57,6 +62,10 @@ while ! mkdir "$lock_dir" 2>/dev/null; do
     printf 'Waiting for the Gradle build holding %s...\n' "$lock_dir" >&2
     sleep 2
 done
+waited=$(( $(date +%s) - wait_started ))
+if [ "$waited" -ge 2 ]; then
+    printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$waited" "${branch:-detached}" "$root" >>"$wait_log" 2>/dev/null || true
+fi
 
 printf '%s\n' "$$" >"$lock_dir/pid"
 cleanup() { rm -rf "$lock_dir"; }
