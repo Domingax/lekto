@@ -30,6 +30,17 @@ class LiberLiberPageTest {
     }
 
     @Test
+    fun `the amazon shop link is not mistaken for the free epub endpoint`() {
+        val html = Fixtures.text("ll-promessi-sposi.html").replace(
+            "<a href=\"https://liberliber.it/opere/download/?op=2346366&type=opera_url_epub\">",
+            "<a href=\"https://liberliber.it/opere/download/?op=2346366&type=opera_url_epub_amazon_a\">Amazon</a>" +
+                "<a href=\"https://liberliber.it/opere/download/?op=2346366&type=opera_url_epub\">",
+        )
+
+        assertEquals(Fixtures.PROMESSI_ENDPOINT, pageOf(html).epubEndpoint)
+    }
+
+    @Test
     fun `an unknown licence is skipped rather than guessed`() {
         val html = Fixtures.text("ll-promessi-sposi.html").replace(
             "https://creativecommons.org/licenses/by-nc-sa/4.0/",
@@ -84,6 +95,8 @@ class LiberLiberPageTest {
         assertNull(readLiberLiberInterstitial(html))
     }
 
-    private fun parsedPage(fixtureName: String, pageUrl: String): BookPage =
-        (readLiberLiberPage(Fixtures.text(fixtureName), pageUrl) as BookPageRead.Read).page
+    private fun parsedPage(fixtureName: String, pageUrl: String): BookPage = pageOf(Fixtures.text(fixtureName), pageUrl)
+
+    private fun pageOf(html: String, pageUrl: String = Fixtures.PROMESSI_PAGE_URL): BookPage =
+        (readLiberLiberPage(html, pageUrl) as BookPageRead.Read).page
 }

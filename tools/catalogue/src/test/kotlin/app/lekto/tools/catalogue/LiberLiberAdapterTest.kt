@@ -1,5 +1,6 @@
 package app.lekto.tools.catalogue
 
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -80,6 +81,20 @@ class LiberLiberAdapterTest {
     }
 
     @Test
+    fun `a work page the source no longer has is skipped, not fatal`() {
+        val fetcher = FailingUrlFetcher(liberLiberBodies(), Fixtures.LETTERE_PAGE_URL)
+        val skips = mutableListOf<String>()
+
+        val entries = LiberLiberAdapter(fetcher, onSkip = skips::add).entries()
+
+        assertEquals(3, entries.size)
+        assertEquals(
+            listOf("${Fixtures.LETTERE_PAGE_URL}: GET ${Fixtures.LETTERE_PAGE_URL} failed with HTTP 404"),
+            skips,
+        )
+    }
+
+    @Test
     fun `a persistently empty interstitial is skipped and reported`() {
         val bodies = liberLiberBodies() + (Fixtures.PROMESSI_ENDPOINT to "")
         val fetcher = FixtureFetcher(bodies)
@@ -119,6 +134,15 @@ private fun liberLiberBodies(): Map<String, String> = mapOf(
     Fixtures.ANARCHISMO_ENDPOINT to Fixtures.text("ll-download-interstitial-anarchismo.html"),
     Fixtures.QUADERNI_ENDPOINT to Fixtures.text("ll-download-interstitial-quaderni.html"),
 )
+
+/** Serves every body except [failingUrl], which the source answers with HTTP 404. */
+private class FailingUrlFetcher(private val bodies: Map<String, String>, private val failingUrl: String) : Fetcher {
+
+    override fun get(url: String): String {
+        if (url == failingUrl) throw IOException("GET $url failed with HTTP 404")
+        return bodies[url] ?: error("unexpected request: $url")
+    }
+}
 
 /** Serves every body except [emptyUrl], which answers empty once before its real body. */
 private class EmptyOnceFetcher(private val bodies: Map<String, String>, private val emptyUrl: String) : Fetcher {

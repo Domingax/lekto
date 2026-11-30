@@ -87,12 +87,19 @@ private fun licenceHref(document: Document): String? = metadataValue(document, "
     ?.selectFirst("a[href^=\"https://creativecommons.org/licenses/\"]")
     ?.attr("href")
 
-/** The free EPUB endpoint the page links, never the static file it hides. */
+/**
+ * The free EPUB endpoint the page links, never the static file it hides and
+ * never the `opera_url_epub_amazon_a` shop link that shares the same prefix.
+ */
 private fun epubEndpoint(document: Document): String? = document
-    .selectFirst("a[href^=\"${LiberLiber.DOWNLOAD_PREFIX}\"][href*=\"type=opera_url_epub\"]")
-    ?.attr("href")
-    ?.trim()
-    ?.ifBlank { null }
+    .select("a[href^=\"${LiberLiber.DOWNLOAD_PREFIX}\"][href*=\"type=opera_url_epub\"]")
+    .map { anchor -> anchor.attr("href").trim() }
+    .firstOrNull(String::isFreeEpubEndpoint)
+
+/** Whether the endpoint's `type` parameter is exactly the free EPUB one. */
+private fun String.isFreeEpubEndpoint(): Boolean = substringAfter('?', "")
+    .split('&')
+    .any { parameter -> parameter == "type=opera_url_epub" }
 
 /** The value row whose label is exactly [label]; labels repeat across two columns, so match the text. */
 private fun metadataValue(document: Document, label: String): Element? = document
