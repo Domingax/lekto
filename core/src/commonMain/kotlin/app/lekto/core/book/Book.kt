@@ -1,5 +1,6 @@
 package app.lekto.core.book
 
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.text.StructuredText
 import kotlinx.serialization.Serializable
 
@@ -14,6 +15,11 @@ import kotlinx.serialization.Serializable
  * the original names, read at **Import** (issue #286); a TXT, a book that names
  * none, and a placeholder carry `null`. It is appended last and defaulted, so a
  * record written before it existed still decodes (ADR-0003).
+ *
+ * [catalogue] is where a downloaded book came from (ADR-0055); a book imported
+ * by hand carries `null`. It is appended and defaulted for the same reason as
+ * [author]: the record stays one record, and one written before the origin
+ * existed still decodes as a hand-imported book.
  */
 @Serializable
 data class Book(
@@ -23,6 +29,7 @@ data class Book(
     val format: BookFormat,
     val fileName: String,
     val author: String? = null,
+    val catalogue: CatalogueOrigin? = null,
 )
 
 /**
