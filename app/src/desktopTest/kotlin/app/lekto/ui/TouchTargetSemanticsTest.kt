@@ -19,11 +19,15 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lekto.catalogue.CatalogueScreen
+import app.lekto.catalogue.CatalogueUiState
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
 import app.lekto.core.book.ReadingState
+import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.CatalogueListing
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.dictionary.translationShortcut
@@ -136,6 +140,13 @@ class TouchTargetSemanticsTest {
 
         onNodeWithTag(libraryResumeBlockTag(readingBook.id)).performMouseInput { moveTo(center) }
         assertEveryTouchTargetClearsTheFloor("Library, a hovered Resume block")
+    }
+
+    @Test
+    fun theCatalogueClearsTheFloor() = runComposeUiTest {
+        setContent { Phone { Catalogue() } }
+
+        assertEveryTouchTargetClearsTheFloor("Catalogue")
     }
 
     @Test
@@ -471,6 +482,30 @@ class TouchTargetSemanticsTest {
                     ),
                 ),
                 actions = LibraryActions(),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    @Composable
+    private fun Catalogue() {
+        val entry = CatalogueEntry(
+            source = "standard_ebooks",
+            sourceId = "the-moonstone",
+            title = "The Moonstone",
+            author = "Wilkie Collins",
+            language = "en",
+            fileUrl = "https://example.com/the-moonstone.epub",
+            pageUrl = "https://example.com/the-moonstone",
+            fileName = "the-moonstone.epub",
+            licence = "CC0-1.0",
+        )
+        LektoTheme {
+            CatalogueScreen(
+                state = CatalogueUiState(
+                    listing = CatalogueListing.of(listOf(entry)),
+                    selectedLanguages = setOf("en"),
+                ),
                 modifier = Modifier.fillMaxSize(),
             )
         }

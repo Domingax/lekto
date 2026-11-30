@@ -39,7 +39,7 @@ private val PILL_SAMPLE_INSET = 6.dp
 
 /**
  * The navigation shell's shape and behaviour (issue #185; docs/design.md §6): the
- * three sections and no fourth, the current one marked, and — on this lane — the
+ * four sections in order, the current one marked, and — on this lane — the
  * desktop shape, a fixed left column beside the screen rather than a bar under
  * it. The Android twin proves the bar; the same-named twin is the parity rule
  * (issue #73).
@@ -51,12 +51,17 @@ private val PILL_SAMPLE_INSET = 6.dp
 class ShellSemanticsTest {
 
     @Test
-    fun theThreeSectionsAndNoFourth() = runComposeUiTest {
+    fun theFourSectionsInOrderAndNoFifth() = runComposeUiTest {
         setContent { Shell(ShellSection.LIBRARY) }
 
-        ShellSection.entries.forEach { section ->
+        val sections = ShellSection.entries
+        assertEquals(listOf("LIBRARY", "CATALOGUE", "VOCABULARY", "SETTINGS"), sections.map { it.name })
+        sections.forEach { section ->
             onNodeWithTag(shellSectionTag(section)).assertIsDisplayed()
         }
+        // The rail stacks in enum order: Library · Catalogue · Vocabulary · Settings.
+        val tops = sections.map { section -> onNodeWithTag(shellSectionTag(section)).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops, "the rail carries the sections in order: $tops")
         // Import is the Library's action and Languages an entry inside Settings:
         // neither is a place the bar offers (docs/design.md §6).
         onNodeWithText("Import").assertDoesNotExist()
@@ -69,6 +74,7 @@ class ShellSemanticsTest {
 
         onNodeWithTag(shellSectionTag(ShellSection.VOCABULARY)).assertIsSelected()
         onNodeWithTag(shellSectionTag(ShellSection.LIBRARY)).assertIsNotSelected()
+        onNodeWithTag(shellSectionTag(ShellSection.CATALOGUE)).assertIsNotSelected()
         onNodeWithTag(shellSectionTag(ShellSection.SETTINGS)).assertIsNotSelected()
     }
 

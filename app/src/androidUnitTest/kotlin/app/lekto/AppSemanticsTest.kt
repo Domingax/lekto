@@ -39,6 +39,7 @@ import app.lekto.anki.ANKI_RESULT_FALLBACK_TAG
 import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.anki.ankiResultFailureTag
+import app.lekto.catalogue.CATALOGUE_TITLE_TAG
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
@@ -307,6 +308,9 @@ class AppSemanticsTest {
     @Test
     fun eachSectionIsReachedFromTheBar() {
         compose.setContent { App(environment(InMemoryLibrary())) }
+
+        compose.tapSection(ShellSection.CATALOGUE)
+        compose.onNodeWithTag(CATALOGUE_TITLE_TAG).assertIsDisplayed()
 
         compose.tapSection(ShellSection.VOCABULARY)
         compose.onNodeWithTag(VOCABULARY_TITLE_TAG).assertIsDisplayed()
@@ -2541,7 +2545,7 @@ class AppSemanticsTest {
         compose.onNodeWithTag(GUIDE_DOWNLOAD_TAG).assertDoesNotExist()
     }
 
-    /** Taps one of the shell's three sections: the bar on a phone, the column on desktop (issue #185). */
+    /** Taps one of the shell's four sections: the bar on a phone, the column on desktop (issue #185). */
     private fun ComposeTestRule.tapSection(section: ShellSection) {
         onNodeWithTag(shellSectionTag(section)).performClick()
     }
