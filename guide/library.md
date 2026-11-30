@@ -4,6 +4,13 @@ The **Library** is the shelf of **Books** in your **Vault**. It is the app's
 starting screen and the way back from a reading session, on Android and on
 desktop alike.
 
+The next section in the bar is the **Catalogue**: the public-domain books Lekto
+offers, which you can browse, search and narrow by **Reading language**. It is not
+your Vault and not a second Library — a catalogue book reads **Not downloaded**
+until you have chosen it, and a book you already have reads **In your library**.
+The language chips open on the languages of your own books when the Catalogue
+offers them, and otherwise show everything it holds.
+
 ## What you see
 
 The book you read most recently, and have not finished, leads the Library in a
