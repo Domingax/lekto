@@ -380,7 +380,6 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_SKIPPED to "{0} déjà dans ce paquet",
     TextKey.ANKI_RESULT_FAILED_ONE to "1 échec",
     TextKey.ANKI_RESULT_FAILED to "{0} échecs",
-    TextKey.ANKI_RESULT_FOOTNOTE to "Aucune note existante n'est modifiée.",
     TextKey.ANKI_RESULT_ANNOUNCED to "{0} ajoutés, {1} déjà dans ce paquet, {2} échecs.",
     TextKey.ANKI_RESULT_FALLBACK_ONE to "1 mot sans contexte a utilisé une carte de reconnaissance.",
     TextKey.ANKI_RESULT_FALLBACK to "{0} mots sans contexte ont utilisé des cartes de reconnaissance.",

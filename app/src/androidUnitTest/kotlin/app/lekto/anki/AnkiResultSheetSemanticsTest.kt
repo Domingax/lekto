@@ -141,13 +141,6 @@ class AnkiResultSheetSemanticsTest {
     }
 
     @Test
-    fun theSheetSaysExistingNotesAreNeverModified() {
-        compose.setContent { Sheet(AnkiBatchResult(added = 1, skipped = 0, failures = emptyList())) }
-
-        compose.onNodeWithTag(ANKI_RESULT_FOOTNOTE_TAG).assertTextEquals("Existing notes are never modified.")
-    }
-
-    @Test
     fun theCloseActionDismissesTheResult() {
         var dismissed = false
         compose.setContent {

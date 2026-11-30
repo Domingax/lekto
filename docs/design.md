@@ -572,11 +572,10 @@ leaves **Send (0)** in place; a query that matches nothing leaves the mode for t
 
 The batch's receipt is a sheet, not a toast: the counts of added, already there and failed, one
 line when the **Context** setting had to send a word as recognition because it has no context,
-every failure named `word — reason` in the error ink, and the footnote that existing notes are
-never modified. A whole-batch refusal — a denied permission, an unreachable bridge — is one
-line instead of one per selected word, because the words after it were never tried. Closing
-the sheet lands on the ordinary list, with selection gone; the live region speaks the same
-counts, or that one refusal, once.
+and every failure named `word — reason` in the error ink. A whole-batch refusal — a denied
+permission, an unreachable bridge — is one line instead of one per selected word, because the
+words after it were never tried. Closing the sheet lands on the ordinary list, with selection
+gone; the live region speaks the same counts, or that one refusal, once.
 
 ### 7.5 Settings
 

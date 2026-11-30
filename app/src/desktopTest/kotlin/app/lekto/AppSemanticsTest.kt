@@ -1042,7 +1042,6 @@ class AppSemanticsTest {
         }
         onNodeWithText("2 added").assertIsDisplayed()
         onNodeWithText("0 failed").assertIsDisplayed()
-        onNodeWithText("Existing notes are never modified.").assertIsDisplayed()
         assertEquals(2, bridge.requests.size, "every picked word is one request")
         assertEquals(2, vocabulary.all().size, "a send must not change the vocabulary")
         assertEquals(

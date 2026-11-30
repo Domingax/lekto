@@ -44,7 +44,7 @@ available.
 
 The result is a sheet: how many notes were added, how many were already there and
 how many failed, one line for the words that had to fall back to recognition, and
-every failure named as `word — reason`. Existing notes are never modified.
+every failure named as `word — reason`.
 
 ## Choosing the cards
 

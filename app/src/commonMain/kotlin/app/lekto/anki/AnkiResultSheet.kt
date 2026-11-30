@@ -41,9 +41,6 @@ internal const val ANKI_RESULT_ADDED_TAG: String = "anki-result-added"
 internal const val ANKI_RESULT_SKIPPED_TAG: String = "anki-result-skipped"
 internal const val ANKI_RESULT_FAILED_TAG: String = "anki-result-failed"
 
-/** The test tag on the line that says existing notes are never modified. */
-internal const val ANKI_RESULT_FOOTNOTE_TAG: String = "anki-result-footnote"
-
 /** The test tag on the one line that says why a batch stopped early (ticket #353). */
 internal const val ANKI_RESULT_ABORTED_TAG: String = "anki-result-aborted"
 
@@ -58,10 +55,9 @@ internal const val ANKI_RESULT_MAX_HEIGHT_FRACTION: Float = 0.8f
 
 /**
  * The bulk send's result (issue #344; ticket #351; plate C4): three counts — added,
- * already there, failed — every failure named `word — reason`, and one footnote
- * that existing notes are never modified. It is a sheet on the shared [Sheet], not
- * a toast and not a dialog: the counts are the receipt, and the close action is
- * the only way out.
+ * already there, failed — and every failure named `word — reason`. It is a sheet
+ * on the shared [Sheet], not a toast and not a dialog: the counts are the receipt,
+ * and the close action is the only way out.
  *
  * [result] is the caller's intent; the sheet keeps the last result while it leaves,
  * so the body never empties mid-flight and the exit has something to carry away.
@@ -87,7 +83,7 @@ internal fun AnkiResultSheet(result: AnkiBatchResult?, onDismiss: () -> Unit) {
     }
 }
 
-/** The sheet's body: its title and close, the three counts, the abort line, each failure, then the footnote. */
+/** The sheet's body: its title and close, the three counts, the abort line, then each failure. */
 @Composable
 private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
     val texts = LocalAppTexts.current
@@ -111,15 +107,6 @@ private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
         if (result.fallbacks.isNotEmpty()) FallbackLine(result.fallbacks.size, texts)
         result.aborted?.let { reason -> AbortedLine(reason, texts) }
         result.failures.forEachIndexed { index, failure -> FailureLine(failure, index, texts) }
-        Text(
-            text = texts[TextKey.ANKI_RESULT_FOOTNOTE],
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = LektoSpacing.InsidePanel)
-                .testTag(ANKI_RESULT_FOOTNOTE_TAG),
-        )
     }
 }
 

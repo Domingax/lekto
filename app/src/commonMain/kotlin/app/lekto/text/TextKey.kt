@@ -435,7 +435,6 @@ enum class TextKey {
     ANKI_RESULT_SKIPPED,
     ANKI_RESULT_FAILED_ONE,
     ANKI_RESULT_FAILED,
-    ANKI_RESULT_FOOTNOTE,
     ANKI_RESULT_ANNOUNCED,
 
     // The words the context setting had to send as recognition: one line in the
