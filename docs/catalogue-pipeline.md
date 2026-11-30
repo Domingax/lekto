@@ -44,8 +44,9 @@ the diff non-empty.
 3. **One page at a time.** Fetch each published page serially at no more than
    one request per second with
    `User-Agent: Lekto/0.1 (+https://github.com/Domingax/lekto; domingax@etik.com)`.
-   On `429` or `5xx` the fetcher backs off and retries a bounded number of
-   times; a failure that outlasts the retries aborts the run without writing.
+   On `429`, `5xx` or a timed-out request the fetcher backs off and retries a
+   bounded number of times; a failure that outlasts the retries aborts the run
+   without writing.
 4. **Fields.** Read `h1[schema:name]`, the `schema:author` names in page order
    joined with `", "`, the primary `schema:inLanguage` subtag, the
    `div[schema:description]` synopsis as plain text (falling back to

@@ -42,7 +42,7 @@ class HttpFetcher(
     override fun get(url: String): String {
         repeat(MAX_ATTEMPTS) { attempt ->
             awaitTurn()
-            val response = send(url)
+            val response = sendOrBackOff(url, attempt) ?: return@repeat
             lastRequestAt = clock()
             if (response.statusCode() == HTTP_OK) return response.body()
             if (!response.statusCode().isRetryable()) {
@@ -54,6 +54,16 @@ class HttpFetcher(
             sleeper(backoffMillis(attempt))
         }
         error("the retry loop returned without a body or a failure")
+    }
+
+    /** The response, or null after a transport failure when another attempt may follow. */
+    private fun sendOrBackOff(url: String, attempt: Int): HttpResponse<String>? = try {
+        send(url)
+    } catch (error: IOException) {
+        lastRequestAt = clock()
+        if (attempt == MAX_ATTEMPTS - 1) throw IOException("GET $url failed after $MAX_ATTEMPTS attempts", error)
+        sleeper(backoffMillis(attempt))
+        null
     }
 
     /** Waits until the minimum interval since the previous request has passed. */
