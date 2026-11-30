@@ -213,6 +213,41 @@ It is the app's starting screen and the way back from a reading session. Distinc
 **Vault**, which is the storage it reads: the library is the view, not the store.
 _Avoid_: Shelf, collection
 
+**Catalogue**:
+The books Lekto offers and does not own: the **Entries** shipped with the app, searched by title
+or author and narrowed by **Reading language**, from which the reader downloads a book into the
+**Library**. A **Derived asset** — bundled, versioned, never authored by the user, never exported
+and never synced. It is a section of the shell, so it is a place rather than an action.
+_Avoid_: Store, shop, bookstore, discovery
+
+**Entry**:
+One book the **Catalogue** offers: its title, **Author**, **Reading language**, **Catalogue
+source**, the synopsis the source supplies for it, the address of the file to download, the page
+that describes it, and the licence it arrives under. Not a **Book**: it becomes one only when it
+has been downloaded and imported.
+_Avoid_: Item, listing, result, offer
+
+**Catalogue plate**:
+The face the **Catalogue** gives an **Entry**, where a book's **Cover** does not exist: the
+**Reading language**'s hue behind the entry's title and its two-letter code. Drawn by the app,
+never downloaded, and decoration in the same way the Library's language vignette is — the title
+and the code are the information.
+_Avoid_: Thumbnail, jacket, cover art
+
+**Catalogue source**:
+A site the **Catalogue** names and downloads from, behind one seam: Standard Ebooks for English
+and Liber Liber for Italian. Each **Entry** records the licence its source attaches, because the
+obligations differ — and a non-commercial one would have to leave on the day Lekto charged for
+anything.
+_Avoid_: Provider, vendor, partner
+
+**Catalogue origin**:
+Where a downloaded **Book** came from: its **Catalogue source**, its identity in that source, the
+page that describes it, and the licence of the edition taken. A book imported by hand has none.
+Kept on the book so the **Catalogue** recognises a book the **Library** already holds without
+asking the network.
+_Avoid_: Provenance, source, source metadata
+
 **Reading session**:
 The act of opening a book to read it: a book plus the text Lekto renders for it, from
 which the reader draws its pages.

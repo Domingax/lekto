@@ -117,7 +117,11 @@ reaches the 24 % ceiling. These are the measurements that justify the shares.
   `#7A5F7A` (it). On Dark they are lightened by a third. They are **decoration**: the two-letter
   code printed inside the vignette is the signal, so a reader who cannot tell the hues apart
   loses nothing. The code takes whichever ink is more legible on the hue — white on the daylight
-  palette, the theme's ink on the lifted night palette.
+  palette, the theme's ink on the lifted night palette. The same hues fill the **catalogue plate**
+  (§7.9), there with the entry's title set inside them: composed over the paper at 24 % on Light
+  and Sepia and 34 % on Dark, with the spine at 80 % and 62 % on Dark so the tint never glows on
+  the night paper. It is the same exception, carried one step further — the hue still stands for
+  the book's language and the code still carries the fact.
 - **Red** — `#B3261E` on Light and Sepia, lightened to `#F2B8B5` on Dark, and only for
   irreversible actions (delete an entry, disconnect a server, remove a key) and for failures. It
   never appears as decoration, and never as a warning about something reversible: that is what
@@ -178,9 +182,9 @@ The scale actually used, and nothing else:
 - The set is **Lucide geometry**: a 24-unit grid, a 2-unit stroke, round caps and joins. It is
   generated once, committed as `ImageVector` Kotlin, and carries no runtime dependency — the
   reasoning and the alternatives are in `docs/research/icones-compose.md`.
-- **The set is fourteen icons**: `book-open`, `bookmark`, `settings`, `search`, `import`,
-  `arrow-left`, `volume-2`, `a-large-small`, `x`, `trash`, `chevron-left`, `chevron-right`,
-  `info`, `check`.
+- **The set is fifteen icons**: `book-open`, `book-plus`, `bookmark`, `settings`, `search`,
+  `import`, `arrow-left`, `volume-2`, `a-large-small`, `x`, `trash`, `chevron-left`,
+  `chevron-right`, `info`, `check`.
   `tools/icons/fetch.sh` fetches them at the pinned Lucide tag and regenerates the Kotlin; the
   generated files are never edited by hand. Their ISC and Feather/MIT notices live in
   `THIRD-PARTY-NOTICES.md` at the root, and the app names them in **Attribution**, reached from
@@ -225,11 +229,12 @@ The scale actually used, and nothing else:
 
 ## 6. Shell and navigation
 
-Three sections, and no fourth:
+Four sections:
 
 | Section | What it is for | Icon |
 | ------- | -------------- | ---- |
 | **Library** | the books, progress, search, filter, import | `book-open` |
+| **Catalogue** | the public-domain books Lekto offers: search, language filter, download | `book-plus` |
 | **Vocabulary** | the words the reader saved | `bookmark` |
 | **Settings** | everything else: appearance, languages, provider, vault | `settings` |
 
@@ -238,7 +243,10 @@ Three sections, and no fourth:
   as it becomes current. The desktop rail keeps its selected ink rather than a pill, and both shapes
   answer a press with the same wash (§8).
 - **Import is not a section.** It is the Library's action, written as a word beside the title, and
-  as a filled button in the empty state. A tab that opens a file picker is not a place.
+  as a filled button in the empty state. A tab that opens a file picker is not a place. The
+  **Catalogue** is a section for the opposite reason: it holds books of its own, the reader
+  browses and searches them, and it keeps its own view state — a place, where Import is an action
+  (ADR-0056).
 - **The reader leaves the shell** and is full-screen. Its chrome is two bands, 48 dp and 64 dp,
   always visible: there is no "just the content" mode.
 - **A bar's controls reach the window's edge.** The reader's top band and every sub-screen header
@@ -255,7 +263,7 @@ Three sections, and no fourth:
   first, as the chapter list does on Back before the shell sees it (ADR-0037). The reader's settings
   link leaves the book rather than keeping it behind, so Back from Settings lands on the shelf: a
   book kept behind the link would reopen where it was opened, not where the reader had got to.
-- **Desktop**: the same three sections become a fixed left column. In the reader, the right side is
+- **Desktop**: the same four sections become a fixed left column. In the reader, the right side is
   a **context column** — the chapter list when nothing is touched, the word when something is. It
   is reserved rather than overlaid, so the page never moves. It is about **320 dp** wide, a surface
   parted from the page by a 1 dp rule; a book with no chapter list says so in it rather than
@@ -682,6 +690,56 @@ The guide is a **first session**, not front matter: four screens the reader walk
 A build whose roster carries **one** language asks nothing: it opens on the page, and the tap screen names the language it reads. The download never gates the demonstration: every screen reads the sample's own colour maps and glossary, so the page, the tap and the band work before, during and after the bytes land. The colours arrive without a transition — there is no motion to reduce — and nothing is lost when the gesture is absent: the selected word is a static wash, not a pulse.
 
 
+### 7.9 Catalogue
+
+`Catalogue` (serif) · count · `Search` · language chips · rows · bottom navigation.
+
+A row is a **catalogue plate** — the **Reading language**'s hue behind the entry's title and its
+two-letter code (§2.4) — then the title, the **Author**, and the language with the book's state in
+the muted ink: `English · Not downloaded`, `· Downloading`, `· Failed`, `· In your library`. The
+trailing slot echoes the state and nothing else: a check when the **Book** is in the **Library**, a
+tabular percentage while it downloads — over the row's own 3 dp rule, the rule a card carries for
+**Reading progress** — and a 7 dp dot in the red when it failed. There is no download
+icon anywhere: a row does not fetch, it opens.
+
+**A row opens the book's fourth cover, and the fourth cover is where the book is chosen.** It is a
+pushed screen: `Catalogue` as the back control, the plate on its rule at 104 dp (180 dp on a wide
+window) with the title, the **Author** and the language banded beside it on a phone, then the
+synopsis in the reading serif at a 46-character measure with a drop cap, then the facts as a short
+list — `Source` and `Licence` — and a credit line built from the licence itself. The synopsis is
+the source's, never the app's: an **Entry** whose source supplies none shows no synopsis, and the
+page closes the gap on its own.
+
+At its foot a fixed action bar holds **one state at a time**, on one centred axis: a filled
+`Download` with no sentence beneath it; while it runs, `Downloading` with a tabular percentage over
+a 3 dp rule and `Cancel`; `In your library` with a check and `Back to the catalogue`; and after a
+failure, a bordered block in the red with a sentence, `Retry` filled and `Dismiss` underlined.
+Nothing on the page is a product promise — no tagline, no "lands in your vault", no "reading opens
+elsewhere". A book's page tells the book.
+
+**Cancel lives on the fourth cover; the running book lives on both.** Going back does not stop a
+download: its row keeps counting, and opening that row returns to the page where `Cancel` is. The
+download dies with the app — no queue, no background service, no prefetch — and progress is
+determinate from the moment the response arrives, because the length comes from `Content-Length`
+rather than from the catalogue.
+
+The count beside the title states what the query and the chips leave, and appears only while they
+narrow the list; unfiltered, the title stands alone. Search matches the title and the **Author** —
+the one place it differs from the Library, whose cards show a title alone — case- and
+accent-insensitively, and it applies together with the chips. Entries are ordered by title, as the
+Library's `Other books` are.
+
+The language chips are the Vocabulary's level chips in shape — 8 dp radius, a 7 dp dot of the
+language's hue, the ink behind the active one — over the **Reading languages** the catalogue
+offers; an offered language with no entry is not a chip. They open on the reader's declared
+languages, and when none of those is offered every chip is selected, so the shelf shows what it
+has instead of explaining what it does not.
+
+**States**: a query with no match names it back and offers `Clear search`; a failed download is a
+block inside the action bar, never a screen. There is no empty catalogue — the asset ships with
+the app — and no catalogue-level banner for a source that is down: its rows fail one at a time,
+each behind its own fourth cover.
+
 ## 8. States and feedback
 
 | Situation | What the reader sees |
@@ -689,6 +747,7 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 | Saving a word | the word's colour changes in the page. No toast |
 | Finishing a book | the end panel confirms it. No toast |
 | Importing | an inline progress bar in the Library |
+| Downloading a book | the book's page counts down its action bar, and the row keeps the count behind it |
 | Loading a list | skeleton rows or cards, never the empty message |
 | Empty | a sentence saying what to do, and the action |
 | All books finished | "All your books are finished." and a way to show them |
@@ -877,7 +936,7 @@ the page behind it.
   named beside the five numbered chips — the caller's line, so the reader's footer states its saved
   or suggested level there (§7.3) — shared by the reader's lookup footer (§7.3) and the
   Vocabulary list's level sheet (§7.4), so the two never drift into two selectors (#178).
-- The shell, its three sections and the back stack — `app/src/commonMain/kotlin/app/lekto/navigation/`:
+- The shell, its four sections and the back stack — `app/src/commonMain/kotlin/app/lekto/navigation/`:
   `AppShell` (a bar on a phone, a column beside the screen from 600 dp), `Destination` (§6's places,
   each naming the section it belongs to) and `BackStack` (the history as a value). The platform's own
   back is a seam there too: Android walks the stack, and a platform with no system back does nothing.
