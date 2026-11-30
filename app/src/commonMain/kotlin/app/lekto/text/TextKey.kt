@@ -13,6 +13,7 @@ package app.lekto.text
 enum class TextKey {
     // Navigation and controls shared across screens.
     LIBRARY,
+    CATALOGUE,
     SETTINGS,
     VOCABULARY,
     LANGUAGES,
@@ -119,6 +120,29 @@ enum class TextKey {
     /** A finished book's row: `Author · Finished` (or `Finished`), with no progress rule (issues #200, #287). */
     LIBRARY_ROW_FINISHED,
     LIBRARY_ROW_FINISHED_WITH_AUTHOR,
+
+    // Catalogue (docs/design.md §7.9).
+
+    /** The count beside the Catalogue title, in the singular and the plural; visible only while narrowed. */
+    CATALOGUE_COUNT_ONE,
+    CATALOGUE_COUNT_MANY,
+
+    /** The two states a row can show before downloading exists (issue #362). */
+    CATALOGUE_STATE_NOT_DOWNLOADED,
+    CATALOGUE_STATE_IN_LIBRARY,
+
+    /** `English · Not downloaded`: the language name and the state word in one line. */
+    CATALOGUE_ROW_META,
+
+    /** The row's one accessible label, with and without an Author. */
+    CATALOGUE_ROW_DESCRIPTION,
+    CATALOGUE_ROW_DESCRIPTION_NO_AUTHOR,
+
+    /** The row's tap, named so a screen reader hears the action rather than an anonymous click. */
+    CATALOGUE_OPEN,
+
+    /** The chip row's accessible group name; the screen shows no visible heading for it. */
+    CATALOGUE_LANGUAGE_FILTER,
 
     // Vocabulary.
     VOCABULARY_EMPTY_TITLE,
@@ -314,6 +338,7 @@ enum class TextKey {
     ATTRIBUTION_DICTIONARY_NOT_INSTALLED,
     ATTRIBUTION_DIFFICULTY_GRANT,
     ATTRIBUTION_DIFFICULTY_NOT_INSTALLED,
+    ATTRIBUTION_CATALOGUE_GRANT,
     ATTRIBUTION_ICONS_GRANT,
     FIELD_SOURCE,
     FIELD_DATA,

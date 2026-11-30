@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import app.lekto.core.catalogue.shippedCatalogue
 import app.lekto.core.speech.JvmPronouncer
 import app.lekto.core.text.IcuTextSegmenter
 import app.lekto.text.appTextsFor
@@ -30,6 +31,7 @@ fun main() {
     application {
         val library = remember { desktopBookLibrary() }
         val samples = remember { desktopSampleLibrary() }
+        val catalogue = remember { shippedCatalogue().orEmpty() }
         val guide = remember { desktopGuideProgress() }
         val vocabulary = remember { desktopVocabulary() }
         val readerLevels = remember { desktopReaderLevels() }
@@ -80,6 +82,7 @@ fun main() {
                     segmenter = IcuTextSegmenter(),
                     library = library,
                     samples = samples,
+                    catalogue = catalogue,
                     guide = guide,
                     vocabulary = vocabulary,
                     readerLevels = readerLevels,

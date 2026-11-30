@@ -15,6 +15,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.SampleLibrary
+import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.secret.AndroidSecretStore
 import app.lekto.core.speech.AndroidPronouncer
 import app.lekto.core.text.IcuTextSegmenter
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val library = androidBookLibrary(this)
         val samples = androidSampleLibrary(this)
+        val catalogue = androidCatalogue(this)
         val vocabulary = androidVocabulary(this)
         pronouncer = AndroidPronouncer(this)
         // The device's language is read before composition and handed in, so the
@@ -66,7 +68,7 @@ class MainActivity : ComponentActivity() {
         ankiPermission = permission
         val anki = AnkiDroidBridge(applicationContext, permission)
         setContent {
-            LektoApp(library, samples, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
+            LektoApp(library, samples, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
         }
     }
 
@@ -106,6 +108,7 @@ private const val LIGHT_PAPER_LUMINANCE: Double = 0.5
 private fun LektoApp(
     library: BookLibrary,
     samples: SampleLibrary?,
+    catalogue: List<CatalogueEntry>,
     vocabulary: Vocabulary,
     speech: AndroidPronouncer?,
     systemLanguage: String,
@@ -140,6 +143,7 @@ private fun LektoApp(
             segmenter = segmenter,
             library = library,
             samples = samples,
+            catalogue = catalogue,
             guide = androidGuideProgress(context),
             vocabulary = vocabulary,
             readerLevels = readerLevels,

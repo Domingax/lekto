@@ -46,6 +46,7 @@ import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
 import app.lekto.ui.SelectablePressable
 import app.lekto.ui.icons.BookOpen
+import app.lekto.ui.icons.BookPlus
 import app.lekto.ui.icons.Bookmark
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Settings
@@ -63,7 +64,7 @@ internal const val SHELL_PILL_TAG: String = "shell-pill"
 internal fun shellSectionTag(section: ShellSection): String = "shell-section-${section.name.lowercase()}"
 
 /**
- * The width at which the three sections stop being a bottom bar and become a
+ * The width at which the four sections stop being a bottom bar and become a
  * fixed left column (docs/design.md §6): a phone is narrower than this, a desktop
  * window is not. The same build serves both, so the shape follows the room the
  * window gives it rather than the platform it runs on.
@@ -91,14 +92,14 @@ private val CurrentIconLift = 1.dp
 private const val CURRENT_ICON_SCALE = 1.04f
 
 /**
- * The navigation shell (issue #185; docs/design.md §6): the three sections as a
+ * The navigation shell (issue #185; docs/design.md §6): the four sections as a
  * bar under the screen on a phone, and as a fixed column beside it on desktop,
  * with the current one in ink and the others in the theme's muted ink.
  *
  * It is chrome only — the screen inside [content] owns its title and its actions —
  * and it is never shown over the reader, which leaves the shell and is
  * full-screen. The bar is the only way between sections, which is why importing
- * stays the Library's action rather than a fourth item.
+ * stays the Library's action and never a section of its own.
  *
  * Both shapes answer a press with the same [SelectablePressable]: the ink wash,
  * the press-in and the native tick. The phone bar also carries the **pill** —
@@ -189,7 +190,7 @@ private fun ShellRail(navigation: ShellNavigation) {
 }
 
 /**
- * The phone shape: three items sharing one row at the bottom, each a finger wide,
+ * The phone shape: four items sharing one row at the bottom, each a finger wide,
  * with the current section's ink sliding to it under the row.
  */
 @Composable
@@ -326,6 +327,7 @@ private fun ShellLabel(section: ShellSection, current: Boolean, colour: Color) {
 private val ShellSection.icon: ImageVector
     get() = when (this) {
         ShellSection.LIBRARY -> LektoIcons.BookOpen
+        ShellSection.CATALOGUE -> LektoIcons.BookPlus
         ShellSection.VOCABULARY -> LektoIcons.Bookmark
         ShellSection.SETTINGS -> LektoIcons.Settings
     }

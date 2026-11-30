@@ -11,6 +11,7 @@ internal val EnglishTexts: AppTexts by lazy { AppTexts(EnglishTable) }
 internal val EnglishTable: Map<TextKey, String> = mapOf(
     // Navigation and controls.
     TextKey.LIBRARY to "Library",
+    TextKey.CATALOGUE to "Catalogue",
     TextKey.SETTINGS to "Settings",
     TextKey.VOCABULARY to "Vocabulary",
     TextKey.LANGUAGES to "Languages",
@@ -70,6 +71,17 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.LIBRARY_ROW_MEASURING_DESCRIPTION to "Reading progress is being measured.",
     TextKey.LIBRARY_ROW_FINISHED to "Finished",
     TextKey.LIBRARY_ROW_FINISHED_WITH_AUTHOR to "{0} · Finished",
+
+    // Catalogue.
+    TextKey.CATALOGUE_COUNT_ONE to "1 book",
+    TextKey.CATALOGUE_COUNT_MANY to "{0} books",
+    TextKey.CATALOGUE_STATE_NOT_DOWNLOADED to "Not downloaded",
+    TextKey.CATALOGUE_STATE_IN_LIBRARY to "In your library",
+    TextKey.CATALOGUE_ROW_META to "{0} · {1}",
+    TextKey.CATALOGUE_ROW_DESCRIPTION to "{0}. {1}. {2}. {3}.",
+    TextKey.CATALOGUE_ROW_DESCRIPTION_NO_AUTHOR to "{0}. {1}. {2}.",
+    TextKey.CATALOGUE_OPEN to "Open",
+    TextKey.CATALOGUE_LANGUAGE_FILTER to "Filter by language",
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "No words saved yet",
@@ -251,6 +263,9 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
         "Foundation or Wiktionary.",
     TextKey.ATTRIBUTION_DICTIONARY_NOT_INSTALLED to
         "The offline dictionary isn't installed yet. Its full attribution appears here once it is.",
+    TextKey.ATTRIBUTION_CATALOGUE_GRANT to
+        "Catalogue entries come from Standard Ebooks and Liber Liber. Each entry names its source and " +
+        "licence on its page.",
     TextKey.ATTRIBUTION_DIFFICULTY_GRANT to
         "Word-difficulty data is derived from wordfreq by Robyn Speer, licensed under CC BY-SA 4.0. " +
         "Lekto is not affiliated with, nor endorsed by, wordfreq.",

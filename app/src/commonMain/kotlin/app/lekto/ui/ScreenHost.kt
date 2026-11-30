@@ -224,6 +224,7 @@ private fun announcedReaderPlace(place: ReaderPlace, before: Destination.Reading
 private fun placeSentence(texts: AppTexts, destination: Destination): String = when (destination) {
     is Destination.Reading -> texts.message(AppMessage.of(TextKey.ANNOUNCE_READING, destination.book.title))
     Destination.Library -> texts[TextKey.LIBRARY]
+    Destination.Catalogue -> texts[TextKey.CATALOGUE]
     is Destination.Vocabulary -> texts[TextKey.VOCABULARY]
     Destination.Settings -> texts[TextKey.SETTINGS]
     Destination.Languages -> texts[TextKey.LANGUAGES]

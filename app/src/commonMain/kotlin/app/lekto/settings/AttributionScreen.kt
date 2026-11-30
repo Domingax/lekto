@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.lekto.catalogue.CATALOGUE_SOURCES
 import app.lekto.core.dictionary.PackMetadata
 import app.lekto.core.difficulty.DifficultyMetadata
 import app.lekto.text.LocalAppTexts
@@ -67,6 +68,7 @@ fun AttributionScreen(
         ) {
             DictionaryAttribution(metadata)
             DifficultyAttribution(difficulty)
+            CatalogueAttribution()
             IconAttribution()
         }
     }
@@ -119,6 +121,28 @@ private fun DifficultyAttribution(difficulty: DifficultyMetadata?) {
             difficulty.modifications,
             difficulty.notice,
         )
+    }
+}
+
+/**
+ * The **Catalogue** sources' block (issue #362; docs/design.md §7.9): the grant
+ * that names where the entries come from, then each **Catalogue source** with its
+ * licence and its own page. It has no installed-or-not state, because the
+ * catalogue ships with the app.
+ */
+@Composable
+private fun CatalogueAttribution() {
+    val texts = LocalAppTexts.current
+    Text(
+        texts[TextKey.ATTRIBUTION_CATALOGUE_GRANT],
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    CATALOGUE_SOURCES.forEach { source ->
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(source.name, style = MaterialTheme.typography.titleSmall)
+            Field(texts[TextKey.FIELD_LICENCE], source.licence)
+            Field(texts[TextKey.FIELD_SOURCE], source.pageUrl)
+        }
     }
 }
 

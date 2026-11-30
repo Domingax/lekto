@@ -6,17 +6,19 @@ import app.lekto.text.TextKey
 import app.lekto.vocabulary.VocabularyBook
 
 /**
- * The shell's three sections — and no fourth (docs/design.md §6): **Library**,
- * **Vocabulary** and **Settings**. A section is a place the bar offers, not a
- * screen: the screens a section owns (the **Languages** surface, **Appearance**,
- * the attribution screen) are entries inside it, so the bar marks the section
- * while one of its screens is open.
+ * The shell's four sections (docs/design.md §6; ADR-0056): **Library**,
+ * **Catalogue**, **Vocabulary** and **Settings**. A section is a place the bar
+ * offers, not a screen: the screens a section owns (the **Languages** surface,
+ * **Appearance**, the attribution screen) are entries inside it, so the bar marks
+ * the section while one of its screens is open.
  *
  * **Import** is deliberately absent: it is the Library's action, not a place to
- * go.
+ * go. The **Catalogue** is a place for the opposite reason — it holds books of its
+ * own, browsed and searched (ADR-0056).
  */
 enum class ShellSection(val label: TextKey) {
     LIBRARY(TextKey.LIBRARY),
+    CATALOGUE(TextKey.CATALOGUE),
     VOCABULARY(TextKey.VOCABULARY),
     SETTINGS(TextKey.SETTINGS),
     ;
@@ -25,6 +27,7 @@ enum class ShellSection(val label: TextKey) {
     val root: Destination
         get() = when (this) {
             LIBRARY -> Destination.Library
+            CATALOGUE -> Destination.Catalogue
             VOCABULARY -> Destination.Vocabulary()
             SETTINGS -> Destination.Settings
         }
@@ -45,6 +48,15 @@ sealed interface Destination {
     /** The Library: the books, the search, the import and the way into a book. */
     data object Library : Destination {
         override val section: ShellSection = ShellSection.LIBRARY
+    }
+
+    /**
+     * The **Catalogue**: the public-domain books Lekto offers, searched and
+     * narrowed by **Reading language** (ADR-0056; docs/design.md §7.9). Its book
+     * page is a pushed screen in this same section, added by the next ticket.
+     */
+    data object Catalogue : Destination {
+        override val section: ShellSection = ShellSection.CATALOGUE
     }
 
     /**

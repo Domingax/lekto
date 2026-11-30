@@ -51,6 +51,9 @@ import app.lekto.anki.AnkiResultSheet
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.AnkiWordSend
 import app.lekto.anki.languageFor
+import app.lekto.catalogue.CatalogueActions
+import app.lekto.catalogue.CatalogueController
+import app.lekto.catalogue.CatalogueScreen
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.book.Book
@@ -58,6 +61,7 @@ import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.ReadingPosition
 import app.lekto.core.book.ReadingSession
 import app.lekto.core.book.SampleLibrary
+import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.DictionaryLookup
 import app.lekto.core.dictionary.DictionaryPackState
 import app.lekto.core.dictionary.WordLookup
@@ -241,6 +245,13 @@ data class AppEnvironment(
      * sample and the app stays usable.
      */
     val samples: SampleLibrary? = null,
+    /**
+     * The **Catalogue** this build ships (issue #362; ADR-0054): the **Entries**
+     * read from the committed asset, never fetched. Empty when the platform wires
+     * none or the asset is missing or refused, so the section stays reachable and
+     * the app stays usable; the list itself is view state over these entries.
+     */
+    val catalogue: List<CatalogueEntry> = emptyList(),
     /**
      * The app-private first-launch progress (issue #277; ADR-0023's pattern): the
      * device-local fact that the reader has seen the guide. `null` when the
@@ -856,6 +867,11 @@ private fun AppScreens(
                                 onBack = { stack = stack.back() },
                             )
 
+                            Destination.Catalogue -> CatalogueDestination(
+                                entries = environment.catalogue,
+                                books = libraryState.books,
+                            )
+
                             is Destination.Vocabulary -> VocabularyDestination(
                                 mastery = mastery,
                                 environment = environment,
@@ -1427,6 +1443,30 @@ private fun LibraryDestination(
         snippets = remember(environment.library) { LibraryBookSnippets(environment.library) },
         levelLine = levelLine,
         modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/**
+ * The **Catalogue** destination (issue #362): the list over the entries this build
+ * ships, narrowed by the reader's query and language chips. The query and the chip
+ * selection are the screen's view state, so leaving the section clears them as the
+ * Library's search does; the books the **Library** holds mark entries owned without
+ * a network call (ADR-0055). The row's open is a no-op until ticket #363 pushes the
+ * book's page.
+ */
+@Composable
+private fun CatalogueDestination(entries: List<CatalogueEntry>, books: List<Book>) {
+    val readingLanguages = readingLanguagesOf(books)
+    val controller = remember(entries, readingLanguages) {
+        CatalogueController(entries, readingLanguages)
+    }
+    CatalogueScreen(
+        state = controller.state(books),
+        actions = CatalogueActions(
+            onSearch = controller::search,
+            onToggleLanguage = controller::toggleLanguage,
+            onClearSearch = controller::clearSearch,
+        ),
     )
 }
 
