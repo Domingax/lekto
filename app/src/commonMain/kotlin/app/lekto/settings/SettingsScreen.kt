@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
+import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
@@ -206,7 +207,7 @@ private data class IndexEntry(
     /**
      * Whether the row answers a press (ticket #352). A row whose screen exists but
      * whose platform wiring does not — **Anki** without AnkiDroid — stays visible,
-     * greyed and inert, with no explanation beyond that.
+     * greyed and inert, and its value says why.
      */
     val enabled: Boolean = true,
 )
@@ -265,28 +266,38 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 }
 
 /**
- * The **Anki** row's value (ticket #352): the card choice, then the target deck —
- * `Les deux · Lekto::Français` — or a count of decks when the library reads in
- * several languages (`Les deux · 2 paquets`), because naming one of them would
- * hide the others. The deck is absent before the first book, so the row reads the
- * choice alone; it never says "not available", because the disabled row is
- * already the whole explanation.
+ * The **Anki** row's value (ticket #352): when the bridge can be reached, the
+ * card choice and the target deck — `Les deux · Lekto::Français` — or a count of
+ * decks when the library reads in several languages (`Les deux · 2 paquets`),
+ * because naming one of them would hide the others. When it cannot, the row says
+ * why — **App not available**, **AnkiDroid API disabled** — so the dimmed row
+ * tells the reader what to change instead of only showing that it is inert.
  *
  * While the choice is being read from the store the enabled row shows no value
  * (ticket #353): a slow disk must not flash the default and then replace it with
- * the stored choice. A disabled row still names the choice, because nothing there
- * can be acted on.
+ * the stored choice.
  */
 @Composable
 private fun ankiValue(state: AnkiUiState): String? {
-    if (state.available && !state.cardsLoaded) return null
     val texts = LocalAppTexts.current
-    val cards = texts.ankiCardsName(state.cards)
-    val decks = state.decks.values
-    return when (decks.size) {
-        0 -> cards
-        1 -> "$cards · ${decks.first()}"
-        else -> "$cards · ${texts.count(decks.size, TextKey.ANKI_DECKS_ONE, TextKey.ANKI_DECKS)}"
+    return when {
+        !state.available -> when (state.availability) {
+            AnkiAvailability.NOT_INSTALLED -> texts[TextKey.ANKI_APP_UNAVAILABLE]
+            AnkiAvailability.API_DISABLED -> texts[TextKey.ANKI_API_DISABLED]
+            AnkiAvailability.AVAILABLE -> null
+        }
+
+        !state.cardsLoaded -> null
+
+        else -> {
+            val cards = texts.ankiCardsName(state.cards)
+            val decks = state.decks.values
+            when (decks.size) {
+                0 -> cards
+                1 -> "$cards · ${decks.first()}"
+                else -> "$cards · ${texts.count(decks.size, TextKey.ANKI_DECKS_ONE, TextKey.ANKI_DECKS)}"
+            }
+        }
     }
 }
 

@@ -70,8 +70,9 @@ unexpected write in Anki is hard to undo.
 ## Consequences
 
 Anki is optional: when AnkiDroid is absent or its API is disabled, no send
-affordance appears; **Réglages ▸ Anki** stays visible but disabled, and Lekto
-neither advertises nor explains its absence. Reading, saving, exporting and
+affordance appears; **Réglages ▸ Anki** stays visible but disabled, and its value
+names why — the app is not installed, or its API is switched off — so the reader
+knows what to change. Reading, saving, exporting and
 syncing a Vault never require Anki.
 
 Because Lekto never reads Anki's scheduling state back, **Mastery level and

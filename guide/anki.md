@@ -14,8 +14,9 @@ for where the action lives.
   never AnkiWeb.
 
 When AnkiDroid is missing or its API is off, Lekto hides every send action; the
-**Anki** row in Settings stays visible but greyed and inert, with no nag. Nothing
-else in the app changes.
+**Anki** row in Settings stays visible but greyed and inert, and says why —
+**App not available** or **AnkiDroid API disabled**. Nothing else in the app
+changes.
 
 ## Sending one word
 

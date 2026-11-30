@@ -201,13 +201,19 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theAnkiRowIsAlwaysVisibleEvenWithoutABridge() {
+    fun theAnkiRowSaysWhyItCannotBeUsedWithoutABridge() {
         render(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
 
         compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed()
-        // The disabled row still names the choice and never says "Not available":
-        // its inert state is the whole explanation (ticket #352).
-        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "Both")
+        // The disabled row says why, in place of a choice that cannot be made.
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "App not available")
+    }
+
+    @Test
+    fun theAnkiRowNamesADisabledAnkiDroidApi() {
+        render(anki = AnkiUiState(availability = AnkiAvailability.API_DISABLED))
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "AnkiDroid API disabled")
     }
 
     @Test

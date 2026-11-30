@@ -590,7 +590,8 @@ The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application
 muted style. **Reading** holds what the reader reads with, **Data** what leaves the device, and
 **Application** the licences and the build itself. **Anki** sits in **Data**: a send leaves
 Lekto for AnkiDroid (ADR-0054). Its row stays visible but inert when AnkiDroid is absent or its
-API is disabled, with no explanation beyond that.
+API is disabled, and its value names why — `App not available`, `AnkiDroid API disabled` — so the
+reader knows what to change instead of only seeing that the row does nothing.
 
 The rows carry no control: a value that needs changing is a screen away, which is the whole point
 of an index. A row whose screen is not wired in a build says `Not available` rather than naming a
@@ -640,7 +641,8 @@ endpoint answered.
   and, read-only, the target deck per **Reading language** (`Lekto::Français`) and the
   `Lekto` note type. The choice applies to new sends; notes already in Anki are never
   updated. The index row is always visible and is greyed and inert when AnkiDroid is absent
-  or its API is disabled, with no explanation beyond that.
+  or its API is disabled, and its value names why — `App not available` or
+  `AnkiDroid API disabled`.
 - **About** — the version an installed copy reports, the licence it is released under and the
   way to its source. The index's row carries the version, so the reader can read it without
   opening the screen.

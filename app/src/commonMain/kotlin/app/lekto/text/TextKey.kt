@@ -418,6 +418,11 @@ enum class TextKey {
     ANKI_DECKS_ONE,
     ANKI_DECKS,
 
+    // Why the Settings index's Anki row cannot be used, in place of the card
+    // choice: AnkiDroid itself is missing, or its API is switched off.
+    ANKI_APP_UNAVAILABLE,
+    ANKI_API_DISABLED,
+
     // Bulk send by long-press selection (issue #344; ticket #351): the selection
     // bar's count and send action, the select-all row with what it covers, the
     // hint under the filters, the two names a row's tap takes while selecting,
