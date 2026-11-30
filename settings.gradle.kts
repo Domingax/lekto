@@ -68,6 +68,15 @@ include(":integrations:webdav")
 include(":integrations:anki")
 include(":app")
 include(":tools:dictionaries")
+
+// PROTOTYPE (issue #368). Throwaway code that answers one question: is an
+// on-device translation model usable on a 6 GB phone? It joins the build only
+// when asked for, so the main build, its CI lanes and its quality gates never
+// see it. Build it with `-Plekto.spike=true` and delete it when the question is
+// settled.
+if (providers.gradleProperty("lekto.spike").isPresent) {
+    include(":spikes:offline-translator")
+}
 // The architecture suite (ticket #9): the module boundaries and naming
 // conventions expressed as tests. Test-scoped and never shipped, so it sits
 // beside `:testkit` on the verification side of the graph.
