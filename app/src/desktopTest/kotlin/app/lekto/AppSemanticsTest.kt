@@ -1445,6 +1445,9 @@ class AppSemanticsTest {
         openBook()
         tapWord("On")
         onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithText("Saved · Familiar").assertIsDisplayed()
         assertEquals(0, onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size)
 
@@ -2667,6 +2670,9 @@ class AppSemanticsTest {
         openBook()
         tapWord("On")
         onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithText("Saved · Familiar").assertIsDisplayed()
         assertEquals(
             0,
