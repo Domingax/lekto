@@ -971,6 +971,10 @@ class AppSemanticsTest {
         openBook()
         tapWord("On")
         onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        // The level write is asynchronous, so the footer states the fact once it lands.
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithText("Saved · Familiar").assertIsDisplayed()
 
         assertEquals(
