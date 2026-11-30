@@ -237,7 +237,7 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theAnkiRowNamesTheCardChoiceAndTheFirstTargetDeck() {
+    fun theAnkiRowNamesTheCardChoiceAndTheOnlyTargetDeck() {
         render(
             anki = AnkiUiState(
                 availability = AnkiAvailability.AVAILABLE,
@@ -248,6 +248,20 @@ class SettingsScreenSemanticsTest {
         )
 
         compose.onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Context · Lekto::Français")
+    }
+
+    @Test
+    fun theAnkiRowSummarisesSeveralTargetDecksRatherThanNamingOne() {
+        render(
+            anki = AnkiUiState(
+                availability = AnkiAvailability.AVAILABLE,
+                cards = AnkiCards.BOTH,
+                cardsLoaded = true,
+                decks = mapOf("en" to "Lekto::English", "fr" to "Lekto::Français"),
+            ),
+        )
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Both · 2 decks")
     }
 
     /** Renders the settings index in the app theme, sized like a phone. */

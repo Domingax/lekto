@@ -348,6 +348,8 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_FAILED_PERMISSION to "AnkiDroid access wasn't allowed.",
     TextKey.ANKI_FAILED_INCOMPATIBLE to "The Lekto note type in Anki isn't compatible.",
     TextKey.ANKI_DECK to "Deck {0}",
+    TextKey.ANKI_DECKS_ONE to "1 deck",
+    TextKey.ANKI_DECKS to "{0} decks",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 selected",
     TextKey.ANKI_SELECTED_COUNT to "{0} selected",
     TextKey.ANKI_SEND_COUNT to "Send ({0})",

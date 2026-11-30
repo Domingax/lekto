@@ -363,6 +363,8 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_FAILED_PERMISSION to "L'accès à AnkiDroid n'a pas été autorisé.",
     TextKey.ANKI_FAILED_INCOMPATIBLE to "Le type de note Lekto dans Anki n'est pas compatible.",
     TextKey.ANKI_DECK to "Paquet {0}",
+    TextKey.ANKI_DECKS_ONE to "1 paquet",
+    TextKey.ANKI_DECKS to "{0} paquets",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 sélectionné",
     TextKey.ANKI_SELECTED_COUNT to "{0} sélectionnés",
     TextKey.ANKI_SEND_COUNT to "Envoyer ({0})",

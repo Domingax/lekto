@@ -228,7 +228,7 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theAnkiRowNamesTheCardChoiceAndTheFirstTargetDeck() = runComposeUiTest {
+    fun theAnkiRowNamesTheCardChoiceAndTheOnlyTargetDeck() = runComposeUiTest {
         settings(
             anki = AnkiUiState(
                 availability = AnkiAvailability.AVAILABLE,
@@ -239,6 +239,20 @@ class SettingsScreenSemanticsTest {
         )
 
         onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Context · Lekto::Français")
+    }
+
+    @Test
+    fun theAnkiRowSummarisesSeveralTargetDecksRatherThanNamingOne() = runComposeUiTest {
+        settings(
+            anki = AnkiUiState(
+                availability = AnkiAvailability.AVAILABLE,
+                cards = AnkiCards.BOTH,
+                cardsLoaded = true,
+                decks = mapOf("en" to "Lekto::English", "fr" to "Lekto::Français"),
+            ),
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Both · 2 decks")
     }
 
     /** Renders the settings index in the app theme, sized like a phone. */

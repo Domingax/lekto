@@ -265,10 +265,12 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 }
 
 /**
- * The **Anki** row's value (ticket #352): the card choice, then the first target
- * deck — `Les deux · Lekto::Français`. The deck is absent before the first book,
- * so the row reads the choice alone; it never says "not available", because the
- * disabled row is already the whole explanation.
+ * The **Anki** row's value (ticket #352): the card choice, then the target deck —
+ * `Les deux · Lekto::Français` — or a count of decks when the library reads in
+ * several languages (`Les deux · 2 paquets`), because naming one of them would
+ * hide the others. The deck is absent before the first book, so the row reads the
+ * choice alone; it never says "not available", because the disabled row is
+ * already the whole explanation.
  *
  * While the choice is being read from the store the enabled row shows no value
  * (ticket #353): a slow disk must not flash the default and then replace it with
@@ -278,9 +280,14 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 @Composable
 private fun ankiValue(state: AnkiUiState): String? {
     if (state.available && !state.cardsLoaded) return null
-    val cards = LocalAppTexts.current.ankiCardsName(state.cards)
-    val deck = state.decks.values.firstOrNull()
-    return if (deck == null) cards else "$cards · $deck"
+    val texts = LocalAppTexts.current
+    val cards = texts.ankiCardsName(state.cards)
+    val decks = state.decks.values
+    return when (decks.size) {
+        0 -> cards
+        1 -> "$cards · ${decks.first()}"
+        else -> "$cards · ${texts.count(decks.size, TextKey.ANKI_DECKS_ONE, TextKey.ANKI_DECKS)}"
+    }
 }
 
 /**

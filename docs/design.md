@@ -582,7 +582,8 @@ gone; the live region speaks the same counts, or that one refusal, once.
 An **index**, not a form: a row per area, its name in the title style and its current value under
 it in the muted ink — `Appearance · Sepia`, `App language · French`, `Reading languages · English,
 Spanish`, `LLM provider · Anthropic, configured`, `Vault and sync · Synced 2 minutes ago`,
-`Anki · Both · Lekto::Français`, then `Attribution` and `About · version`. A `chevron-right`
+`Anki · Both · Lekto::Français` (or `Anki · Both · 2 decks` when the library reads in several
+languages), then `Attribution` and `About · version`. A `chevron-right`
 closes each row, and a hairline parts two rows of one group, never one after the last.
 
 The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application*, in the small

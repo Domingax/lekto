@@ -413,6 +413,11 @@ enum class TextKey {
     ANKI_FAILED_INCOMPATIBLE,
     ANKI_DECK,
 
+    // The Settings index's Anki row when the library holds several Reading
+    // languages: it summarises the target decks instead of naming one of them.
+    ANKI_DECKS_ONE,
+    ANKI_DECKS,
+
     // Bulk send by long-press selection (issue #344; ticket #351): the selection
     // bar's count and send action, the select-all row with what it covers, the
     // hint under the filters, the two names a row's tap takes while selecting,
