@@ -14,6 +14,7 @@ data lives in the **Vault** on the device (ADR-0002).
 | `integrations/anki` | The outbound Anki bridge and its pure note mapping, behind one `AnkiBridge` port (Android first; desktop unavailable until AnkiConnect). |
 | `app` | The Compose Multiplatform application (Android + desktop). |
 | `tools/dictionaries` | The standalone dictionary-pack pipeline and sample catalogue. |
+| `tools/catalogue` | The standalone catalogue pipeline: walks each book source and writes the bundled Catalogue asset. |
 | `architecture` | The architecture tests: module boundaries and naming conventions. Test-only; reads the tree and depends on no module. |
 
 `tools/icons`, `tools/packaging` and `guide/` are not modules. `guide/` is the
@@ -31,6 +32,7 @@ core (production) ─► nothing
 nothing ──────────► app
 architecture        (reads the tree; depends on no module)
 tools/dictionaries  (standalone)
+tools/catalogue     (standalone)
 ```
 
 - `core` production code depends on no Lekto module. Its tests may depend on
