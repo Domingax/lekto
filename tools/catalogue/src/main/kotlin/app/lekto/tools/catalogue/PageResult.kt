@@ -163,7 +163,3 @@ private val BLOCK_TAGS = setOf(
     "h6",
     "pre",
 )
-
-private val WHITESPACE = Regex("\\s+")
-
-private fun String?.collapsed(): String = this.orEmpty().trim().replace(WHITESPACE, " ")

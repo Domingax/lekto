@@ -15,14 +15,14 @@ class StandardEbooksAdapterTest {
 
     @Test
     fun `the sitemap names the three published pages and not the placeholder`() {
-        assertEquals(THREE_PUBLISHED_PAGES, publishedPages(fixture("se-sitemap-excerpt.xml")))
+        assertEquals(THREE_PUBLISHED_PAGES, publishedPages(Fixtures.text("se-sitemap-excerpt.xml")))
     }
 
     @Test
     fun `the fixture walk produces the pinned catalogue`() {
         val produced = encodeCatalogue(StandardEbooksAdapter(sitemapFetcher()).entries())
 
-        assertEquals(fixture("golden/catalogue.json"), produced)
+        assertEquals(Fixtures.text("golden/catalogue.json"), produced)
     }
 
     @Test
@@ -48,14 +48,14 @@ class StandardEbooksAdapterTest {
     fun `a placeholder page is skipped without an entry`() {
         val pageUrl = "https://standardebooks.org/ebooks/m-p-shiel/prince-zaleski"
 
-        val result = parseStandardEbooksPage(fixture("se-placeholder-prince-zaleski.html"), pageUrl)
+        val result = parseStandardEbooksPage(Fixtures.text("se-placeholder-prince-zaleski.html"), pageUrl)
 
         assertEquals(PageResult.Skipped("placeholder"), result)
     }
 
     @Test
     fun `a page without a synopsis falls back to the abstract`() {
-        val html = without("div[property=\"schema:description\"]", fixture("se-pride-and-prejudice.html"))
+        val html = without("div[property=\"schema:description\"]", Fixtures.text("se-pride-and-prejudice.html"))
 
         val entry = (parseStandardEbooksPage(html, PRIDE_PAGE_URL) as PageResult.Parsed).entry
 
@@ -68,7 +68,7 @@ class StandardEbooksAdapterTest {
 
     @Test
     fun `a page with no author omits the field`() {
-        val html = without("a[property=\"schema:author\"]", fixture("se-pride-and-prejudice.html"))
+        val html = without("a[property=\"schema:author\"]", Fixtures.text("se-pride-and-prejudice.html"))
 
         val entry = (parseStandardEbooksPage(html, PRIDE_PAGE_URL) as PageResult.Parsed).entry
 
@@ -77,7 +77,7 @@ class StandardEbooksAdapterTest {
 
     @Test
     fun `an unknown licence is skipped rather than guessed`() {
-        val html = fixture("se-pride-and-prejudice.html").replace(
+        val html = Fixtures.text("se-pride-and-prejudice.html").replace(
             "https://creativecommons.org/publicdomain/zero/1.0/",
             "https://example.com/not-a-licence/",
         )
@@ -91,7 +91,7 @@ class StandardEbooksAdapterTest {
     fun `the compatible epub is chosen over the advanced and kepub editions`() {
         val entry = (
             parseStandardEbooksPage(
-                fixture("se-pride-and-prejudice.html"),
+                Fixtures.text("se-pride-and-prejudice.html"),
                 PRIDE_PAGE_URL,
             ) as PageResult.Parsed
             )
@@ -107,28 +107,13 @@ class StandardEbooksAdapterTest {
 
     private fun sitemapFetcher(): FixtureFetcher = FixtureFetcher(
         mapOf(
-            StandardEbooks.SITEMAP_URL to fixture("se-sitemap-excerpt.xml"),
-            PRIDE_PAGE_URL to fixture("se-pride-and-prejudice.html"),
-            INHERITORS_PAGE_URL to fixture("se-the-inheritors.html"),
-            LES_MISERABLES_PAGE_URL to fixture("se-les-miserables-hapgood.html"),
+            StandardEbooks.SITEMAP_URL to Fixtures.text("se-sitemap-excerpt.xml"),
+            PRIDE_PAGE_URL to Fixtures.text("se-pride-and-prejudice.html"),
+            INHERITORS_PAGE_URL to Fixtures.text("se-the-inheritors.html"),
+            LES_MISERABLES_PAGE_URL to Fixtures.text("se-les-miserables-hapgood.html"),
         ),
     )
 }
-
-/** An in-memory [Fetcher] over the committed fixtures; it records every request. */
-private class FixtureFetcher(private val bodies: Map<String, String>) : Fetcher {
-
-    val requests: MutableList<String> = mutableListOf()
-
-    override fun get(url: String): String {
-        requests += url
-        return bodies[url] ?: error("unexpected request: $url")
-    }
-}
-
-private fun fixture(name: String): String = checkNotNull(
-    StandardEbooksAdapterTest::class.java.getResourceAsStream("/$name"),
-) { "missing test resource /$name" }.bufferedReader().use { it.readText() }
 
 /** The fixture with [selector] removed, to pin one page-level edge case. */
 private fun without(selector: String, html: String): String {

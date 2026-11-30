@@ -5,13 +5,15 @@ and writes the **Catalogue** asset the app ships (ADR-0054):
 
 ```text
 Standard Ebooks sitemap + published pages
+Liber Liber ePub index + work pages + download interstitials
         -> core/src/commonMain/resources/catalogue/catalogue.json
 ```
 
 The module depends on no Lekto module. It is run by hand, never by the build or
-CI: the live Standard Ebooks walk makes about 1,550 requests and takes roughly
-half an hour at the polite rate. A run that cannot finish writes nothing, so a
-partial asset is never committed.
+CI: the combined walk makes about 2,550 requests and takes roughly three
+quarters of an hour at the polite rate. A run that cannot finish, or that
+produces no entries from either source, writes nothing, so a partial asset is
+never committed.
 
 ## Commands
 
@@ -59,14 +61,59 @@ EPUB is skipped and logged. The compatible EPUB is the `application/epub+zip`
 encoding item that also carries `schema:description` `epub`; the advanced and
 Kobo editions are rejected by name as well, because all three end in `.epub`.
 
+## The Liber Liber walk
+
+1. **One index GET.** `GET https://liberliber.it/opere/libri/argomento/epub/`.
+   The page's `page/N/` and `rel="next"` links are **not** followed: every one
+   sampled returned the same rows with a canonical pointing at page 1, so
+   pagination would loop without adding an entry. On the 2026-11-30 snapshot the
+   index carries 494 rows and **493** unique work URLs (one row is duplicated);
+   the duplicate is dropped by work URL.
+2. **Rows.** Keep only `div.fusion-text.fusion-text-1 > ul > li` rows with a
+   work-shaped anchor (`/autori/{bucket}/{author}/{work}/`). The index is the
+   source of `title`, `author` and the stable `{author-slug}/{work-slug}` id.
+   The index's printed title and author are kept, including the Italian
+   conjunction, aliases in parentheses and curly apostrophes. An anonymous work
+   whose author text merely repeats its title carries no `author`.
+3. **One work page at a time**, then its download interstitial, serially at no
+   more than one request per second with the same contact User-Agent as Standard
+   Ebooks. The page supplies `link[rel=canonical]` (trailing slash kept),
+   `html[lang]` (its primary subtag, `it`), the `licenza:` link mapped from its
+   URL to an SPDX id, and the opaque
+   `/opere/download/?op=…&type=opera_url_epub` endpoint.
+4. **The static file address.** GET the opaque endpoint and read
+   `input#myUrl[value]`: the static `https://www.liberliber.eu/.../*.epub` file.
+   The endpoint returns 200 HTML, not a redirect, and its value is the only
+   place the static path exists — it cannot be derived from the page slugs. The
+   EPUB is never downloaded. `fileName` is the static URL's basename. An empty
+   200 intermittently appears; the interstitial is read once more before the
+   entry is skipped.
+5. **Licence and no synopsis.** The page's `licenza:` link maps to
+   `CC-BY-NC-SA-4.0`; an unknown licence is skipped and logged. Every Italian
+   entry omits `description` entirely (absent key, never `null` or `""`),
+   because the source's notes and synopses fall outside the licence that covers
+   its editions.
+
+The snapshot's walk is **987 requests** — 1 index, 493 work pages and 493
+interstitials — roughly 16–17 minutes at one request per second. A work page
+with no language, an unknown licence or no EPUB endpoint, and an interstitial
+with no static EPUB on `www.liberliber.eu`, are skipped and logged.
+
 ## Politeness and safety
 
-`robots.txt` for `*` only disallows `/honeypot`; one request there bans the IP
-for 24 hours. The walk therefore follows **only** the sitemap, the published
-page URLs the sitemap names, and the compatible `schema:contentUrl` on those
-pages. It never follows an arbitrary link found in a page, and it requests no
-EPUB in the pipeline. The download limit (35 in 30 seconds, 100 in 6 hours) is
-for the app's readers, not this walk.
+Standard Ebooks' `robots.txt` for `*` only disallows `/honeypot`; one request
+there bans the IP for 24 hours. The walk therefore follows **only** the sitemap,
+the published page URLs the sitemap names, and the compatible
+`schema:contentUrl` on those pages. It never follows an arbitrary link found in
+a page, and it requests no EPUB in the pipeline. The download limit (35 in 30
+seconds, 100 in 6 hours) is for the app's readers, not this walk.
+
+Liber Liber's `robots.txt` allows `*` and carries Cloudflare Content-Signal
+`search=yes,ai-train=no,use=reference`; the contact User-Agent is not one of the
+training crawlers it disallows. Its walk follows only the documented ePub index,
+the work pages the index names, and each work page's `type=opera_url_epub`
+endpoint. It never follows the index's pagination, an author page, an
+audiolibro, or the static file host, and it downloads no EPUB.
 
 ## Determinism
 
@@ -83,5 +130,7 @@ in `architecture` keeps it equal to `CatalogueFormatVersion.VERSION` in `core`.
 
 ## Scope
 
-This ticket builds the Standard Ebooks adapter. Liber Liber is ticket #364; the
-downloader is #361 and the app's Catalogue surfaces are #362/#363.
+The pipeline builds both v1 sources: Standard Ebooks (#360) for English and
+Liber Liber (#364) for Italian. The downloader is #361 and the app's Catalogue
+surfaces are #362/#363. Adding a source is an adapter in this module plus a
+walk here; the app maps the `source` id and renders its entries like any other.

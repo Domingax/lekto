@@ -14,9 +14,6 @@ object StandardEbooks {
     /** The public sitemap. `/sitemap.xml` is a 404 and the OPDS feed is not public. */
     const val SITEMAP_URL: String = "https://standardebooks.org/sitemap"
 
-    /** The contact User-Agent the source accepts. */
-    const val USER_AGENT: String = "Lekto/0.1 (+https://github.com/Domingax/lekto; domingax@etik.com)"
-
     /** The edition licence Standard Ebooks publishes. */
     const val CC0_URL: String = "https://creativecommons.org/publicdomain/zero/1.0"
 

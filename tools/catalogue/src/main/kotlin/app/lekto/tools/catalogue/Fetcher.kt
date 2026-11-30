@@ -16,13 +16,14 @@ fun interface Fetcher {
 
 /**
  * The live page fetcher: serial, at most one request per second, with the
- * contact User-Agent and a bounded back-off on `429` and `5xx` (ticket #360).
+ * contact User-Agent and a bounded back-off on `429` and `5xx` (tickets #360 and
+ * #364).
  *
  * It sends the request only to the URL it is handed. The adapter decides which
  * URLs are documented; this class never follows a link found in a page.
  */
 class HttpFetcher(
-    private val userAgent: String = StandardEbooks.USER_AGENT,
+    private val userAgent: String = Contact.USER_AGENT,
     private val minimumIntervalMillis: Long = MINIMUM_INTERVAL_MILLIS,
     private val client: HttpClient = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NORMAL)
