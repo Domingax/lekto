@@ -22,6 +22,7 @@ the JDK; a clean checkout needs only a JVM. Change a version in the catalog.
 ./gradlew checkDependencyLicences        # licence gate, separate task
 ./gradlew koverXmlReport                 # merged coverage report
 ./gradlew ktlintFormat                   # format the tree in place
+scripts/ci-wait 123                      # block on a PR's checks, then print them
 ```
 
 `check` builds every module, runs every JVM suite and enforces ktlint and detekt.
@@ -38,8 +39,10 @@ LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true
 ```
 
 Every permitted run is appended to `${TMPDIR:-/tmp}/lekto-final-gates.log`, so a
-branch that repeats it is visible. A merge or review of an unchanged tree does
-not rerun `check`; CI validates it.
+branch that repeats it is visible; a lock wait of two seconds or more is appended
+to `${TMPDIR:-/tmp}/lekto-gradle-waits.log`, so contention between worktrees is
+measured. A merge or review of an unchanged tree does not rerun `check`; CI
+validates it.
 
 Two Gradle builds on one machine start two daemons, each with its own heap. Run
 one build at a time across worktrees and do not enable `--parallel`.
@@ -47,6 +50,18 @@ one build at a time across worktrees and do not enable `--parallel`.
 Agent builds go through `scripts/gradlew-locked`: it takes the machine-wide
 lock, nices the build, caps workers at two and uses 2 GB for Gradle and 1.5 GB
 for Kotlin. Do not call `./gradlew` directly from an agent.
+
+### Waiting for CI
+
+After a push, wait for the pull request's checks with one blocking command:
+
+```sh
+scripts/ci-wait <pr>
+```
+
+It wraps `gh pr checks --watch` and prints the final table. Do not poll with
+`sleep`: the `sonar` lane runs after `fast`, so the Sonar read is only ready once
+the whole suite has finished. `scripts/sonar-pr --wait` performs that wait itself.
 
 ## Quality gates
 
@@ -128,7 +143,8 @@ the reports are produced. ADR-0012 records the decision.
 `scripts/sonar-pr` reads the pull request's quality gate and open issues from the
 SonarCloud API. It never scans or edits anything: it is the detailed read that
 belongs beside the reviews, on the frozen commit, so every finding is fixed in one
-commit instead of one push per finding. The project key comes from
+commit instead of one push per finding. `--wait` blocks on the pull request's
+checks first, so the read never sees a stale scan. The project key comes from
 `sonar-project.properties`; the script exits non-zero when the API call fails,
 never when it finds issues.
 
@@ -323,6 +339,12 @@ provisional state lets a test run ahead of it; the suite waits for the settled
 state with `AWAIT_DISPATCHED_WORK_MILLIS`, and `testkit`'s fakes can hold work in
 flight (`InMemoryLanguageCatalog.whileInFlight`) so the race is proved on an idle
 machine.
+
+Every assertion after an asynchronous write waits for the fact first: a
+`performClick()` that saves or sends is followed by `waitUntil { … }` on the
+settled text or state, never by an immediate `assertIsDisplayed()`. The display
+assertion comes after the wait, so it still proves the fact is visible; it just
+no longer races the write.
 
 The window insets are a seam of the same kind: `App` takes a `WindowInsets` that
 defaults to `WindowInsets.safeDrawing`. `AppWindowInsetsSemanticsTest` injects a

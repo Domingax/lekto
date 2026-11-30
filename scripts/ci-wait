@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+# Wait for one pull request's checks to finish, then print the final table.
+#
+#   scripts/ci-wait [pr-number]
+#
+# `gh pr checks --watch` blocks until every check reports, so an agent runs one
+# command instead of polling with `sleep` and status reads. The `sonar` lane
+# needs `fast`, so this is also the wait before `scripts/sonar-pr`.
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+pull_request=${1:-}
+
+if [ -z "$pull_request" ]; then
+    pull_request=$(cd "$root" && gh pr view --json number --jq .number 2>/dev/null || true)
+fi
+if [ -z "$pull_request" ]; then
+    printf 'usage: scripts/ci-wait [pr-number]\n' >&2
+    exit 2
+fi
+
+if ! (cd "$root" && gh pr checks "$pull_request" --watch --interval 20 >/dev/null); then
+    # A failing check ends the watch; print the table so the failure is named.
+    (cd "$root" && gh pr checks "$pull_request") || true
+    exit 1
+fi
+
+(cd "$root" && gh pr checks "$pull_request")
