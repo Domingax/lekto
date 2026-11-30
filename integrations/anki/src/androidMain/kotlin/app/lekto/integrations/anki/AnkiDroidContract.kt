@@ -57,12 +57,18 @@ internal object AnkiDroidContract {
         val PROJECTION: Array<String> = arrayOf(ID, NAME, FIELD_NAMES, NUM_CARDS)
     }
 
-    /** The card-template columns the note-type update writes. */
+    /** The card-template columns the note-type update writes and the compatibility check reads. */
     object Templates {
 
+        const val ID: String = "_id"
+        const val MODEL_ID: String = "model_id"
+        const val ORD: String = "ord"
         const val NAME: String = "card_template_name"
         const val QUESTION_FORMAT: String = "question_format"
         const val ANSWER_FORMAT: String = "answer_format"
+
+        /** The projection an existing note type's templates are compared on. */
+        val PROJECTION: Array<String> = arrayOf(ID, MODEL_ID, ORD, NAME, QUESTION_FORMAT, ANSWER_FORMAT)
     }
 
     /** `…/notes`: the duplicate browser search, and `notes?deckId=<id>` for the add. */

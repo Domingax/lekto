@@ -99,6 +99,43 @@ class AnkiResultSheetSemanticsTest {
     }
 
     @Test
+    fun aWordWithoutAContextSaysItFellBackToRecognition() = runComposeUiTest {
+        // A context-only setting without a context is a fact, not a failure: the
+        // sheet states it once, in the muted ink, beside the counts (ticket #353).
+        setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 2,
+                    skipped = 0,
+                    failures = emptyList(),
+                    fallbacks = listOf("lanterne", "mécontentement"),
+                ),
+            )
+        }
+
+        onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
+            .assertTextEquals("2 words had no context and used recognition cards.")
+        onNodeWithText("2 words had no context and used recognition cards.").assertIsDisplayed()
+    }
+
+    @Test
+    fun oneFallbackIsSingular() = runComposeUiTest {
+        setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 1,
+                    skipped = 0,
+                    failures = emptyList(),
+                    fallbacks = listOf("lanterne"),
+                ),
+            )
+        }
+
+        onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
+            .assertTextEquals("1 word had no context and used a recognition card.")
+    }
+
+    @Test
     fun theSheetSaysExistingNotesAreNeverModified() = runComposeUiTest {
         setContent { Sheet(AnkiBatchResult(added = 1, skipped = 0, failures = emptyList())) }
 

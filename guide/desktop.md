@@ -44,6 +44,13 @@ operating system's **Secret store** (the macOS Keychain, Windows DPAPI or the Li
 Secret Service), never in the Vault and never in an export. See
 [LLM provider and privacy](/llm-provider).
 
+## Anki is Android only
+
+Sending a saved word to **Anki** is available on the Android client, through
+AnkiDroid's local API. The desktop client has no send action and its **Anki**
+Settings row is inert. Everything else — reading, vocabulary, export, sync — works
+the same on both. See [Anki](/anki).
+
 ## Pronunciation uses your system voices
 
 There is no speech engine inside Lekto. On the desktop, **Listen** asks the

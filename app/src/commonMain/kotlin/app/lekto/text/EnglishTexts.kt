@@ -367,6 +367,10 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_FAILED to "{0} failed",
     TextKey.ANKI_RESULT_FOOTNOTE to "Existing notes are never modified.",
     TextKey.ANKI_RESULT_ANNOUNCED to "{0} added, {1} already there, {2} failed.",
+    TextKey.ANKI_RESULT_FALLBACK_ONE to "1 word had no context and used a recognition card.",
+    TextKey.ANKI_RESULT_FALLBACK to "{0} words had no context and used recognition cards.",
+    TextKey.ANKI_RESULT_FALLBACK_ANNOUNCED to
+        "{0} added, {1} already there, {2} failed, {3} without a context used recognition.",
     TextKey.SECTION_ANKI to "Anki",
     TextKey.ANKI_CARDS_TITLE to "Cards created",
     TextKey.ANKI_CARDS_BOTH to "Both",

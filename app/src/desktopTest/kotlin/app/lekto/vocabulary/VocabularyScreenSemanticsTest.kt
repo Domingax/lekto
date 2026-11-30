@@ -229,7 +229,11 @@ class VocabularyScreenSemanticsTest {
         var opened: VocabularyEntry? = null
         setContent {
             Vocabulary(
-                VocabularyUiState.Results(listOf(lantern), "", canSelect = true),
+                VocabularyUiState.Results(
+                    listOf(lantern),
+                    "",
+                    selection = VocabularySelectionView(canSelect = true),
+                ),
                 onOpen = { opened = it },
             )
         }

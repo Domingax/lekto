@@ -106,6 +106,41 @@ class AnkiResultSheetSemanticsTest {
     }
 
     @Test
+    fun aWordWithoutAContextSaysItFellBackToRecognition() {
+        compose.setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 2,
+                    skipped = 0,
+                    failures = emptyList(),
+                    fallbacks = listOf("lanterne", "mécontentement"),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
+            .assertTextEquals("2 words had no context and used recognition cards.")
+        compose.onNodeWithText("2 words had no context and used recognition cards.").assertIsDisplayed()
+    }
+
+    @Test
+    fun oneFallbackIsSingular() {
+        compose.setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 1,
+                    skipped = 0,
+                    failures = emptyList(),
+                    fallbacks = listOf("lanterne"),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
+            .assertTextEquals("1 word had no context and used a recognition card.")
+    }
+
+    @Test
     fun theSheetSaysExistingNotesAreNeverModified() {
         compose.setContent { Sheet(AnkiBatchResult(added = 1, skipped = 0, failures = emptyList())) }
 

@@ -19,6 +19,7 @@ const sections = [
   { text: "Pronunciation", link: "/pronunciation" },
   { text: "LLM provider and privacy", link: "/llm-provider" },
   { text: "Vault and sync", link: "/vault-and-sync" },
+  { text: "Anki", link: "/anki" },
   { text: "Settings and FAQ", link: "/settings-and-faq" },
 ];
 

@@ -47,6 +47,9 @@ internal const val ANKI_RESULT_FOOTNOTE_TAG: String = "anki-result-footnote"
 /** The test tag on the one line that says why a batch stopped early (ticket #353). */
 internal const val ANKI_RESULT_ABORTED_TAG: String = "anki-result-aborted"
 
+/** The test tag on the line that counts the words the context setting sent as recognition. */
+internal const val ANKI_RESULT_FALLBACK_TAG: String = "anki-result-fallback"
+
 /** The test tag on one named failure, in the batch's own order. */
 internal fun ankiResultFailureTag(index: Int): String = "anki-result-failure-$index"
 
@@ -105,6 +108,7 @@ private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
             .padding(bottom = LektoSpacing.BetweenRows),
     ) {
         Counts(result, texts)
+        if (result.fallbacks.isNotEmpty()) FallbackLine(result.fallbacks.size, texts)
         result.aborted?.let { reason -> AbortedLine(reason, texts) }
         result.failures.forEachIndexed { index, failure -> FailureLine(failure, index, texts) }
         Text(
@@ -152,6 +156,20 @@ private fun Count(
         style = MaterialTheme.typography.bodyLarge,
         color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth().padding(vertical = LektoSpacing.BetweenRelatedLines).testTag(tag),
+    )
+}
+
+/** `1 word had no context and used a recognition card.`: the fallback is stated, not hidden. */
+@Composable
+private fun FallbackLine(count: Int, texts: AppTexts) {
+    Text(
+        text = texts.count(count, TextKey.ANKI_RESULT_FALLBACK_ONE, TextKey.ANKI_RESULT_FALLBACK),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.InsideLabelPair)
+            .testTag(ANKI_RESULT_FALLBACK_TAG),
     )
 }
 

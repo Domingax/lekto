@@ -10,6 +10,9 @@ internal data class AnkiDeckRow(val id: Long, val name: String)
 /** One row of `…/models`: the note type's identity and the shape the bridge verifies. */
 internal data class AnkiModelRow(val id: Long, val name: String, val fieldNames: List<String>, val cardCount: Int)
 
+/** One row of `…/models/<id>/templates`: a template's ord and the body the bridge compares. */
+internal data class AnkiTemplateRow(val ordinal: Int, val name: String, val question: String, val answer: String)
+
 /**
  * The provider calls a send makes, transcribed from AnkiDroid's
  * `FlashCardsContract` and `AddContentApi` (ticket #347 spike). It is deliberately
@@ -70,6 +73,37 @@ internal class AnkiDroidClient(private val resolver: ContentResolver) {
                             fieldNames = rows.getString(fieldsIndex).orEmpty()
                                 .split(AnkiDroidContract.FIELD_SEPARATOR),
                             cardCount = rows.getInt(cardsIndex),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * The templates of [modelId], in the provider's own order. The bridge compares
+     * each one's ord, name and both bodies before reusing an existing note type, so
+     * a type with the right fields and card count but different bodies is caught
+     * (ticket #353).
+     */
+    fun templates(modelId: Long): List<AnkiTemplateRow> {
+        val modelUri = Uri.withAppendedPath(AnkiDroidContract.Models.CONTENT_URI, modelId.toString())
+        val uri = Uri.withAppendedPath(modelUri, "templates")
+        val cursor = resolver.query(uri, AnkiDroidContract.Templates.PROJECTION, null, null, null)
+            ?: return emptyList()
+        return cursor.use { rows ->
+            val ordIndex = rows.getColumnIndexOrThrow(AnkiDroidContract.Templates.ORD)
+            val nameIndex = rows.getColumnIndexOrThrow(AnkiDroidContract.Templates.NAME)
+            val questionIndex = rows.getColumnIndexOrThrow(AnkiDroidContract.Templates.QUESTION_FORMAT)
+            val answerIndex = rows.getColumnIndexOrThrow(AnkiDroidContract.Templates.ANSWER_FORMAT)
+            buildList {
+                while (rows.moveToNext()) {
+                    add(
+                        AnkiTemplateRow(
+                            ordinal = rows.getInt(ordIndex),
+                            name = rows.getString(nameIndex).orEmpty(),
+                            question = rows.getString(questionIndex).orEmpty(),
+                            answer = rows.getString(answerIndex).orEmpty(),
                         ),
                     )
                 }

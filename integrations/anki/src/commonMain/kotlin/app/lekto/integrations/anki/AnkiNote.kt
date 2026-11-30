@@ -49,12 +49,13 @@ object LektoNoteType {
 }
 
 /**
- * A note ready for the `Lekto` note type: the six field values, its tags, and the
- * templates the type carries. The values are already HTML-escaped; the only
- * markup they contain is the `<b>` the mapping adds around the word in [context].
+ * A note ready for the `Lekto` note type: the six field values and its tags. The
+ * values are already HTML-escaped; the only markup they contain is the `<b>` the
+ * mapping adds around the word in [context].
  *
  * [fields] is the order [LektoNoteType.FIELD_NAMES] declares, and the driver
- * joins it with AnkiDroid's unit separator to bulk-insert the note.
+ * joins it with AnkiDroid's unit separator to bulk-insert the note. The note type
+ * owns the two templates; a note carries only the values they render.
  */
 data class AnkiNote(
     val word: String,
@@ -68,9 +69,6 @@ data class AnkiNote(
 
     /** The field values in the note type's order. */
     val fields: List<String> = listOf(word, translation, context, contextBlank, book, key)
-
-    /** The two templates of [LektoNoteType], recognition first. */
-    val templates: List<AnkiCardTemplate> = LektoNoteType.TEMPLATES
 
     /**
      * Whether the note has a context prompt. An empty `ContextBlank` makes Anki

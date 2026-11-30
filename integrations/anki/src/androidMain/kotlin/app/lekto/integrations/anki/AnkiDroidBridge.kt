@@ -97,7 +97,10 @@ class AnkiDroidBridge(
                 insertion.noteId?.let { noteId -> suspendUnwantedCard(noteId, mapping) }
                 AnkiSendResult.Added(
                     recognition = true,
-                    context = mapping.note.hasContextCard && mapping.cards != AnkiCards.RECOGNITION,
+                    // The note always carries both cards when it has a context
+                    // prompt; suspension changes which one is active, not which
+                    // cards the note has.
+                    context = mapping.note.hasContextCard,
                     fallbackToRecognition = mapping.fallbackToRecognition,
                 )
             }
@@ -136,14 +139,15 @@ class AnkiDroidBridge(
 
     /**
      * The global `Lekto` note type, created on first use with both templates. An
-     * existing type is reused only when its six fields and two cards match; it is
-     * never migrated or edited.
+     * existing type is reused only when its six fields, its two cards and both
+     * templates' names and bodies match; it is never migrated or edited.
      */
     private fun ensureNoteType(deckId: Long): NoteTypeSetup {
         val existing = client.models().firstOrNull { it.name == LektoNoteType.NAME }
         if (existing != null) {
             val compatible = existing.fieldNames == LektoNoteType.FIELD_NAMES &&
-                existing.cardCount == LektoNoteType.TEMPLATES.size
+                existing.cardCount == LektoNoteType.TEMPLATES.size &&
+                client.templates(existing.id).matches(LektoNoteType.TEMPLATES)
             return if (compatible) NoteTypeSetup.Ready(existing.id) else NoteTypeSetup.Incompatible
         }
         val modelId = client.insertModel(deckId)
@@ -213,6 +217,16 @@ private fun isAnkiDroidInstalled(packageManager: PackageManager): Boolean = try 
 }
 
 private fun ProviderInfo.specVersion(): Int = metaData?.getInt(AnkiDroidContract.PROVIDER_SPEC) ?: DEFAULT_PROVIDER_SPEC
+
+/** Whether the provider's templates are exactly the note type's, ord by ord. */
+private fun List<AnkiTemplateRow>.matches(expected: List<AnkiCardTemplate>): Boolean {
+    if (size != expected.size) return false
+    val actualByOrd = associateBy(AnkiTemplateRow::ordinal)
+    return expected.all { template ->
+        val actual = actualByOrd[template.ordinal] ?: return@all false
+        actual.name == template.name && actual.question == template.question && actual.answer == template.answer
+    }
+}
 
 private fun Throwable.isDuplicateRejection(): Boolean = generateSequence(this) { failure -> failure.cause }
     .any { failure -> failure.message?.contains("duplicate", ignoreCase = true) == true }

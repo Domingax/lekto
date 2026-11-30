@@ -46,6 +46,15 @@ save` and the word stays unsaved. There is no separate Save button.
 
 See [Vocabulary](/vocabulary) for the list of saved words.
 
+## Sending the word to Anki
+
+On Android, a saved word also offers **Send to Anki** beside its saved state — a
+quiet action, not a second save. It appears only when AnkiDroid is installed and
+its API is on, and the Vocabulary panel names the target deck under it. The
+outcome stays inside the panel: added, already in this deck, the recognition
+fallback when there is no context, or one line naming a failure. See
+[Anki](/anki).
+
 ## Dictionary shortcuts
 
 When you want a fuller answer than the offline pack gives, the end of the panel's

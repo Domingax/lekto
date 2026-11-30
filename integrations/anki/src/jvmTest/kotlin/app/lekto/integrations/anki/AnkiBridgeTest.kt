@@ -2,6 +2,7 @@ package app.lekto.integrations.anki
 
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.testkit.FakeAnkiBridge
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -34,6 +35,27 @@ class AnkiBridgeTest {
             listOf("antichambre", "bonjour", "chat"),
             bridge.requests.map { request -> request.entry.surface },
         )
+    }
+
+    @Test
+    fun `a batch names the words that fell back to recognition`() = runBlocking {
+        // A context-only send without a context is not a failure: the word was
+        // added, and the batch says which word used recognition instead, so the
+        // result sheet can state it once (ticket #353).
+        val bridge = FakeAnkiBridge()
+        bridge.willAnswer(
+            AnkiSendResult.Added(recognition = true, context = false, fallbackToRecognition = true),
+            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+            AnkiSendResult.AlreadyThere,
+        )
+
+        val result = bridge.sendAll(listOf(request("un"), request("deux"), request("trois")))
+
+        assertEquals(2, result.added)
+        assertEquals(1, result.skipped)
+        assertTrue(result.failures.isEmpty())
+        assertEquals(listOf("un"), result.fallbacks)
+        assertEquals(null, result.aborted)
     }
 
     @Test

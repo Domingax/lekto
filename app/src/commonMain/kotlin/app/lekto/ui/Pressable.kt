@@ -433,17 +433,21 @@ private fun Modifier.longPress(
 private suspend fun AwaitPointerEventScope.awaitLongPress(down: PointerInputChange): Boolean {
     val slop = viewConfiguration.touchSlop
     return try {
-        withTimeout(LONG_PRESS_MILLIS) {
-            while (true) {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                if (change == null || !change.pressed) return@withTimeout false
-                if ((change.position - down.position).getDistance() > slop) return@withTimeout false
-            }
-            @Suppress("UNREACHABLE_CODE")
-            false
-        }
+        withTimeout(LONG_PRESS_MILLIS) { awaitReleaseOrSlop(down, slop) }
     } catch (_: PointerEventTimeoutCancellationException) {
         true
+    }
+}
+
+/**
+ * The still finger's wait: false as soon as it lifts or wanders past [slop], so
+ * only the timeout in [awaitLongPress] turns the press into a long press.
+ */
+private suspend fun AwaitPointerEventScope.awaitReleaseOrSlop(down: PointerInputChange, slop: Float): Boolean {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+        if (change == null || !change.pressed) return false
+        if ((change.position - down.position).getDistance() > slop) return false
     }
 }
 

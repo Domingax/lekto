@@ -45,6 +45,9 @@ internal data class ProviderCall(
     val projection: List<String>? = null,
 )
 
+/** A template body a test seeds onto an existing note type. */
+internal data class SeededTemplate(val name: String, val question: String, val answer: String)
+
 /**
  * An in-memory stand-in for AnkiDroid's `CardContentProvider`, behind the real
  * authority. It implements the subset the bridge uses and mirrors libanki where
@@ -77,8 +80,15 @@ internal class FakeAnkiProvider : ContentProvider() {
         val columns = projection?.toList()
         return when (uri.pathSegments.firstOrNull()) {
             "decks" -> decksCursor(columns)
-            "models" -> modelsCursor(columns)
+
+            "models" -> if (uri.pathSegments.getOrNull(2) == "templates") {
+                templatesCursor(uri, columns)
+            } else {
+                modelsCursor(columns)
+            }
+
             "notes" -> notesCursor(uri, columns, selection)
+
             else -> null
         }
     }
@@ -128,8 +138,12 @@ internal class FakeAnkiProvider : ContentProvider() {
     fun addDeck(name: String): Long = createDeck(name)
 
     /** Seeds a note type without recording a provider call. */
-    fun addModel(name: String, fieldNames: List<String>, cardCount: Int): Long =
-        createModel(name, fieldNames, cardCount)
+    fun addModel(
+        name: String,
+        fieldNames: List<String>,
+        cardCount: Int,
+        templates: List<SeededTemplate> = List(cardCount) { SeededTemplate("", "", "") },
+    ): Long = createModel(name, fieldNames, cardCount, templates)
 
     /** Seeds a note without recording a provider call, as if Anki already held it. */
     fun addNote(deckId: Long, modelId: Long, fields: List<String>, tags: List<String> = emptyList()): Long {
@@ -172,9 +186,22 @@ internal class FakeAnkiProvider : ContentProvider() {
         return id
     }
 
-    private fun createModel(name: String, fieldNames: List<String>, cardCount: Int): Long {
+    private fun createModel(
+        name: String,
+        fieldNames: List<String>,
+        cardCount: Int,
+        templates: List<SeededTemplate> = List(cardCount) { SeededTemplate("", "", "") },
+    ): Long {
+        require(templates.size == cardCount) { "a note type needs one template per card" }
         val id = nextId++
-        models[id] = FakeModel(id, name, fieldNames, MutableList(cardCount) { FakeTemplate("", "", "") })
+        models[id] = FakeModel(
+            id,
+            name,
+            fieldNames,
+            templates.mapTo(mutableListOf()) { template ->
+                FakeTemplate(template.name, template.question, template.answer)
+            },
+        )
         return id
     }
 
@@ -206,9 +233,9 @@ internal class FakeAnkiProvider : ContentProvider() {
         val ord = requireNotNull(segments.getOrNull(3)?.toIntOrNull()) { "the template URI carries no ord" }
         require(ord in model.templates.indices) { "note type ${model.id} has no template $ord" }
         model.templates[ord] = FakeTemplate(
-            name = values.getAsString(CardTemplateColumns.NAME).orEmpty(),
-            question = values.getAsString(CardTemplateColumns.QUESTION_FORMAT).orEmpty(),
-            answer = values.getAsString(CardTemplateColumns.ANSWER_FORMAT).orEmpty(),
+            name = values.getAsString(TemplateColumns.NAME).orEmpty(),
+            question = values.getAsString(TemplateColumns.QUESTION_FORMAT).orEmpty(),
+            answer = values.getAsString(TemplateColumns.ANSWER_FORMAT).orEmpty(),
         )
         return 1
     }
@@ -243,6 +270,29 @@ internal class FakeAnkiProvider : ContentProvider() {
         models.values.forEach { model -> cursor.addRow(projection.map { model.value(it) }) }
         return cursor
     }
+
+    private fun templatesCursor(uri: Uri, columns: List<String>?): Cursor? {
+        val model = uri.pathSegments.getOrNull(1)?.toLongOrNull()?.let { id -> models[id] } ?: return null
+        val projection = columns ?: TemplateColumns.PROJECTION.toList()
+        val cursor = MatrixCursor(projection.toTypedArray())
+        model.templates.forEachIndexed { ordinal, template ->
+            cursor.addRow(
+                projection.map { column -> templateValue(model.id, ordinal, template, column) },
+            )
+        }
+        return cursor
+    }
+
+    private fun templateValue(modelId: Long, ordinal: Int, template: FakeTemplate, column: String): Any? =
+        when (column) {
+            TemplateColumns.ID -> ordinal + 1L
+            TemplateColumns.MODEL_ID -> modelId
+            TemplateColumns.ORD -> ordinal
+            TemplateColumns.NAME -> template.name
+            TemplateColumns.QUESTION_FORMAT -> template.question
+            TemplateColumns.ANSWER_FORMAT -> template.answer
+            else -> null
+        }
 
     private fun notesCursor(uri: Uri, columns: List<String>?, selection: String?): Cursor? {
         val projection = columns ?: NoteColumns.PROJECTION.toList()
@@ -328,10 +378,14 @@ internal object ModelColumns {
     val PROJECTION = arrayOf(ID, NAME, FIELD_NAMES, NUM_CARDS)
 }
 
-internal object CardTemplateColumns {
+internal object TemplateColumns {
+    const val ID = "_id"
+    const val MODEL_ID = "model_id"
+    const val ORD = "ord"
     const val NAME = "card_template_name"
     const val QUESTION_FORMAT = "question_format"
     const val ANSWER_FORMAT = "answer_format"
+    val PROJECTION = arrayOf(ID, MODEL_ID, ORD, NAME, QUESTION_FORMAT, ANSWER_FORMAT)
 }
 
 internal object DeckColumns {

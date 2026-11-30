@@ -85,9 +85,11 @@ enum class AnkiFailure(val abortsBatch: Boolean = false) {
 sealed interface AnkiSendResult {
 
     /**
-     * The note was added. [recognition] and [context] say which cards exist;
-     * [fallbackToRecognition] is true when the context card was asked for but
-     * the note had no context prompt, so only recognition was created.
+     * The note was added. [recognition] and [context] say which cards the note
+     * **has**, whichever of them the setting then suspends — a suspended card
+     * still exists. [fallbackToRecognition] is true when the context card was
+     * asked for but the note had no context prompt, so only recognition was
+     * created.
      */
     data class Added(val recognition: Boolean, val context: Boolean, val fallbackToRecognition: Boolean) :
         AnkiSendResult
@@ -104,17 +106,23 @@ data class AnkiWordFailure(val word: String, val reason: AnkiFailure)
 
 /**
  * What a batch did: how many notes were added and skipped, each per-word failure
- * in order, and — when the batch could not continue — [aborted].
+ * in order, the words that fell back to recognition because they had no context,
+ * and — when the batch could not continue — [aborted].
  *
  * [aborted] is a whole-batch condition ([AnkiFailure.abortsBatch]): the batch
  * stopped at it, so there is no per-word failure to name and the words after it
  * were never attempted. The app reports it as one line instead of repeating the
  * same reason once per selected word.
+ *
+ * [fallbacks] names the words an [AnkiCards.CONTEXT] setting had to send as
+ * recognition because they have no context prompt; they are part of [added], not
+ * a failure, and the result sheet states them once.
  */
 data class AnkiBatchResult(
     val added: Int,
     val skipped: Int,
     val failures: List<AnkiWordFailure>,
+    val fallbacks: List<String> = emptyList(),
     val aborted: AnkiFailure? = null,
 ) {
 
@@ -127,7 +135,7 @@ data class AnkiBatchResult(
 }
 
 /**
- * The outbound Anki port (issue #344; ADR-0053): one-way, optional and explicit.
+ * The outbound Anki port (issue #344; ADR-0054): one-way, optional and explicit.
  *
  * The driver behind it is AnkiDroid's `ContentProvider` on Android and, later,
  * AnkiConnect on desktop. The port deliberately has no read-back method: Lekto
@@ -155,9 +163,13 @@ interface AnkiBridge {
         var added = 0
         var skipped = 0
         val failures = mutableListOf<AnkiWordFailure>()
+        val fallbacks = mutableListOf<String>()
         for (request in requests) {
             when (val result = send(request)) {
-                is AnkiSendResult.Added -> added++
+                is AnkiSendResult.Added -> {
+                    added++
+                    if (result.fallbackToRecognition) fallbacks += request.entry.surface
+                }
 
                 AnkiSendResult.AlreadyThere -> skipped++
 
@@ -167,6 +179,7 @@ interface AnkiBridge {
                             added = added,
                             skipped = skipped,
                             failures = failures,
+                            fallbacks = fallbacks,
                             aborted = result.reason,
                         )
                     } else {
@@ -174,6 +187,6 @@ interface AnkiBridge {
                     }
             }
         }
-        return AnkiBatchResult(added = added, skipped = skipped, failures = failures)
+        return AnkiBatchResult(added = added, skipped = skipped, failures = failures, fallbacks = fallbacks)
     }
 }

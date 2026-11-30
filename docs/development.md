@@ -218,8 +218,10 @@ guessed pixels.
 The `integrations/anki` lane drives the AnkiDroid `ContentProvider` driver
 against a fake provider registered under AnkiDroid's authority. It proves the
 provisioning sequence — deck, `Lekto` note type, note insert, duplicate search
-and card suspension — without AnkiDroid installed and without an emulator
-(ticket #349). A device run stays manual.
+and card suspension — without AnkiDroid installed and without an emulator. The
+module and its lanes are in
+[`integrations/anki`](../integrations/anki/src/androidHostTest/kotlin/app/lekto/integrations/anki/AnkiDroidBridgeTest.kt);
+a device run stays manual.
 
 Robolectric (MIT) and JUnit 4 (EPL-1.0) are test-scope and never linked into the
 shipped application. The first host run downloads Robolectric's `android-all`
@@ -334,7 +336,7 @@ Every change lands with a test at the level its surface demands.
 | -------------- | ----- | ----- |
 | A domain invariant — merge, identity, tokenisation, serialise/parse | property test over generated data | `core/commonTest` |
 | A seam — `SyncTarget`, `VaultStore`, a provider adapter | contract suite + in-memory fake | `testkit/commonMain` |
-| A driver under `integrations/` | that contract suite, plus a containerised run and the Android host lane | `integrations/webdav/jvmTest`, `integrations/webdav/androidHostTest` |
+| A driver under `integrations/` | the tests its seam demands — a contract suite, a containerised run or the Android host lane | `integrations/<name>/jvmTest`, `integrations/<name>/androidHostTest` |
 | A parser — EPUB, TXT, PDF | golden over a generated corpus, plus one awkward real fixture | `jvmTest` |
 | UI behaviour in `app` | Compose UI-semantics test on desktop and the same-named Android host twin | `app/desktopTest`, `app/androidUnitTest` |
 | A visual or layout change | + screenshot golden | `app`, on the PR lane |

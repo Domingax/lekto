@@ -26,6 +26,7 @@ app ──────────────► core
 app ──────────────► integrations/*
 integrations/* ───► core
 testkit ──────────► core
+testkit ──────────► integrations/*   (test-scoped with testkit; never production)
 core (production) ─► nothing
 nothing ──────────► app
 architecture        (reads the tree; depends on no module)
@@ -38,7 +39,9 @@ tools/dictionaries  (standalone)
   names an integration.
 - Only `app` may depend on an integration; it is the composition root.
 - Nothing depends on `app`.
-- `testkit` is test-scoped and must never reach production.
+- `testkit` is test-scoped and must never reach production. Its fakes may
+  depend on the integration ports they stand in for; that edge inherits
+  `testkit`'s scope.
 - `architecture` sits outside the graph it polices.
 
 `./gradlew check` runs `:architecture:test`, so a violation fails the build

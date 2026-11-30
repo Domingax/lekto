@@ -5,12 +5,9 @@ import app.lekto.core.language.readingLanguagesOf
 import app.lekto.core.text.baseLanguage
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.integrations.anki.AnkiCards
-import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendRequest
-import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.integrations.anki.AnkiTarget
 import app.lekto.integrations.anki.mostRecentBookTitle
-import app.lekto.text.TextKey
 
 /**
  * The library facts a send resolves against (ticket #350): every book by id, so
@@ -84,61 +81,6 @@ fun AnkiLibrary.sendRequest(entry: VocabularyEntry, cards: AnkiCards = AnkiCards
         bookTitle = mostRecentBookTitle(entry.bookIds) { id -> books[id]?.title },
         target = AnkiTarget(language = languageFor(entry), cards = cards),
     )
-
-/**
- * The one line a send leaves in its panel (ticket #350), typed so the controller
- * never carries a provider message and the app renders every outcome in the
- * reader's language.
- *
- * It is deliberately not a live region of its own: the app's one polite region
- * announces the same sentence once (issue #339; docs/design.md §8), and there is
- * no toast, no undo and no dialog.
- */
-enum class AnkiFeedback(val key: TextKey, val failed: Boolean = false) {
-
-    /** The note was added with the cards the setting asked for. */
-    SENT(TextKey.ANKI_SENT),
-
-    /** The target deck already held this word. */
-    ALREADY_THERE(TextKey.ANKI_ALREADY_THERE),
-
-    /** A context card was asked for but the word has no context, so recognition was created. */
-    FALLBACK(TextKey.ANKI_FALLBACK),
-
-    /** Any failure the bridge did not name more precisely. */
-    FAILED(TextKey.ANKI_FAILED, failed = true),
-
-    /** AnkiDroid is absent or its API is disabled. */
-    FAILED_UNAVAILABLE(TextKey.ANKI_FAILED_UNAVAILABLE, failed = true),
-
-    /** The runtime permission was denied. */
-    FAILED_PERMISSION(TextKey.ANKI_FAILED_PERMISSION, failed = true),
-
-    /** An existing `Lekto` note type cannot be used. */
-    FAILED_INCOMPATIBLE(TextKey.ANKI_FAILED_INCOMPATIBLE, failed = true),
-    ;
-
-    companion object {
-
-        /**
-         * The feedback [result] deserves. Every [AnkiFailure] maps to exactly one
-         * line; a driver's own message never reaches the reader.
-         */
-        fun of(result: AnkiSendResult): AnkiFeedback = when (result) {
-            is AnkiSendResult.Added ->
-                if (result.fallbackToRecognition) FALLBACK else SENT
-
-            AnkiSendResult.AlreadyThere -> ALREADY_THERE
-
-            is AnkiSendResult.Failed -> when (result.reason) {
-                AnkiFailure.UNAVAILABLE, AnkiFailure.BRIDGE_DISABLED -> FAILED_UNAVAILABLE
-                AnkiFailure.PERMISSION_DENIED -> FAILED_PERMISSION
-                AnkiFailure.INCOMPATIBLE_NOTE_TYPE -> FAILED_INCOMPATIBLE
-                AnkiFailure.FAILED -> FAILED
-            }
-        }
-    }
-}
 
 /** The tag an unrecorded language falls back to, so the deck and the note still have a name. */
 private const val UNDETERMINED_LANGUAGE = "und"

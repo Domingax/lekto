@@ -105,6 +105,26 @@ internal const val VOCABULARY_SELECTION_HINT_TAG: String = "vocabulary-selection
 data class VocabularyBook(val id: String, val title: String)
 
 /**
+ * The selection and send view state of the Vocabulary list (issue #344; tickets
+ * #351, #353), bundled so the list's state and its builder stay within the
+ * parameter bound.
+ *
+ * [canSelect] is whether a long press may enter selection at all — the Anki
+ * bridge's availability, read at composition and re-read on resume, so a bridge
+ * that is never wired and an absent AnkiDroid show neither the hint nor the
+ * gesture. [selecting] and [selected] are the mode itself: view state the
+ * composition root owns, cleared when a filter changes and pruned when a selected
+ * word leaves the list. [sending] disables **Send (n)** while its batch runs, so a
+ * second tap cannot start another.
+ */
+data class VocabularySelectionView(
+    val canSelect: Boolean = false,
+    val selecting: Boolean = false,
+    val selected: Set<WordKey> = emptySet(),
+    val sending: Boolean = false,
+)
+
+/**
  * The vocabulary list's state (issue #23), one value per thing the screen can
  * show, so "nothing saved yet" cannot be confused with "nothing matched".
  */
@@ -123,15 +143,9 @@ sealed interface VocabularyUiState {
      * [entries]`size` while a filter narrows the list: the count beside the
      * title counts the vocabulary, not the rows the reader narrowed it to.
      *
-     * [canSelect] is whether a long press may enter selection mode at all — the
-     * Anki bridge's availability, read at composition and re-read on resume, so a
-     * bridge that is never wired and an absent AnkiDroid show neither the hint nor
-     * the gesture (issue #344; tickets #351, #353). [selecting] and [selected] are
-     * the mode itself: view state the composition root owns, cleared when a filter
-     * changes and pruned when a selected word leaves the list. [sending] disables
-     * **Send (n)** while its batch runs, so a second tap cannot start another
-     * (ticket #353). At rest — [selecting] false — the list is exactly what it was
-     * before selection existed.
+     * [selection] carries the long-press mode, its picks and its in-flight batch;
+     * at rest it is the empty value and the list is exactly what it was before
+     * selection existed.
      */
     data class Results(
         val entries: List<VocabularyEntry>,
@@ -139,10 +153,7 @@ sealed interface VocabularyUiState {
         val masteryLevel: MasteryLevel? = null,
         val total: Int = entries.size,
         val book: VocabularyBook? = null,
-        val canSelect: Boolean = false,
-        val selecting: Boolean = false,
-        val selected: Set<WordKey> = emptySet(),
-        val sending: Boolean = false,
+        val selection: VocabularySelectionView = VocabularySelectionView(),
     ) : VocabularyUiState
 }
 
@@ -215,7 +226,7 @@ fun VocabularyScreen(
             // count of saved words has nothing to say while the reader is
             // picking rows, and the bar must not appear on the empty state.
             is VocabularyUiState.Results -> {
-                if (state.selecting) SelectionBar(state, actions) else Header(state.total)
+                if (state.selection.selecting) SelectionBar(state, actions) else Header(state.total)
                 Results(
                     state,
                     actions,
@@ -285,14 +296,16 @@ private fun SelectionBar(state: VocabularyUiState.Results, actions: VocabularyAc
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SelectionSummary(state.selected.size, actions.onExitSelection)
+        SelectionSummary(state.selection.selected.size, actions.onExitSelection)
         FilledAction(
             onClick = actions.onSendSelected,
-            enabled = state.selected.isNotEmpty() && !state.sending,
+            enabled = state.selection.selected.isNotEmpty() && !state.selection.sending,
             modifier = Modifier.testTag(VOCABULARY_SEND_SELECTED_TAG),
         ) {
             Text(
-                text = LocalAppTexts.current.message(AppMessage.of(TextKey.ANKI_SEND_COUNT, state.selected.size)),
+                text = LocalAppTexts.current.message(
+                    AppMessage.of(TextKey.ANKI_SEND_COUNT, state.selection.selected.size),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -382,7 +395,7 @@ private fun ColumnScope.Results(
 ) {
     // The plate puts `Select all` directly under the bar, above the search, so the
     // action is found before the filters it obeys and never scrolls out of reach.
-    if (state.selecting) SelectAllRow(state.entries.size, actions.onSelectAll)
+    if (state.selection.selecting) SelectAllRow(state.entries.size, actions.onSelectAll)
     SearchField(
         query = state.query,
         onSearch = actions.onSearch,
@@ -401,7 +414,7 @@ private fun ColumnScope.Results(
     if (state.entries.isEmpty()) {
         NoWords(state, onClearSearch = actions.onClearSearch)
     } else {
-        if (state.canSelect && !state.selecting) SelectionHint()
+        if (state.selection.canSelect && !state.selection.selecting) SelectionHint()
         VocabularyList(state.entries, selectionOf(state, actions), onDelete, onOpen)
     }
 }
@@ -412,10 +425,10 @@ private fun ColumnScope.Results(
  * list it was before selection existed.
  */
 private fun selectionOf(state: VocabularyUiState.Results, actions: VocabularyActions): VocabularySelection? =
-    if (state.canSelect) {
+    if (state.selection.canSelect) {
         VocabularySelection(
-            selecting = state.selecting,
-            selected = state.selected,
+            selecting = state.selection.selecting,
+            selected = state.selection.selected,
             onLongPress = actions.onLongPress,
             onToggle = actions.onToggleSelection,
         )

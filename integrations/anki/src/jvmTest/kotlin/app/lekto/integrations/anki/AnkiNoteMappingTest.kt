@@ -33,8 +33,7 @@ class AnkiNoteMappingTest {
 
     @Test
     fun `the recognition template asks the word and answers with translation context and book`() {
-        val note = noteFor(entry(), BOOK, AnkiTarget("fr")).note
-        val recognition = note.templates.first()
+        val recognition = LektoNoteType.TEMPLATES.first()
 
         assertEquals(listOf("Word", "Translation", "Context", "ContextBlank", "Book", "Key"), LektoNoteType.FIELD_NAMES)
         assertEquals("Reconnaissance", recognition.name)
@@ -48,8 +47,7 @@ class AnkiNoteMappingTest {
 
     @Test
     fun `the context template asks the blank and answers with word translation and book`() {
-        val note = noteFor(entry(), BOOK, AnkiTarget("fr")).note
-        val context = note.templates.last()
+        val context = LektoNoteType.TEMPLATES.last()
 
         assertEquals("Contexte", context.name)
         assertEquals(1, context.ordinal)

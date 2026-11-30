@@ -1,6 +1,6 @@
 # Anki bridge — Android component mockup
 
-The Android surfaces of the one-way Anki bridge (ADR-0053, spec #344) on the
+The Android surfaces of the one-way Anki bridge (ADR-0054, spec #344) on the
 visual language of [`docs/design.md`](../../design.md). Sends are simulated in
 memory: nothing is written to AnkiDroid or to the **Vault**.
 

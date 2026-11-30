@@ -51,7 +51,7 @@ data class AnkiUiState(
  * It deliberately does not own a send's inline feedback: that is transient view
  * state, hosted beside the panel that raised it, so a send in the reader never
  * leaks into the Vocabulary list. It also never raises `LocalChanges`: an Anki
- * send is not a **Vault** write (ADR-0053).
+ * send is not a **Vault** write (ADR-0054).
  *
  * [settings] is the app-private store the choice is read from and written to; it
  * is optional so a build or a test without one still holds the choice in memory.
@@ -105,14 +105,16 @@ class AnkiController(
     /**
      * Makes [cards] the choice for every following send (ticket #352). It applies
      * at once — the choice is reversible, so it needs no confirmation — once the
-     * store has taken it. A write the disk refuses keeps the previous choice,
-     * because the reader would otherwise see a setting that would not survive a
-     * relaunch (ticket #353). Notes already in Anki are untouched: the choice is
-     * read when a send is built, never applied to one that landed.
+     * store has taken it. The write is a blocking disk call, so it runs on
+     * [dispatcher]; a write the disk refuses keeps the previous choice, because
+     * the reader would otherwise see a setting that would not survive a relaunch
+     * (ticket #353). Notes already in Anki are untouched: the choice is read when
+     * a send is built, never applied to one that landed.
      */
-    fun chooseCards(cards: AnkiCards) {
+    suspend fun chooseCards(cards: AnkiCards) {
         val store = settings
-        val saved = store == null || runCatching { store.save(AnkiSettings(cards)) }.getOrDefault(false)
+        val saved = store == null ||
+            withContext(dispatcher) { runCatching { store.save(AnkiSettings(cards)) }.getOrDefault(false) }
         if (!saved) return
         _state.update { current -> current.copy(cards = cards, cardsLoaded = true) }
     }

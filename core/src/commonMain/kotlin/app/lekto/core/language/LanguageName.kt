@@ -16,12 +16,12 @@ fun readingLanguageName(code: String): String = READING_LANGUAGE_NAMES[baseLangu
 
 /**
  * The name a language calls **itself** — the endonym — keyed like
- * [readingLanguageName] by the base tag, so `fr-CA` reads `Français`. Anki decks
- * are named from it (`Lekto::Français`, issue #344), which keeps one deck per
- * reading language readable whichever language the app's own surface is in.
+ * [readingLanguageName] by the base tag, so `fr-CA` reads `Français`. A surface
+ * that must name a language in its own terms reads it, whichever language the
+ * app's own surface is in.
  *
- * A code with no endonym falls back to its English name, then to the tag itself:
- * an unknown language still names a deck rather than failing a send.
+ * A code with no endonym falls back to its English name, then to the tag itself,
+ * so an unknown language still names itself rather than failing.
  */
 fun readingLanguageEndonym(code: String): String {
     val base = baseLanguage(code)

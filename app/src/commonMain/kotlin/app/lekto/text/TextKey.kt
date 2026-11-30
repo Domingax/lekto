@@ -438,6 +438,12 @@ enum class TextKey {
     ANKI_RESULT_FOOTNOTE,
     ANKI_RESULT_ANNOUNCED,
 
+    // The words the context setting had to send as recognition: one line in the
+    // sheet and one sentence for the live region (ticket #353).
+    ANKI_RESULT_FALLBACK_ONE,
+    ANKI_RESULT_FALLBACK,
+    ANKI_RESULT_FALLBACK_ANNOUNCED,
+
     // The Anki settings surface (issue #344; ticket #352): the card choice and
     // its two detail lines, the read-only target deck and note type, and the two
     // notes that say what the choice covers. Route label is SECTION_ANKI.

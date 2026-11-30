@@ -480,6 +480,15 @@ suggestion rings no chip, so the numbers never need a legend and a suggestion ne
 refused write reads `Couldn't save` in the muted ink and the word stays unsaved — there is no toast and no
 undo; a wrong tap is corrected by tapping the right chip, and the line always states the current fact.
 
+**A saved word also offers `Send to Anki`** (ADR-0054): a quiet underlined action beside
+the footer's state line, never a filled button, because the level chip is the save and
+sending is a second, deliberate tap. It is absent when AnkiDroid is absent or its API is
+disabled; the Vocabulary panel names the target **Deck** under the action, while the
+reader's footer keeps to the action the plate draws. A send leaves one transient line
+inside the panel — `Added to Anki`, `Already in this deck`, the recognition fallback when
+the word has no context, or a failure the app wrote — and the one live region speaks the
+same sentence. There is no toast, no dialog and no undo.
+
 A **phrase** is the word panel's sibling on the same shell: the phrase in the serif with
 the close icon, then the answer in the body size. **With a provider**, the translation stands first
 and the disclosure beneath it — `What's sent?` — names the provider and says the selection and its
@@ -546,17 +555,42 @@ screen the row is one line that scrolls, and a partly cut chip is what says so. 
 chips wrap instead: a mouse cannot drag a row of buttons, and a small chip set reads better whole
 than behind a scrollbar.
 
+**A saved word can also go to Anki** (ADR-0054). The row's one tap opens its level sheet, and
+the sheet's panel carries the same quiet `Send to Anki` action and names the target **Deck**;
+the row itself never sends. A long press (420 ms) is the only way into selection, and it exists
+only when AnkiDroid is installed and its API is on: the line under the filters says
+`Long-press a word to select it.`, and a list without the bridge carries neither the hint nor
+the gesture.
+
+Selection replaces the title with its own bar: `n selected`, the way out, and **Send (n)**,
+which is disabled at zero rather than hidden so the controls never jump under the finger.
+`Select all` sits above the search and takes exactly the rows the search, the level filter and
+the book leave — never the whole **Vault**; the count beside it says what it covers. One tap
+toggles a row while selecting, and the swipe and hover trash stand down, because a delete
+gesture and a picking gesture cannot share a finger. Narrowing the filters drops the picks and
+leaves **Send (0)** in place; a query that matches nothing leaves the mode for the no-match state.
+
+The batch's receipt is a sheet, not a toast: the counts of added, already there and failed, one
+line when the **Context** setting had to send a word as recognition because it has no context,
+every failure named `word — reason` in the error ink, and the footnote that existing notes are
+never modified. A whole-batch refusal — a denied permission, an unreachable bridge — is one
+line instead of one per selected word, because the words after it were never tried. Closing
+the sheet lands on the ordinary list, with selection gone; the live region speaks the same
+counts, or that one refusal, once.
+
 ### 7.5 Settings
 
 An **index**, not a form: a row per area, its name in the title style and its current value under
 it in the muted ink — `Appearance · Sepia`, `App language · French`, `Reading languages · English,
 Spanish`, `LLM provider · Anthropic, configured`, `Vault and sync · Synced 2 minutes ago`,
-`Anki · Both · Lekto::Français`, then `Attribution` and `About · version`. A `chevron-right` closes each row, and a hairline parts two
-rows of one group, never one after the last.
+`Anki · Both · Lekto::Français`, then `Attribution` and `About · version`. A `chevron-right`
+closes each row, and a hairline parts two rows of one group, never one after the last.
 
 The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application*, in the small
 muted style. **Reading** holds what the reader reads with, **Data** what leaves the device, and
-**Application** the licences and the build itself.
+**Application** the licences and the build itself. **Anki** sits in **Data**: a send leaves
+Lekto for AnkiDroid (ADR-0054). Its row stays visible but inert when AnkiDroid is absent or its
+API is disabled, with no explanation beyond that.
 
 The rows carry no control: a value that needs changing is a screen away, which is the whole point
 of an index. A row whose screen is not wired in a build says `Not available` rather than naming a

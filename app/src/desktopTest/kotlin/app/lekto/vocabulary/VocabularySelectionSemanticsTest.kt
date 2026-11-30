@@ -294,9 +294,11 @@ class VocabularySelectionSemanticsTest {
                     masteryLevel = mastery,
                     total = entries.size,
                     book = book,
-                    canSelect = canSelect,
-                    selecting = mode,
-                    selected = picked,
+                    selection = VocabularySelectionView(
+                        canSelect = canSelect,
+                        selecting = mode,
+                        selected = picked,
+                    ),
                 ),
                 actions = VocabularyActions(
                     onOpen = { entry, _ -> onOpen(entry) },

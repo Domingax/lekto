@@ -34,6 +34,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import app.lekto.anki.ANKI_RESULT_ABORTED_TAG
 import app.lekto.anki.ANKI_RESULT_CLOSE_TAG
+import app.lekto.anki.ANKI_RESULT_FALLBACK_TAG
 import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.anki.ankiResultFailureTag
@@ -175,6 +176,7 @@ import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
+import app.lekto.testkit.FakeAnkiBridge
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.FakeDifficultyFiles
 import app.lekto.testkit.FakeLlmClient
@@ -1325,6 +1327,40 @@ class AppSemanticsTest {
         compose.onNodeWithTag(ankiResultFailureTag(0)).assertTextEquals("$refused — Couldn't send to Anki.")
         assertEquals(3, bridge.requests.size)
         assertEquals("a batch is not a Vault write", before, vocabulary.all())
+    }
+
+    @Test
+    fun aBulkFallbackIsStatedInTheSheetAndAnnouncement() {
+        // The context setting with no context is a fact: the sheet and the live
+        // region both say how many words used recognition (ticket #353).
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge(
+            result = AnkiSendResult.Added(recognition = true, context = false, fallbackToRecognition = true),
+        )
+        compose.setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        compose.tapSection(ShellSection.VOCABULARY)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
+            .assertTextEquals("2 words had no context and used recognition cards.")
+        assertEquals(
+            "2 added, 0 already there, 0 failed, 2 without a context used recognition.",
+            compose.onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
     }
 
     @Test
@@ -2802,38 +2838,6 @@ private fun inMemoryVocabularyForBulkSend(): Vocabulary = inMemoryVocabulary().a
 /** A vocabulary with one word each for added, already-there and failed (ticket #353). */
 private fun inMemoryVocabularyForThreeWayBulkSend(): Vocabulary = inMemoryVocabularyForBulkSend().apply {
     save(VocabularyEntry(WordKey("en", "caprice"), "caprice", translation = "whim", mastery = MasteryLevel.RECOGNIZED))
-}
-
-/**
- * A bridge that records each request and reports a note added, so an app flow can
- * prove what the reader's send resolved without a device (ticket #350). Its
- * availability is mutable, so a resume test can enable or disable AnkiDroid's API
- * mid-session, and [willAnswer] scripts each send's outcome (ticket #353).
- */
-private class FakeAnkiBridge(
-    var availability: AnkiAvailability = AnkiAvailability.AVAILABLE,
-    private val result: AnkiSendResult = AnkiSendResult.Added(true, true, false),
-) : AnkiBridge {
-
-    val requests = mutableListOf<AnkiSendRequest>()
-    var availabilityReads = 0
-
-    private val scripted = ArrayDeque<AnkiSendResult>()
-
-    /** Answers the next sends with [results] in order, then with [result]. */
-    fun willAnswer(vararg results: AnkiSendResult) {
-        scripted.addAll(results)
-    }
-
-    override fun availability(): AnkiAvailability {
-        availabilityReads++
-        return availability
-    }
-
-    override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
-        requests += request
-        return scripted.removeFirstOrNull() ?: result
-    }
 }
 
 /** A bridge whose sends wait for the test, so a batch can be observed in flight. */

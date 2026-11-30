@@ -125,6 +125,27 @@ the **Secret store** and never in the **Vault**. It is not the user's account
 password.
 _Avoid_: Password, token
 
+**Anki**:
+The external spaced-repetition application the reader already uses, reached on
+Android through AnkiDroid's local `ContentProvider` API. A one-way sink: Lekto
+sends a saved word, Anki owns the note, its cards, its scheduling and its sync,
+and no Anki state comes back into Lekto (ADR-0054).
+_Avoid_: SRS, review app, flashcard app
+
+**Deck**:
+The named collection inside **Anki** that receives a send: one per **Reading
+language**, named from the language's **Endonym** (`Lekto::Français`). A word is
+a duplicate only when the same deck already holds its key, and the reader does
+not choose a deck in v1.
+_Avoid_: Folder, collection, notebook
+
+**Note type**:
+The shape every note Lekto creates in **Anki** has: one `Lekto` type with six
+fields — `Word`, `Translation`, `Context`, `ContextBlank`, `Book`, `Key` — and
+two card templates, recognition and context. A matching type is reused; one
+whose shape differs is reported and never edited.
+_Avoid_: Model, card type, template set
+
 **Book**:
 An imported piece of reading content — EPUB or TXT as first-class, PDF as best-effort
 text extraction. Comprises an original file plus the text Lekto renders, the **Author**
@@ -292,6 +313,12 @@ The language a **Book** is read in, reduced to its base language tag (`en-US` �
 A **Reader level** is declared per Reading language, and a **Difficulty table** is
 held per Reading language.
 _Avoid_: Source language, book language
+
+**Endonym**:
+The name a language calls itself — `Français`, `Deutsch`, `日本語` — keyed by base
+language tag. It names a **Deck** (`Lekto::Français`) so the target is readable on
+its own terms, and falls back to the English name, then the tag.
+_Avoid_: Native name, autonym, local name
 
 **Translation language**:
 The language the reader wants translations in — the language a **Dictionary pack**

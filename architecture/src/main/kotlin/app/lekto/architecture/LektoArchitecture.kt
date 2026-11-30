@@ -75,7 +75,10 @@ object LektoArchitecture {
             path = Modules.TESTKIT,
             kind = ModuleKind.TEST_SUPPORT,
             packageRoot = "app.lekto.testkit",
-            mainDependencies = setOf(Modules.CORE),
+            // The fakes drive the seams they stand in for, and the Anki fake
+            // needs the port's types. `testkit` is itself test-scoped, so this
+            // edge never reaches production (ARCHITECTURE.md).
+            mainDependencies = setOf(Modules.CORE, Modules.ANKI),
             testDependencies = emptySet(),
         ),
         ModulePolicy(

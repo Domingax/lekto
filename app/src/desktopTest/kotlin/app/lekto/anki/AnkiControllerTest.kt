@@ -8,7 +8,6 @@ import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.core.vocabulary.VocabularyRecord
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBatchResult
-import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.AnkiCards
 import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendRequest
@@ -17,12 +16,14 @@ import app.lekto.integrations.anki.AnkiSettings
 import app.lekto.integrations.anki.AnkiSettingsStore
 import app.lekto.integrations.anki.AnkiTarget
 import app.lekto.integrations.anki.AnkiWordFailure
+import app.lekto.testkit.FakeAnkiBridge
 import app.lekto.testkit.InMemoryTombstoneStore
 import app.lekto.testkit.InMemoryVaultStore
 import app.lekto.testkit.deterministicSeams
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -170,6 +171,24 @@ class AnkiControllerTest {
     }
 
     @Test
+    fun `choosing cards writes off the composition thread`() = runTest {
+        // The disk write is a blocking call: the tap must return before it, and
+        // the state must not claim a choice the store has not taken yet.
+        val store = FakeAnkiSettingsStore()
+        val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
+
+        val choice = launch { controller.chooseCards(AnkiCards.CONTEXT) }
+
+        assertEquals(AnkiCards.BOTH, controller.state.value.cards)
+        assertFalse(controller.state.value.cardsLoaded)
+        runCurrent()
+        choice.join()
+        assertEquals(AnkiCards.CONTEXT, controller.state.value.cards)
+        assertTrue(controller.state.value.cardsLoaded)
+        assertEquals(AnkiSettings(cards = AnkiCards.CONTEXT), store.stored)
+    }
+
+    @Test
     fun `a write the disk refuses keeps the previous choice`() = runTest {
         val store = FakeAnkiSettingsStore(AnkiSettings(cards = AnkiCards.RECOGNITION))
         val controller = AnkiController(FakeAnkiBridge(), StandardTestDispatcher(testScheduler), store)
@@ -256,13 +275,13 @@ class AnkiControllerTest {
         // The port's own fold is what a driver gets by default: a word the
         // provider refused never aborts the rest, and the counts add up to the
         // selection (ticket #351's partial failure).
-        val bridge = SequencedAnkiBridge(
-            results = listOf(
+        val bridge = FakeAnkiBridge().apply {
+            willAnswer(
                 AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
                 AnkiSendResult.Failed(AnkiFailure.FAILED),
                 AnkiSendResult.AlreadyThere,
-            ),
-        )
+            )
+        }
         val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
         val requests = listOf("one", "two", "three").map { word ->
             AnkiSendRequest(
@@ -279,42 +298,6 @@ class AnkiControllerTest {
         assertEquals(1, answer.failed)
         assertEquals(listOf(AnkiWordFailure("two", AnkiFailure.FAILED)), answer.failures)
         assertEquals(requests, bridge.sent, "every request is forwarded, in order")
-    }
-}
-
-/** A bridge with no batch override, so the port's own fold runs and a middle failure is kept. */
-private class SequencedAnkiBridge(private val results: List<AnkiSendResult>) : AnkiBridge {
-
-    val sent = mutableListOf<AnkiSendRequest>()
-
-    override fun availability(): AnkiAvailability = AnkiAvailability.AVAILABLE
-
-    override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
-        sent += request
-        return results[sent.lastIndex]
-    }
-}
-
-/** A bridge that records what the controller hands it and answers with the fixed outcome. */
-private class FakeAnkiBridge(
-    private val availability: AnkiAvailability = AnkiAvailability.AVAILABLE,
-    private val result: AnkiSendResult = AnkiSendResult.Added(true, true, false),
-    private val batch: AnkiBatchResult = AnkiBatchResult(added = 0, skipped = 0, failures = emptyList()),
-) : AnkiBridge {
-
-    val sent = mutableListOf<AnkiSendRequest>()
-    val batches = mutableListOf<List<AnkiSendRequest>>()
-
-    override fun availability(): AnkiAvailability = availability
-
-    override suspend fun send(request: AnkiSendRequest): AnkiSendResult {
-        sent += request
-        return result
-    }
-
-    override suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
-        batches += requests
-        return batch
     }
 }
 

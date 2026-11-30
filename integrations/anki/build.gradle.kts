@@ -6,13 +6,13 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // The Anki bridge (issue #344): the outbound port that hands a saved
 // **Vocabulary entry** to Anki, and the pure `VocabularyEntry + bookTitle +
 // settings -> note` mapping the JVM tests pin. Anki owns review and scheduling;
-// Lekto only produces, so nothing here reads Anki state back (ADR-0053).
+// Lekto only produces, so nothing here reads Anki state back (ADR-0054).
 //
 // The port and the mapping are Kotlin Multiplatform: `commonMain` is pure
-// Kotlin, `jvmMain` wires the desktop's unavailable driver until AnkiConnect has
-// its own spec, and `androidMain` holds the AnkiDroid `ContentProvider` driver
-// (ticket #349; the app wires it in #350). The module depends on `core` alone:
-// `core` never names Anki, and only the app composes the bridge (ARCHITECTURE.md).
+// Kotlin, `androidMain` holds the AnkiDroid `ContentProvider` driver (ticket
+// #349; the app wires it in #350), and the JVM target exists so the mapping and
+// port tests run on the host. The module depends on `core` alone: `core` never
+// names Anki, and only the app composes the bridge (ARCHITECTURE.md).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     // The card choice is one app-private JSON document (ticket #352), encoded
@@ -80,6 +80,9 @@ kotlin {
             getByName("androidHostTest").dependencies {
                 implementation(libs.junit4)
                 implementation(libs.robolectric)
+                // The shared fixtures live in `testkit`; the fake provider stays
+                // beside this lane because it speaks Android's provider API.
+                implementation(project(":testkit"))
             }
         }
     }

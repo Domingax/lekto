@@ -177,7 +177,11 @@ class VocabularyScreenSemanticsTest {
         compose.setContent {
             MaterialTheme {
                 VocabularyScreen(
-                    state = VocabularyUiState.Results(listOf(lantern), "", canSelect = true),
+                    state = VocabularyUiState.Results(
+                        listOf(lantern),
+                        "",
+                        selection = VocabularySelectionView(canSelect = true),
+                    ),
                     actions = VocabularyActions(onOpen = { entry, _ -> opened = entry }),
                 )
             }

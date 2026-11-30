@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * The invariant ADR-0053 makes structural (issue #344; ticket #353): Anki owns its
+ * The invariant ADR-0054 makes structural (issue #344; ticket #353): Anki owns its
  * note ids, so none of them — and no "sent" flag — may reach the **Vault** or a
  * **Vault** export.
  *

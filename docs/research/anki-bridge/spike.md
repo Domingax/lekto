@@ -2,9 +2,10 @@
 
 Answers the six open questions in [spec #344](https://github.com/Domingax/lekto/issues/344)
 with the calls the Android driver makes. Everything here is verified against
-AnkiDroid's current source unless marked otherwise. The production module and its
-Android host tests live in `integrations/anki` (tickets #348/#349); the #347
-throwaway proof remains in `app/src/androidUnitTest/kotlin/app/lekto/anki/`.
+AnkiDroid's current source unless marked otherwise. The production module and
+its tests live in `integrations/anki` (tickets #348/#349): the mapping and port
+tests under `integrations/anki/src/jvmTest`, the Android driver's lane under
+`integrations/anki/src/androidHostTest`.
 
 Upstream files:
 

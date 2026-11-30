@@ -146,19 +146,21 @@ class AnkiDroidBridgeTest {
     @Test
     fun `an existing compatible note type is reused`() {
         provider.addDeck(FRENCH_DECK)
-        val modelId = provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, 2)
+        val modelId = provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, 2, lektoTemplates())
 
         assertEquals(added(), send(newBridge(), request()))
 
         assertEquals(modelId, provider.modelId(LEKTO_NOTE_TYPE))
         assertNoNoteTypeWrite()
         assertEquals(1, provider.noteCount)
+        val templateQuery = provider.calls.first { call -> call.uri.endsWith("/templates") }
+        assertEquals(TEMPLATE_PROJECTION, templateQuery.projection)
     }
 
     @Test
     fun `an existing note type with other fields is reported and left untouched`() {
         provider.addDeck(FRENCH_DECK)
-        provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS.take(INCOMPATIBLE_FIELD_COUNT), 2)
+        provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS.take(INCOMPATIBLE_FIELD_COUNT), 2, lektoTemplates())
 
         assertIncompatible()
     }
@@ -166,7 +168,30 @@ class AnkiDroidBridgeTest {
     @Test
     fun `an existing note type with another card count is reported and left untouched`() {
         provider.addDeck(FRENCH_DECK)
-        provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, INCOMPATIBLE_CARD_COUNT)
+        provider.addModel(
+            LEKTO_NOTE_TYPE,
+            NOTE_TYPE_FIELDS,
+            INCOMPATIBLE_CARD_COUNT,
+            lektoTemplates(INCOMPATIBLE_CARD_COUNT),
+        )
+
+        assertIncompatible()
+    }
+
+    @Test
+    fun `an existing note type with the right fields but other templates is incompatible`() {
+        // Six fields and two cards are not enough: the bodies are what the note
+        // renders, so a type with a different question is a different card
+        // (ticket #353). It is reported without a write.
+        provider.addDeck(FRENCH_DECK)
+        provider.addModel(
+            LEKTO_NOTE_TYPE,
+            NOTE_TYPE_FIELDS,
+            2,
+            lektoTemplates().mapIndexed { index, template ->
+                if (index == RECOGNITION_ORDINAL) template.copy(question = "{{Translation}}") else template
+            },
+        )
 
         assertIncompatible()
     }
@@ -189,7 +214,7 @@ class AnkiDroidBridgeTest {
     fun `the same key in another deck does not block the send`() {
         provider.addDeck(FRENCH_DECK)
         val spanish = provider.addDeck(SPANISH_DECK)
-        val modelId = provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, 2)
+        val modelId = provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, 2, lektoTemplates())
         provider.addNote(spanish, modelId, fields(word = "bonjour", key = "fr:bonjour"))
 
         assertEquals(added(), send(newBridge(), request()))
@@ -214,7 +239,7 @@ class AnkiDroidBridgeTest {
     @Test
     fun `a longer key that contains the key does not count as a duplicate`() {
         provider.addDeck(FRENCH_DECK)
-        val modelId = provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, 2)
+        val modelId = provider.addModel(LEKTO_NOTE_TYPE, NOTE_TYPE_FIELDS, 2, lektoTemplates())
         provider.addNote(requireNotNull(provider.deckId(FRENCH_DECK)), modelId, fields("bonjourno", "fr:bonjourno"))
 
         assertEquals(added(), send(newBridge(), request()))
@@ -227,7 +252,8 @@ class AnkiDroidBridgeTest {
     @Test
     fun `recognition only suspends the context card`() {
         assertEquals(
-            AnkiSendResult.Added(recognition = true, context = false, fallbackToRecognition = false),
+            // The note still has both cards; only the context one is suspended.
+            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
             send(newBridge(), request(cards = AnkiCards.RECOGNITION)),
         )
         assertEquals(listOf(CONTEXT_ORDINAL), provider.suspendedOrds(onlyNoteId()))
@@ -348,6 +374,16 @@ class AnkiDroidBridgeTest {
 
     private fun fields(word: String, key: String): List<String> = listOf(word, "translation", "", "", BOOK_TITLE, key)
 
+    /** The two real templates, or [count] seed rows when a test needs a third card. */
+    private fun lektoTemplates(count: Int = LektoNoteType.TEMPLATES.size): List<SeededTemplate> = List(count) { index ->
+        val template = LektoNoteType.TEMPLATES.getOrNull(index)
+        SeededTemplate(
+            name = template?.name.orEmpty(),
+            question = template?.question.orEmpty(),
+            answer = template?.answer.orEmpty(),
+        )
+    }
+
     private fun added(): AnkiSendResult = AnkiSendResult.Added(
         recognition = true,
         context = true,
@@ -401,5 +437,8 @@ class AnkiDroidBridgeTest {
         const val INCOMPATIBLE_CARD_COUNT = 3
 
         val NOTE_TYPE_FIELDS = listOf("Word", "Translation", "Context", "ContextBlank", "Book", "Key")
+
+        val TEMPLATE_PROJECTION =
+            listOf("_id", "model_id", "ord", "card_template_name", "question_format", "answer_format")
     }
 }
