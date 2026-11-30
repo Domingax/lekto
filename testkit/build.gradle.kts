@@ -19,6 +19,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
+            // The shared Anki fake drives the outbound port from the app's and
+            // the integration's tests, so `testkit` carries a test-only edge to
+            // the integration it fakes. It is never linked into the app.
+            api(project(":integrations:anki"))
         }
     }
 }

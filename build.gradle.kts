@@ -13,10 +13,11 @@ import org.gradle.maven.MavenPomArtifact
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
-// The six modules of Lekto. See docs/development.md and docs/adr/0007.
+// The modules of Lekto. See docs/development.md and docs/adr/0007.
 // core      — the domain (vault, records, merge, tokenisation, sync engine, parsers)
 // testkit   — contract suites and in-memory fakes, shared by the other modules' tests
 // integrations/webdav — the first sync driver, isolated from the domain
+// integrations/anki   — the outbound Anki bridge and its pure note mapping
 // app       — the Compose Multiplatform application (Android + desktop)
 // tools/dictionaries — the offline dictionary-pack pipeline, built by its own CI job
 // architecture — the architecture tests (ticket #9), test-only and never shipped
@@ -135,11 +136,12 @@ allprojects {
 // would rot as source sets come and go. Merge each tool's reports into one
 // Checkstyle XML at a stable path and name that in sonar-project.properties.
 //
-// Only the modules SonarCloud indexes are merged — the same three named in
+// Only the modules SonarCloud indexes are merged — the same ones named in
 // sonar.sources. testkit, architecture and tools/dictionaries are outside the
 // Sonar project (they never ship or are standalone), so their findings must not be
 // fed to it.
-val sonarKotlinModules = listOf(project(":core"), project(":app"), project(":integrations:webdav"))
+val sonarKotlinModules =
+    listOf(project(":core"), project(":app"), project(":integrations:webdav"), project(":integrations:anki"))
 
 // detekt writes `<task>.xml` directly under the directory; ktlint nests its report
 // one level down, per source set. Both are Checkstyle XML, so the detekt merger
@@ -237,6 +239,7 @@ tasks.named("check") {
 dependencies {
     kover(project(":core"))
     kover(project(":integrations:webdav"))
+    kover(project(":integrations:anki"))
     kover(project(":app"))
 }
 

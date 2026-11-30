@@ -65,6 +65,7 @@ gradle.extensions.extraProperties.set("lekto.androidSdk", androidSdk)
 include(":core")
 include(":testkit")
 include(":integrations:webdav")
+include(":integrations:anki")
 include(":app")
 include(":tools:dictionaries")
 // The architecture suite (ticket #9): the module boundaries and naming

@@ -222,6 +222,30 @@ class VocabularyScreenSemanticsTest {
     }
 
     @Test
+    fun aRowAtRestKeepsItsTapAndItsDeleteWhenSelectionIsAvailable() = runComposeUiTest {
+        // Selection is a mode, not a permanent change: a row whose list offers
+        // the long press is still the word's own tap and its own delete (ticket
+        // #351).
+        var opened: VocabularyEntry? = null
+        setContent {
+            Vocabulary(
+                VocabularyUiState.Results(
+                    listOf(lantern),
+                    "",
+                    selection = VocabularySelectionView(canSelect = true),
+                ),
+                onOpen = { opened = it },
+            )
+        }
+
+        onNodeWithTag(vocabularyRowTag(lantern.key)).performMouseInput { moveTo(center) }
+        onNodeWithTag(vocabularyDeleteTag(lantern.key)).assertIsDisplayed()
+        onNodeWithTag(vocabularyRowTag(lantern.key)).performClick()
+
+        assertEquals(lantern, opened)
+    }
+
+    @Test
     fun aRowTapDeletesNothing() = runComposeUiTest {
         // Opening the word panel and deleting the word are two gestures, and the
         // tap must never reach the delete (issue #178; docs/design.md §7.4).

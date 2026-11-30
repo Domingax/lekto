@@ -11,6 +11,7 @@ data lives in the **Vault** on the device (ADR-0002).
 | `core` | The domain: vault, records, merge, tokenisation, word identity, vocabulary, import and library, sync engine, parsers, dictionary-pack reader. Production code depends on no other Lekto module. |
 | `testkit` | Contract suites and in-memory fakes for the other modules' tests. Test-scoped; never production. |
 | `integrations/webdav` | The WebDAV sync driver (JVM and Android) behind one `WebDavTransport` seam. |
+| `integrations/anki` | The outbound Anki bridge and its pure note mapping, behind one `AnkiBridge` port (Android first; desktop unavailable until AnkiConnect). |
 | `app` | The Compose Multiplatform application (Android + desktop). |
 | `tools/dictionaries` | The standalone dictionary-pack pipeline and sample catalogue. |
 | `architecture` | The architecture tests: module boundaries and naming conventions. Test-only; reads the tree and depends on no module. |
@@ -25,6 +26,7 @@ app ──────────────► core
 app ──────────────► integrations/*
 integrations/* ───► core
 testkit ──────────► core
+testkit ──────────► integrations/*   (test-scoped with testkit; never production)
 core (production) ─► nothing
 nothing ──────────► app
 architecture        (reads the tree; depends on no module)
@@ -35,9 +37,13 @@ tools/dictionaries  (standalone)
   `testkit`; that edge is test-only.
 - `integrations/*` depend on `core` through its published seams; `core` never
   names an integration.
-- Only `app` may depend on an integration; it is the composition root.
+- Only `app` may depend on an integration in production; it is the composition
+  root. `testkit` may depend on one for the shared fakes it hosts, under
+  `testkit`'s own test-only scope, and that edge never reaches the shipped app.
 - Nothing depends on `app`.
-- `testkit` is test-scoped and must never reach production.
+- `testkit` is test-scoped and must never reach production. Its fakes may
+  depend on the integration ports they stand in for; that edge inherits
+  `testkit`'s scope.
 - `architecture` sits outside the graph it polices.
 
 `./gradlew check` runs `:architecture:test`, so a violation fails the build

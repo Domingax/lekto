@@ -14,6 +14,7 @@ import app.lekto.core.secret.SecretStore
 import app.lekto.core.speech.Pronouncer
 import app.lekto.core.text.baseLanguage
 import app.lekto.core.theme.AppTheme
+import app.lekto.integrations.anki.AnkiCards
 
 /**
  * The app's own texts, in one language (ADR-0034): the per-language table a
@@ -54,6 +55,14 @@ class AppTexts internal constructor(
     }
 
     /**
+     * A count's line: the singular's own words at one, the plural's with the number
+     * otherwise. It is the app's one place for that choice, because a table cannot
+     * say "1 sélectionnés" in French and a count is the one text grammar touches.
+     */
+    fun count(count: Int, one: TextKey, many: TextKey): String =
+        if (count == 1) this[one] else message(AppMessage.of(many, count))
+
+    /**
      * A domain outcome's text: a known constant reads in this language, and
      * anything else — a free-text reason a transport or the platform supplied —
      * passes through, because it is not ours to translate.
@@ -74,6 +83,12 @@ class AppTexts internal constructor(
 
     /** The one-line description of what an **App theme** looks like, shown beside its preview. */
     fun themeDescription(theme: AppTheme): String = this[THEME_DESCRIPTION_KEYS.getValue(theme)]
+
+    /** The card choice's readable name, so the index and the Anki screen name it the same way. */
+    fun ankiCardsName(cards: AnkiCards): String = this[ANKI_CARD_KEYS.getValue(cards)]
+
+    /** The one line under a card choice that says what the cards hold. */
+    fun ankiCardsDetail(cards: AnkiCards): String = this[ANKI_CARD_DETAIL_KEYS.getValue(cards)]
 
     /** An honest one-line summary of a **Dictionary pack**'s state. */
     fun dictionaryStatus(state: DictionaryPackState): String = when (state) {
@@ -177,6 +192,18 @@ class AppTexts internal constructor(
             AppTheme.LIGHT to TextKey.THEME_LIGHT_DESCRIPTION,
             AppTheme.DARK to TextKey.THEME_DARK_DESCRIPTION,
             AppTheme.SEPIA to TextKey.THEME_SEPIA_DESCRIPTION,
+        )
+
+        val ANKI_CARD_KEYS: Map<AnkiCards, TextKey> = mapOf(
+            AnkiCards.BOTH to TextKey.ANKI_CARDS_BOTH,
+            AnkiCards.RECOGNITION to TextKey.ANKI_CARDS_RECOGNITION,
+            AnkiCards.CONTEXT to TextKey.ANKI_CARDS_CONTEXT,
+        )
+
+        val ANKI_CARD_DETAIL_KEYS: Map<AnkiCards, TextKey> = mapOf(
+            AnkiCards.BOTH to TextKey.ANKI_CARDS_BOTH_DETAIL,
+            AnkiCards.RECOGNITION to TextKey.ANKI_CARDS_RECOGNITION_DETAIL,
+            AnkiCards.CONTEXT to TextKey.ANKI_CARDS_CONTEXT_DETAIL,
         )
 
         val CORE_KEYS: Map<String, TextKey> = mapOf(

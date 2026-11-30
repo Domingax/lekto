@@ -33,6 +33,7 @@ behaviour updates the page(s) named below in the same pull request, the way
 | Pronunciation | `pronunciation.md` |
 | LLM provider and privacy | `llm-provider.md` |
 | Vault and sync | `vault-and-sync.md` |
+| Anki | `anki.md` |
 | Settings and FAQ | `settings-and-faq.md` |
 
 ## Feature → page map
@@ -47,6 +48,7 @@ behaviour updates the page(s) named below in the same pull request, the way
 | The Languages surface and the offered languages | `settings-and-faq.md` |
 | The sections, the navigation bar or the way back | `getting-started.md`, `library.md`, `reading.md`, `settings-and-faq.md`, `vocabulary.md` |
 | The word lookup panel or Dictionary shortcuts | `word-lookup.md` |
+| Sending a saved word to Anki, its selection or its result | `anki.md`, `word-lookup.md`, `vocabulary.md`, `settings-and-faq.md` |
 | Saving, searching, filtering or deleting vocabulary | `vocabulary.md` |
 | Pronunciation and its unavailable-language message | `pronunciation.md` |
 | The LLM provider, API key or Translation shortcut | `llm-provider.md` |

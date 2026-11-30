@@ -1,0 +1,128 @@
+package app.lekto.anki
+
+import app.lekto.integrations.anki.AnkiAvailability
+import app.lekto.integrations.anki.AnkiBatchResult
+import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiCards
+import app.lekto.integrations.anki.AnkiSendRequest
+import app.lekto.integrations.anki.AnkiSendResult
+import app.lekto.integrations.anki.AnkiSettings
+import app.lekto.integrations.anki.AnkiSettingsStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+
+/**
+ * What the app renders about the Anki bridge (issue #344; tickets #350, #352).
+ *
+ * [availability] starts [AnkiAvailability.NOT_INSTALLED] and is read at
+ * composition, so a bridge that is never wired and an absent AnkiDroid look the
+ * same: every send affordance stays hidden, with no nag and no explanation, and
+ * the Settings row is visible but inert.
+ * [cards] is the device's card choice, loaded from the app-private store and
+ * applied to new sends only. [cardsLoaded] says whether that read has landed: a
+ * slow disk must not flash the wrong choice, so the surfaces show nothing until
+ * the choice is known rather than the default followed by the stored one.
+ * [decks] maps each **Reading language** to the deck a send creates there; the app
+ * fills it from the reader's languages, so it never enters the **Vault**.
+ */
+data class AnkiUiState(
+    val availability: AnkiAvailability = AnkiAvailability.NOT_INSTALLED,
+    val cards: AnkiCards = AnkiCards.BOTH,
+    /** Whether [cards] was read from the store; false until the read lands. */
+    val cardsLoaded: Boolean = false,
+    /** The target deck per reading language, filled by the composition root. */
+    val decks: Map<String, String> = emptyMap(),
+) {
+
+    /** Whether a send affordance may appear at all. */
+    val available: Boolean get() = availability == AnkiAvailability.AVAILABLE
+}
+
+/**
+ * The app's Anki state holder (issue #344; tickets #350, #352): it exposes the
+ * bridge's availability, holds the card choice and forwards sends, off the UI
+ * thread because the Android driver makes blocking binder calls.
+ *
+ * It deliberately does not own a send's inline feedback: that is transient view
+ * state, hosted beside the panel that raised it, so a send in the reader never
+ * leaks into the Vocabulary list. It also never raises `LocalChanges`: an Anki
+ * send is not a **Vault** write (ADR-0054).
+ *
+ * [settings] is the app-private store the choice is read from and written to; it
+ * is optional so a build or a test without one still holds the choice in memory.
+ * The store is read by [loadSettings], not by the constructor, so a slow disk
+ * never holds up composition (ticket #353). A read the disk refuses leaves the
+ * current choice — and [AnkiUiState.cardsLoaded] — alone, and a write it refuses
+ * keeps the previous choice rather than claiming one the device did not store.
+ *
+ * The [dispatcher] is injected because the driver blocks, and a hard-coded one
+ * cannot be driven by virtual time (docs/development.md, "Deterministic seams").
+ */
+class AnkiController(
+    private val bridge: AnkiBridge,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val settings: AnkiSettingsStore? = null,
+) {
+
+    private val _state = MutableStateFlow(AnkiUiState())
+    val state: StateFlow<AnkiUiState> = _state.asStateFlow()
+
+    /** The card choice in force for a new send, so a send never uses a stale one. */
+    val cards: AnkiCards get() = _state.value.cards
+
+    /**
+     * Reads whether the bridge can reach Anki and publishes it. The check is a
+     * cheap platform read, but it is still a platform call, so it runs on
+     * [dispatcher] rather than the composition thread. The app reads it again
+     * whenever it returns to the foreground, because AnkiDroid's API can be
+     * enabled or disabled mid-session (ticket #353).
+     */
+    suspend fun refreshAvailability() {
+        val availability = withContext(dispatcher) { bridge.availability() }
+        _state.update { current -> current.copy(availability = availability) }
+    }
+
+    /**
+     * Reads the card choice off the composition thread. A store that is absent
+     * leaves the in-memory default as the truth. A read that throws keeps the last
+     * good choice — or the default before any read — and still marks the choice as
+     * read, so the Settings row never sticks on an unknown (ticket #353).
+     */
+    suspend fun loadSettings() {
+        val store = settings ?: run {
+            _state.update { current -> current.copy(cardsLoaded = true) }
+            return
+        }
+        val loaded = withContext(dispatcher) { runCatching { store.load() }.getOrNull() }
+        _state.update { current -> current.copy(cards = loaded?.cards ?: current.cards, cardsLoaded = true) }
+    }
+
+    /**
+     * Makes [cards] the choice for every following send (ticket #352). It applies
+     * at once — the choice is reversible, so it needs no confirmation — once the
+     * store has taken it. The write is a blocking disk call, so it runs on
+     * [dispatcher]; a write the disk refuses keeps the previous choice, because
+     * the reader would otherwise see a setting that would not survive a relaunch
+     * (ticket #353). Notes already in Anki are untouched: the choice is read when
+     * a send is built, never applied to one that landed.
+     */
+    suspend fun chooseCards(cards: AnkiCards) {
+        val store = settings
+        val saved = store == null ||
+            withContext(dispatcher) { runCatching { store.save(AnkiSettings(cards)) }.getOrDefault(false) }
+        if (!saved) return
+        _state.update { current -> current.copy(cards = cards, cardsLoaded = true) }
+    }
+
+    /** Sends one saved word and reports what happened to its note. */
+    suspend fun send(request: AnkiSendRequest): AnkiSendResult = withContext(dispatcher) { bridge.send(request) }
+
+    /** Sends [requests] in order, keeping a partial batch's failures (ticket #351). */
+    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult =
+        withContext(dispatcher) { bridge.sendAll(requests) }
+}

@@ -44,6 +44,10 @@ itself.
   whole Vault to a bundle or restores one, then connects your own WebDAV server,
   tests it, turns sync on and shows its status and last result. See
   [Vault and sync](/vault-and-sync).
+- **Anki** — the cards a new send creates (**Both**, **Recognition** or
+  **Context**), and the read-only target deck per reading language and `Lekto`
+  note type. It is visible on every device but inert when AnkiDroid is absent or
+  its API is off. See [Anki](/anki).
 - **LLM provider** — a screen of its own, reached from Settings. Choose a provider,
   enter an API key, load and pick a model, and test the connection. See
   [LLM provider and privacy](/llm-provider).

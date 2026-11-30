@@ -400,6 +400,77 @@ enum class TextKey {
     // where a missing Dictionary pack is installed.
     LOOKUP_INSTALL_DICTIONARY,
 
+    // Sending a saved word to Anki (issue #344; ticket #350): the secondary
+    // action, its transient outcomes, one line per typed failure, and the target
+    // deck the Vocabulary panel names. ANKI_DECK interpolates the deck's name.
+    ANKI_SEND,
+    ANKI_SENT,
+    ANKI_ALREADY_THERE,
+    ANKI_FALLBACK,
+    ANKI_FAILED,
+    ANKI_FAILED_UNAVAILABLE,
+    ANKI_FAILED_PERMISSION,
+    ANKI_FAILED_INCOMPATIBLE,
+    ANKI_DECK,
+
+    // The Settings index's Anki row when the library holds several Reading
+    // languages: it summarises the target decks instead of naming one of them.
+    ANKI_DECKS_ONE,
+    ANKI_DECKS,
+
+    // Why the Settings index's Anki row cannot be used, in place of the card
+    // choice: AnkiDroid itself is missing, or its API is switched off.
+    ANKI_APP_UNAVAILABLE,
+    ANKI_API_DISABLED,
+
+    // Bulk send by long-press selection (issue #344; ticket #351): the selection
+    // bar's count and send action, the select-all row with what it covers, the
+    // hint under the filters, the two names a row's tap takes while selecting,
+    // the way out of selection, and the result sheet's title, three counts,
+    // footnote and the one sentence the live region speaks.
+    ANKI_SELECTED_COUNT_ONE,
+    ANKI_SELECTED_COUNT,
+    ANKI_SEND_COUNT,
+    ANKI_SELECT_ALL,
+    ANKI_FILTERED_COUNT_ONE,
+    ANKI_FILTERED_COUNT,
+    ANKI_SELECTION_HINT,
+    ANKI_SELECT,
+    ANKI_DESELECT,
+    ANKI_EXIT_SELECTION,
+    ANKI_RESULT_TITLE,
+    ANKI_RESULT_ADDED_ONE,
+    ANKI_RESULT_ADDED,
+    ANKI_RESULT_SKIPPED_ONE,
+    ANKI_RESULT_SKIPPED,
+    ANKI_RESULT_FAILED_ONE,
+    ANKI_RESULT_FAILED,
+    ANKI_RESULT_ANNOUNCED,
+
+    // The words the context setting had to send as recognition: one line in the
+    // sheet and one sentence for the live region (ticket #353).
+    ANKI_RESULT_FALLBACK_ONE,
+    ANKI_RESULT_FALLBACK,
+    ANKI_RESULT_FALLBACK_ANNOUNCED,
+
+    // The Anki settings surface (issue #344; ticket #352): the card choice and
+    // its two detail lines, the read-only target deck and note type, and the two
+    // notes that say what the choice covers. Route label is SECTION_ANKI.
+    SECTION_ANKI,
+    ANKI_CARDS_TITLE,
+    ANKI_CARDS_BOTH,
+    ANKI_CARDS_BOTH_DETAIL,
+    ANKI_CARDS_RECOGNITION,
+    ANKI_CARDS_RECOGNITION_DETAIL,
+    ANKI_CARDS_CONTEXT,
+    ANKI_CARDS_CONTEXT_DETAIL,
+    ANKI_TARGET_DECK,
+    ANKI_TARGET_DECK_NOTE,
+    ANKI_NOTE_TYPE,
+    ANKI_NOTE_TYPE_VALUE,
+    ANKI_SETTINGS_NOTE,
+    ANKI_NO_READING_LANGUAGE,
+
     // The app's one live region (issue #339): a screen change to the reader, which
     // is not one of the shell's places, and a chosen theme. The other three
     // messages reuse the words the screen already shows — a level's name, the

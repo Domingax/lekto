@@ -1,5 +1,6 @@
 package app.lekto.settings
 
+import app.lekto.anki.AnkiUiState
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.theme.AppTheme
 
@@ -16,6 +17,11 @@ import app.lekto.core.theme.AppTheme
  * see [readingLanguages]). The **Reader level**, the **Difficulty
  * table** and the **Dictionary pack** left for the **Languages** surface (issues
  * #147, #148, #149); this screen holds only the app's own configuration.
+ *
+ * [anki] is the Anki section's state (ticket #352): its card choice and the deck
+ * each reading language targets. It defaults to an unavailable bridge with the
+ * both-card choice, so a test helper that names only the fields it needs still
+ * compiles and the index row is honestly inert.
  */
 data class SettingsUiState(
     val appLanguage: String = AppLanguages.ENGLISH,
@@ -24,4 +30,5 @@ data class SettingsUiState(
     val vault: VaultUiState = VaultUiState(),
     val provider: ProviderUiState = ProviderUiState(),
     val sync: SyncUiState = SyncUiState(),
+    val anki: AnkiUiState = AnkiUiState(),
 )

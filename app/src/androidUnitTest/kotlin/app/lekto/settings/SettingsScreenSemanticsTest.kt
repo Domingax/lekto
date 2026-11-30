@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -16,15 +17,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.lekto.APP_VERSION
+import app.lekto.anki.AnkiUiState
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
 import app.lekto.core.sync.SyncSettings
 import app.lekto.core.theme.AppTheme
+import app.lekto.integrations.anki.AnkiAvailability
+import app.lekto.integrations.anki.AnkiCards
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -195,6 +200,76 @@ class SettingsScreenSemanticsTest {
         compose.onNodeWithTag(LANGUAGES_LINK_TAG).assertTextContains("English, German")
     }
 
+    @Test
+    fun theAnkiRowSaysWhyItCannotBeUsedWithoutABridge() {
+        render(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed()
+        // The disabled row says why, in place of a choice that cannot be made.
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "App not available")
+    }
+
+    @Test
+    fun theAnkiRowNamesADisabledAnkiDroidApi() {
+        render(anki = AnkiUiState(availability = AnkiAvailability.API_DISABLED))
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "AnkiDroid API disabled")
+    }
+
+    @Test
+    fun anUnavailableBridgeLeavesTheAnkiRowInert() {
+        var opened = false
+        render(actions = SettingsActions(onOpenAnki = { opened = true }))
+
+        // Not a disabled button: the row is a printed row with no press semantics
+        // at all, so neither a screen reader action nor a test click can reach it
+        // (ticket #353).
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertHasNoClickAction()
+
+        assertFalse("an unavailable bridge must not open the Anki screen", opened)
+    }
+
+    @Test
+    fun theAnkiRowOpensItsScreenWhenTheBridgeIsAvailable() {
+        var opened = false
+        render(
+            anki = AnkiUiState(availability = AnkiAvailability.AVAILABLE),
+            actions = SettingsActions(onOpenAnki = { opened = true }),
+        )
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun theAnkiRowNamesTheCardChoiceAndTheOnlyTargetDeck() {
+        render(
+            anki = AnkiUiState(
+                availability = AnkiAvailability.AVAILABLE,
+                cards = AnkiCards.CONTEXT,
+                cardsLoaded = true,
+                decks = mapOf("fr" to "Lekto::Français"),
+            ),
+        )
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Context · Lekto::Français")
+    }
+
+    @Test
+    fun theAnkiRowSummarisesSeveralTargetDecksRatherThanNamingOne() {
+        render(
+            anki = AnkiUiState(
+                availability = AnkiAvailability.AVAILABLE,
+                cards = AnkiCards.BOTH,
+                cardsLoaded = true,
+                decks = mapOf("en" to "Lekto::English", "fr" to "Lekto::Français"),
+            ),
+        )
+
+        compose.onNodeWithTag(ANKI_LINK_TAG).assertTextContains("Both · 2 decks")
+    }
+
     /** Renders the settings index in the app theme, sized like a phone. */
     @Suppress("LongParameterList") // One test helper mirroring the screen's state bundles.
     private fun render(
@@ -203,6 +278,7 @@ class SettingsScreenSemanticsTest {
         readingLanguages: List<String> = emptyList(),
         provider: ProviderUiState = ProviderUiState(),
         sync: SyncUiState = SyncUiState(),
+        anki: AnkiUiState = AnkiUiState(),
         actions: SettingsActions = SettingsActions(),
         texts: AppTexts? = null,
         now: Instant = Instant.fromEpochMilliseconds(TWO_MINUTES_MILLIS),
@@ -215,6 +291,7 @@ class SettingsScreenSemanticsTest {
                     readingLanguages = readingLanguages,
                     provider = provider,
                     sync = sync,
+                    anki = anki,
                 ),
                 actions = actions,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),

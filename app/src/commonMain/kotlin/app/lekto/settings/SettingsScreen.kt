@@ -18,10 +18,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import app.lekto.APP_VERSION
+import app.lekto.anki.AnkiUiState
+import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
@@ -50,6 +53,9 @@ internal const val PROVIDER_LINK_TAG: String = "settings-provider"
 
 /** The test tag on the way to the **Vault and sync** screen, so a UI test can click exactly it. */
 internal const val VAULT_LINK_TAG: String = "settings-vault"
+
+/** The test tag on the way to the **Anki** screen, so a UI test can click exactly it. */
+internal const val ANKI_LINK_TAG: String = "settings-anki"
 
 /** The test tag on the way to the attribution screen, so a UI test can click exactly it. */
 internal const val ATTRIBUTION_LINK_TAG: String = "settings-attribution"
@@ -133,7 +139,7 @@ private fun ReadingGroup(state: SettingsUiState, actions: SettingsActions) {
     )
 }
 
-/** The **Data** group: what leaves this device, through the provider or through sync. */
+/** The **Data** group: what leaves this device, through the provider, through sync or into Anki. */
 @Composable
 private fun DataGroup(state: SettingsUiState, actions: SettingsActions, now: Instant) {
     val texts = LocalAppTexts.current
@@ -151,6 +157,13 @@ private fun DataGroup(state: SettingsUiState, actions: SettingsActions, now: Ins
                 title = texts[TextKey.VAULT_AND_SYNC],
                 value = syncValue(state.sync, now),
                 onClick = actions.onOpenVault,
+            ),
+            IndexEntry(
+                tag = ANKI_LINK_TAG,
+                title = texts[TextKey.SECTION_ANKI],
+                value = ankiValue(state.anki),
+                enabled = state.anki.available,
+                onClick = actions.onOpenAnki,
             ),
         ),
     )
@@ -185,8 +198,19 @@ private fun ApplicationGroup(actions: SettingsActions) {
     )
 }
 
-/** One row of the index: its area, its current value when it has one, and what it opens. */
-private data class IndexEntry(val tag: String, val title: String, val value: String?, val onClick: () -> Unit)
+/** One row of the index: its area, its current value when it has one, what it opens, and whether it answers. */
+private data class IndexEntry(
+    val tag: String,
+    val title: String,
+    val value: String?,
+    val onClick: () -> Unit,
+    /**
+     * Whether the row answers a press (ticket #352). A row whose screen exists but
+     * whose platform wiring does not — **Anki** without AnkiDroid — stays visible,
+     * greyed and inert, and its value says why.
+     */
+    val enabled: Boolean = true,
+)
 
 /**
  * One group of the index: its small muted label, then its rows parted by a
@@ -242,15 +266,69 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 }
 
 /**
+ * The **Anki** row's value (ticket #352): when the bridge can be reached, the
+ * card choice and the target deck — `Les deux · Lekto::Français` — or a count of
+ * decks when the library reads in several languages (`Les deux · 2 paquets`),
+ * because naming one of them would hide the others. When it cannot, the row says
+ * why — **App not available**, **AnkiDroid API disabled** — so the dimmed row
+ * tells the reader what to change instead of only showing that it is inert.
+ *
+ * While the choice is being read from the store the enabled row shows no value
+ * (ticket #353): a slow disk must not flash the default and then replace it with
+ * the stored choice.
+ */
+@Composable
+private fun ankiValue(state: AnkiUiState): String? {
+    val texts = LocalAppTexts.current
+    return when {
+        !state.available -> when (state.availability) {
+            AnkiAvailability.NOT_INSTALLED -> texts[TextKey.ANKI_APP_UNAVAILABLE]
+            AnkiAvailability.API_DISABLED -> texts[TextKey.ANKI_API_DISABLED]
+            AnkiAvailability.AVAILABLE -> null
+        }
+
+        !state.cardsLoaded -> null
+
+        else -> {
+            val cards = texts.ankiCardsName(state.cards)
+            val decks = state.decks.values
+            when (decks.size) {
+                0 -> cards
+                1 -> "$cards · ${decks.first()}"
+                else -> "$cards · ${texts.count(decks.size, TextKey.ANKI_DECKS_ONE, TextKey.ANKI_DECKS)}"
+            }
+        }
+    }
+}
+
+/**
  * One row of the index (docs/design.md §7.5): the area's name, its current value
  * in the muted ink, and the chevron that says a screen opens.
  *
  * The row merges its children's semantics, so a screen reader announces the name
  * and the value as one button, and a test can assert both on the row's own tag.
  * The chevron carries no description: the row's name already names it (§9).
+ *
+ * A row whose screen the platform cannot wire — **Anki** without AnkiDroid
+ * (ticket #352) — keeps its place, its value and its chevron, but dims to the
+ * muted ink and answers no press. It is not a disabled button: it is a printed
+ * row with no press semantics at all (ticket #353), because `clickable(enabled =
+ * false)` still advertises an `OnClick` action a screen reader can invoke and a
+ * test can click.
  */
 @Composable
 private fun IndexRow(row: IndexEntry) {
+    val padding = Modifier.padding(vertical = LektoSpacing.BetweenRows)
+    if (!row.enabled) {
+        IndexRowLine(
+            row,
+            padding
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+                .testTag(row.tag),
+        )
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focus = LocalFocusReturn.current
@@ -268,24 +346,38 @@ private fun IndexRow(row: IndexEntry) {
         role = Role.Button,
         interactionSource = interaction,
     ) {
-        Row(
-            modifier = Modifier.padding(vertical = LektoSpacing.BetweenRows),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
-            ) {
-                Text(row.title, style = MaterialTheme.typography.bodyLarge)
-                if (row.value != null) {
-                    Text(
-                        row.value,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Chevron()
+        IndexRowLine(row, padding)
+    }
+}
+
+/** A row's line: its name and value, then the chevron that promises a screen. */
+@Composable
+private fun IndexRowLine(row: IndexEntry, modifier: Modifier = Modifier) {
+    val titleColour = if (row.enabled) {
+        MaterialTheme.colorScheme.onBackground
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        IndexRowText(row, titleColour, Modifier.weight(1f))
+        Chevron()
+    }
+}
+
+/** A row's name and, when it has one, its current value under it. */
+@Composable
+private fun IndexRowText(row: IndexEntry, titleColour: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+    ) {
+        Text(row.title, style = MaterialTheme.typography.bodyLarge, color = titleColour)
+        if (row.value != null) {
+            Text(
+                row.value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

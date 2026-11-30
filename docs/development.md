@@ -99,7 +99,8 @@ its ISC and Feather/MIT notices live in `THIRD-PARTY-NOTICES.md`.
 
 Coverage is measured with **Kover** (Apache-2.0), JetBrains' Kotlin coverage
 engine and the KMP-native alternative to JaCoCo. The root project is Kover's
-*merging* module, so one report covers `core`, `integrations/webdav` and `app`.
+*merging* module, so one report covers `core`, `integrations/webdav`,
+`integrations/anki` and `app`.
 The `koverXmlReport` task runs the JVM tests it needs and writes a
 JaCoCo-compatible report to
 `build/reports/kover/report.xml`. Applying Kover instruments the JVM test runs, so
@@ -144,6 +145,8 @@ never when it finds issues.
 | Dictionary pack | `tools/dictionaries/src/test` | `:tools:dictionaries:test` | a JVM |
 | WebDAV integration | `integrations/webdav/src/jvmTest` | `:integrations:webdav:jvmTest` | a JVM; the container cases add Docker and skip without |
 | WebDAV on Android | `integrations/webdav/src/androidHostTest` | `:integrations:webdav:testAndroidHostTest` | a JVM + an Android SDK |
+| Anki integration | `integrations/anki/src/jvmTest` | `:integrations:anki:jvmTest` | a JVM |
+| Anki on Android | `integrations/anki/src/androidHostTest` | `:integrations:anki:testAndroidHostTest` | a JVM + an Android SDK |
 | Android instrumented | `app/androidInstrumentedTest` | `:app:connectedCheck` | an emulator (nightly) |
 
 The Android host lanes require the SDK. Without one, the modules build as JVM-only
@@ -183,15 +186,17 @@ yet; it is empty.
 
 ## Android host lane
 
-Three host lanes run platform code on a simulated Android runtime through
+Four host lanes run platform code on a simulated Android runtime through
 Robolectric, on the host JVM and with no emulator:
 
 - `core/androidHostTest` (`:core:testAndroidHostTest`);
 - `app/androidUnitTest` (`:app:testDebugUnitTest`);
 - `integrations/webdav/androidHostTest`
-  (`:integrations:webdav:testAndroidHostTest`).
+  (`:integrations:webdav:testAndroidHostTest`);
+- `integrations/anki/androidHostTest`
+  (`:integrations:anki:testAndroidHostTest`).
 
-All three are part of `check` when the Android SDK is present, and the `fast` CI
+All four are part of `check` when the Android SDK is present, and the `fast` CI
 lane runs them. The app's release unit-test variant is disabled: the Compose test
 rule's host Activity is debug-only.
 
@@ -209,6 +214,14 @@ Bundle-saveable. The reader page and the whole application's flows
 (`AppSemanticsTest`, `AppVaultSemanticsTest`) run there through the same `App()`
 composable; taps are taken from the text layout (`GetTextLayoutResult`), not from
 guessed pixels.
+
+The `integrations/anki` lane drives the AnkiDroid `ContentProvider` driver
+against a fake provider registered under AnkiDroid's authority. It proves the
+provisioning sequence — deck, `Lekto` note type, note insert, duplicate search
+and card suspension — without AnkiDroid installed and without an emulator. The
+module and its lanes are in
+[`integrations/anki`](../integrations/anki/src/androidHostTest/kotlin/app/lekto/integrations/anki/AnkiDroidBridgeTest.kt);
+a device run stays manual.
 
 Robolectric (MIT) and JUnit 4 (EPL-1.0) are test-scope and never linked into the
 shipped application. The first host run downloads Robolectric's `android-all`
@@ -323,7 +336,7 @@ Every change lands with a test at the level its surface demands.
 | -------------- | ----- | ----- |
 | A domain invariant — merge, identity, tokenisation, serialise/parse | property test over generated data | `core/commonTest` |
 | A seam — `SyncTarget`, `VaultStore`, a provider adapter | contract suite + in-memory fake | `testkit/commonMain` |
-| A driver under `integrations/` | that contract suite, plus a containerised run and the Android host lane | `integrations/webdav/jvmTest`, `integrations/webdav/androidHostTest` |
+| A driver under `integrations/` | the tests its seam demands — a contract suite, a containerised run or the Android host lane | `integrations/<name>/jvmTest`, `integrations/<name>/androidHostTest` |
 | A parser — EPUB, TXT, PDF | golden over a generated corpus, plus one awkward real fixture | `jvmTest` |
 | UI behaviour in `app` | Compose UI-semantics test on desktop and the same-named Android host twin | `app/desktopTest`, `app/androidUnitTest` |
 | A visual or layout change | + screenshot golden | `app`, on the PR lane |

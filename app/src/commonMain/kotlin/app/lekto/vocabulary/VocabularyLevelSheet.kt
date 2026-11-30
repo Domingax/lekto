@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
+import app.lekto.anki.AnkiFeedbackLine
+import app.lekto.anki.AnkiPanel
+import app.lekto.anki.AnkiSendAction
 import app.lekto.core.MasteryLevel
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.reader.MasterySelector
@@ -85,6 +88,7 @@ fun VocabularyLevelSheet(
     modifier: Modifier = Modifier,
     open: Boolean = true,
     origin: FocusRequester? = null,
+    anki: AnkiPanel? = null,
 ) {
     Sheet(
         open = open,
@@ -95,7 +99,7 @@ fun VocabularyLevelSheet(
         maxHeightFraction = VOCABULARY_LEVEL_SHEET_MAX_HEIGHT_FRACTION,
         origin = origin,
     ) {
-        Panel(entry, onSave, LocalSheetDismiss.current, stacked = false)
+        Panel(entry, onSave, LocalSheetDismiss.current, stacked = false, anki = anki)
     }
 }
 
@@ -111,12 +115,14 @@ fun VocabularyLevelSheet(
  * The selector stacks here — the name above the chips — because 320 dp has no
  * room for both on one line (the reader's column does the same, issue #199).
  */
+@Suppress("LongParameterList") // The saved word, its write, its exit, the origin and the send controls.
 @Composable
 fun VocabularyLevelColumn(
     entry: VocabularyEntry?,
     onSave: (MasteryLevel) -> Unit,
     onDismiss: () -> Unit,
     origin: FocusRequester? = null,
+    anki: AnkiPanel? = null,
 ) {
     Row(
         modifier = Modifier
@@ -139,7 +145,7 @@ fun VocabularyLevelColumn(
                     inColumn = true,
                     origin = origin,
                 ) {
-                    Panel(entry, onSave, LocalSheetDismiss.current, stacked = true)
+                    Panel(entry, onSave, LocalSheetDismiss.current, stacked = true, anki = anki)
                 }
             }
         }
@@ -158,12 +164,14 @@ private fun Hint() {
 }
 
 /** The panel's body: the word, what the list says about it, and the level selector. */
+@Suppress("LongParameterList") // The word, its write, its exit, the shape and the send controls.
 @Composable
 private fun ColumnScope.Panel(
     entry: VocabularyEntry,
     onSave: (MasteryLevel) -> Unit,
     onDismiss: () -> Unit,
     stacked: Boolean,
+    anki: AnkiPanel?,
 ) {
     Header(entry.surface, onDismiss)
     Meaning(entry)
@@ -178,6 +186,17 @@ private fun ColumnScope.Panel(
             vertical = LektoSpacing.BetweenRows,
         ),
         stacked = stacked,
+    )
+    if (anki != null) {
+        AnkiSendAction(
+            anki,
+            modifier = Modifier.padding(horizontal = LektoSpacing.InsidePanel),
+            showDeck = true,
+        )
+    }
+    AnkiFeedbackLine(
+        anki,
+        Modifier.padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsideLabelPair),
     )
 }
 

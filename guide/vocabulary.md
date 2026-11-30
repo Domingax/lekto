@@ -56,6 +56,16 @@ the row leaves the list, which tells you the change landed.
 This is the same level the reader writes, so the word's colour in the book changes
 too, and the change syncs like any other vocabulary edit.
 
+## Sending words to Anki
+
+A saved word's sheet also offers **Send to Anki** beside its saved state, and names
+the target deck there; the row itself never sends. If AnkiDroid is installed and
+its API is on, a line under the filters says a long press selects, and a 420 ms
+long press starts selection: the title becomes `n selected`, each tap adds or
+removes a word, and **Send (n)** sends them. `Select all` takes the words the
+search, level filter and book leave, never the whole list, and the result sheet
+reports what was added, already there or failed. See [Anki](/anki).
+
 On a wide desktop window the word opens in a column beside the list, the same shape
 the reader uses for its lookup, so the list never narrows under your eyes.
 

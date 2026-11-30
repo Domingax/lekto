@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,6 +42,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.AnkiBulkSend
+import app.lekto.anki.AnkiController
+import app.lekto.anki.AnkiFeedback
+import app.lekto.anki.AnkiLibrary
+import app.lekto.anki.AnkiPanel
+import app.lekto.anki.AnkiResultSheet
+import app.lekto.anki.AnkiUiState
+import app.lekto.anki.AnkiWordSend
+import app.lekto.anki.languageFor
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.book.Book
@@ -100,6 +110,11 @@ import app.lekto.guide.GuideProgressController
 import app.lekto.guide.GuideScreen
 import app.lekto.guide.guideDocument
 import app.lekto.guide.guideNotes
+import app.lekto.integrations.anki.AnkiBatchResult
+import app.lekto.integrations.anki.AnkiBridge
+import app.lekto.integrations.anki.AnkiSendResult
+import app.lekto.integrations.anki.AnkiSettingsStore
+import app.lekto.integrations.anki.ankiDeckName
 import app.lekto.language.LanguageController
 import app.lekto.language.LanguageSettingsController
 import app.lekto.language.LanguagesDestination
@@ -128,6 +143,8 @@ import app.lekto.reader.ReadingPreferencesController
 import app.lekto.reader.WordTap
 import app.lekto.settings.AboutActions
 import app.lekto.settings.AboutScreen
+import app.lekto.settings.AnkiSettingsActions
+import app.lekto.settings.AnkiSettingsScreen
 import app.lekto.settings.AppLanguageActions
 import app.lekto.settings.AppLanguageScreen
 import app.lekto.settings.AppearanceActions
@@ -171,6 +188,7 @@ import app.lekto.ui.LocalScreenEntry
 import app.lekto.ui.ReaderHost
 import app.lekto.ui.ReaderPlace
 import app.lekto.ui.ScreenHost
+import app.lekto.vocabulary.SelectionMode
 import app.lekto.vocabulary.VocabularyActions
 import app.lekto.vocabulary.VocabularyBook
 import app.lekto.vocabulary.VocabularyController
@@ -178,6 +196,7 @@ import app.lekto.vocabulary.VocabularyLevelColumn
 import app.lekto.vocabulary.VocabularyLevelSheet
 import app.lekto.vocabulary.VocabularyOrder
 import app.lekto.vocabulary.VocabularyScreen
+import app.lekto.vocabulary.VocabularySelectionView
 import app.lekto.vocabulary.VocabularyUiState
 import app.lekto.vocabulary.filterByBook
 import app.lekto.vocabulary.filterByMastery
@@ -277,6 +296,19 @@ data class AppEnvironment(
     val secrets: SecretStore? = null,
     val llm: LlmServices? = null,
     val sync: SyncServices? = null,
+    /**
+     * The outbound Anki bridge (issue #344; ticket #350): `null` where the
+     * platform wires no driver — desktop until AnkiConnect has its own spec, and
+     * a build without the integration — so every send affordance stays hidden
+     * and the app behaves as if Anki were not installed.
+     */
+    val anki: AnkiBridge? = null,
+    /**
+     * The app-private Anki card choice (issue #344; ticket #352): which cards a
+     * new send creates, device-local and never a **Vault** record. `null` when
+     * the platform wires none, so the choice lives in memory for this run.
+     */
+    val ankiSettings: AnkiSettingsStore? = null,
     /**
      * A signal the app returned to the foreground (issue #121): each emission asks
      * sync to run if it is on. Desktop raises it on window focus; a platform with
@@ -463,6 +495,27 @@ fun App(
         }
     })
     val syncState = sync?.state?.collectAsState()?.value ?: SyncUiState()
+    // The Anki bridge (issue #344; tickets #350, #352, #353): availability and the
+    // card choice are read at composition, off the UI thread, so every send
+    // affordance is hidden until the platform driver says Anki is reachable. A
+    // null bridge leaves the default, unavailable state and no surface ever offers
+    // a send. Availability is read again whenever the app resumes, because
+    // AnkiDroid's API can be enabled or disabled while the app is in the
+    // foreground — the affordances must follow it without a relaunch.
+    val anki = remember(environment.anki, environment.ankiSettings, environment.dispatcher) {
+        environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher, environment.ankiSettings) }
+    }
+    val ankiState = anki?.state?.collectAsState()?.value ?: AnkiUiState()
+    LaunchedEffect(anki) {
+        // The choice is read before availability, so the moment the Settings row
+        // can be opened its value is the stored one: no flash of the default
+        // (ticket #353).
+        anki?.loadSettings()
+        anki?.refreshAvailability()
+    }
+    LaunchedEffect(anki, environment.onResume) {
+        environment.onResume.collect { anki?.refreshAvailability() }
+    }
     // The first-launch guide (issue #277): its document's live state, the download
     // that starts after the language answer, and the flow over the sample #278
     // materialises. A build with no sample catalogue has no guide to show, so the
@@ -528,6 +581,7 @@ fun App(
         sync?.start()
         environment.onResume.collect { sync?.onResumed() }
     }
+    val readingLanguages = readingLanguagesOf(state.books)
     val settings = Settings(
         dictionary = dictionary,
         mastery = mastery,
@@ -541,7 +595,13 @@ fun App(
             sync = syncState,
             appLanguage = languageSettings?.appLanguage ?: AppLanguages.ENGLISH,
             appTheme = appTheme?.theme ?: AppTheme.DEFAULT,
-            readingLanguages = readingLanguagesOf(state.books),
+            readingLanguages = readingLanguages,
+            // The target deck is derived, never stored (ticket #352): one deck
+            // per **Reading language**, named the way the bridge will name it, so
+            // the index, the Anki screen and the send cannot drift.
+            anki = ankiState.copy(
+                decks = readingLanguages.associateWith { language -> ankiDeckName(language) },
+            ),
         ),
     )
 
@@ -586,6 +646,8 @@ fun App(
                         difficulty,
                         difficultyStates,
                         dictionaryStates,
+                        anki,
+                        ankiState,
                         onOpenGuide = {
                             guide?.restart()
                             guideReopened = true
@@ -618,6 +680,8 @@ private fun AppScreens(
     difficulty: DifficultyController?,
     difficultyStates: Map<String, DifficultyUiState>,
     dictionaryStates: Map<String, DictionaryUiState>,
+    anki: AnkiController?,
+    ankiState: AnkiUiState,
     onOpenGuide: () -> Unit,
 ) {
     // The real back stack (issue #185; docs/design.md §6): the bar and every
@@ -644,6 +708,9 @@ private fun AppScreens(
     var previousStack by remember { mutableStateOf<BackStack?>(null) }
     val move = stack.movementFrom(previousStack)
     SideEffect { previousStack = stack }
+    // The book facts a send resolves against (ticket #350), taken from the
+    // library the screen already holds rather than a second vault read.
+    val ankiLibrary = remember(libraryState.books) { AnkiLibrary.of(libraryState.books) }
 
     // The Library is re-read whenever it is shown, and again when a reading
     // position lands while it is shown: a page turned just before leaving must
@@ -689,6 +756,8 @@ private fun AppScreens(
                     onOpenVault = { stack = stack.push(Destination.VaultSettings) },
                     onOpenAttribution = { stack = stack.push(Destination.Attribution) },
                     onOpenAbout = { stack = stack.push(Destination.About) },
+                    onOpenAnki = { stack = stack.push(Destination.AnkiSettings) },
+                    onSelectAnkiCards = { cards -> scope.launch { anki?.chooseCards(cards) } },
                     onOpenGuide = onOpenGuide,
                     onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
                     onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
@@ -760,6 +829,14 @@ private fun AppScreens(
                                 now = now,
                             )
 
+                            Destination.AnkiSettings -> AnkiSettingsScreen(
+                                state = settings.state.anki,
+                                actions = AnkiSettingsActions(
+                                    onSelectCards = settingsActions.onSelectAnkiCards,
+                                    onBack = { stack = stack.back() },
+                                ),
+                            )
+
                             Destination.Appearance -> AppearanceScreen(
                                 current = appTheme?.theme ?: AppTheme.DEFAULT,
                                 actions = AppearanceActions(
@@ -786,6 +863,9 @@ private fun AppScreens(
                                 scope = scope,
                                 book = target.book,
                                 onClearBook = { stack = stack.replace(Destination.Vocabulary()) },
+                                anki = anki,
+                                ankiState = ankiState,
+                                ankiLibrary = ankiLibrary,
                             )
 
                             Destination.Library -> LibraryDestination(
@@ -815,6 +895,9 @@ private fun AppScreens(
                     languageSettings,
                     readingPreferences,
                     lemmas,
+                    anki,
+                    ankiState,
+                    ankiLibrary,
                     onBack = { stack = stack.back() },
                     onOpenSettings = { stack = stack.replace(Destination.Settings) },
                     onMarkFinished = {
@@ -973,6 +1056,9 @@ private fun ReaderDestination(
     languageSettings: LanguageSettingsController?,
     readingPreferences: ReadingPreferencesController?,
     lemmas: LemmaLookup,
+    anki: AnkiController?,
+    ankiState: AnkiUiState,
+    ankiLibrary: AnkiLibrary,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -1004,6 +1090,9 @@ private fun ReaderDestination(
             languageSettings = languageSettings,
             readingPreferences = readingPreferences,
             lemmas = lemmas,
+            anki = anki,
+            ankiState = ankiState,
+            ankiLibrary = ankiLibrary,
             onBack = onBack,
             onOpenSettings = onOpenSettings,
             onMarkFinished = onMarkFinished,
@@ -1014,7 +1103,7 @@ private fun ReaderDestination(
 }
 
 /** The reader over an opened session, with the lookup panel it owns. */
-@Suppress("LongParameterList", "LongMethod") // The reader wires its independent pieces; splitting scatters them.
+@Suppress("LongParameterList", "LongMethod") // The reader's independent pieces.
 @Composable
 private fun ReaderLoaded(
     session: ReadingSession,
@@ -1026,6 +1115,9 @@ private fun ReaderLoaded(
     languageSettings: LanguageSettingsController?,
     readingPreferences: ReadingPreferencesController?,
     lemmas: LemmaLookup,
+    anki: AnkiController?,
+    ankiState: AnkiUiState,
+    ankiLibrary: AnkiLibrary,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -1044,6 +1136,9 @@ private fun ReaderLoaded(
     // footer instead of vanishing as an unhandled coroutine failure. Cleared when
     // another word is tapped and before each new attempt.
     var saveFailed by remember { mutableStateOf(false) }
+    // The send's own transient state (ticket #350) lives in the AnkiWordSend
+    // below, beside the save's: the word in flight and the one line the panel
+    // shows afterwards both clear when another word is tapped or the sheet closes.
     // The one live region and its words: a landed level write speaks the saved
     // level's name, once per write (issue #339).
     val announce = LocalAnnouncer.current
@@ -1052,6 +1147,13 @@ private fun ReaderLoaded(
     val wordMastery = mastery?.mastery ?: environment.mastery
     val translation = rememberTranslation(environment, scope, languageSettings)
     val chosenLanguage = languageSettings?.translationLanguage
+    // The reader's own book is part of the resolution even before the library
+    // listing catches up (ticket #350).
+    val sendLibrary = remember(ankiLibrary, session.book) { ankiLibrary.withBook(session.book) }
+    val latestSendLibrary = rememberUpdatedState(sendLibrary)
+    val send = remember(anki, scope, announce, texts) {
+        AnkiWordSend(anki, { latestSendLibrary.value }, scope, announce, texts)
+    }
     val lookup = Lookup(
         selection = selection,
         phrase = phrase,
@@ -1071,6 +1173,12 @@ private fun ReaderLoaded(
             },
             suggestedLevel = selection?.let { selected -> mastery?.freshSaveLevel(selected.tap.token.key) },
             saveFailed = saveFailed,
+            anki = selection?.let { selected ->
+                val stored = mastery?.entryFor(selected.tap.token.key)
+                stored?.let { entry ->
+                    ankiPanel(ankiState, sendLibrary, entry, send.sending, send.feedback, send::invoke)
+                }
+            },
         ),
         translation = translation.state,
         translationLanguage = chosenLanguage,
@@ -1081,16 +1189,19 @@ private fun ReaderLoaded(
             selection = WordSelection(tap, result)
             speech = null
             saveFailed = false
+            send.clear()
         },
         onPhraseSelected = { chosen ->
             selection = null
             phrase = chosen
             translation.start(chosen)
+            send.clear()
         },
         onDismiss = {
             selection = null
             phrase = null
             translation.dismiss()
+            send.clear()
         },
     )
     // The sheet host owns Back while a lookup is open, so a lookup never costs
@@ -1175,6 +1286,57 @@ private fun pronunciationFor(
     onSpeak = { selection?.tap?.token?.let { word -> speak(word.surface, word.key.language) } },
     result = speech,
 )
+
+/**
+ * The send controls for [entry], or `null` when the bridge is not available —
+ * the one condition a panel needs, and the reason a word that is not saved shows
+ * nothing. The deck is derived from the resolved language the same way the
+ * bridge will name it, so the hint and the actual send cannot drift (ticket
+ * #350).
+ */
+@Suppress("LongParameterList") // The availability, the library, the word, its send and the line it left.
+private fun ankiPanel(
+    state: AnkiUiState,
+    library: AnkiLibrary,
+    entry: VocabularyEntry,
+    sending: Boolean,
+    feedback: AnkiFeedback?,
+    send: (VocabularyEntry) -> Unit,
+): AnkiPanel? = if (!state.available) {
+    null
+} else {
+    AnkiPanel(
+        deckName = ankiDeckName(library.languageFor(entry)),
+        onSend = { send(entry) },
+        sending = sending,
+        feedback = feedback,
+    )
+}
+
+/**
+ * The one sentence the app's live region speaks for a finished batch (ticket
+ * #351): the same three counts the sheet shows, so the sheet and the region
+ * cannot drift — or, when the batch stopped at a whole-batch condition, that one
+ * reason instead of counts that would hide why (ticket #353). A fallback the
+ * sheet states is spoken too, so the two receipts say the same thing.
+ */
+private fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String {
+    val aborted = result.aborted
+        ?: return if (result.fallbacks.isEmpty()) {
+            texts.message(AppMessage.of(TextKey.ANKI_RESULT_ANNOUNCED, result.added, result.skipped, result.failed))
+        } else {
+            texts.message(
+                AppMessage.of(
+                    TextKey.ANKI_RESULT_FALLBACK_ANNOUNCED,
+                    result.added,
+                    result.skipped,
+                    result.failed,
+                    result.fallbacks.size,
+                ),
+            )
+        }
+    return texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).key]
+}
 
 /**
  * Saves the word behind [selection] at [level] (issue #22): the entry carries the
@@ -1313,7 +1475,7 @@ private fun levelLine(state: LibraryUiState, mastery: MasteryController?): AppMe
  * excludes lets the row leave while the panel stays open, and the write goes
  * through the **stored** entry (see [raiseLevel]).
  */
-@Suppress("LongParameterList") // The composition's inputs; a bundle would only hide that.
+@Suppress("LongParameterList", "LongMethod") // The composition's inputs; a bundle would only hide that.
 @Composable
 private fun VocabularyDestination(
     mastery: MasteryController?,
@@ -1322,11 +1484,25 @@ private fun VocabularyDestination(
     scope: CoroutineScope,
     book: VocabularyBook?,
     onClearBook: () -> Unit,
+    anki: AnkiController?,
+    ankiState: AnkiUiState,
+    ankiLibrary: AnkiLibrary,
 ) {
     var query by remember { mutableStateOf("") }
     var masteryLevel by remember { mutableStateOf<MasteryLevel?>(null) }
     var openKey by remember { mutableStateOf<WordKey?>(null) }
     var openOrigin by remember { mutableStateOf<FocusRequester?>(null) }
+    // The open word's send (ticket #350) lives in the AnkiWordSend below, and is
+    // cleared when another word opens or the panel closes, never kept across
+    // words.
+    // The bulk send's selection (ticket #351): the mode and its picks in their own
+    // holder, the batch in flight, and the result the sheet shows. View state only
+    // — the Vault is never written — and it dies with the screen, so leaving the
+    // list leaves selection too. A bridge that lands after the first frame
+    // replaces the holder, empty.
+    var bulkSending by remember { mutableStateOf(false) }
+    var bulkResult by remember { mutableStateOf<AnkiBatchResult?>(null) }
+    val selection = remember(ankiState.available) { SelectionMode(ankiState.available) }
     // The one live region and its words: a level write speaks the saved level's
     // name, once per write (issue #339).
     val announce = LocalAnnouncer.current
@@ -1344,8 +1520,56 @@ private fun VocabularyDestination(
     // A word a sync removed, or the reader deleted, closes its own sheet rather
     // than leaving a stale one over the list.
     LaunchedEffect(openKey, vanished) { if (vanished) openKey = null }
+    // Sends go through the Vault's own record, never the row's pack-derived copy
+    // (ticket #350; the same trap `raiseLevel` avoids).
+    val openStored = openKey?.let { key -> mastery?.entryFor(key) }
+    val latestAnkiLibrary = rememberUpdatedState(ankiLibrary)
+    val send = remember(anki, scope, announce, texts) {
+        AnkiWordSend(anki, { latestAnkiLibrary.value }, scope, announce, texts)
+    }
+    val openAnki = openStored?.let { entry ->
+        ankiPanel(ankiState, ankiLibrary, entry, send.sending, send.feedback, send::invoke)
+    }
 
-    val state = vocabularyState(filterByBook(shown, book?.id), query, masteryLevel, all.size, book)
+    val entries = filterByMastery(searchVocabulary(filterByBook(shown, book?.id), query), masteryLevel)
+    val state = vocabularyState(
+        entries = entries,
+        query = query,
+        masteryLevel = masteryLevel,
+        total = all.size,
+        book = book,
+        selection = VocabularySelectionView(
+            canSelect = ankiState.available,
+            selecting = selection.selecting,
+            selected = selection.selected,
+            sending = bulkSending,
+        ),
+    )
+    // The filters narrow what a send may take, so changing one drops the picks: a
+    // hidden word must never ride along on a bar that still counts it. The mode
+    // stays on, which leaves Send (0) disabled and in place (ticket #351).
+    LaunchedEffect(query, masteryLevel, book?.id) { selection.clear() }
+    // A word the list no longer shows is pruned from the picks rather than sent
+    // blind, and a list with no row left leaves the mode so the empty and no-match
+    // states keep their own shape.
+    LaunchedEffect(entries) { selection.sync(entries) }
+    val bulk = AnkiBulkSend(
+        bridge = anki,
+        library = ankiLibrary,
+        cards = ankiState.cards,
+        mastery = mastery,
+        available = ankiState.available,
+        scope = scope,
+        onStarted = { bulkSending = true },
+        onFinished = { result ->
+            bulkSending = false
+            bulkResult = result
+            // The result is the receipt: leaving selection here means closing the
+            // sheet lands on the ordinary list.
+            selection.exit()
+            announce?.announce(bulkAnnouncement(texts, result))
+        },
+    )
     val actions = VocabularyActions(
         onSearch = { text -> query = text },
         onFilter = { chosen -> masteryLevel = chosen },
@@ -1357,7 +1581,22 @@ private fun VocabularyDestination(
         onOpen = { entry, origin ->
             openKey = entry.key
             openOrigin = origin
+            send.clear()
         },
+        // The long press is the only way in: it takes the pressed row and closes
+        // any open word, because the list is now a picking surface.
+        onLongPress = { entry ->
+            selection.longPress(entry) {
+                openKey = null
+                send.clear()
+            }
+        },
+        onToggleSelection = selection::toggle,
+        // The filtered list, never the whole Vault (issue #344).
+        onSelectAll = { selection.selectAll(entries) },
+        onClearSelection = selection::clear,
+        onSendSelected = { bulk.send(entries, selection.selected, bulkSending) },
+        onExitSelection = selection::exit,
     )
     val raise: (VocabularyEntry, MasteryLevel) -> Unit = { entry, level ->
         raiseLevel(mastery, environment, scope, entry, level) { saved ->
@@ -1367,8 +1606,20 @@ private fun VocabularyDestination(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val list = VocabularyList(state, actions, open, raise, onDismiss = { openKey = null }, origin = openOrigin)
+        val list = VocabularyList(
+            state = state,
+            actions = actions,
+            open = open,
+            raise = raise,
+            anki = openAnki,
+            onDismiss = {
+                openKey = null
+                send.clear()
+            },
+            origin = openOrigin,
+        )
         if (maxWidth >= WIDE_WINDOW_BREAKPOINT) WideVocabulary(list) else NarrowVocabulary(list)
+        AnkiResultSheet(result = bulkResult, onDismiss = { bulkResult = null })
     }
 }
 
@@ -1400,27 +1651,33 @@ private fun raiseLevel(
 }
 
 /**
- * The list's state: the search and the level filter applied to [shown], and the
- * vocabulary's own count beside the title — the count is not the narrowed list's
- * (docs/design.md §7.4). [book] is the book the list was reached from, carried so
- * the screen can name it and widen back; [shown] is already narrowed to it.
+ * The list's state: the entries the search, the level filter and the book leave,
+ * and the vocabulary's own count beside the title — the count is not the narrowed
+ * list's (docs/design.md §7.4). [book] is the book the list was reached from,
+ * carried so the screen can name it and widen back.
+ *
+ * [selection] is ticket #351's view state: whether a long press may enter
+ * selection at all, whether it has, which words it holds, and whether its batch
+ * is in flight (ticket #353).
  */
-@Suppress("LongParameterList") // The list's filters and count are independent inputs.
+@Suppress("LongParameterList") // The rows, the filters, the count, the book and the selection are independent.
 private fun vocabularyState(
-    shown: List<VocabularyEntry>,
+    entries: List<VocabularyEntry>,
     query: String,
     masteryLevel: MasteryLevel?,
     total: Int,
     book: VocabularyBook?,
+    selection: VocabularySelectionView,
 ): VocabularyUiState = if (total == 0) {
     VocabularyUiState.Empty
 } else {
     VocabularyUiState.Results(
-        entries = filterByMastery(searchVocabulary(shown, query), masteryLevel),
+        entries = entries,
         query = query,
         masteryLevel = masteryLevel,
         total = total,
         book = book,
+        selection = selection,
     )
 }
 
@@ -1436,6 +1693,7 @@ private class VocabularyList(
     val actions: VocabularyActions,
     val open: VocabularyEntry?,
     val raise: (VocabularyEntry, MasteryLevel) -> Unit,
+    val anki: AnkiPanel?,
     val onDismiss: () -> Unit,
     val origin: FocusRequester?,
 )
@@ -1458,6 +1716,7 @@ private fun WideVocabulary(list: VocabularyList) {
             onSave = { level -> list.open?.let { entry -> list.raise(entry, level) } },
             onDismiss = list.onDismiss,
             origin = list.origin,
+            anki = list.anki,
         )
     }
 }
@@ -1476,6 +1735,7 @@ private fun NarrowVocabulary(list: VocabularyList) {
                 onDismiss = list.onDismiss,
                 open = list.open != null,
                 origin = list.origin,
+                anki = list.anki,
             )
         }
     }

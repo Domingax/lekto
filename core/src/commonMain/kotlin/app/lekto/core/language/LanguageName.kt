@@ -14,6 +14,20 @@ import app.lekto.core.text.baseLanguage
  */
 fun readingLanguageName(code: String): String = READING_LANGUAGE_NAMES[baseLanguage(code)] ?: code
 
+/**
+ * The name a language calls **itself** — the endonym — keyed like
+ * [readingLanguageName] by the base tag, so `fr-CA` reads `Français`. A surface
+ * that must name a language in its own terms reads it, whichever language the
+ * app's own surface is in.
+ *
+ * A code with no endonym falls back to its English name, then to the tag itself,
+ * so an unknown language still names itself rather than failing.
+ */
+fun readingLanguageEndonym(code: String): String {
+    val base = baseLanguage(code)
+    return READING_LANGUAGE_ENDONYMS[base] ?: READING_LANGUAGE_NAMES[base] ?: code
+}
+
 private val READING_LANGUAGE_NAMES: Map<String, String> = mapOf(
     "ar" to "Arabic",
     "cs" to "Czech",
@@ -43,4 +57,35 @@ private val READING_LANGUAGE_NAMES: Map<String, String> = mapOf(
     "uk" to "Ukrainian",
     "vi" to "Vietnamese",
     "zh" to "Chinese",
+)
+
+private val READING_LANGUAGE_ENDONYMS: Map<String, String> = mapOf(
+    "ar" to "العربية",
+    "cs" to "Čeština",
+    "da" to "Dansk",
+    "de" to "Deutsch",
+    "el" to "Ελληνικά",
+    "en" to "English",
+    "es" to "Español",
+    "fi" to "Suomi",
+    "fr" to "Français",
+    "he" to "עברית",
+    "hi" to "हिन्दी",
+    "hu" to "Magyar",
+    "id" to "Bahasa Indonesia",
+    "it" to "Italiano",
+    "ja" to "日本語",
+    "ko" to "한국어",
+    "nl" to "Nederlands",
+    "no" to "Norsk",
+    "pl" to "Polski",
+    "pt" to "Português",
+    "ro" to "Română",
+    "ru" to "Русский",
+    "sv" to "Svenska",
+    "th" to "ไทย",
+    "tr" to "Türkçe",
+    "uk" to "Українська",
+    "vi" to "Tiếng Việt",
+    "zh" to "中文",
 )
