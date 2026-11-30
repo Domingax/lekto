@@ -1419,6 +1419,9 @@ class AppSemanticsTest {
         compose.openBook()
         compose.tapFirstWord()
         compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Saved · Familiar").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().size)
 
@@ -2602,6 +2605,9 @@ class AppSemanticsTest {
         compose.openBook()
         compose.tapFirstWord()
         compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Saved · Familiar").assertIsDisplayed()
         assertEquals(
             "the reader hides the send with $availability",
