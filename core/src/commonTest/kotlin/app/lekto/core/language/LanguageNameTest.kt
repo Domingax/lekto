@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 
 /**
  * The fixed language-name tables (issue #146; ADR-0034): the English name the
- * surfaces show and the endonym an Anki deck is named from (issue #344). Both
- * are locale-independent, so the assertions read the same on every machine.
+ * surfaces show and the endonym the language calls itself. Both are
+ * locale-independent, so the assertions read the same on every machine.
  */
 class LanguageNameTest {
 
@@ -28,7 +28,7 @@ class LanguageNameTest {
 
     @Test
     fun `every offered language has an endonym`() {
-        // The deck names are user-visible, so a missing entry would silently turn
+        // The endonyms are user-visible, so a missing entry would silently turn
         // one into its English name; the table is pinned whole instead.
         val expected = mapOf(
             "ar" to "العربية",

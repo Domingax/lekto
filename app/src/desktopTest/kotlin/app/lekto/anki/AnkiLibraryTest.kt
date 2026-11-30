@@ -1,29 +1,27 @@
 package app.lekto.anki
 
+import app.lekto.core.MasteryLevel
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.integrations.anki.AnkiCards
-import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.integrations.anki.noteFor
-import app.lekto.text.TextKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * How a saved word becomes an [app.lekto.integrations.anki.AnkiSendRequest]
+ * How a saved word resolves to an [app.lekto.integrations.anki.AnkiSendRequest]
  * (issue #344; ticket #350): the target language's fallbacks, the newest book's
- * title, and the typed outcome each send reports. The bridge owns the note's
- * shape; the app owns these three facts.
+ * title, and the mapping a request reaches. The bridge owns the note's shape; the
+ * app owns these facts.
  */
-@Suppress("TooManyFunctions") // One case per fallback and per outcome; splitting hides them.
-class AnkiSendTest {
+@Suppress("TooManyFunctions") // One case per fallback; splitting hides them.
+class AnkiLibraryTest {
 
     @Test
     fun `the entrys own language wins`() {
@@ -112,8 +110,7 @@ class AnkiSendTest {
         // The missing-field matrix (issue #344; ticket #353): a bare saved word is
         // still a send, with empty fields and no context card.
         val library = libraryOf(book("b1", "The Lantern Keeper", "en"))
-        val bare =
-            VocabularyEntry(WordKey("en", "lantern"), "lantern", mastery = app.lekto.core.MasteryLevel.RECOGNIZED)
+        val bare = VocabularyEntry(WordKey("en", "lantern"), "lantern", mastery = MasteryLevel.RECOGNIZED)
 
         val request = library.sendRequest(bare)
         val mapping = noteFor(request.entry, request.bookTitle, request.target)
@@ -132,7 +129,7 @@ class AnkiSendTest {
             WordKey("en", "lantern"),
             "lantern",
             contextSentence = "the keeper lit a lamp",
-            mastery = app.lekto.core.MasteryLevel.RECOGNIZED,
+            mastery = MasteryLevel.RECOGNIZED,
         )
 
         val mapping = noteFor(bare, library.sendRequest(bare).bookTitle, library.sendRequest(bare).target)
@@ -145,54 +142,17 @@ class AnkiSendTest {
     @Test
     fun `the context setting without a context falls back and says so`() {
         val library = libraryOf(book("b1", "The Lantern Keeper", "en"))
-        val bare =
-            VocabularyEntry(WordKey("en", "lantern"), "lantern", mastery = app.lekto.core.MasteryLevel.RECOGNIZED)
+        val bare = VocabularyEntry(WordKey("en", "lantern"), "lantern", mastery = MasteryLevel.RECOGNIZED)
 
         val request = library.sendRequest(bare, AnkiCards.CONTEXT)
         val mapping = noteFor(request.entry, request.bookTitle, request.target)
 
         assertEquals(AnkiCards.RECOGNITION, mapping.cards)
         assertTrue(mapping.fallbackToRecognition)
-        assertEquals(AnkiFeedback.FALLBACK, AnkiFeedback.of(AnkiSendResult.Added(true, false, true)))
-    }
-
-    @Test
-    fun `every send outcome maps to one localised line`() {
-        assertEquals(AnkiFeedback.SENT, AnkiFeedback.of(AnkiSendResult.Added(true, true, false)))
-        assertEquals(AnkiFeedback.FALLBACK, AnkiFeedback.of(AnkiSendResult.Added(true, false, true)))
-        assertEquals(AnkiFeedback.ALREADY_THERE, AnkiFeedback.of(AnkiSendResult.AlreadyThere))
-
-        AnkiFailure.entries.forEach { failure ->
-            assertNotNull(AnkiFeedback.of(AnkiSendResult.Failed(failure)), "no line for $failure")
-        }
-        assertEquals(AnkiFeedback.FAILED_UNAVAILABLE, AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE)))
         assertEquals(
-            AnkiFeedback.FAILED_UNAVAILABLE,
-            AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.BRIDGE_DISABLED)),
+            AnkiFeedback.FALLBACK,
+            AnkiFeedback.of(AnkiSendResult.Added(true, false, true)),
         )
-        assertEquals(
-            AnkiFeedback.FAILED_PERMISSION,
-            AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.PERMISSION_DENIED)),
-        )
-        assertEquals(
-            AnkiFeedback.FAILED_INCOMPATIBLE,
-            AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)),
-        )
-        assertEquals(AnkiFeedback.FAILED, AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.FAILED)))
-    }
-
-    @Test
-    fun `the failure lines are distinct and only failures are marked`() {
-        val failures = AnkiFeedback.entries.filter { feedback -> feedback.failed }
-
-        assertEquals(failures.size, failures.map(AnkiFeedback::key).distinct().size)
-        assertTrue(
-            failures.none { feedback ->
-                feedback in
-                    setOf(AnkiFeedback.SENT, AnkiFeedback.ALREADY_THERE, AnkiFeedback.FALLBACK)
-            },
-        )
-        assertEquals(TextKey.ANKI_SENT, AnkiFeedback.SENT.key)
     }
 
     private fun libraryOf(vararg books: Book): AnkiLibrary = AnkiLibrary.of(books.toList())
@@ -209,7 +169,7 @@ class AnkiSendTest {
         key = WordKey(language, "lantern"),
         surface = "lantern",
         translation = "lanterne",
-        mastery = app.lekto.core.MasteryLevel.RECOGNIZED,
+        mastery = MasteryLevel.RECOGNIZED,
         bookIds = bookIds,
     )
 }

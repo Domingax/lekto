@@ -30,9 +30,6 @@ class FakeAnkiBridge(
     /** Every request [send] has seen, in call order. */
     val requests: MutableList<AnkiSendRequest> = mutableListOf()
 
-    /** [requests] under the name the controller tests use for one send. */
-    val sent: List<AnkiSendRequest> get() = requests
-
     /** Every batch [sendAll] has seen, in call order, whether or not [batch] overrode its result. */
     val batches: MutableList<List<AnkiSendRequest>> = mutableListOf()
 

@@ -37,7 +37,9 @@ tools/dictionaries  (standalone)
   `testkit`; that edge is test-only.
 - `integrations/*` depend on `core` through its published seams; `core` never
   names an integration.
-- Only `app` may depend on an integration; it is the composition root.
+- Only `app` may depend on an integration in production; it is the composition
+  root. `testkit` may depend on one for the shared fakes it hosts, under
+  `testkit`'s own test-only scope, and that edge never reaches the shipped app.
 - Nothing depends on `app`.
 - `testkit` is test-scoped and must never reach production. Its fakes may
   depend on the integration ports they stand in for; that edge inherits

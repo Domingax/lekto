@@ -80,7 +80,7 @@ class AnkiControllerTest {
         val answer = controller.send(request)
 
         assertEquals(result, answer)
-        assertEquals(listOf(request), bridge.sent)
+        assertEquals(listOf(request), bridge.requests)
     }
 
     @Test
@@ -210,7 +210,7 @@ class AnkiControllerTest {
 
         controller.send(request.copy(target = request.target.copy(cards = controller.cards)))
 
-        assertEquals(AnkiCards.CONTEXT, bridge.sent.single().target.cards)
+        assertEquals(AnkiCards.CONTEXT, bridge.requests.single().target.cards)
     }
 
     @Test
@@ -223,7 +223,7 @@ class AnkiControllerTest {
         controller.chooseCards(AnkiCards.CONTEXT)
 
         assertEquals(before.copy(cards = AnkiCards.CONTEXT, cardsLoaded = true), controller.state.value)
-        assertTrue(bridge.sent.isEmpty(), "choosing cards must not send anything")
+        assertTrue(bridge.requests.isEmpty(), "choosing cards must not send anything")
     }
 
     @Test
@@ -297,7 +297,7 @@ class AnkiControllerTest {
         assertEquals(1, answer.skipped)
         assertEquals(1, answer.failed)
         assertEquals(listOf(AnkiWordFailure("two", AnkiFailure.FAILED)), answer.failures)
-        assertEquals(requests, bridge.sent, "every request is forwarded, in order")
+        assertEquals(requests, bridge.requests, "every request is forwarded, in order")
     }
 }
 

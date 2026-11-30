@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -1126,6 +1127,13 @@ class AppSemanticsTest {
         compose.awaitAnkiRowEnabled()
         compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(ankiCardsOptionTag(AnkiCards.RECOGNITION)).performScrollTo().performClick()
+        // The choice is a suspend write since ticket #353; wait for the state it
+        // publishes before leaving Settings, so the next send cannot race it.
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(ankiCardsOptionTag(AnkiCards.RECOGNITION))
+                .fetchSemanticsNodes()
+                .any { node -> node.config.getOrNull(SemanticsProperties.Selected) == true }
+        }
         compose.onNodeWithTag(ANKI_SETTINGS_BACK_TAG).performClick()
         compose.tapSection(ShellSection.VOCABULARY)
 
