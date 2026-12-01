@@ -2,21 +2,24 @@ package app.lekto.navigation
 
 import app.lekto.core.book.Book
 import app.lekto.core.book.ReadingSession
+import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.text.TextKey
 import app.lekto.vocabulary.VocabularyBook
 
 /**
- * The shell's three sections — and no fourth (docs/design.md §6): **Library**,
- * **Vocabulary** and **Settings**. A section is a place the bar offers, not a
- * screen: the screens a section owns (the **Languages** surface, **Appearance**,
- * the attribution screen) are entries inside it, so the bar marks the section
- * while one of its screens is open.
+ * The shell's four sections (docs/design.md §6; ADR-0057): **Library**,
+ * **Catalogue**, **Vocabulary** and **Settings**. A section is a place the bar
+ * offers, not a screen: the screens a section owns (the **Languages** surface,
+ * **Appearance**, the attribution screen) are entries inside it, so the bar marks
+ * the section while one of its screens is open.
  *
  * **Import** is deliberately absent: it is the Library's action, not a place to
- * go.
+ * go. The **Catalogue** is a place for the opposite reason — it holds books of its
+ * own, browsed and searched (ADR-0057).
  */
 enum class ShellSection(val label: TextKey) {
     LIBRARY(TextKey.LIBRARY),
+    CATALOGUE(TextKey.CATALOGUE),
     VOCABULARY(TextKey.VOCABULARY),
     SETTINGS(TextKey.SETTINGS),
     ;
@@ -25,6 +28,7 @@ enum class ShellSection(val label: TextKey) {
     val root: Destination
         get() = when (this) {
             LIBRARY -> Destination.Library
+            CATALOGUE -> Destination.Catalogue
             VOCABULARY -> Destination.Vocabulary()
             SETTINGS -> Destination.Settings
         }
@@ -45,6 +49,24 @@ sealed interface Destination {
     /** The Library: the books, the search, the import and the way into a book. */
     data object Library : Destination {
         override val section: ShellSection = ShellSection.LIBRARY
+    }
+
+    /**
+     * The **Catalogue**: the public-domain books Lekto offers, searched and
+     * narrowed by **Reading language** (ADR-0057; docs/design.md §7.9).
+     */
+    data object Catalogue : Destination {
+        override val section: ShellSection = ShellSection.CATALOGUE
+    }
+
+    /**
+     * One **Catalogue Entry**'s fourth cover (issue #363; docs/design.md §7.9): a
+     * pushed screen inside the **Catalogue** section that tells the book and
+     * carries the one action that downloads it. The entry travels by value, so
+     * Back returns to the list and focus returns to its row.
+     */
+    data class CatalogueBook(val entry: CatalogueEntry) : Destination {
+        override val section: ShellSection = ShellSection.CATALOGUE
     }
 
     /**

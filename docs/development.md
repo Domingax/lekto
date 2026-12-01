@@ -1,8 +1,9 @@
 # Development
 
 How Lekto is built, tested and gated. Platform packaging is in
-[`platforms.md`](platforms.md); the dictionary pipeline is in
-[`dictionary-pipeline.md`](dictionary-pipeline.md).
+[`platforms.md`](platforms.md); the dictionary and catalogue pipelines are in
+[`dictionary-pipeline.md`](dictionary-pipeline.md) and
+[`catalogue-pipeline.md`](catalogue-pipeline.md).
 
 ## Toolchain
 
@@ -120,9 +121,9 @@ The `koverXmlReport` task runs the JVM tests it needs and writes a
 JaCoCo-compatible report to
 `build/reports/kover/report.xml`. Applying Kover instruments the JVM test runs, so
 `./gradlew check` measures coverage as it goes; the report is written only when
-the report task is invoked. `testkit`, `tools/dictionaries` and `architecture` are
-not aggregated — the first two never ship or are standalone, and the last is test
-scaffolding.
+the report task is invoked. `testkit`, `tools/dictionaries`, `tools/catalogue` and
+`architecture` are not aggregated — the first three never ship or are standalone,
+and the last is test scaffolding.
 
 **SonarCloud** ingests that coverage report plus the ktlint and detekt findings,
 then evaluates its **quality gate on new code** — new-code coverage, duplicated
@@ -159,6 +160,8 @@ never when it finds issues.
 | UI goldens | `app/desktopTest` | `:app:desktopTest` with `-Proborazzi.test.verify=true`, or `:app:verifyRoborazziDesktop` | a JVM |
 | Architecture | `architecture/src/test` | `:architecture:test` | a JVM |
 | Dictionary pack | `tools/dictionaries/src/test` | `:tools:dictionaries:test` | a JVM |
+| Catalogue pipeline | `tools/catalogue/src/test` | `:tools:catalogue:test` | a JVM |
+| Catalogue asset | `tools/catalogue/src/test`, `core/jvmTest` | `:tools:catalogue:test` (its source goldens and the built-twice byte identity), `:core:jvmTest` (the shipped asset still reads) | a JVM |
 | WebDAV integration | `integrations/webdav/src/jvmTest` | `:integrations:webdav:jvmTest` | a JVM; the container cases add Docker and skip without |
 | WebDAV on Android | `integrations/webdav/src/androidHostTest` | `:integrations:webdav:testAndroidHostTest` | a JVM + an Android SDK |
 | Anki integration | `integrations/anki/src/jvmTest` | `:integrations:anki:jvmTest` | a JVM |

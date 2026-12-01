@@ -13,8 +13,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
+import app.lekto.catalogue.androidCatalogueCovers
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.SampleLibrary
+import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.secret.AndroidSecretStore
 import app.lekto.core.speech.AndroidPronouncer
 import app.lekto.core.text.IcuTextSegmenter
@@ -53,6 +56,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val library = androidBookLibrary(this)
         val samples = androidSampleLibrary(this)
+        val catalogue = androidCatalogue(this)
         val vocabulary = androidVocabulary(this)
         pronouncer = AndroidPronouncer(this)
         // The device's language is read before composition and handed in, so the
@@ -66,7 +70,7 @@ class MainActivity : ComponentActivity() {
         ankiPermission = permission
         val anki = AnkiDroidBridge(applicationContext, permission)
         setContent {
-            LektoApp(library, samples, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
+            LektoApp(library, samples, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
         }
     }
 
@@ -106,6 +110,7 @@ private const val LIGHT_PAPER_LUMINANCE: Double = 0.5
 private fun LektoApp(
     library: BookLibrary,
     samples: SampleLibrary?,
+    catalogue: List<CatalogueEntry>,
     vocabulary: Vocabulary,
     speech: AndroidPronouncer?,
     systemLanguage: String,
@@ -124,6 +129,8 @@ private fun LektoApp(
     val readingPreferences = remember { androidReadingPreferences(context) }
     val appTheme = remember { androidAppTheme(context) }
     val ankiSettings = remember { androidAnkiSettings(context) }
+    // The Catalogue's one HTTP seam (issue #361): one tap, one request, no queue.
+    val bookDownloader = remember { JvmBookDownloader() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             picker.resolve(null)
@@ -140,6 +147,9 @@ private fun LektoApp(
             segmenter = segmenter,
             library = library,
             samples = samples,
+            catalogue = catalogue,
+            bookDownloader = bookDownloader,
+            catalogueCovers = remember { androidCatalogueCovers(context) },
             guide = androidGuideProgress(context),
             vocabulary = vocabulary,
             readerLevels = readerLevels,

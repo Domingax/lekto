@@ -40,6 +40,8 @@ import app.lekto.anki.ANKI_RESULT_FALLBACK_TAG
 import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.anki.ankiResultFailureTag
+import app.lekto.catalogue.CATALOGUE_TITLE_TAG
+import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
@@ -56,6 +58,9 @@ import app.lekto.core.book.ReadingSession
 import app.lekto.core.book.ReadingState
 import app.lekto.core.book.SampleLibrary
 import app.lekto.core.book.paragraphAt
+import app.lekto.core.catalogue.BookDownloader
+import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.dictionary.DictionaryPackInstaller
 import app.lekto.core.difficulty.DifficultyInstaller
 import app.lekto.core.guide.GuideProgress
@@ -289,6 +294,9 @@ class AppSemanticsTest {
     @Test
     fun eachSectionIsReachedFromTheBar() = runComposeUiTest {
         setContent { App(environment(InMemoryLibrary())) }
+
+        tapSection(ShellSection.CATALOGUE)
+        onNodeWithTag(CATALOGUE_TITLE_TAG).assertIsDisplayed()
 
         tapSection(ShellSection.VOCABULARY)
         onNodeWithTag(VOCABULARY_TITLE_TAG).assertIsDisplayed()
@@ -2425,7 +2433,7 @@ class AppSemanticsTest {
 
     @Test
     fun aVaultWithABookDoesNotOpenTheGuide() = runComposeUiTest {
-        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0)) {} }
+        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0), onProgress = {}) }
 
         setContent {
             App(
@@ -2465,7 +2473,7 @@ class AppSemanticsTest {
 
     @Test
     fun theSettingsRowReopensTheGuideAtTheQuestion() = runComposeUiTest {
-        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0)) {} }
+        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0), onProgress = {}) }
 
         setContent { App(environment(library, samples = guideSamples())) }
 
@@ -2603,7 +2611,7 @@ class AppSemanticsTest {
         onNodeWithTag(GUIDE_DOWNLOAD_TAG).assertDoesNotExist()
     }
 
-    /** Taps one of the shell's three sections: the bar on a phone, the column on desktop (issue #185). */
+    /** Taps one of the shell's four sections: the bar on a phone, the column on desktop (issue #185). */
     private fun ComposeUiTest.tapSection(section: ShellSection) {
         onNodeWithTag(shellSectionTag(section)).performClick()
     }
@@ -2837,6 +2845,9 @@ private fun difficultyServices(): DifficultyServices {
 internal fun environment(
     library: BookLibrary,
     samples: SampleLibrary? = null,
+    catalogue: List<CatalogueEntry> = emptyList(),
+    bookDownloader: BookDownloader? = null,
+    catalogueCovers: CatalogueCoverLoader? = null,
     guide: GuideProgressStore = InMemoryGuideProgressStore(GuideProgress.SEEN),
     pickFile: (suspend () -> PickedFile?)? = null,
     dictionary: DictionaryServices? = null,
@@ -2862,6 +2873,9 @@ internal fun environment(
     segmenter = WhitespaceTextSegmenter(),
     library = library,
     samples = samples,
+    catalogue = catalogue,
+    bookDownloader = bookDownloader,
+    catalogueCovers = catalogueCovers,
     guide = guide,
     mastery = MasteryLookup.AllKnown,
     lemmas = lemmas,
@@ -3160,13 +3174,22 @@ internal class InMemoryLibrary(
         return if (book != null && offset != null) ReadingProgress(offset, longText(book).renderedLength()) else null
     }
 
-    @Synchronized override fun import(fileName: String, bytes: ByteArray, onProgress: (ImportProgress) -> Unit): Book {
+    @Synchronized override fun import(
+        fileName: String,
+        bytes: ByteArray,
+        onProgress: (ImportProgress) -> Unit,
+        origin: CatalogueOrigin?,
+    ): Book {
         val book = Book(
             id = "b${stored.size + 1}",
             title = "The Lantern Keeper",
             language = "en",
             format = BookFormat.ofFileName(fileName) ?: BookFormat.TXT,
             fileName = fileName,
+            catalogueSource = origin?.source,
+            catalogueSourceId = origin?.sourceId,
+            cataloguePageUrl = origin?.pageUrl,
+            catalogueLicence = origin?.licence,
         )
         stored = stored + book
         return book

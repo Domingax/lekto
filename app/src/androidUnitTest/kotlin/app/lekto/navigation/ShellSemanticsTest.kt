@@ -27,9 +27,9 @@ import org.robolectric.annotation.Config
 
 /**
  * The same-named twin of `app/desktopTest`'s `ShellSemanticsTest` (the parity
- * rule, issue #73): the shell's three sections, the current one marked, and — on
- * the runtime Android uses, a phone — the shape a phone gets, a bar under the
- * screen rather than a column beside it (issue #185; docs/design.md §6).
+ * rule, issue #73): the shell's four sections in order, the current one marked,
+ * and — on the runtime Android uses, a phone — the shape a phone gets, a bar under
+ * the screen rather than a column beside it (issue #185; docs/design.md §6).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp") // `android-compileSdk`; Robolectric 4.16 supports API 36.
@@ -39,12 +39,19 @@ class ShellSemanticsTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun theThreeSectionsAndNoFourth() {
+    fun theFourSectionsInOrderAndNoFifth() {
         compose.setContent { Shell(ShellSection.LIBRARY) }
 
-        ShellSection.entries.forEach { section ->
+        val sections = ShellSection.entries
+        assertEquals(listOf("LIBRARY", "CATALOGUE", "VOCABULARY", "SETTINGS"), sections.map { it.name })
+        sections.forEach { section ->
             compose.onNodeWithTag(shellSectionTag(section)).assertIsDisplayed()
         }
+        // The bar lays the items out left to right in enum order.
+        val lefts = sections.map { section ->
+            compose.onNodeWithTag(shellSectionTag(section)).getUnclippedBoundsInRoot().left
+        }
+        assertTrue("the bar carries the sections in order: $lefts", lefts == lefts.sorted())
         // Import is the Library's action and Languages an entry inside Settings:
         // neither is a place the bar offers (docs/design.md §6).
         compose.onNodeWithText("Import").assertDoesNotExist()
@@ -57,6 +64,7 @@ class ShellSemanticsTest {
 
         compose.onNodeWithTag(shellSectionTag(ShellSection.VOCABULARY)).assertIsSelected()
         compose.onNodeWithTag(shellSectionTag(ShellSection.LIBRARY)).assertIsNotSelected()
+        compose.onNodeWithTag(shellSectionTag(ShellSection.CATALOGUE)).assertIsNotSelected()
         compose.onNodeWithTag(shellSectionTag(ShellSection.SETTINGS)).assertIsNotSelected()
     }
 

@@ -7,6 +7,9 @@ import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.JsonSampleDismissedStore
 import app.lekto.core.book.SampleLibrary
 import app.lekto.core.book.VaultBookLibrary
+import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.CatalogueRead
+import app.lekto.core.catalogue.readCatalogue
 import app.lekto.core.epub.EpubParser
 import app.lekto.core.sample.SampleCatalogRead
 import app.lekto.core.sample.readSampleCatalog
@@ -66,6 +69,24 @@ fun androidSampleLibrary(context: Context): SampleLibrary? {
 
 /** Where the build packages the **Sample catalogue**: `core`'s committed resource, mirrored into the app's assets. */
 private const val SAMPLE_CATALOGUE_ASSET: String = "samples/catalogue.json"
+
+/**
+ * The **Catalogue** this build ships (issue #362): the committed asset read from
+ * the assets the build packages beside the app. The Android build points that
+ * asset source at `core`'s committed resources, so this is the same file the
+ * desktop client reads from its classpath.
+ *
+ * A missing asset, or one this build's reader refuses, reads as an empty list, so
+ * the section stays reachable and the app stays usable.
+ */
+fun androidCatalogue(context: Context): List<CatalogueEntry> = runCatching {
+    context.assets.open(CATALOGUE_ASSET).use { stream ->
+        (readCatalogue(stream.readBytes()) as? CatalogueRead.Read)?.entries.orEmpty()
+    }
+}.getOrDefault(emptyList())
+
+/** Where the build packages the **Catalogue**: `core`'s committed resource, mirrored into the app's assets. */
+private const val CATALOGUE_ASSET: String = "catalogue/catalogue.json"
 
 /**
  * The Android vocabulary (issue #22) over `Context.filesDir`. The manifest is

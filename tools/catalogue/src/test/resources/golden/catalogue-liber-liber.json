@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "entries": [
+    {
+      "source": "liber_liber",
+      "sourceId": "alessandro-francesco-tommaso-manzoni/i-promessi-sposi-edizione-a-mondadori-1985",
+      "title": "I promessi sposi",
+      "author": "Alessandro Manzoni",
+      "language": "it",
+      "fileUrl": "https://www.liberliber.eu/mediateca/libri/m/manzoni/i_promessi_sposi/epub/manzoni_i_promessi_sposi.epub",
+      "pageUrl": "https://liberliber.it/autori/autori-m/alessandro-francesco-tommaso-manzoni/i-promessi-sposi-edizione-a-mondadori-1985/",
+      "fileName": "manzoni_i_promessi_sposi.epub",
+      "licence": "CC-BY-NC-SA-4.0"
+    },
+    {
+      "source": "liber_liber",
+      "sourceId": "errico-malatesta/anarchismo-e-democrazia",
+      "title": "Anarchismo e democrazia",
+      "author": "Errico Malatesta e Francesco Saverio Merlino",
+      "language": "it",
+      "fileUrl": "https://www.liberliber.eu/mediateca/libri/m/malatesta/anarchismo_e_democrazia/epub/malatesta_anarchismo_e_democrazia.epub",
+      "pageUrl": "https://liberliber.it/autori/autori-m/errico-malatesta/anarchismo-e-democrazia/",
+      "fileName": "malatesta_anarchismo_e_democrazia.epub",
+      "licence": "CC-BY-NC-SA-4.0"
+    },
+    {
+      "source": "liber_liber",
+      "sourceId": "guido-gozzano/lettere-damore",
+      "title": "Lettere d’amore",
+      "author": "Guido Gozzano e Amalia Guglielminetti",
+      "language": "it",
+      "fileUrl": "https://www.liberliber.eu/mediateca/libri/g/gozzano/lettere_d_amore/epub/gozzano_lettere_d_amore.epub",
+      "pageUrl": "https://liberliber.it/autori/autori-g/guido-gozzano/lettere-damore/",
+      "fileName": "gozzano_lettere_d_amore.epub",
+      "licence": "CC-BY-NC-SA-4.0"
+    },
+    {
+      "source": "liber_liber",
+      "sourceId": "luigi-pirandello/quaderni-di-serafino-gubbio-operatore",
+      "title": "Quaderni di Serafino Gubbio operatore",
+      "author": "Luigi Pirandello",
+      "language": "it",
+      "fileUrl": "https://www.liberliber.eu/mediateca/libri/p/pirandello/quaderni_di_serafino_gubbio/epub/pirandello_quaderni_di_sera_etc.epub",
+      "pageUrl": "https://liberliber.it/autori/autori-p/luigi-pirandello/quaderni-di-serafino-gubbio-operatore/",
+      "fileName": "pirandello_quaderni_di_sera_etc.epub",
+      "licence": "CC-BY-NC-SA-4.0"
+    }
+  ]
+}

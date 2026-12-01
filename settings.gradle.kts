@@ -68,6 +68,7 @@ include(":integrations:webdav")
 include(":integrations:anki")
 include(":app")
 include(":tools:dictionaries")
+include(":tools:catalogue")
 // The architecture suite (ticket #9): the module boundaries and naming
 // conventions expressed as tests. Test-scoped and never shipped, so it sits
 // beside `:testkit` on the verification side of the graph.

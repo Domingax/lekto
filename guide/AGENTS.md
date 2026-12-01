@@ -27,6 +27,7 @@ behaviour updates the page(s) named below in the same pull request, the way
 | Lekto on the desktop | `desktop.md` |
 | Import | `import.md` |
 | Library | `library.md` |
+| Catalogue (browsing, downloading, the book's page) | `library.md`, `import.md` |
 | Reading | `reading.md` |
 | Word lookup | `word-lookup.md` |
 | Vocabulary | `vocabulary.md` |
@@ -43,6 +44,7 @@ behaviour updates the page(s) named below in the same pull request, the way
 | Importing a book, the supported formats or extraction | `import.md` |
 | Installing on a computer, the desktop Vault or its accessibility | `desktop.md`, `index.md` |
 | The Library list, ordering or opening a book | `library.md` |
+| The Catalogue section, browsing or searching it, downloading a book, its book page or its sources and licences | `library.md`, `import.md`, `getting-started.md`, `settings-and-faq.md` |
 | The reader, pagination or the Reading position | `reading.md` |
 | The Reader level, word difficulty or the difficulty download | `reading.md`, `settings-and-faq.md` |
 | The Languages surface and the offered languages | `settings-and-faq.md` |

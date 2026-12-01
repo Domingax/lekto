@@ -1,7 +1,7 @@
 # Settings and FAQ
 
 Settings holds the app-wide choices the rest of the guide points at, and this page
-answers the common questions. Open it from the third section of the bar — the left
+answers the common questions. Open it from the fourth section of the bar — the left
 column on a desktop.
 
 Settings is an **index**: one row per area, with the area's current value under
@@ -55,8 +55,8 @@ itself.
   language question; the answer replaces the sample your device holds, so the
   shelf follows the demonstration. The guide itself opens only once, on a device
   that has no books; this row is the way back to it afterwards.
-- **Attribution** — the licences and sources of the data you download and of the
-  icons the app draws.
+- **Attribution** — the licences and sources of the data you download, of the
+  public-domain books the **Catalogue** offers, and of the icons the app draws.
 - **About** — the version of Lekto you are running, the licence it is released
   under, and a link to its source code.
 

@@ -179,7 +179,7 @@ class LibraryController(
         _state.update { current -> current.copy(importing = true, progress = 0f, error = null) }
         scope.launch {
             try {
-                library.import(fileName, bytes) { progress -> report(progress) }
+                library.import(fileName, bytes, onProgress = { progress -> report(progress) })
                 changes.contentChanged()
                 val listing = loadListing()
                 _state.update { current ->

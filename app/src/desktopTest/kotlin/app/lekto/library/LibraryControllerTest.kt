@@ -17,6 +17,7 @@ import app.lekto.core.book.ReadingState
 import app.lekto.core.book.SampleDismissed
 import app.lekto.core.book.SampleDismissedStore
 import app.lekto.core.book.SampleLibrary
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.sample.Sample
 import app.lekto.core.sample.SampleCatalogContent
 import app.lekto.core.text.TextBlock
@@ -662,10 +663,25 @@ private class FakeLibrary(
         return ReadingProgress(offset, lengths.getOrPut(bookId) { MEASURED_LENGTH })
     }
 
-    override fun import(fileName: String, bytes: ByteArray, onProgress: (ImportProgress) -> Unit): Book {
+    override fun import(
+        fileName: String,
+        bytes: ByteArray,
+        onProgress: (ImportProgress) -> Unit,
+        origin: CatalogueOrigin?,
+    ): Book {
         onProgress(ImportProgress(ImportStage.PARSING, progress))
         failure?.let { throw it }
-        val book = Book(fileName, "Title", "en", BookFormat.EPUB, fileName)
+        val book = Book(
+            fileName,
+            "Title",
+            "en",
+            BookFormat.EPUB,
+            fileName,
+            catalogueSource = origin?.source,
+            catalogueSourceId = origin?.sourceId,
+            cataloguePageUrl = origin?.pageUrl,
+            catalogueLicence = origin?.licence,
+        )
         stored = stored + book
         return book
     }

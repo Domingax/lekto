@@ -19,6 +19,7 @@ The build is Gradle: `./gradlew`.
 | [`docs/development.md`](docs/development.md) | How is the project built, tested and gated? | Yes |
 | [`docs/platforms.md`](docs/platforms.md) | How are the Android and desktop clients built and packaged? | Yes |
 | [`docs/dictionary-pipeline.md`](docs/dictionary-pipeline.md) | How are dictionary packs and the sample catalogue produced? | Yes |
+| [`docs/catalogue-pipeline.md`](docs/catalogue-pipeline.md) | How is the bundled Catalogue asset produced from its sources? | Yes |
 | [`docs/contributing.md`](docs/contributing.md) | How do commits, pull requests, ADRs and `CONTEXT.md` work? | Yes |
 | [`docs/dependencies.md`](docs/dependencies.md) | Which licences are allowed, and how are alerts triaged? | Yes |
 | [`docs/design.md`](docs/design.md) | What does the product look and feel like? | Yes |

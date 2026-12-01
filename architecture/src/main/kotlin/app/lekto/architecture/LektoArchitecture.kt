@@ -42,6 +42,7 @@ object Modules {
     const val ANKI = ":integrations:anki"
     const val APP = ":app"
     const val DICTIONARIES = ":tools:dictionaries"
+    const val CATALOGUE = ":tools:catalogue"
     const val ARCHITECTURE = ":architecture"
 }
 
@@ -106,6 +107,13 @@ object LektoArchitecture {
             path = Modules.DICTIONARIES,
             kind = ModuleKind.TOOL,
             packageRoot = "app.lekto.tools.dictionaries",
+            mainDependencies = emptySet(),
+            testDependencies = emptySet(),
+        ),
+        ModulePolicy(
+            path = Modules.CATALOGUE,
+            kind = ModuleKind.TOOL,
+            packageRoot = "app.lekto.tools.catalogue",
             mainDependencies = emptySet(),
             testDependencies = emptySet(),
         ),

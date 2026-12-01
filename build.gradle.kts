@@ -20,6 +20,7 @@ import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 // integrations/anki   — the outbound Anki bridge and its pure note mapping
 // app       — the Compose Multiplatform application (Android + desktop)
 // tools/dictionaries — the offline dictionary-pack pipeline, built by its own CI job
+// tools/catalogue — the standalone pipeline that writes the bundled Catalogue asset
 // architecture — the architecture tests (ticket #9), test-only and never shipped
 plugins {
     base
@@ -234,7 +235,8 @@ tasks.named("check") {
 // produces one report covering every module a shipped line lives in, and
 // triggers those modules' tests first. `testkit` and `tools/dictionaries` are
 // deliberately not aggregated: the first is test scaffolding and never ships,
-// the second is standalone and off the application CI path. See
+// the second is standalone and off the application CI path; `tools/catalogue` is
+// standalone for the same reason. See
 // docs/development.md#coverage-and-the-quality-gate.
 dependencies {
     kover(project(":core"))

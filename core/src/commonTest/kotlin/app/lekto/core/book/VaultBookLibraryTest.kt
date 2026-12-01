@@ -1,5 +1,6 @@
 package app.lekto.core.book
 
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.sync.TombstoneStore
 import app.lekto.core.text.BlockKind
 import app.lekto.core.text.BookTextParser
@@ -35,6 +36,7 @@ import kotlin.time.Duration.Companion.minutes
  * the in-memory fakes, so the suite proves the domain's orchestration on the
  * fast loop.
  */
+@Suppress("LargeClass") // One suite over the whole BookLibrary façade; splitting it would hide the seam.
 class VaultBookLibraryTest :
     FunSpec({
 
@@ -91,6 +93,23 @@ class VaultBookLibraryTest :
             derived.clear()
 
             library.open(book.id)?.text?.author shouldBe "Spike Author"
+        }
+
+        test("importing with a catalogue origin stores it on the book and its record") {
+            val vault = InMemoryVaultStore()
+            val library = newLibrary(vault)
+            val origin = CatalogueOrigin(
+                source = "standard_ebooks",
+                sourceId = "jane-austen/pride-and-prejudice",
+                pageUrl = "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
+                licence = "CC0-1.0",
+            )
+
+            val book = library.import("Pride.epub", byteArrayOf(1), origin = origin)
+
+            book.catalogueOrigin shouldBe origin
+            BookRecord.bookOf(checkNotNull(vault.get(book.id))).catalogueOrigin shouldBe origin
+            library.books() shouldContainExactly listOf(book)
         }
 
         test("a book record written before the author field still opens, with no author") {
@@ -347,7 +366,7 @@ class VaultBookLibraryTest :
 
         test("import reports progress from zero to one, never backwards") {
             val progress = mutableListOf<ImportProgress>()
-            newLibrary().import("Lantern.epub", byteArrayOf(1)) { progress += it }
+            newLibrary().import("Lantern.epub", byteArrayOf(1), onProgress = { progress += it })
 
             progress.first().fraction shouldBe 0f
             progress.last().fraction shouldBe 1f

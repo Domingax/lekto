@@ -1,5 +1,6 @@
 package app.lekto.core.book
 
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.text.TextBlock
 
 /**
@@ -33,10 +34,21 @@ interface BookLibrary {
      * Imports [bytes] as the file named [fileName], storing the book in the
      * vault and reporting [onProgress] as it runs.
      *
+     * [origin] is the **Catalogue origin** of a book downloaded from the
+     * **Catalogue** (ADR-0056); it is stored on the imported **Book**, so export
+     * and **Sync** carry an ordinary book that remembers where it came from. A
+     * hand-picked import passes none, which is the only difference between the
+     * two.
+     *
      * @throws ImportException when the format is unsupported, the file cannot be
      *   parsed, or it cannot be stored. Nothing is left in the vault on failure.
      */
-    fun import(fileName: String, bytes: ByteArray, onProgress: (ImportProgress) -> Unit = {}): Book
+    fun import(
+        fileName: String,
+        bytes: ByteArray,
+        onProgress: (ImportProgress) -> Unit = {},
+        origin: CatalogueOrigin? = null,
+    ): Book
 
     /**
      * Removes the book with [id] from the vault — its record, its original

@@ -1,6 +1,6 @@
 package app.lekto.core.book
 
-import app.lekto.core.text.normaliseSurface
+import app.lekto.core.text.foldForSearch
 import kotlin.time.Instant
 
 /**
@@ -77,10 +77,10 @@ data class LibraryListing(
      * surprise the reader.
      */
     fun matching(query: String): List<Book> {
-        val needle = folded(query)
+        val needle = foldForSearch(query)
         if (needle.isEmpty()) return lastRead + others
         return (lastRead + others)
-            .filter { book -> folded(book.title).contains(needle) }
+            .filter { book -> foldForSearch(book.title).contains(needle) }
             .inTitleOrder()
     }
 
@@ -147,29 +147,3 @@ internal fun List<Book>.inTitleOrder(): List<Book> = sortedBy { book -> book.tit
  */
 private fun stateOf(id: String, states: Map<String, ReadingState>, progress: Map<String, BookProgress>): ReadingState =
     states[id] ?: if (progress.containsKey(id)) ReadingState.IN_PROGRESS else ReadingState.UNREAD
-
-/**
- * The Latin letters an accented or ligated character folds to, so a reader who
- * types `emile` finds `Émile`. Casing is folded by [folded] first, so only the
- * lower-case forms are named here.
- */
-private val FOLDED_LATIN: Map<Char, String> = mapOf(
-    'à' to "a", 'á' to "a", 'â' to "a", 'ã' to "a", 'ä' to "a", 'å' to "a",
-    'ç' to "c",
-    'è' to "e", 'é' to "e", 'ê' to "e", 'ë' to "e",
-    'ì' to "i", 'í' to "i", 'î' to "i", 'ï' to "i",
-    'ñ' to "n",
-    'ò' to "o", 'ó' to "o", 'ô' to "o", 'õ' to "o", 'ö' to "o",
-    'ù' to "u", 'ú' to "u", 'û' to "u", 'ü' to "u",
-    'ý' to "y", 'ÿ' to "y",
-    'æ' to "ae", 'œ' to "oe", 'ß' to "ss",
-)
-
-/**
- * [text] folded for search: its canonical form, lower case (both from
- * [normaliseSurface], the seam word identity already uses), with diacritics
- * dropped.
- */
-private fun folded(text: String): String = buildString(text.length) {
-    normaliseSurface(text.trim()).forEach { char -> append(FOLDED_LATIN[char] ?: char) }
-}
