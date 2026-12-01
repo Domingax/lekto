@@ -441,6 +441,7 @@ same filter keeps the lanes off a release tag, which `release.yml` covers.
 | `guide` | pull request; push to `main` when the guide changed | `npm ci`, `npm test`, `npm run check:licences` and `npm run build` in `guide/` |
 | `release` (`release.yml`) | version tag, manual | jpackage on Windows and both macOS architectures, `createDistributable` + `appimage.sh` on Linux, the signed Android APK on Linux, then `gh release create` |
 | `instrumented` (`nightly.yml`) | schedule, manual | `./gradlew :app:connectedCheck` on an emulator |
+| `catalogue` (`catalogue-refresh.yml`) | schedule monthly, manual | `./gradlew :tools:catalogue:run`, then a pull request with the rewritten asset; see [`catalogue-pipeline.md`](catalogue-pipeline.md#monthly-refresh) |
 
 `fast`, `licences`, `sonar` and `guide` gate merging: branch protection on `main`
 must require them. `fast` builds and tests the change once and uploads the merged
@@ -464,6 +465,10 @@ request, and deploys the site to GitHub Pages only on a push to `main` that
 touches the guide. The `instrumented` lane is the only one that needs an
 emulator; it is scheduled, so it never slows a change, and it runs the app's
 launch smoke test (`app/androidInstrumentedTest`).
+
+The `catalogue` lane is not a gate: it runs the hand-run Catalogue pipeline on a
+schedule, checks the asset still opens, and opens a pull request for the diff. Its
+pull request is reviewed like any other; the lane never pushes to `main`.
 
 `tools/dictionaries` builds and publishes by the reusable dictionary-data
 workflow. The tool's fast unit tests run in `check`; the publication workflow does
