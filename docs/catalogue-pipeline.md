@@ -96,8 +96,8 @@ Kobo editions are rejected by name as well, because all three end in `.epub`.
    because the source's notes and synopses fall outside the licence that covers
    its editions.
 
-The snapshot's walk is **987 requests** — 1 index, 493 work pages and 493
-interstitials — roughly 16–17 minutes at one request per second. A work page
+On the full index the walk is at most **987 requests** — 1 index, 493 work
+pages and 493 interstitials — roughly 16–17 minutes at one request per second. A work page
 with no language, an unknown licence or no EPUB endpoint, a page or endpoint the
 source answers with an error, and an interstitial with no static EPUB on
 `www.liberliber.eu`, are skipped and logged. On the 2026-12-01 run the index's
