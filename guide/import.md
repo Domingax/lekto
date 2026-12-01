@@ -53,6 +53,15 @@ listed or opened.
 Because the original stays in the Vault, a book is never lost when its parsed
 text is discarded or rebuilt; Lekto regenerates that text on demand.
 
+## Books from the Catalogue
+
+You can also bring a book in without choosing a file. The **Catalogue** offers
+public-domain editions, and each book's page has one **Download**. A downloaded
+book is imported the same way as one you pick: it is stored in the Vault with its
+**Book original**, its parsed text and its **Catalogue origin**, so it reads,
+syncs and exports like any other book. See [Library](/library) for the Catalogue
+and its download action.
+
 Next: find your book in the [Library](/library).
 
 ## Screenshots

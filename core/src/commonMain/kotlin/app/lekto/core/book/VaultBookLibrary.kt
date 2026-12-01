@@ -1,6 +1,7 @@
 package app.lekto.core.book
 
 import app.lekto.core.Seams
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.sync.TombstoneStore
 import app.lekto.core.text.BookAsset
 import app.lekto.core.text.BookTextParser
@@ -81,7 +82,12 @@ class VaultBookLibrary(
         ).copy(chapterTitleByBook = chapters)
     }
 
-    override fun import(fileName: String, bytes: ByteArray, onProgress: (ImportProgress) -> Unit): Book {
+    override fun import(
+        fileName: String,
+        bytes: ByteArray,
+        onProgress: (ImportProgress) -> Unit,
+        origin: CatalogueOrigin?,
+    ): Book {
         val name = displayName(fileName)
         val format = BookFormat.ofFileName(name)
             ?: throw ImportException("Lekto cannot import '$name'. Choose an EPUB or a text file.")
@@ -99,6 +105,7 @@ class VaultBookLibrary(
             format = format,
             fileName = name,
             author = text.author,
+            catalogue = origin,
         )
         store(book, bytes, parsed)
         onProgress(ImportProgress(ImportStage.SAVING, 1f))

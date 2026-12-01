@@ -10,6 +10,7 @@ internal val FrenchTexts: AppTexts by lazy { AppTexts(FrenchTable, FrenchLanguag
 private val FrenchTable: Map<TextKey, String> = mapOf(
     // Navigation and controls.
     TextKey.LIBRARY to "Bibliothèque",
+    TextKey.CATALOGUE to "Catalogue",
     TextKey.SETTINGS to "Réglages",
     TextKey.VOCABULARY to "Vocabulaire",
     TextKey.LANGUAGES to "Langues",
@@ -70,6 +71,27 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.LIBRARY_ROW_MEASURING_DESCRIPTION to "La progression de lecture est en cours de calcul.",
     TextKey.LIBRARY_ROW_FINISHED to "Terminé",
     TextKey.LIBRARY_ROW_FINISHED_WITH_AUTHOR to "{0} · Terminé",
+
+    // Catalogue.
+    TextKey.CATALOGUE_COUNT_ONE to "1 livre",
+    TextKey.CATALOGUE_COUNT_MANY to "{0} livres",
+    TextKey.CATALOGUE_STATE_NOT_DOWNLOADED to "Non téléchargé",
+    TextKey.CATALOGUE_STATE_DOWNLOADING to "Téléchargement",
+    TextKey.CATALOGUE_STATE_FAILED to "Échec",
+    TextKey.CATALOGUE_STATE_IN_LIBRARY to "Dans votre bibliothèque",
+    TextKey.CATALOGUE_ROW_META to "{0} · {1}",
+    TextKey.CATALOGUE_ROW_DESCRIPTION to "{0}. {1}. {2}. {3}.",
+    TextKey.CATALOGUE_ROW_DESCRIPTION_NO_AUTHOR to "{0}. {1}. {2}.",
+    TextKey.CATALOGUE_OPEN to "Ouvrir",
+    TextKey.CATALOGUE_LANGUAGE_FILTER to "Filtrer par langue",
+    TextKey.CATALOGUE_PERCENT to "{0} %",
+    TextKey.CATALOGUE_BACK_TO_CATALOGUE to "Retour au catalogue",
+    TextKey.CATALOGUE_DOWNLOAD_FAILED to "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",
+    TextKey.RETRY to "Réessayer",
+    TextKey.CATALOGUE_CREDIT_AUTHOR to "Texte de {0}.",
+    TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Édition du domaine public de {0}, sous {1}.",
+    TextKey.CATALOGUE_CREDIT_LICENSED to "Édition de {0}, sous {1}.",
+    TextKey.CATALOGUE_DOWNLOAD_PROGRESS to "Progression du téléchargement de {0}",
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "Aucun mot enregistré",
@@ -257,6 +279,9 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ATTRIBUTION_DICTIONARY_NOT_INSTALLED to
         "Le dictionnaire hors ligne n'est pas encore installé. Son attribution complète apparaîtra ici " +
         "une fois installé.",
+    TextKey.ATTRIBUTION_CATALOGUE_GRANT to
+        "Les entrées du Catalogue proviennent de Standard Ebooks et de Liber Liber. " +
+        "Chaque entrée indique sa source et sa licence sur sa page.",
     TextKey.ATTRIBUTION_DIFFICULTY_GRANT to
         "Les données de difficulté des mots sont dérivées de wordfreq par Robyn Speer, sous licence " +
         "CC BY-SA 4.0. Lekto n'est ni affilié à wordfreq ni approuvé par lui.",

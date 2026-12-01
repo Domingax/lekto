@@ -29,6 +29,7 @@ VALKYRIE_SHA256="5929fb15395059e566c51dcdb2bed98a2d2e92ad8d344f8186d3b701be6533b
 # barcode and is deliberately absent.
 ICONS=(
     book-open       # Library
+    book-plus       # Catalogue
     bookmark        # Vocabulary
     settings        # Settings
     search          # Library search

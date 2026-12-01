@@ -51,6 +51,11 @@ import app.lekto.anki.AnkiResultSheet
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.AnkiWordSend
 import app.lekto.anki.languageFor
+import app.lekto.catalogue.CatalogueActions
+import app.lekto.catalogue.CatalogueBookActions
+import app.lekto.catalogue.CatalogueBookScreen
+import app.lekto.catalogue.CatalogueController
+import app.lekto.catalogue.CatalogueScreen
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.book.Book
@@ -58,6 +63,8 @@ import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.ReadingPosition
 import app.lekto.core.book.ReadingSession
 import app.lekto.core.book.SampleLibrary
+import app.lekto.core.catalogue.BookDownloader
+import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.DictionaryLookup
 import app.lekto.core.dictionary.DictionaryPackState
 import app.lekto.core.dictionary.WordLookup
@@ -241,6 +248,20 @@ data class AppEnvironment(
      * sample and the app stays usable.
      */
     val samples: SampleLibrary? = null,
+    /**
+     * The **Catalogue** this build ships (issue #362; ADR-0054): the **Entries**
+     * read from the committed asset, never fetched. Empty when the platform wires
+     * none or the asset is missing or refused, so the section stays reachable and
+     * the app stays usable; the list itself is view state over these entries.
+     */
+    val catalogue: List<CatalogueEntry> = emptyList(),
+    /**
+     * The **Catalogue**'s one HTTP seam (issue #361; ADR-0054): the driver a
+     * reader's `Download` calls. `null` when the platform wires none, so the
+     * action stays `Download` and fails honestly instead of crashing; nothing is
+     * prefetched or queued, and the transfer dies with the app.
+     */
+    val bookDownloader: BookDownloader? = null,
     /**
      * The app-private first-launch progress (issue #277; ADR-0023's pattern): the
      * device-local fact that the reader has seen the guide. `null` when the
@@ -711,6 +732,28 @@ private fun AppScreens(
     // The book facts a send resolves against (ticket #350), taken from the
     // library the screen already holds rather than a second vault read.
     val ankiLibrary = remember(libraryState.books) { AnkiLibrary.of(libraryState.books) }
+    // The Catalogue's one controller (issues #362, #363): it sits above the
+    // screens, so a download keeps running while its page is closed and the row
+    // behind keeps counting. Its own scope is not the composition's, so pushing
+    // the book's page never cancels a transfer.
+    val catalogueLanguages = readingLanguagesOf(libraryState.books)
+    val catalogue =
+        remember(
+            environment.catalogue,
+            environment.library,
+            environment.bookDownloader,
+            environment.dispatcher,
+            changes,
+        ) {
+            CatalogueController(
+                entries = environment.catalogue,
+                library = environment.library,
+                changes = changes,
+                downloader = environment.bookDownloader,
+                dispatcher = environment.dispatcher,
+            )
+        }
+    LaunchedEffect(catalogue, catalogueLanguages) { catalogue.openOn(catalogueLanguages) }
 
     // The Library is re-read whenever it is shown, and again when a reading
     // position lands while it is shown: a page turned just before leaving must
@@ -853,6 +896,19 @@ private fun AppScreens(
                                 languageSettings = languageSettings,
                                 systemLanguage = environment.systemLanguage,
                                 onOpenAttribution = { stack = stack.push(Destination.Attribution) },
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.Catalogue -> CatalogueDestination(
+                                controller = catalogue,
+                                books = libraryState.books,
+                                onOpen = { entry -> stack = stack.push(Destination.CatalogueBook(entry)) },
+                            )
+
+                            is Destination.CatalogueBook -> CatalogueBookDestination(
+                                controller = catalogue,
+                                entry = target.entry,
+                                books = libraryState.books,
                                 onBack = { stack = stack.back() },
                             )
 
@@ -1427,6 +1483,57 @@ private fun LibraryDestination(
         snippets = remember(environment.library) { LibraryBookSnippets(environment.library) },
         levelLine = levelLine,
         modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/**
+ * The **Catalogue** destination (issues #362, #363): the list over the entries this
+ * build ships, narrowed by the reader's query and language chips. The query and the
+ * chip selection are the controller's view state; the books the **Library** holds
+ * mark entries owned without a network call (ADR-0055). A row opens its book's page.
+ */
+@Composable
+private fun CatalogueDestination(
+    controller: CatalogueController,
+    books: List<Book>,
+    onOpen: (CatalogueEntry) -> Unit,
+) {
+    CatalogueScreen(
+        state = controller.state(books),
+        actions = CatalogueActions(
+            onSearch = controller::search,
+            onToggleLanguage = controller::toggleLanguage,
+            onClearSearch = controller::clearSearch,
+            onOpen = { row -> onOpen(row.entry) },
+        ),
+    )
+}
+
+/**
+ * One **Catalogue Entry**'s page (issue #363): the fourth cover over the same
+ * controller, so its action and the row behind read one word per state. Leaving
+ * the page leaves the download running; `Cancel` lives here, so reopening the row
+ * returns to the one control that can stop it.
+ */
+@Composable
+private fun CatalogueBookDestination(
+    controller: CatalogueController,
+    entry: CatalogueEntry,
+    books: List<Book>,
+    onBack: () -> Unit,
+) {
+    val state = controller.state(books)
+    CatalogueBookScreen(
+        entry = entry,
+        state = state.stateOf(entry),
+        actions = CatalogueBookActions(
+            onBack = onBack,
+            onDownload = { controller.download(entry) },
+            onCancel = { controller.cancel(entry) },
+            onRetry = { controller.retry(entry) },
+            onDismissFailure = { controller.dismissFailure(entry) },
+            onBackToCatalogue = onBack,
+        ),
     )
 }
 
