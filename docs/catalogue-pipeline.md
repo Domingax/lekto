@@ -33,6 +33,24 @@ scripts/gradlew-locked :tools:catalogue:test
 committing it: the asset is generated, and a real source change is what makes
 the diff non-empty.
 
+## Monthly refresh
+
+`.github/workflows/catalogue-refresh.yml` runs the same walk on the first of each
+month at 04:00 UTC, and on manual dispatch. It is a convenience around the
+hand-run tool, not a build step: it writes the asset, checks that the written
+asset opens, and opens — or updates — a pull request from
+`chore/catalogue-refresh` instead of pushing to `main`. A run that produces the
+same bytes opens nothing.
+
+A pull request opened with the workflow's `GITHUB_TOKEN` does not start the
+repository's `pull_request` workflows; that is GitHub's design, not a gap in this
+workflow. Set the repository secret `CATALOGUE_REFRESH_TOKEN` to a fine-grained
+token with `contents: write` and `pull-requests: write` and the refresh pull
+request runs CI like any other. Without it the pull request still opens, and a
+maintainer starts its checks. Nothing merges itself: the JSON diff is reviewed
+and merged by a person, and the published counts in this document are updated by
+hand when the sources move.
+
 ## The Standard Ebooks walk
 
 1. **Sitemap.** One `GET https://standardebooks.org/sitemap`. `/sitemap.xml` is
