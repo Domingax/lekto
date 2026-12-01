@@ -431,11 +431,18 @@ An outbound link from the lookup panel to a word's canonical page on a
 shortcut hands the page to the platform browser.
 _Avoid_: Dictionary tab, deep link
 
+**Offline translator**:
+A translation model that runs inside the app, on the device, downloaded by the reader
+and kept outside the **Vault**. It needs no **API key** and no network, so a selected
+phrase or sentence is translated without anything leaving the device.
+_Avoid_: Local model, on-device model, embedded AI
+
 **Translation shortcut**:
 An outbound link from the lookup panel that opens an external translation service with
 a selected phrase or sentence already filled in. Like a **Dictionary shortcut**, Lekto
 never embeds or scrapes the service; opening it hands the page to the platform browser,
-and it is what the panel offers when no **LLM provider** is connected.
+and it is what the panel offers when neither an **Offline translator** nor an
+**LLM provider** can answer.
 _Avoid_: Deep link, machine translation
 
 **Pronunciation**:
