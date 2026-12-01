@@ -8,8 +8,13 @@ The next section in the bar is the **Catalogue**: the public-domain books Lekto
 offers, which you can browse, search and narrow by **Reading language**. It is not
 your Vault and not a second Library — a catalogue book reads **Not downloaded**
 until you download it, and a book you already have reads **In your library**.
-The language chips open on the languages of your own books when the Catalogue
-offers them, and otherwise show everything it holds.
+The number beside the title always says how many books you are looking at. The
+language chips open on the languages of your own books when the Catalogue offers
+them, and otherwise show everything it holds.
+
+Where a source publishes a cover, the rows and the book's page show it; a cover
+may take a moment to appear the first time. Offline, or where a source has no
+cover, the language plate is the book's face rather than an empty space.
 
 At the foot of the list, a quiet line names the sources the books come from and
 the licences they arrive under, so you can see the terms before you download
@@ -17,8 +22,8 @@ anything.
 
 ## Downloading a book from the Catalogue
 
-Choose a row in the Catalogue to open the book's page: its plate, title, author
-and **Reading language**, the source's synopsis when it supplies one, the
+Choose a row in the Catalogue to open the book's page: its plate or cover, title,
+author and **Reading language**, the source's synopsis when it supplies one, the
 `Source` and `Licence`, and a credit line built from that licence.
 
 At the foot of the page there is one action at a time. Choose **Download** and
@@ -31,8 +36,9 @@ then on there is no download left to stop.
 
 A finished download lands in your Library as an ordinary book: you read it, keep
 your place in it, record vocabulary from it, sync it and export it like a book
-you imported yourself. Its row and its page then read **In your library**, and
-**Back to the catalogue** returns to the list.
+you imported yourself. Its row reads **In your library**, and its page offers
+**Read**, which opens the book in the reader. **Back to the catalogue** returns
+to the list.
 
 If the download fails, the page shows a block saying so, with **Retry** and
 **Dismiss**. The catalogue row reads **Failed** until you retry it or dismiss the

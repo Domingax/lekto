@@ -123,7 +123,7 @@ enum class TextKey {
 
     // Catalogue (docs/design.md §7.9).
 
-    /** The count beside the Catalogue title, in the singular and the plural; visible only while narrowed. */
+    /** The count beside the Catalogue title, in the singular and the plural; always visible. */
     CATALOGUE_COUNT_ONE,
     CATALOGUE_COUNT_MANY,
 
@@ -149,7 +149,8 @@ enum class TextKey {
     /** A determinate download's whole percentage, shared by the row and the page. */
     CATALOGUE_PERCENT,
 
-    /** The page's done action, and its failure block's actions. */
+    /** The page's done action, its way back, and its failure block's actions. */
+    CATALOGUE_READ,
     CATALOGUE_BACK_TO_CATALOGUE,
     CATALOGUE_DOWNLOAD_FAILED,
     RETRY,

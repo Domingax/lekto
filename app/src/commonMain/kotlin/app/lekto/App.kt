@@ -55,6 +55,7 @@ import app.lekto.catalogue.CatalogueActions
 import app.lekto.catalogue.CatalogueBookActions
 import app.lekto.catalogue.CatalogueBookScreen
 import app.lekto.catalogue.CatalogueController
+import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.catalogue.CatalogueScreen
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
@@ -262,6 +263,12 @@ data class AppEnvironment(
      * prefetched or queued, and the transfer dies with the app.
      */
     val bookDownloader: BookDownloader? = null,
+    /**
+     * The **Catalogue**'s cover seam: the platform's small source covers, fetched,
+     * decoded and cached off the UI thread. `null` when the platform wires none,
+     * so every face keeps its **Catalogue plate** and the app stays usable.
+     */
+    val catalogueCovers: CatalogueCoverLoader? = null,
     /**
      * The app-private first-launch progress (issue #277; ADR-0023's pattern): the
      * device-local fact that the reader has seen the guide. `null` when the
@@ -903,6 +910,7 @@ private fun AppScreens(
                             Destination.Catalogue -> CatalogueDestination(
                                 controller = catalogue,
                                 books = libraryState.books,
+                                covers = environment.catalogueCovers,
                                 onOpen = { entry -> stack = stack.push(Destination.CatalogueBook(entry)) },
                             )
 
@@ -910,7 +918,9 @@ private fun AppScreens(
                                 controller = catalogue,
                                 entry = target.entry,
                                 books = libraryState.books,
+                                covers = environment.catalogueCovers,
                                 onBack = { stack = stack.back() },
+                                onRead = { book -> stack = stack.push(Destination.Reading(book)) },
                             )
 
                             is Destination.Vocabulary -> VocabularyDestination(
@@ -1497,6 +1507,7 @@ private fun LibraryDestination(
 private fun CatalogueDestination(
     controller: CatalogueController,
     books: List<Book>,
+    covers: CatalogueCoverLoader?,
     onOpen: (CatalogueEntry) -> Unit,
 ) {
     CatalogueScreen(
@@ -1507,6 +1518,7 @@ private fun CatalogueDestination(
             onClearSearch = controller::clearSearch,
             onOpen = { row -> onOpen(row.entry) },
         ),
+        covers = covers,
     )
 }
 
@@ -1514,14 +1526,19 @@ private fun CatalogueDestination(
  * One **Catalogue Entry**'s page (issue #363): the fourth cover over the same
  * controller, so its action and the row behind read one word per state. Leaving
  * the page leaves the download running; `Cancel` lives here, so reopening the row
- * returns to the one control that can stop it.
+ * returns to the one control that can stop it. Once the **Library** holds the
+ * book, `Read` resolves it by its **Catalogue origin** and opens the reader, so
+ * Back returns to this page (docs/design.md §7.9).
  */
 @Composable
+@Suppress("LongParameterList") // The page's own inputs and the two navigation answers are independent.
 private fun CatalogueBookDestination(
     controller: CatalogueController,
     entry: CatalogueEntry,
     books: List<Book>,
+    covers: CatalogueCoverLoader?,
     onBack: () -> Unit,
+    onRead: (Book) -> Unit,
 ) {
     CatalogueBookScreen(
         entry = entry,
@@ -1532,8 +1549,10 @@ private fun CatalogueBookDestination(
             onCancel = { controller.cancel(entry) },
             onRetry = { controller.retry(entry) },
             onDismissFailure = { controller.dismissFailure(entry) },
+            onRead = { controller.bookFor(entry, books)?.let(onRead) },
             onBackToCatalogue = onBack,
         ),
+        covers = covers,
     )
 }
 

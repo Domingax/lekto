@@ -40,6 +40,7 @@ import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.anki.ankiResultFailureTag
 import app.lekto.catalogue.CATALOGUE_TITLE_TAG
+import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
@@ -2799,6 +2800,7 @@ internal fun environment(
     samples: SampleLibrary? = null,
     catalogue: List<CatalogueEntry> = emptyList(),
     bookDownloader: BookDownloader? = null,
+    catalogueCovers: CatalogueCoverLoader? = null,
     guide: GuideProgressStore = InMemoryGuideProgressStore(GuideProgress.SEEN),
     pickFile: (suspend () -> PickedFile?)? = null,
     dictionary: DictionaryServices? = null,
@@ -2826,6 +2828,7 @@ internal fun environment(
     samples = samples,
     catalogue = catalogue,
     bookDownloader = bookDownloader,
+    catalogueCovers = catalogueCovers,
     guide = guide,
     mastery = MasteryLookup.AllKnown,
     lemmas = lemmas,

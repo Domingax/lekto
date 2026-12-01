@@ -695,28 +695,33 @@ A build whose roster carries **one** language asks nothing: it opens on the page
 `Catalogue` (serif) · count · `Search` · language chips · rows · bottom navigation.
 
 A row is a **catalogue plate** — the **Reading language**'s hue behind the entry's title and its
-two-letter code (§2.4) — then the title, the **Author**, and the language with the book's state in
-the muted ink: `English · Not downloaded`, `· Downloading`, `· Failed`, `· In your library`. The
-trailing slot echoes the state and nothing else: a check when the **Book** is in the **Library**, a
-tabular percentage while it downloads — over the row's own 3 dp rule, the rule a card carries for
-**Reading progress** — and a 7 dp dot in the red when it failed. There is no download
-icon anywhere: a row does not fetch, it opens.
+two-letter code (§2.4) — or the source's own small portrait cover where it publishes one, over
+that plate while the image loads and whenever it is missing. Then the title, the **Author**, and
+the language with the book's state in the muted ink: `English · Not downloaded`, `· Downloading`,
+`· Failed`, `· In your library`. The trailing slot echoes the state and nothing else: a check
+when the **Book** is in the **Library**, a tabular percentage while it downloads — over the row's
+own 3 dp rule, the rule a card carries for **Reading progress** — and a 7 dp dot in the red when
+it failed. There is no download icon anywhere: a row does not fetch, it opens. A cover is
+decoration fetched from the source and cached on the device; where the source publishes none,
+while it loads, offline, or after any failure the plate is the face, so a row is never a hole.
 
 **A row opens the book's fourth cover, and the fourth cover is where the book is chosen.** It is a
-pushed screen: `Catalogue` as the back control, the plate on its rule at 104 dp (180 dp on a wide
-window) with the title, the **Author** and the language banded beside it on a phone, then the
-synopsis in the reading serif at a 46-character measure with a drop cap, then the facts as a short
-list — `Source` and `Licence` — and a credit line built from the licence itself. The synopsis is
-the source's, never the app's: an **Entry** whose source supplies none shows no synopsis, and the
-page closes the gap on its own.
+pushed screen: `Catalogue` as the back control, the plate or the source's cover on its rule at
+104 dp (180 dp on a wide window) with the title, the **Author** and the language banded beside it
+on a phone, then the synopsis in the reading serif at a 46-character measure with a drop cap, then
+the facts as a short list — `Source` and `Licence` — and a credit line built from the licence
+itself. The synopsis is the source's, never the app's: an **Entry** whose source supplies none
+shows no synopsis, and the page closes the gap on its own. The synopsis follows the metadata band
+closely — 16 dp, not a between-blocks gap — because the two read as one statement of the book.
 
 At its foot a fixed action bar holds **one state at a time**, on one centred axis: a filled
 `Download` with no sentence beneath it; while it runs, `Downloading` with a tabular percentage over
 a 3 dp rule and `Cancel` — until the body is whole, when the import follows and `Cancel` is gone,
-so no control is offered where it can no longer change the outcome; `In your library` with a check
-and `Back to the catalogue`; and after a failure, a bordered block in the red with a sentence,
-`Retry` filled and `Dismiss` underlined. Nothing on the page is a product promise — no tagline, no
-"lands in your vault", no "reading opens elsewhere". A book's page tells the book.
+so no control is offered where it can no longer change the outcome; once the **Library** holds the
+**Book**, a filled `Read` that opens it, with `Back to the catalogue` beneath it; and after a
+failure, a bordered block in the red with a sentence, `Retry` filled and `Dismiss` underlined.
+Nothing on the page is a product promise — no tagline, no "lands in your vault", no "reading opens
+elsewhere". A book's page tells the book.
 
 **Cancel lives on the fourth cover; the running book lives on both.** Going back does not stop a
 download: its row keeps counting, and opening that row returns to the page where `Cancel` is. The
@@ -724,8 +729,9 @@ download dies with the app — no queue, no background service, no prefetch — 
 determinate from the moment the response arrives, because the length comes from `Content-Length`
 rather than from the catalogue.
 
-The count beside the title states what the query and the chips leave, and appears only while they
-narrow the list; unfiltered, the title stands alone. Search matches the title and the **Author** —
+The count beside the title states what the query and the chips leave, and is always present:
+unfiltered it states the whole catalogue, a query that matches nothing states `0 books`, and the
+number changes as the reader narrows. Search matches the title and the **Author** —
 the one place it differs from the Library, whose cards show a title alone — case- and
 accent-insensitively, and it applies together with the chips. Entries are ordered by title, as the
 Library's `Other books` are.

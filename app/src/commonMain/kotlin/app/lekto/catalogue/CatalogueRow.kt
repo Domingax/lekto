@@ -106,6 +106,10 @@ private const val TITLE_LINES = 2
  * book's page share (issue #363): the meta line, the trailing slot, the 3 dp rule
  * and the accessible label all read it.
  *
+ * [covers] is the source-cover seam: when the entry names a cover and the loader
+ * returns one, the 48 dp face is the image over the plate; otherwise the plate
+ * stays. The image is decorative, so the row's one label still names the book.
+ *
  * [onOpen] is the row's one action: it pushes the book's page.
  */
 @Composable
@@ -115,6 +119,7 @@ internal fun CatalogueRowItem(
     state: CatalogueEntryState,
     last: Boolean,
     modifier: Modifier = Modifier,
+    covers: CatalogueCoverLoader? = null,
     onOpen: (CatalogueRow) -> Unit = {},
 ) {
     val texts = LocalAppTexts.current
@@ -148,7 +153,7 @@ internal fun CatalogueRowItem(
                 shape = LektoRadii.Control,
                 contentAlignment = Alignment.CenterStart,
             ) {
-                CatalogueRowContent(row, state, language, stateLabel)
+                CatalogueRowContent(row, state, covers)
             }
         }
         when {
@@ -158,43 +163,57 @@ internal fun CatalogueRowItem(
     }
 }
 
-/** The row's visible content: the plate, the title, the author when present, the meta and the trailing slot. */
+/** The row's visible content: the face, the text and the trailing state slot. */
 @Composable
-private fun CatalogueRowContent(row: CatalogueRow, state: CatalogueEntryState, language: String, stateLabel: String) {
+private fun CatalogueRowContent(row: CatalogueRow, state: CatalogueEntryState, covers: CatalogueCoverLoader?) {
     val texts = LocalAppTexts.current
-    val theme = MaterialTheme.colorScheme
     val entry = row.entry
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = ROW_VERTICAL_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CataloguePlate(language = entry.language, title = entry.title)
+        CatalogueFace(
+            language = entry.language,
+            title = entry.title,
+            width = CATALOGUE_PLATE_WIDTH,
+            coverUrl = entry.coverUrl,
+            covers = covers,
+            coverTag = catalogueCoverTag(entry),
+        )
         Spacer(Modifier.width(ROW_GAP))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
-        ) {
+        RowText(entry, texts.languageName(entry.language), texts[state.key], Modifier.weight(1f))
+        Spacer(Modifier.width(ROW_GAP))
+        StateSlot(row.entry, state)
+    }
+}
+
+/** The title, the Author when present and the language-and-state line, in the row's middle column. */
+@Composable
+private fun RowText(entry: CatalogueEntry, language: String, stateLabel: String, modifier: Modifier = Modifier) {
+    val texts = LocalAppTexts.current
+    val theme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+    ) {
+        Text(
+            text = entry.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = TITLE_LINES,
+            overflow = TextOverflow.Ellipsis,
+        )
+        entry.author?.let { author ->
             Text(
-                text = entry.title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = TITLE_LINES,
-                overflow = TextOverflow.Ellipsis,
-            )
-            entry.author?.let { author ->
-                Text(
-                    text = author,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = theme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = texts.message(AppMessage.of(TextKey.CATALOGUE_ROW_META, language, stateLabel)),
-                style = MaterialTheme.typography.labelSmall,
+                text = author,
+                style = MaterialTheme.typography.bodySmall,
                 color = theme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.width(ROW_GAP))
-        StateSlot(row.entry, state)
+        Text(
+            text = texts.message(AppMessage.of(TextKey.CATALOGUE_ROW_META, language, stateLabel)),
+            style = MaterialTheme.typography.labelSmall,
+            color = theme.onSurfaceVariant,
+        )
     }
 }
 

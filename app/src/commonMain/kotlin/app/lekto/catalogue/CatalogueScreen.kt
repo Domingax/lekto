@@ -50,7 +50,7 @@ internal const val CATALOGUE_TITLE_TAG: String = "catalogue-title"
 /** The test tag on the Catalogue search field. */
 internal const val CATALOGUE_SEARCH_TAG: String = "catalogue-search"
 
-/** The test tag on the count beside the title, present only while the query or the chips narrow. */
+/** The test tag on the count beside the title, always present. */
 internal const val CATALOGUE_COUNT_TAG: String = "catalogue-count"
 
 /** The test tag on the action that empties the search from the no-match state. */
@@ -78,23 +78,26 @@ data class CatalogueActions(
 )
 
 /**
- * The **Catalogue** (issue #362; docs/design.md §7.9): the title and a count that
- * appears only while the query or the language chips narrow the list, the shared
- * search field, a chip per **Reading language** the asset holds, one row per
- * **Entry** ordered by title, and one quiet line naming the sources and the
- * licences their entries arrive under.
+ * The **Catalogue** (issue #362; docs/design.md §7.9): the title with the count of
+ * the books the query and the language chips leave — always shown, including the
+ * whole catalogue and a no-match `0 books` — the shared search field, a chip per
+ * **Reading language** the asset holds, one row per **Entry** ordered by title,
+ * and one quiet line naming the sources and the licences their entries arrive
+ * under.
  *
  * The header, search and chips are fixed; only the rows scroll, so the scroll edge
  * under the chrome is the list's own. The asset ships with the app, so there is no
  * empty-catalogue state and no loading state: a build with no readable catalogue
  * shows the chrome over no rows rather than inventing a product state for a build
- * defect.
+ * defect. [covers] is the source-cover seam, and its absence leaves every row's
+ * plate in place.
  */
 @Composable
 fun CatalogueScreen(
     state: CatalogueUiState,
     actions: CatalogueActions = CatalogueActions(),
     modifier: Modifier = Modifier,
+    covers: CatalogueCoverLoader? = null,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel)) {
         CatalogueHeader(state)
@@ -110,6 +113,7 @@ fun CatalogueScreen(
         CatalogueBody(
             state = state,
             actions = actions,
+            covers = covers,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -119,7 +123,7 @@ fun CatalogueScreen(
     }
 }
 
-/** The screen's title, and the count of books the query and chips leave once they narrow (§7.9). */
+/** The screen's title, and the count of the books the query and chips leave (§7.9). */
 @Composable
 private fun CatalogueHeader(state: CatalogueUiState) {
     val texts = LocalAppTexts.current
@@ -133,18 +137,16 @@ private fun CatalogueHeader(state: CatalogueUiState) {
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.testTag(CATALOGUE_TITLE_TAG).sectionTitle(ShellSection.CATALOGUE),
         )
-        if (state.narrowed) {
-            Text(
-                text = texts.count(
-                    state.rows.size,
-                    TextKey.CATALOGUE_COUNT_ONE,
-                    TextKey.CATALOGUE_COUNT_MANY,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(CATALOGUE_COUNT_TAG),
-            )
-        }
+        Text(
+            text = texts.count(
+                state.rows.size,
+                TextKey.CATALOGUE_COUNT_ONE,
+                TextKey.CATALOGUE_COUNT_MANY,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(CATALOGUE_COUNT_TAG),
+        )
     }
 }
 
@@ -212,7 +214,12 @@ private fun LanguageDot(language: String, selected: Boolean) {
  * stay in place above either, so the reader can widen the list without leaving.
  */
 @Composable
-private fun CatalogueBody(state: CatalogueUiState, actions: CatalogueActions, modifier: Modifier = Modifier) {
+private fun CatalogueBody(
+    state: CatalogueUiState,
+    actions: CatalogueActions,
+    covers: CatalogueCoverLoader?,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier) {
         if (state.noMatch) {
             NoCatalogueMatch(query = state.query, onClearSearch = actions.onClearSearch)
@@ -228,6 +235,7 @@ private fun CatalogueBody(state: CatalogueUiState, actions: CatalogueActions, mo
                         row = row,
                         state = state.stateOf(row.entry),
                         last = index == state.rows.lastIndex,
+                        covers = covers,
                         onOpen = actions.onOpen,
                     )
                 }

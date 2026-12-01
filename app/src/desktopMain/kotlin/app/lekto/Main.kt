@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import app.lekto.catalogue.desktopCatalogueCovers
 import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.catalogue.shippedCatalogue
 import app.lekto.core.speech.JvmPronouncer
@@ -87,6 +88,7 @@ fun main() {
                     samples = samples,
                     catalogue = catalogue,
                     bookDownloader = bookDownloader,
+                    catalogueCovers = desktopCatalogueCovers(),
                     guide = guide,
                     vocabulary = vocabulary,
                     readerLevels = readerLevels,

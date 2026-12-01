@@ -249,6 +249,40 @@ class CatalogueControllerTest {
     }
 
     @Test
+    fun aDownloadedBookIsReadableByItsOriginAfterTheImport() = runTest {
+        val library = RecordingLibrary()
+        val controller =
+            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+
+        controller.download(entry)
+        advanceUntilIdle()
+
+        val imported = library.books().single()
+        assertEquals(imported, controller.bookFor(entry, library.books()))
+        assertEquals(imported, controller.bookFor(entry), "the session's import is kept even before the list re-reads")
+    }
+
+    @Test
+    fun anOwnedEntryWithoutADownloadStillResolvesItsBook() = runTest {
+        val library = RecordingLibrary()
+        val held = library.import(entry.fileName, TEST_EPUB_BYTES, {}, entry.origin())
+        val controller = controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Status(500)))
+
+        assertEquals(CatalogueEntryState.InLibrary, controller.stateOf(entry, library.books()))
+        assertEquals(held, controller.bookFor(entry, library.books()))
+    }
+
+    @Test
+    fun aBookFromAnotherOriginIsNotTheEntrysBook() = runTest {
+        val library = RecordingLibrary()
+        val other = entry.copy(sourceId = "another-book")
+        library.import(other.fileName, TEST_EPUB_BYTES, {}, other.origin())
+        val controller = controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Status(500)))
+
+        assertEquals(null, controller.bookFor(entry, library.books()))
+    }
+
+    @Test
     fun aBuildWithNoDownloaderKeepsTheActionAndFailsHonestly() {
         val controller = CatalogueController(listOf(entry))
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,7 +34,7 @@ import kotlin.test.assertEquals
 
 /**
  * The **Catalogue** section and its list (issue #362; docs/design.md §7.9): the
- * shell's second section, its count that appears only while narrowed, search by
+ * shell's second section, its always-present count, search by
  * title and author, the language chips, the no-match state, an owned row, a row
  * with no author, the 48 dp floor, and the sources named in **Attribution**.
  *
@@ -93,17 +94,17 @@ class CatalogueScreenSemanticsTest {
     }
 
     @Test
-    fun theCountAppearsOnlyWhileTheQueryOrAChipNarrows() = runComposeUiTest {
+    fun theCountIsAlwaysShown() = runComposeUiTest {
         val controller = CatalogueController(entries, readingLanguages = listOf("en", "fr", "it"))
         setContent { Catalogue(controller) }
 
-        onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
 
         onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextInput("collins")
         onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("1 book")
 
         onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextClearance()
-        onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
 
         onNodeWithTag(catalogueLanguageTag("fr")).performClick()
         onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("3 books")
@@ -131,7 +132,7 @@ class CatalogueScreenSemanticsTest {
         listOf("en", "fr", "it").forEach { language ->
             onNodeWithTag(catalogueLanguageTag(language)).assertIsOn()
         }
-        onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
         onNodeWithText("The Moonstone").assertIsDisplayed()
         onNodeWithText("I Malavoglia").assertIsDisplayed()
         onNodeWithText("Les Misérables").assertIsDisplayed()
@@ -193,11 +194,12 @@ class CatalogueScreenSemanticsTest {
 
         onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextInput("zzz")
         onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("0 books")
         onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).performClick()
 
         onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).assertDoesNotExist()
         onNodeWithText("The Moonstone").assertIsDisplayed()
-        onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
     }
 
     @Test
@@ -214,6 +216,40 @@ class CatalogueScreenSemanticsTest {
             "I Malavoglia. Giovanni Verga. Italian. Not downloaded.",
         )
         onNodeWithTag(catalogueOwnedTag(malavoglia), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSourceCoverReplacesTheRowPlateAndItsAbsenceKeepsThePlate() = runComposeUiTest {
+        val covered = anEntry(
+            sourceId = "covered",
+            title = "Covered",
+            author = "An Author",
+            language = "en",
+            coverUrl = "https://covers.test/covered.jpg",
+        )
+        val controller = CatalogueController(listOf(covered, moonstone), readingLanguages = listOf("en"))
+        setContent { Catalogue(controller, covers = CatalogueCoverLoader { ImageBitmap(2, 2) }) }
+
+        onNodeWithTag(catalogueCoverTag(covered), useUnmergedTree = true).assertExists()
+        onNodeWithTag(catalogueCoverTag(moonstone), useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("Covered").assertIsDisplayed()
+        onNodeWithText("The Moonstone").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCoverFailureOrAMissingLoaderLeavesThePlateInPlace() = runComposeUiTest {
+        val covered = anEntry(
+            sourceId = "covered",
+            title = "Covered",
+            author = "An Author",
+            language = "en",
+            coverUrl = "https://covers.test/covered.jpg",
+        )
+        val controller = CatalogueController(listOf(covered), readingLanguages = listOf("en"))
+        setContent { Catalogue(controller, covers = CatalogueCoverLoader { null }) }
+
+        onNodeWithTag(catalogueCoverTag(covered), useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("Covered").assertIsDisplayed()
     }
 
     @Test
@@ -296,7 +332,11 @@ class CatalogueScreenSemanticsTest {
 
 /** The screen over a controller, so a query or a chip tap is the reader's action. */
 @Composable
-private fun Catalogue(controller: CatalogueController, books: List<Book> = emptyList()) {
+private fun Catalogue(
+    controller: CatalogueController,
+    books: List<Book> = emptyList(),
+    covers: CatalogueCoverLoader? = null,
+) {
     LektoTheme {
         CatalogueScreen(
             state = controller.state(books),
@@ -306,6 +346,7 @@ private fun Catalogue(controller: CatalogueController, books: List<Book> = empty
                 onClearSearch = controller::clearSearch,
             ),
             modifier = Modifier.size(width = 360.dp, height = 640.dp),
+            covers = covers,
         )
     }
 }
@@ -319,6 +360,7 @@ private fun anEntry(
     author: String?,
     language: String,
     licence: String = "CC0-1.0",
+    coverUrl: String? = null,
 ): CatalogueEntry = CatalogueEntry(
     source = source,
     sourceId = sourceId,
@@ -329,6 +371,7 @@ private fun anEntry(
     pageUrl = "https://example.com/$sourceId",
     fileName = "$sourceId.epub",
     licence = licence,
+    coverUrl = coverUrl,
 )
 
 /** A vault book that came from [entry], so the Catalogue marks the entry owned. */

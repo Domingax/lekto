@@ -1,10 +1,12 @@
 package app.lekto.catalogue
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,8 +42,8 @@ import org.robolectric.annotation.Config
 /**
  * The same-named twin of `app/desktopTest`'s `CatalogueScreenSemanticsTest` (the
  * parity rule, issue #73): the **Catalogue** section and its list on the runtime
- * Android uses — the shell's second section in the phone bar, the count only while
- * narrowed, search by title and author, the language chips, the no-match state,
+ * Android uses — the shell's second section in the phone bar, the always-present
+ * count, search by title and author, the language chips, the no-match state,
  * an owned row, a no-author row, the 48 dp floor, and the sources named in
  * **Attribution** (issue #362; docs/design.md §7.9).
  */
@@ -102,17 +105,17 @@ class CatalogueScreenSemanticsTest {
     }
 
     @Test
-    fun theCountAppearsOnlyWhileTheQueryOrAChipNarrows() {
+    fun theCountIsAlwaysShown() {
         val controller = CatalogueController(entries, readingLanguages = listOf("en", "fr", "it"))
         compose.setContent { Catalogue(controller) }
 
-        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
 
         compose.onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextInput("collins")
         compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("1 book")
 
         compose.onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextClearance()
-        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
 
         compose.onNodeWithTag(catalogueLanguageTag("fr")).performClick()
         compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("3 books")
@@ -140,7 +143,7 @@ class CatalogueScreenSemanticsTest {
         listOf("en", "fr", "it").forEach { language ->
             compose.onNodeWithTag(catalogueLanguageTag(language)).assertIsOn()
         }
-        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
         compose.onNodeWithText("The Moonstone").assertIsDisplayed()
         compose.onNodeWithText("I Malavoglia").assertIsDisplayed()
         compose.onNodeWithText("Les Misérables").assertIsDisplayed()
@@ -200,11 +203,12 @@ class CatalogueScreenSemanticsTest {
 
         compose.onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextInput("zzz")
         compose.onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
+        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("0 books")
         compose.onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).performClick()
 
         compose.onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).assertDoesNotExist()
         compose.onNodeWithText("The Moonstone").assertIsDisplayed()
-        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("4 books")
     }
 
     @Test
@@ -221,6 +225,44 @@ class CatalogueScreenSemanticsTest {
             "I Malavoglia. Giovanni Verga. Italian. Not downloaded.",
         )
         compose.onNodeWithTag(catalogueOwnedTag(malavoglia), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSourceCoverReplacesTheRowPlateAndItsAbsenceKeepsThePlate() {
+        val covered = anEntry(
+            sourceId = "covered",
+            title = "Covered",
+            author = "An Author",
+            language = "en",
+            coverUrl = "https://covers.test/covered.jpg",
+        )
+        val controller = CatalogueController(listOf(covered, moonstone), readingLanguages = listOf("en"))
+        compose.setContent { Catalogue(controller, covers = CatalogueCoverLoader { aCover() }) }
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag(catalogueCoverTag(covered), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(catalogueCoverTag(covered), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(catalogueCoverTag(moonstone), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Covered").assertIsDisplayed()
+        compose.onNodeWithText("The Moonstone").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCoverFailureOrAMissingLoaderLeavesThePlateInPlace() {
+        val covered = anEntry(
+            sourceId = "covered",
+            title = "Covered",
+            author = "An Author",
+            language = "en",
+            coverUrl = "https://covers.test/covered.jpg",
+        )
+        val controller = CatalogueController(listOf(covered), readingLanguages = listOf("en"))
+        compose.setContent { Catalogue(controller, covers = CatalogueCoverLoader { null }) }
+
+        compose.onNodeWithTag(catalogueCoverTag(covered), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Covered").assertIsDisplayed()
     }
 
     @Test
@@ -305,7 +347,11 @@ class CatalogueScreenSemanticsTest {
 
 /** The screen over a controller, so a query or a chip tap is the reader's action. */
 @Composable
-private fun Catalogue(controller: CatalogueController, books: List<Book> = emptyList()) {
+private fun Catalogue(
+    controller: CatalogueController,
+    books: List<Book> = emptyList(),
+    covers: CatalogueCoverLoader? = null,
+) {
     LektoTheme {
         CatalogueScreen(
             state = controller.state(books),
@@ -315,6 +361,7 @@ private fun Catalogue(controller: CatalogueController, books: List<Book> = empty
                 onClearSearch = controller::clearSearch,
             ),
             modifier = Modifier.size(width = 360.dp, height = 640.dp),
+            covers = covers,
         )
     }
 }
@@ -328,6 +375,7 @@ private fun anEntry(
     author: String?,
     language: String,
     licence: String = "CC0-1.0",
+    coverUrl: String? = null,
 ): CatalogueEntry = CatalogueEntry(
     source = source,
     sourceId = sourceId,
@@ -338,6 +386,7 @@ private fun anEntry(
     pageUrl = "https://example.com/$sourceId",
     fileName = "$sourceId.epub",
     licence = licence,
+    coverUrl = coverUrl,
 )
 
 /** A vault book that came from [entry], so the Catalogue marks the entry owned. */
@@ -353,3 +402,6 @@ private fun ownedBook(entry: CatalogueEntry): Book = Book(
     cataloguePageUrl = entry.pageUrl,
     catalogueLicence = entry.licence,
 )
+
+/** A 2 × 2 bitmap through Robolectric's own factory, which Compose's does not support. */
+private fun aCover() = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).asImageBitmap()

@@ -73,7 +73,7 @@ private val PLATE_RULE_GAP = 8.dp
 private val SYNOPSIS_MEASURE = 344.dp
 
 /** The gaps between the page's blocks, from the design's scale. */
-private val BAND_TO_SYNOPSIS = LektoSpacing.BetweenBlocks
+private val BAND_TO_SYNOPSIS = 16.dp
 private val SYNOPSIS_TO_FACTS = 24.dp
 private val FACTS_RULE_GAP = 14.dp
 
@@ -91,6 +91,7 @@ data class CatalogueBookActions(
     val onCancel: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onDismissFailure: () -> Unit = {},
+    val onRead: () -> Unit = {},
     val onBackToCatalogue: () -> Unit = onBack,
 )
 
@@ -105,14 +106,18 @@ data class CatalogueBookActions(
  * The header and the fixed [CatalogueActionBar] hold their place while the middle
  * scrolls, so Back is never scrolled away and the page's one action is always at
  * the foot. The bar reads the same [CatalogueEntryState] as the row that opened
- * the page, so the two can never disagree about the word.
+ * the page, so the two can never disagree about the word. [covers] is the
+ * source-cover seam: when the entry names a cover the plate is replaced by it,
+ * and otherwise the plate stays.
  */
 @Composable
+@Suppress("LongParameterList") // The entry, its shared state, its actions, its covers and its frame are independent.
 internal fun CatalogueBookScreen(
     entry: CatalogueEntry,
     state: CatalogueEntryState,
     actions: CatalogueBookActions,
     modifier: Modifier = Modifier,
+    covers: CatalogueCoverLoader? = null,
 ) {
     val texts = LocalAppTexts.current
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -132,7 +137,7 @@ internal fun CatalogueBookScreen(
                         .verticalScroll(scroll)
                         .padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel),
                 ) {
-                    if (wide) WideBody(entry) else PhoneBody(entry)
+                    if (wide) WideBody(entry, covers) else PhoneBody(entry, covers)
                 }
                 ScrollEdge(scroll, Modifier.align(Alignment.TopCenter))
             }
@@ -143,9 +148,9 @@ internal fun CatalogueBookScreen(
 
 /** The wide page: the 180 dp plate spans the metadata and the text beside it. */
 @Composable
-private fun WideBody(entry: CatalogueEntry) {
+private fun WideBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        PlateOnRule(entry, WIDE_PLATE_WIDTH)
+        PlateOnRule(entry, WIDE_PLATE_WIDTH, covers)
         Spacer(Modifier.width(WIDE_BAND_GAP))
         Column(Modifier.weight(1f)) {
             Metadata(entry, wide = true)
@@ -158,10 +163,10 @@ private fun WideBody(entry: CatalogueEntry) {
 
 /** The phone page: the 104 dp plate banded beside title, author and language, then the text full width. */
 @Composable
-private fun PhoneBody(entry: CatalogueEntry) {
+private fun PhoneBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            PlateOnRule(entry, PHONE_PLATE_WIDTH)
+            PlateOnRule(entry, PHONE_PLATE_WIDTH, covers)
             Spacer(Modifier.width(PHONE_BAND_GAP))
             Box(Modifier.weight(1f)) { Metadata(entry, wide = false) }
         }
@@ -173,9 +178,16 @@ private fun PhoneBody(entry: CatalogueEntry) {
 
 /** The plate sitting on its own 1 dp rule, which runs a little past each side (docs/design.md §7.9). */
 @Composable
-private fun PlateOnRule(entry: CatalogueEntry, width: Dp) {
+private fun PlateOnRule(entry: CatalogueEntry, width: Dp, covers: CatalogueCoverLoader?) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        CataloguePlate(language = entry.language, title = entry.title, width = width)
+        CatalogueFace(
+            language = entry.language,
+            title = entry.title,
+            width = width,
+            coverUrl = entry.coverUrl,
+            covers = covers,
+            coverTag = CATALOGUE_PAGE_COVER_TAG,
+        )
         Spacer(Modifier.height(PLATE_RULE_GAP))
         HorizontalDivider(
             modifier = Modifier.width(width + PLATE_RULE_OVERHANG * 2),

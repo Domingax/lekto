@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
+import app.lekto.catalogue.androidCatalogueCovers
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.SampleLibrary
 import app.lekto.core.catalogue.CatalogueEntry
@@ -148,6 +149,7 @@ private fun LektoApp(
             samples = samples,
             catalogue = catalogue,
             bookDownloader = bookDownloader,
+            catalogueCovers = remember { androidCatalogueCovers(context) },
             guide = androidGuideProgress(context),
             vocabulary = vocabulary,
             readerLevels = readerLevels,

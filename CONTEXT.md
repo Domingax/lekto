@@ -223,23 +223,24 @@ _Avoid_: Store, shop, bookstore, discovery
 **Entry**:
 One book the **Catalogue** offers: its title, **Author**, **Reading language**, **Catalogue
 source**, the synopsis the source supplies for it, the address of the file to download, the page
-that describes it, and the licence it arrives under. Not a **Book**: it becomes one only when it
-has been downloaded and imported.
+that describes it, the licence it arrives under, and the source's small portrait cover when it
+publishes one. Not a **Book**: it becomes one only when it has been downloaded and imported.
 _Avoid_: Item, listing, result, offer
 
 **Fourth cover**:
-The pushed page that shows one **Entry** — its **Catalogue plate**, title, author and language,
-the source's synopsis and its `Source` and `Licence` facts — and the one action the reader can
-take on it: download it, cancel that transfer, retry it, or return to the list once the **Library**
-holds it. It is where a book is chosen, not where it is read: a **Book** opens a **Reading
-session**, an Entry opens this page.
+The pushed page that shows one **Entry** — its **Catalogue plate** or the source's cover, title,
+author and language, the source's synopsis and its `Source` and `Licence` facts — and the one
+action the reader can take on it: download it, cancel that transfer, retry it, or, once the
+**Library** holds the **Book**, read it. It is where a book is chosen; the reader then opens the
+**Book** in a **Reading session**.
 _Avoid_: Detail page, book sheet, product page
 
 **Catalogue plate**:
-The face the **Catalogue** gives an **Entry**, where a book's **Cover** does not exist: the
-**Reading language**'s hue behind the entry's title and its two-letter code. Drawn by the app,
-never downloaded, and decoration in the same way the Library's language vignette is — the title
-and the code are the information.
+The face the **Catalogue** gives an **Entry** where the source publishes no cover, and the
+fallback under every cover while it loads or when it cannot be had: the **Reading language**'s hue
+behind the entry's title and its two-letter code. Drawn by the app, never downloaded, and
+decoration in the same way the Library's language vignette is — the title and the code are the
+information.
 _Avoid_: Thumbnail, jacket, cover art
 
 **Catalogue source**:

@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +25,6 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.TextAction
-import app.lekto.ui.icons.Check
-import app.lekto.ui.icons.LektoIcons
 
 /** The test tag on the page's filled `Download`. */
 internal const val CATALOGUE_DOWNLOAD_TAG: String = "catalogue-download"
@@ -45,14 +41,11 @@ internal const val CATALOGUE_DISMISS_TAG: String = "catalogue-dismiss"
 /** The test tag on the failure block itself, so a test can prove it is there. */
 internal const val CATALOGUE_FAILURE_TAG: String = "catalogue-failure"
 
+/** The test tag on the done state's `Read`. */
+internal const val CATALOGUE_READ_TAG: String = "catalogue-read"
+
 /** The test tag on the done state's `Back to the catalogue`. */
 internal const val CATALOGUE_BACK_TO_CATALOGUE_TAG: String = "catalogue-back-to-catalogue"
-
-/** The test tag on the done state's check and words. */
-internal const val CATALOGUE_PAGE_OWNED_TAG: String = "catalogue-page-owned"
-
-/** The done check is the Library's finished mark, not a control. */
-private val OWNED_CHECK_SIZE = 18.dp
 
 /** The filled action's floor on the page: it reads as the page's one action, not a chip. */
 private val DOWNLOAD_MIN_WIDTH = 176.dp
@@ -71,7 +64,7 @@ private val FAILURE_PADDING_VERTICAL = 16.dp
  * Idle is a filled `Download` with no sentence beneath it. A running transfer
  * shows `Downloading` and the tabular whole percentage over a 3 dp determinate
  * rule and `Cancel`; once the body is whole the entry is completing and `Cancel`
- * is gone. A book in the **Library** shows the bare check, `In your library` and
+ * is gone. A book in the **Library** shows a filled `Read` that opens it, then
  * `Back to the catalogue`. A failure is a red-bordered block with one honest
  * sentence, `Retry` filled and `Dismiss` underlined.
  *
@@ -111,7 +104,7 @@ internal fun CatalogueActionBar(
 
                 is CatalogueEntryState.Downloading -> DownloadingState(entry, state, actions)
 
-                CatalogueEntryState.InLibrary -> OwnedState(actions)
+                CatalogueEntryState.InLibrary -> ReadState(actions)
 
                 CatalogueEntryState.Failed -> FailedState(actions)
             }
@@ -159,26 +152,19 @@ private fun DownloadingState(
     }
 }
 
-/** The done state: the bare check and `In your library`, then the way back to the list. */
+/** The done state: the book is in the **Library**, so the page's action is to read it. */
 @Composable
-private fun OwnedState(actions: CatalogueBookActions) {
+private fun ReadState(actions: CatalogueBookActions) {
     val texts = LocalAppTexts.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
     ) {
-        Row(
-            modifier = Modifier.testTag(CATALOGUE_PAGE_OWNED_TAG),
-            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-            verticalAlignment = Alignment.CenterVertically,
+        FilledAction(
+            onClick = actions.onRead,
+            modifier = Modifier.widthIn(min = DOWNLOAD_MIN_WIDTH).testTag(CATALOGUE_READ_TAG),
         ) {
-            Icon(
-                imageVector = LektoIcons.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(OWNED_CHECK_SIZE),
-            )
-            Text(texts[TextKey.CATALOGUE_STATE_IN_LIBRARY], style = MaterialTheme.typography.labelLarge)
+            Text(texts[TextKey.CATALOGUE_READ])
         }
         UnderlinedAction(
             text = texts[TextKey.CATALOGUE_BACK_TO_CATALOGUE],

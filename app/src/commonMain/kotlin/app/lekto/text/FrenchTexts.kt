@@ -85,6 +85,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_OPEN to "Ouvrir",
     TextKey.CATALOGUE_LANGUAGE_FILTER to "Filtrer par langue",
     TextKey.CATALOGUE_PERCENT to "{0} %",
+    TextKey.CATALOGUE_READ to "Lire",
     TextKey.CATALOGUE_BACK_TO_CATALOGUE to "Retour au catalogue",
     TextKey.CATALOGUE_DOWNLOAD_FAILED to "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",
     TextKey.RETRY to "Réessayer",

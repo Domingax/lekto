@@ -39,7 +39,7 @@ import app.lekto.ui.HAIRLINE_THICKNESS
 internal val CATALOGUE_PLATE_WIDTH: Dp = 48.dp
 
 /** The plate is a book's face, so it is always one and a half times as tall as it is wide. */
-private const val PLATE_HEIGHT_RATIO = 1.5f
+internal const val CATALOGUE_PLATE_HEIGHT_RATIO: Float = 1.5f
 
 /** How much of the paper's language hue the field carries (§2.4). */
 private const val LIGHT_FIELD_SHARE = 0.24f
@@ -111,7 +111,7 @@ internal fun CataloguePlateFrame(
     Box(
         modifier = modifier
             .width(width)
-            .height(width * PLATE_HEIGHT_RATIO)
+            .height(width * CATALOGUE_PLATE_HEIGHT_RATIO)
             .clip(LektoRadii.Control)
             .background(look.field)
             .border(HAIRLINE_THICKNESS, MaterialTheme.colorScheme.outline, LektoRadii.Control)

@@ -31,6 +31,8 @@ import app.lekto.core.catalogue.origin
 import app.lekto.environment
 import app.lekto.navigation.ShellSection
 import app.lekto.navigation.shellSectionTag
+import app.lekto.reader.READER_BACK_TAG
+import app.lekto.reader.READER_TITLE_TAG
 import app.lekto.testkit.BookDownloadResponse
 import app.lekto.testkit.InMemoryBookDownloader
 import app.lekto.testkit.TEST_EPUB_BYTES
@@ -50,16 +52,17 @@ import kotlin.test.assertTrue
  * page tells the entry (plate, title, author, language, synopsis, `Source`,
  * `Licence`, credit), and its one action bar walks all four states — `Download`,
  * the determinate transfer with `Cancel`, the failure block with `Retry` and
- * `Dismiss`, and `In your library` with `Back to the catalogue`.
+ * `Dismiss`, and the filled `Read` with `Back to the catalogue`.
  *
  * The download is the in-memory seam, so success imports an ordinary book and
- * reaches the row's `In your library`; leaving a running page leaves it running,
+ * reaches the row's `In your library` and the page's `Read`; leaving a running page leaves it running,
  * and reopening it returns to the one place `Cancel` lives.
  *
  * The Android twin is the same-named file under `androidUnitTest` (the parity
  * rule, issue #73).
  */
 @OptIn(ExperimentalTestApi::class)
+@Suppress("TooManyFunctions") // One case per state and per way into the reader.
 class CatalogueBookScreenSemanticsTest {
 
     private val entry = anEntry()
@@ -97,8 +100,8 @@ class CatalogueBookScreenSemanticsTest {
         openPage()
 
         onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
-        awaitTag(CATALOGUE_PAGE_OWNED_TAG)
-        onNodeWithText("In your library").assertIsDisplayed()
+        awaitTag(CATALOGUE_READ_TAG)
+        onNodeWithText("Read").assertIsDisplayed()
 
         onNodeWithTag(CATALOGUE_BACK_TO_CATALOGUE_TAG).performClick()
         awaitRow()
@@ -108,6 +111,41 @@ class CatalogueBookScreenSemanticsTest {
         )
         onNodeWithTag(catalogueOwnedTag(entry), useUnmergedTree = true).assertExists()
         assertEquals(entry.origin(), library.books().single().catalogueOrigin)
+    }
+
+    @Test
+    fun readOpensTheBookThatWasJustDownloadedAndBackReturnsToThePage() = runComposeUiTest {
+        val library = InMemoryLibrary()
+        val downloader = InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES))
+        setContent { App(environment(library, catalogue = listOf(entry), bookDownloader = downloader)) }
+        openCatalogue()
+        openPage()
+
+        onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
+        awaitTag(CATALOGUE_READ_TAG)
+        onNodeWithTag(CATALOGUE_READ_TAG).performClick()
+        awaitTag(READER_TITLE_TAG)
+        onNodeWithTag(READER_TITLE_TAG).assertIsDisplayed()
+
+        onNodeWithTag(READER_BACK_TAG).performClick()
+        awaitTag(CATALOGUE_READ_TAG)
+        assertTrue(library.books().isNotEmpty(), "Read opens the imported book rather than asking again")
+    }
+
+    @Test
+    fun readResolvesAnOwnedEntryOpenedWithoutADownload() = runComposeUiTest {
+        val library = InMemoryLibrary()
+        library.import(entry.fileName, TEST_EPUB_BYTES, {}, entry.origin())
+        setContent { App(environment(library, catalogue = listOf(entry))) }
+        openCatalogue()
+        openPage()
+
+        onNodeWithTag(CATALOGUE_READ_TAG).assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertDoesNotExist()
+
+        onNodeWithTag(CATALOGUE_READ_TAG).performClick()
+        awaitTag(READER_TITLE_TAG)
+        onNodeWithTag(READER_TITLE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -187,6 +225,33 @@ class CatalogueBookScreenSemanticsTest {
             "The Moonstone. Wilkie Collins. English. Not downloaded.",
         )
         assertTrue(library.books().isEmpty(), "a cancelled transfer imports nothing")
+    }
+
+    @Test
+    fun aSourceCoverReplacesThePagePlate() = runComposeUiTest {
+        val covered = entry.copy(coverUrl = "https://covers.test/moonstone.jpg")
+        setContent {
+            App(
+                environment(
+                    InMemoryLibrary(),
+                    catalogue = listOf(covered),
+                    catalogueCovers = CatalogueCoverLoader { ImageBitmap(2, 2) },
+                ),
+            )
+        }
+        openCatalogue(covered)
+        openPage(covered)
+
+        onNodeWithTag(CATALOGUE_PAGE_COVER_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aMissingCoverKeepsThePagePlate() = runComposeUiTest {
+        setContent { App(environment(InMemoryLibrary(), catalogue = listOf(entry))) }
+        openCatalogue()
+        openPage()
+
+        onNodeWithTag(CATALOGUE_PAGE_COVER_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

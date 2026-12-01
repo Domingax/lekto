@@ -1,7 +1,8 @@
-@file:Suppress("MagicNumber") // The preview lays out the screens' fixed frames and bar sizes.
+@file:Suppress("MagicNumber", "TooManyFunctions") // The preview lays out the screens' fixed frames and bar sizes.
 
 package app.lekto.catalogue
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -79,6 +85,12 @@ class CatalogueGoldenTest {
     fun sepiaList() = listGolden("sepia", Sepia)
 
     @Test
+    fun lightListWithCover() = listWithCoverGolden("light", Light)
+
+    @Test
+    fun darkListWithCover() = listWithCoverGolden("dark", Dark)
+
+    @Test
     fun lightBookPage() = bookPageGolden("light", Light)
 
     @Test
@@ -88,6 +100,12 @@ class CatalogueGoldenTest {
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH.value, PHONE_HEIGHT.value)) {
             setContent { LektoTheme(theme = theme) { CatalogueListPreview() } }
             onRoot().captureRoboImage("catalogue-list-$name.png")
+        }
+
+    private fun listWithCoverGolden(name: String, theme: ColorScheme) =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH.value, PHONE_HEIGHT.value)) {
+            setContent { LektoTheme(theme = theme) { CatalogueListPreview(covered = true) } }
+            onRoot().captureRoboImage("catalogue-list-cover-$name.png")
         }
 
     private fun bookPageGolden(name: String, theme: ColorScheme) =
@@ -100,6 +118,19 @@ class CatalogueGoldenTest {
 /** The phone preview's window, the size the semantics suites drive the screens at. */
 private val PHONE_WIDTH = 360.dp
 private val PHONE_HEIGHT = 640.dp
+
+/** A stand-in portrait cover for the cover family: one flat colour is enough to pin its frame and rule. */
+private val PREVIEW_COVER: ImageBitmap by lazy {
+    ImageBitmap(width = 120, height = 180).also { bitmap ->
+        Canvas(bitmap).drawRect(
+            left = 0f,
+            top = 0f,
+            right = bitmap.width.toFloat(),
+            bottom = bitmap.height.toFloat(),
+            paint = Paint().apply { color = Color(0xFF7A4E3B) },
+        )
+    }
+}
 
 /** A bar where a line of words would be: its height and the share of the width it takes. */
 private data class LineBar(val height: Dp, val share: Float)
@@ -131,7 +162,7 @@ private val PREVIEW_ROWS = listOf(
  * across four languages and states, and the quiet source line at the foot.
  */
 @Composable
-private fun CatalogueListPreview() {
+private fun CatalogueListPreview(covered: Boolean = false) {
     val theme = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -139,7 +170,19 @@ private fun CatalogueListPreview() {
             .background(theme.background)
             .padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel),
     ) {
-        Line(theme.onBackground, SCREEN_TITLE_BAR)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Line(theme.onBackground, SCREEN_TITLE_BAR)
+            Box(
+                Modifier
+                    .width(48.dp)
+                    .height(8.dp)
+                    .background(theme.onSurfaceVariant, LektoRadii.Control),
+            )
+        }
         SearchSurface()
         ChipRow()
         Column(
@@ -148,7 +191,9 @@ private fun CatalogueListPreview() {
                 .weight(1f)
                 .padding(top = LektoSpacing.BetweenRelatedLines),
         ) {
-            PREVIEW_ROWS.forEachIndexed { index, row -> RowPreview(row, last = index == PREVIEW_ROWS.lastIndex) }
+            PREVIEW_ROWS.forEachIndexed { index, row ->
+                RowPreview(row, last = index == PREVIEW_ROWS.lastIndex, covered = covered && index == 0)
+            }
         }
         RowPreviewSourceLine()
     }
@@ -202,7 +247,7 @@ private fun ChipRow() {
 
 /** One row: the plate, the title and author bars, the meta bar and the trailing state slot. */
 @Composable
-private fun RowPreview(row: PreviewRow, last: Boolean) {
+private fun RowPreview(row: PreviewRow, last: Boolean, covered: Boolean = false) {
     val theme = MaterialTheme.colorScheme
     val entry = previewEntry(row.language)
     Column(Modifier.fillMaxWidth()) {
@@ -210,7 +255,7 @@ private fun RowPreview(row: PreviewRow, last: Boolean) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RowPlate(row.language)
+            RowFace(row.language, covered)
             Spacer(Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
@@ -228,6 +273,25 @@ private fun RowPreview(row: PreviewRow, last: Boolean) {
             !last -> HorizontalDivider(thickness = HAIRLINE_THICKNESS, color = theme.outlineVariant)
         }
     }
+}
+
+/** The face a row shows: the source cover when the family exercises one, the plate otherwise. */
+@Composable
+private fun RowFace(language: String, covered: Boolean) {
+    if (!covered) {
+        RowPlate(language)
+        return
+    }
+    Image(
+        bitmap = PREVIEW_COVER,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .width(CATALOGUE_PLATE_WIDTH)
+            .height(CATALOGUE_PLATE_WIDTH * 1.5f)
+            .clip(LektoRadii.Control)
+            .border(HAIRLINE_THICKNESS, MaterialTheme.colorScheme.outline, LektoRadii.Control),
+    )
 }
 
 /** A row's plate: the production frame with two ink bars where its title and code sit. */
@@ -364,7 +428,7 @@ private fun PageBandPreview() {
 @Composable
 private fun SynopsisPreview() {
     val theme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(top = LektoSpacing.BetweenBlocks)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Line(theme.onBackground, SYNOPSIS_BAR)
         Line(theme.onBackground, SYNOPSIS_BAR, top = 6.dp)
         Line(theme.onBackground, LineBar(height = 11.dp, share = 0.55f), top = 6.dp)

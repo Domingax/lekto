@@ -79,11 +79,6 @@ data class CatalogueUiState(
     /** The languages the asset holds, and therefore the only chips it may offer. */
     val offeredLanguages get() = listing.offeredLanguages
 
-    /** Whether the query or the chips are narrowing the list; the count shows only then. */
-    val narrowed: Boolean
-        get() = query.isNotBlank() ||
-            (selectedLanguages.isNotEmpty() && selectedLanguages != offeredLanguages.toSet())
-
     /** Whether the search field holds a query, so a no-match state names it back. */
     val searching get() = query.isNotBlank()
 
@@ -332,6 +327,16 @@ class CatalogueController(
         if (entry.identity in held.ownedIdentities()) return CatalogueEntryState.InLibrary
         return downloads[entry.identity] ?: CatalogueEntryState.NotDownloaded
     }
+
+    /**
+     * The **Book** the vault holds for [entry], matched by its **Catalogue
+     * origin**, or `null` when it holds none. It reads the caller's [books] plus
+     * whatever this session imported, so `Read` works both for a book just
+     * downloaded and for an owned entry opened in a later run; it never trusts
+     * the in-memory import alone.
+     */
+    fun bookFor(entry: CatalogueEntry, books: List<Book> = emptyList()): Book? = booksHeldByTheVault(books)
+        .firstOrNull { book -> book.catalogueOrigin?.identity == entry.identity }
 
     /**
      * The caller's [books] merged with the ones this session imported, pruned to

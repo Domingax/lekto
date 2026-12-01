@@ -1,8 +1,10 @@
 package app.lekto.catalogue
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,6 +26,8 @@ import app.lekto.core.catalogue.origin
 import app.lekto.environment
 import app.lekto.navigation.ShellSection
 import app.lekto.navigation.shellSectionTag
+import app.lekto.reader.READER_BACK_TAG
+import app.lekto.reader.READER_TITLE_TAG
 import app.lekto.testkit.BookDownloadResponse
 import app.lekto.testkit.InMemoryBookDownloader
 import app.lekto.testkit.TEST_EPUB_BYTES
@@ -42,10 +46,11 @@ import org.robolectric.annotation.Config
  * (the parity rule, issue #73): the **Catalogue** book page on the runtime Android
  * uses — a row pushes the fourth cover and Back returns focus to it, the page
  * tells the entry and its action bar walks `Download`, the running transfer with
- * `Cancel`, the failure block and `In your library`.
+ * `Cancel`, the failure block and the filled `Read`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp") // `android-compileSdk`; Robolectric 4.16 supports API 36.
+@Suppress("TooManyFunctions") // One case per state and per way into the reader.
 class CatalogueBookScreenSemanticsTest {
 
     @get:Rule
@@ -86,8 +91,8 @@ class CatalogueBookScreenSemanticsTest {
         openPage()
 
         compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
-        awaitTag(CATALOGUE_PAGE_OWNED_TAG)
-        compose.onNodeWithText("In your library").assertIsDisplayed()
+        awaitTag(CATALOGUE_READ_TAG)
+        compose.onNodeWithText("Read").assertIsDisplayed()
 
         compose.onNodeWithTag(CATALOGUE_BACK_TO_CATALOGUE_TAG).performClick()
         awaitRow()
@@ -97,6 +102,41 @@ class CatalogueBookScreenSemanticsTest {
         )
         compose.onNodeWithTag(catalogueOwnedTag(entry), useUnmergedTree = true).assertExists()
         assertEquals(entry.origin(), library.books().single().catalogueOrigin)
+    }
+
+    @Test
+    fun readOpensTheBookThatWasJustDownloadedAndBackReturnsToThePage() {
+        val library = InMemoryLibrary()
+        val downloader = InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES))
+        compose.setContent { App(environment(library, catalogue = listOf(entry), bookDownloader = downloader)) }
+        openCatalogue()
+        openPage()
+
+        compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
+        awaitTag(CATALOGUE_READ_TAG)
+        compose.onNodeWithTag(CATALOGUE_READ_TAG).performClick()
+        awaitTag(READER_TITLE_TAG)
+        compose.onNodeWithTag(READER_TITLE_TAG).assertIsDisplayed()
+
+        compose.onNodeWithTag(READER_BACK_TAG).performClick()
+        awaitTag(CATALOGUE_READ_TAG)
+        assertTrue("Read opens the imported book rather than asking again", library.books().isNotEmpty())
+    }
+
+    @Test
+    fun readResolvesAnOwnedEntryOpenedWithoutADownload() {
+        val library = InMemoryLibrary()
+        library.import(entry.fileName, TEST_EPUB_BYTES, {}, entry.origin())
+        compose.setContent { App(environment(library, catalogue = listOf(entry))) }
+        openCatalogue()
+        openPage()
+
+        compose.onNodeWithTag(CATALOGUE_READ_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertDoesNotExist()
+
+        compose.onNodeWithTag(CATALOGUE_READ_TAG).performClick()
+        awaitTag(READER_TITLE_TAG)
+        compose.onNodeWithTag(READER_TITLE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -173,6 +213,37 @@ class CatalogueBookScreenSemanticsTest {
             "The Moonstone. Wilkie Collins. English. Not downloaded.",
         )
         assertTrue("a cancelled transfer imports nothing", library.books().isEmpty())
+    }
+
+    @Test
+    fun aSourceCoverReplacesThePagePlate() {
+        val covered = entry.copy(coverUrl = "https://covers.test/moonstone.jpg")
+        compose.setContent {
+            App(
+                environment(
+                    InMemoryLibrary(),
+                    catalogue = listOf(covered),
+                    catalogueCovers = CatalogueCoverLoader { aCover() },
+                ),
+            )
+        }
+        openCatalogue(covered)
+        openPage(covered)
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag(CATALOGUE_PAGE_COVER_TAG, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(CATALOGUE_PAGE_COVER_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aMissingCoverKeepsThePagePlate() {
+        compose.setContent { App(environment(InMemoryLibrary(), catalogue = listOf(entry))) }
+        openCatalogue()
+        openPage()
+
+        compose.onNodeWithTag(CATALOGUE_PAGE_COVER_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -273,3 +344,6 @@ private fun anItalianEntry(): CatalogueEntry = CatalogueEntry(
     fileName = "i-malavoglia.epub",
     licence = "CC-BY-NC-SA-4.0",
 )
+
+/** A 2 × 2 bitmap through Robolectric's own factory, which Compose's does not support. */
+private fun aCover() = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).asImageBitmap()
