@@ -11,9 +11,10 @@ Liber Liber ePub index + work pages + download interstitials
 
 The module depends on no Lekto module. It is run by hand, never by the build or
 CI: the combined walk makes about 2,550 requests and takes roughly three
-quarters of an hour at the polite rate. A run that cannot finish, or that
-produces no entries from either source, writes nothing, so a partial asset is
-never committed.
+quarters of an hour at the polite rate. The 2026-12-01 run made 2,536 requests
+in 53.6 minutes and produced 1,549 English and 492 Italian entries. A run that
+cannot finish, or that produces no entries from either source, writes nothing,
+so a partial asset is never committed.
 
 ## Commands
 
@@ -97,8 +98,11 @@ Kobo editions are rejected by name as well, because all three end in `.epub`.
 
 The snapshot's walk is **987 requests** — 1 index, 493 work pages and 493
 interstitials — roughly 16–17 minutes at one request per second. A work page
-with no language, an unknown licence or no EPUB endpoint, and an interstitial
-with no static EPUB on `www.liberliber.eu`, are skipped and logged.
+with no language, an unknown licence or no EPUB endpoint, a page or endpoint the
+source answers with an error, and an interstitial with no static EPUB on
+`www.liberliber.eu`, are skipped and logged. On the 2026-12-01 run the index's
+`louis-guillaume-figuier/i-molluschi-e-i-zoofiti/` link answered 404, so the
+asset carries **492** Italian entries from 493 index works.
 
 ## Politeness and safety
 

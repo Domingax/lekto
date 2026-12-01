@@ -225,7 +225,7 @@ Spanish therefore rests on **Wikisource es** (90,342 content pages, a real but m
 | 8 | **Format** | **Static EPUB per book.** No conversion service. This is the single best format story outside Standard Ebooks. |
 | 9 | **PD determination** | "*si intendono «libere da diritto d'autore» le opere i cui autori, eventuali traduttori ed eventuali curatori siano deceduti da oltre 70 anni*" — Italian/EU life+70, with an explicit caveat that this is a simplification and translators' rights count separately ([Licenze](https://liberliber.it/opere/libri/licenze/)). |
 | 10 | **Trademark** | No constraint found **[absence of documentation]**; "Liber Liber" as a source label is fine. |
-| 11 | **Coverage** | The ePub index page alone lists **493 unique works** (2026-11-30 recount of 494 rows with one duplicate; the ~720 figure counted every `/autori/` link, including author and letter-bucket pages). A row carries only author and title; some book pages carry a `descrizione breve`, which the catalogue omits. Metadata is decent for author and title, thin on dates and subjects. |
+| 11 | **Coverage** | The ePub index page alone lists **493 unique works** (2026-11-30 recount of 494 rows with one duplicate; the ~720 figure counted every `/autori/` link, including author and letter-bucket pages). One index link answered 404 on 2026-12-01, leaving 492 usable works. A row carries only author and title; some book pages carry a `descrizione breve`, which the catalogue omits. Metadata is decent for author and title, thin on dates and subjects. |
 
 **Verdict: GO.** The cleanest non-English integration in this report: a stable static EPUB URL, a permissive-enough licence for a free app, and only two obligations — credit the edition, and never re-host.
 
