@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.lekto.core.dictionary.PackMetadata
 import app.lekto.core.difficulty.DifficultyMetadata
@@ -66,9 +67,12 @@ class AttributionScreenSemanticsTest {
         compose.setContent { Attribution(null) }
 
         // The icons ship with the app, so their grant never waits on a download.
+        // The Catalogue sources sit above them, so the block is below the fold on
+        // a phone-sized screen and the test scrolls to it.
         compose.onNodeWithText("The interface icons come from Lucide", substring = true)
+            .performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("Noto Serif", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Noto Serif", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Composable
