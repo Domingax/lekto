@@ -48,6 +48,7 @@ class CatalogueBookScreenSemanticsTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val entry = anEntry()
+    private val italian = anItalianEntry()
 
     @Test
     fun aRowPushesThePageAndBackReturnsFocusToThatRow() {
@@ -170,22 +171,40 @@ class CatalogueBookScreenSemanticsTest {
         assertTrue("a cancelled transfer imports nothing", library.books().isEmpty())
     }
 
-    private fun openCatalogue() {
+    @Test
+    fun anItalianEntryWithoutSynopsisLeavesNoBlankBlockAndNamesItsItalianLanguage() {
+        compose.setContent { App(environment(InMemoryLibrary(), catalogue = listOf(italian))) }
+        openCatalogue(italian)
+        openPage(italian)
+
+        // #363's page closes the gap: no synopsis block, and no placeholder in its place.
+        compose.onNodeWithTag(CATALOGUE_SYNOPSIS_TAG).assertDoesNotExist()
+        // The plate's hue is a desktop pixel assertion; this lane sees the same `it`
+        // language in the band, and LanguageHuesTest owns the hue itself.
+        compose.onNodeWithText("Italian").assertIsDisplayed()
+        compose.onNodeWithText("IT").assertIsDisplayed()
+        compose.onNodeWithText("Liber Liber").assertIsDisplayed()
+        compose.onNodeWithText("CC-BY-NC-SA-4.0").assertIsDisplayed()
+        compose.onNodeWithText("Text by Giovanni Verga. Edition from Liber Liber, under CC-BY-NC-SA-4.0.")
+            .assertIsDisplayed()
+    }
+
+    private fun openCatalogue(target: CatalogueEntry = entry) {
         compose.onNodeWithTag(shellSectionTag(ShellSection.CATALOGUE)).performClick()
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            compose.onAllNodesWithTag(catalogueRowTag(entry)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag(catalogueRowTag(target)).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
     }
 
-    private fun openPage() {
-        compose.onNodeWithTag(catalogueRowTag(entry)).performClick()
+    private fun openPage(target: CatalogueEntry = entry) {
+        compose.onNodeWithTag(catalogueRowTag(target)).performClick()
         awaitTag(CATALOGUE_BACK_TAG)
     }
 
-    private fun awaitRow() {
+    private fun awaitRow(target: CatalogueEntry = entry) {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            compose.onAllNodesWithTag(catalogueRowTag(entry)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag(catalogueRowTag(target)).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
     }
@@ -218,4 +237,18 @@ private fun anEntry(): CatalogueEntry = CatalogueEntry(
     pageUrl = "https://standardebooks.test/the-moonstone",
     fileName = "the-moonstone.epub",
     licence = "CC0-1.0",
+)
+
+/** An Italian entry as the Liber Liber source supplies it: no synopsis, its own licence. */
+private fun anItalianEntry(): CatalogueEntry = CatalogueEntry(
+    source = "liber_liber",
+    sourceId = "i-malavoglia",
+    title = "I Malavoglia",
+    author = "Giovanni Verga",
+    language = "it",
+    description = null,
+    fileUrl = "https://www.liberliber.test/i-malavoglia.epub",
+    pageUrl = "https://www.liberliber.test/i-malavoglia/",
+    fileName = "i-malavoglia.epub",
+    licence = "CC-BY-NC-SA-4.0",
 )
