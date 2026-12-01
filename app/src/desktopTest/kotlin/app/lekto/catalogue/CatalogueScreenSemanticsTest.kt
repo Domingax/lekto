@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.catalogue.CatalogueEntry
-import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.navigation.AppShell
 import app.lekto.navigation.ShellSection
 import app.lekto.navigation.shellSectionTag
@@ -57,6 +56,8 @@ class CatalogueScreenSemanticsTest {
         title = "I Malavoglia",
         author = "Giovanni Verga",
         language = "it",
+        source = "liber_liber",
+        licence = "CC-BY-NC-SA-4.0",
     )
     private val anonymous = anEntry(
         sourceId = "anonymous-poem",
@@ -240,7 +241,11 @@ class CatalogueScreenSemanticsTest {
     fun attributionNamesEachCatalogueSourceAndItsLicence() = runComposeUiTest {
         setContent {
             LektoTheme {
-                AttributionScreen(metadata = null, modifier = Modifier.size(width = 360.dp, height = 1200.dp))
+                AttributionScreen(
+                    metadata = null,
+                    catalogue = entries,
+                    modifier = Modifier.size(width = 360.dp, height = 1200.dp),
+                )
             }
         }
 
@@ -248,6 +253,44 @@ class CatalogueScreenSemanticsTest {
         onNodeWithText("CC0-1.0").assertIsDisplayed()
         onNodeWithText("Liber Liber").assertIsDisplayed()
         onNodeWithText("CC-BY-NC-SA-4.0").assertIsDisplayed()
+    }
+
+    @Test
+    fun theListNamesTheSourcesAndLicencesTheShippedEntriesCarry() = runComposeUiTest {
+        val controller = CatalogueController(entries, readingLanguages = listOf("en", "fr", "it"))
+        setContent { Catalogue(controller) }
+
+        onNodeWithTag(CATALOGUE_SOURCES_TAG)
+            .assertTextContains("Standard Ebooks (CC0-1.0)", substring = true)
+        onNodeWithTag(CATALOGUE_SOURCES_TAG)
+            .assertTextContains("Liber Liber (CC-BY-NC-SA-4.0)", substring = true)
+    }
+
+    @Test
+    fun aThirdSourceAndAnotherLicenceAppearWithoutAnAppEdit() = runComposeUiTest {
+        val shipped = listOf(
+            anEntry(
+                source = "a_new_source",
+                sourceId = "new-book",
+                title = "A New Book",
+                author = null,
+                language = "en",
+            ),
+            anEntry(
+                source = "standard_ebooks",
+                sourceId = "nc-book",
+                title = "An NC Book",
+                author = null,
+                language = "en",
+                licence = "CC-BY-NC-SA-4.0",
+            ),
+        )
+        val controller = CatalogueController(shipped, readingLanguages = listOf("en"))
+        setContent { Catalogue(controller) }
+
+        onNodeWithTag(CATALOGUE_SOURCES_TAG).assertTextContains("A new source (CC0-1.0)", substring = true)
+        onNodeWithTag(CATALOGUE_SOURCES_TAG)
+            .assertTextContains("Standard Ebooks (CC-BY-NC-SA-4.0)", substring = true)
     }
 }
 
@@ -275,6 +318,7 @@ private fun anEntry(
     title: String,
     author: String?,
     language: String,
+    licence: String = "CC0-1.0",
 ): CatalogueEntry = CatalogueEntry(
     source = source,
     sourceId = sourceId,
@@ -284,7 +328,7 @@ private fun anEntry(
     fileUrl = "https://example.com/$sourceId.epub",
     pageUrl = "https://example.com/$sourceId",
     fileName = "$sourceId.epub",
-    licence = "CC0-1.0",
+    licence = licence,
 )
 
 /** A vault book that came from [entry], so the Catalogue marks the entry owned. */
@@ -295,5 +339,8 @@ private fun ownedBook(entry: CatalogueEntry): Book = Book(
     format = BookFormat.EPUB,
     fileName = entry.fileName,
     author = entry.author,
-    catalogue = CatalogueOrigin(entry.source, entry.sourceId, entry.pageUrl, entry.licence),
+    catalogueSource = entry.source,
+    catalogueSourceId = entry.sourceId,
+    cataloguePageUrl = entry.pageUrl,
+    catalogueLicence = entry.licence,
 )

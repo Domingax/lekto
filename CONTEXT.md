@@ -227,6 +227,14 @@ that describes it, and the licence it arrives under. Not a **Book**: it becomes 
 has been downloaded and imported.
 _Avoid_: Item, listing, result, offer
 
+**Fourth cover**:
+The pushed page that shows one **Entry** — its **Catalogue plate**, title, author and language,
+the source's synopsis and its `Source` and `Licence` facts — and the one action the reader can
+take on it: download it, cancel that transfer, retry it, or return to the list once the **Library**
+holds it. It is where a book is chosen, not where it is read: a **Book** opens a **Reading
+session**, an Entry opens this page.
+_Avoid_: Detail page, book sheet, product page
+
 **Catalogue plate**:
 The face the **Catalogue** gives an **Entry**, where a book's **Cover** does not exist: the
 **Reading language**'s hue behind the entry's title and its two-letter code. Drawn by the app,

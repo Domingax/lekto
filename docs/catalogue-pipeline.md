@@ -1,7 +1,7 @@
 # Catalogue pipeline
 
 `tools/catalogue` is a standalone JVM CLI that walks each **Catalogue source**
-and writes the **Catalogue** asset the app ships (ADR-0054):
+and writes the **Catalogue** asset the app ships (ADR-0055):
 
 ```text
 Standard Ebooks sitemap + published pages
@@ -10,11 +10,12 @@ Liber Liber ePub index + work pages + download interstitials
 ```
 
 The module depends on no Lekto module. It is run by hand, never by the build or
-CI: the combined walk makes about 2,550 requests and takes roughly three
-quarters of an hour at the polite rate. The 2026-12-01 run made 2,536 requests
-in 53.6 minutes and produced 1,549 English and 492 Italian entries. A run that
-cannot finish, or that produces no entries from either source, writes nothing,
-so a partial asset is never committed.
+CI: the combined walk makes about 2,550 requests and takes roughly an hour at the
+polite rate. The 2026-12-01 run measured 2,536 requests in 53.6 minutes: the
+Standard Ebooks walk made 1,550 of them in about 31 m 45 s for 1,549 English
+entries, and the Liber Liber walk produced 492 Italian entries after one 404. A
+run that cannot finish, or that produces no entries from either source, writes
+nothing, so a partial asset is never committed.
 
 ## Commands
 
@@ -41,7 +42,8 @@ the diff non-empty.
    flat sitemap also lists its `/text` child. Exclude `/text` and
    `/text/single-page`; their URL shape otherwise resembles a translated
    edition. On the 2026-11-30 snapshot this selects **1,549** published pages
-   (1,250 works + 299 translations) from 4,142 candidates.
+   (1,250 works + 299 translations) from 4,142 candidates; the measured 2026-12-01
+   walk was **1,550 requests** — the sitemap and those pages — in about 31 m 45 s.
 3. **One page at a time.** Fetch each published page serially at no more than
    one request per second with
    `User-Agent: Lekto/0.1 (+https://github.com/Domingax/lekto; domingax@etik.com)`.
@@ -96,11 +98,11 @@ Kobo editions are rejected by name as well, because all three end in `.epub`.
    because the source's notes and synopses fall outside the licence that covers
    its editions.
 
-On the full index the walk is at most **987 requests** — 1 index, 493 work
-pages and 493 interstitials — roughly 16–17 minutes at one request per second. A work page
-with no language, an unknown licence or no EPUB endpoint, a page or endpoint the
-source answers with an error, and an interstitial with no static EPUB on
-`www.liberliber.eu`, are skipped and logged. On the 2026-12-01 run the index's
+On the full index the walk is about **986 requests** — 1 index, 493 work pages
+and 492 interstitials whose work page answered — roughly 22 minutes at one
+request per second. A work page with no language, an unknown licence or no EPUB
+endpoint, a page or endpoint the source answers with an error, and an
+interstitial with no static EPUB on `www.liberliber.eu`, are skipped and logged. On the 2026-12-01 run the index's
 `louis-guillaume-figuier/i-molluschi-e-i-zoofiti/` link answered 404, so the
 asset carries **492** Italian entries from 493 index works.
 
@@ -135,7 +137,10 @@ in `architecture` keeps it equal to `CatalogueFormatVersion.VERSION` in `core`.
 
 ## Scope
 
-The pipeline builds both v1 sources: Standard Ebooks (#360) for English and
-Liber Liber (#364) for Italian. The downloader is #361 and the app's Catalogue
-surfaces are #362/#363. Adding a source is an adapter in this module plus a
-walk here; the app maps the `source` id and renders its entries like any other.
+The pipeline builds both v1 sources: Standard Ebooks for English and Liber Liber
+for Italian, the two the research accepted
+([`research/public-domain-ebook-sources.md`](research/public-domain-ebook-sources.md);
+ADR-0055). The app's download seam, `BookDownloader`, and the surfaces that read
+this asset are described by ADR-0055 and `docs/design.md` §7.9. Adding a source
+is an adapter in this module plus a walk here; the app maps the `source` id and
+renders its entries like any other.

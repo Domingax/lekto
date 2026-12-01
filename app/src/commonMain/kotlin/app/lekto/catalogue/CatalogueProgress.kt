@@ -29,7 +29,8 @@ private val ACTION_PROGRESS_HEIGHT = 24.dp
 private val ACTION_TRACK_HEIGHT = 3.dp
 
 /** The test tag on a downloading row's rule, so a test can read its value. */
-internal fun catalogueRowProgressTag(entry: CatalogueEntry): String = "catalogue-row-progress-${catalogueRowKey(entry)}"
+internal fun catalogueRowProgressTag(entry: CatalogueEntry): String =
+    "catalogue-row-progress-${catalogueRowTagSuffix(entry)}"
 
 /** The test tag on the action bar's determinate track. */
 internal const val CATALOGUE_ACTION_PROGRESS_TAG: String = "catalogue-action-progress"

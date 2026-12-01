@@ -105,7 +105,10 @@ class VaultBookLibrary(
             format = format,
             fileName = name,
             author = text.author,
-            catalogue = origin,
+            catalogueSource = origin?.source,
+            catalogueSourceId = origin?.sourceId,
+            cataloguePageUrl = origin?.pageUrl,
+            catalogueLicence = origin?.licence,
         )
         store(book, bytes, parsed)
         onProgress(ImportProgress(ImportStage.SAVING, 1f))

@@ -56,7 +56,10 @@ internal const val CATALOGUE_COUNT_TAG: String = "catalogue-count"
 /** The test tag on the action that empties the search from the no-match state. */
 internal const val CATALOGUE_CLEAR_SEARCH_TAG: String = "catalogue-clear-search"
 
-/** The test tag on a language filter chip. */
+/** The test tag on the list's one quiet source-and-licence line. */
+internal const val CATALOGUE_SOURCES_TAG: String = "catalogue-sources"
+
+/** The tag on a language filter chip. */
 internal fun catalogueLanguageTag(language: String): String = "catalogue-language-$language"
 
 /** The dot before a language's name: 7 dp, the Vocabulary level chip's own mark (§7.4, §7.9). */
@@ -77,8 +80,9 @@ data class CatalogueActions(
 /**
  * The **Catalogue** (issue #362; docs/design.md §7.9): the title and a count that
  * appears only while the query or the language chips narrow the list, the shared
- * search field, a chip per **Reading language** the asset holds, and one row per
- * **Entry** ordered by title.
+ * search field, a chip per **Reading language** the asset holds, one row per
+ * **Entry** ordered by title, and one quiet line naming the sources and the
+ * licences their entries arrive under.
  *
  * The header, search and chips are fixed; only the rows scroll, so the scroll edge
  * under the chrome is the list's own. The asset ships with the app, so there is no
@@ -111,6 +115,7 @@ fun CatalogueScreen(
                 .weight(1f)
                 .padding(top = LektoSpacing.BetweenRelatedLines),
         )
+        SourceLine(state.sources)
     }
 }
 
@@ -218,7 +223,7 @@ private fun CatalogueBody(state: CatalogueUiState, actions: CatalogueActions, mo
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = LektoSpacing.InsidePanel),
             ) {
-                itemsIndexed(state.rows, key = { _, row -> catalogueRowKey(row.entry) }) { index, row ->
+                itemsIndexed(state.rows, key = { _, row -> catalogueRowTagSuffix(row.entry) }) { index, row ->
                     CatalogueRowItem(
                         row = row,
                         state = state.stateOf(row.entry),
@@ -230,6 +235,28 @@ private fun CatalogueBody(state: CatalogueUiState, actions: CatalogueActions, mo
             ScrollEdge(list, Modifier.align(Alignment.TopCenter))
         }
     }
+}
+
+/**
+ * The list's one quiet line (issue #362): the sources the shipped entries name,
+ * each with the licence its entries arrive under. It is built from
+ * [CatalogueSourceFacts], so it states the asset's own facts rather than a
+ * written claim, and a source the pipeline adds appears without an app edit.
+ */
+@Composable
+private fun SourceLine(sources: List<CatalogueSourceFacts>) {
+    if (sources.isEmpty()) return
+    val texts = LocalAppTexts.current
+    val facts = sources.joinToString(" · ") { source -> "${source.name} (${source.licence})" }
+    Text(
+        text = texts.message(AppMessage.of(TextKey.CATALOGUE_SOURCES, facts)),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.BetweenRelatedLines)
+            .testTag(CATALOGUE_SOURCES_TAG),
+    )
 }
 
 /** The one no-match state (docs/design.md §7.9, §8): the query in the reader's own words, and the way out. */

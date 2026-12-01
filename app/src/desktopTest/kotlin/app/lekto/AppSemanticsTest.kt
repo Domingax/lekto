@@ -3183,7 +3183,10 @@ internal class InMemoryLibrary(
             language = "en",
             format = BookFormat.ofFileName(fileName) ?: BookFormat.TXT,
             fileName = fileName,
-            catalogue = origin,
+            catalogueSource = origin?.source,
+            catalogueSourceId = origin?.sourceId,
+            cataloguePageUrl = origin?.pageUrl,
+            catalogueLicence = origin?.licence,
         )
         stored = stored + book
         return book

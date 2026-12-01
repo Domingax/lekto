@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.CatalogueIdentity
 import app.lekto.core.catalogue.CatalogueRow
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
@@ -48,19 +49,23 @@ import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.rowHover
 
 /** The test tag on one Catalogue row, keyed by the entry's stable identity. */
-internal fun catalogueRowTag(entry: CatalogueEntry): String = "catalogue-row-${catalogueRowKey(entry)}"
+internal fun catalogueRowTag(entry: CatalogueEntry): String = "catalogue-row-${catalogueRowTagSuffix(entry)}"
 
 /** The same tag from a row value, for a caller that already holds one. */
 internal fun catalogueRowTag(row: CatalogueRow): String = catalogueRowTag(row.entry)
 
 /** The test tag on an owned row's check, so a test can prove the trailing slot echoes the state. */
-internal fun catalogueOwnedTag(entry: CatalogueEntry): String = "catalogue-owned-${catalogueRowKey(entry)}"
+internal fun catalogueOwnedTag(entry: CatalogueEntry): String = "catalogue-owned-${catalogueRowTagSuffix(entry)}"
 
 /** The same tag from a row value, for a caller that already holds one. */
 internal fun catalogueOwnedTag(row: CatalogueRow): String = catalogueOwnedTag(row.entry)
 
-/** The stable key an entry is known by: its source and its identity in that source. */
-internal fun catalogueRowKey(entry: CatalogueEntry): String = "${entry.source}/${entry.sourceId}"
+/**
+ * The suffix a row's test tags carry: its source and its identity in that source.
+ * It is a tag, never a map key — the identity is [CatalogueIdentity], because a
+ * source id may itself contain `/`.
+ */
+internal fun catalogueRowTagSuffix(entry: CatalogueEntry): String = "${entry.source}/${entry.sourceId}"
 
 /** The check in an owned row's trailing slot: the Library's finished mark, not a control. */
 private val OWNED_CHECK_SIZE = 18.dp
@@ -69,7 +74,7 @@ private val OWNED_CHECK_SIZE = 18.dp
 private val FAILED_DOT_SIZE = 7.dp
 
 /** The test tag on a failed row's dot, so a test can prove the trailing slot echoes the state. */
-internal fun catalogueFailedTag(entry: CatalogueEntry): String = "catalogue-failed-${catalogueRowKey(entry)}"
+internal fun catalogueFailedTag(entry: CatalogueEntry): String = "catalogue-failed-${catalogueRowTagSuffix(entry)}"
 
 /** The space between the plate, the text and the trailing slot. */
 private val ROW_GAP = 12.dp
@@ -117,7 +122,7 @@ internal fun CatalogueRowItem(
     val stateKey = state.key
     val language = texts.languageName(row.entry.language)
     val stateLabel = texts[stateKey]
-    val key = catalogueRowKey(row.entry)
+    val key = catalogueRowTagSuffix(row.entry)
     val focus = LocalFocusReturn.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -218,7 +223,7 @@ private fun StateSlot(entry: CatalogueEntry, state: CatalogueEntryState) {
                 modifier = Modifier.clearAndSetSemantics { },
             )
 
-            is CatalogueEntryState.Failed -> Box(
+            CatalogueEntryState.Failed -> Box(
                 Modifier
                     .size(FAILED_DOT_SIZE)
                     .background(MaterialTheme.colorScheme.error, CircleShape)
@@ -233,7 +238,7 @@ internal val CatalogueEntryState.key: TextKey
     get() = when (this) {
         CatalogueEntryState.NotDownloaded -> TextKey.CATALOGUE_STATE_NOT_DOWNLOADED
         is CatalogueEntryState.Downloading -> TextKey.CATALOGUE_STATE_DOWNLOADING
-        is CatalogueEntryState.Failed -> TextKey.CATALOGUE_STATE_FAILED
+        CatalogueEntryState.Failed -> TextKey.CATALOGUE_STATE_FAILED
         CatalogueEntryState.InLibrary -> TextKey.CATALOGUE_STATE_IN_LIBRARY
     }
 

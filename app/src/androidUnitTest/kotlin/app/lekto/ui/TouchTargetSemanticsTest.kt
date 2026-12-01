@@ -78,9 +78,7 @@ import app.lekto.settings.VaultUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
 import app.lekto.testkit.guideSample
 import app.lekto.testkit.testVocabularyEntry
-import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
-import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
@@ -183,7 +181,7 @@ class TouchTargetSemanticsTest {
 
     @Test
     fun theCatalogueBooksFailedActionClearsTheFloor() {
-        val failure = CatalogueEntryState.Failed(AppMessage.of(TextKey.CATALOGUE_DOWNLOAD_FAILED))
+        val failure = CatalogueEntryState.Failed
         compose.setContent { Phone { CatalogueBook(failure) } }
 
         compose.assertEveryTouchTargetClearsTheFloor("Catalogue book, failed")

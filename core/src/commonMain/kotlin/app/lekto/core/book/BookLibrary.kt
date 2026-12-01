@@ -35,7 +35,7 @@ interface BookLibrary {
      * vault and reporting [onProgress] as it runs.
      *
      * [origin] is the **Catalogue origin** of a book downloaded from the
-     * **Catalogue** (ADR-0055); it is stored on the imported **Book**, so export
+     * **Catalogue** (ADR-0056); it is stored on the imported **Book**, so export
      * and **Sync** carry an ordinary book that remembers where it came from. A
      * hand-picked import passes none, which is the only difference between the
      * two.

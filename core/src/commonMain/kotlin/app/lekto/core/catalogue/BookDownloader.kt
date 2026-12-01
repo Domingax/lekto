@@ -1,17 +1,19 @@
 package app.lekto.core.catalogue
 
 /**
- * Downloads the EPUB a **Catalogue Entry** names (issue #361; ADR-0054,
- * ADR-0055). It is the **Catalogue**'s one HTTP seam: the screens call it on a
- * reader's tap, and it never prefetches, retries or walks links. One tap means
- * one request, because the sources rate-limit downloads and one of them bans a
- * client that follows an arbitrary link.
+ * Downloads the EPUB a **Catalogue Entry** names (issue #361; ADR-0055). It is
+ * the **Catalogue**'s one HTTP seam: the screens call it on a reader's tap, and
+ * it never prefetches, retries or walks links. One tap means one request,
+ * because the sources rate-limit downloads and one of them bans a client that
+ * follows an arbitrary link. A redirect is therefore a failure, not a hop: it is
+ * reported as [BookDownloadException.HttpStatus] with a 3xx status.
  *
  * [download] returns the body's bytes and reports each transfer step to
  * [onProgress]; the last step carries the whole length. The call is suspend and
- * cancellable: cancelling the coroutine stops the read between chunks, closes
- * the connection and returns nothing, so a cancelled tap leaves no partial book
- * behind.
+ * cancellable: cancelling the coroutine stops the read between chunks and closes
+ * the response stream, so a source that stalls mid-body is abandoned at once
+ * rather than at the read timeout, and the call returns nothing — a cancelled tap
+ * leaves no partial book behind.
  *
  * A failure is a typed [BookDownloadException], not a bare `IOException`: an
  * HTTP status, a transport failure or closed connection, a response without a

@@ -20,6 +20,12 @@ data class CatalogueRow(val entry: CatalogueEntry, val owned: Boolean)
  * never a chip. It is computed from the whole asset, never from [rows]: a chip
  * selection cannot remove a chip.
  *
+ * [owned] is every identity the vault's books carry as a **Catalogue origin**,
+ * so [owns] answers for an entry the query or a chip has hidden as well as for a
+ * row that is showing. It is the one ownership rule: [of] fills each row from
+ * it, and a caller that needs one entry's state asks [owns] rather than
+ * re-deriving the match.
+ *
  * [of] applies a [query] and a [selectedLanguages] chip selection together.
  * [query] matches the title or the **Author**, as a case- and accent-insensitive
  * substring; a blank query matches every entry. A selected language keeps only
@@ -28,11 +34,16 @@ data class CatalogueRow(val entry: CatalogueEntry, val owned: Boolean)
  * on its own. The app keeps the last chip selected so the reader never sees the
  * selection fall back to "all"; this rule is total on its own.
  *
- * Rows are ordered by title, as the Library's `Other books` are. An entry is
- * owned when a book's [Book.catalogue] origin names the same source and the same
- * identity, so a hand-imported copy does not mark it owned (ADR-0055).
+ * Rows are ordered by title, as the Library's `Other books` are.
  */
-data class CatalogueListing(val offeredLanguages: List<String>, val rows: List<CatalogueRow>) {
+data class CatalogueListing(
+    val offeredLanguages: List<String>,
+    val rows: List<CatalogueRow>,
+    val owned: Set<CatalogueIdentity> = emptySet(),
+) {
+    /** Whether the vault holds [entry]'s downloaded copy, whether or not it has a row here. */
+    fun owns(entry: CatalogueEntry): Boolean = entry.identity in owned
+
     companion object {
 
         /** The listing [entries] produce for [query] and [selectedLanguages], from the vault's [books]. */
@@ -50,8 +61,8 @@ data class CatalogueListing(val offeredLanguages: List<String>, val rows: List<C
             val rows = entries
                 .filter { entry -> entry.language in shownLanguages && entry.matches(needle) }
                 .sortedBy { entry -> entry.title.lowercase() }
-                .map { entry -> CatalogueRow(entry, entry.identity() in owned) }
-            return CatalogueListing(offeredLanguages, rows)
+                .map { entry -> CatalogueRow(entry, entry.identity in owned) }
+            return CatalogueListing(offeredLanguages, rows, owned)
         }
     }
 }
@@ -66,9 +77,9 @@ private fun CatalogueEntry.matches(needle: String): Boolean = needle.isEmpty() |
     foldForSearch(title).contains(needle) ||
     foldForSearch(author.orEmpty()).contains(needle)
 
-/** The identity the **Catalogue** matches on: a source id and an id within that source. */
-private fun CatalogueEntry.identity(): Pair<String, String> = source to sourceId
-
-/** The source-and-identity pairs the vault's books carry as origins. */
-private fun List<Book>.ownedIdentities(): Set<Pair<String, String>> =
-    mapNotNull(Book::catalogue).mapTo(mutableSetOf()) { origin -> origin.source to origin.sourceId }
+/**
+ * The identities the vault's [books] carry as **Catalogue origins** (ADR-0056):
+ * a hand-imported book names none, so it does not mark an entry owned.
+ */
+fun List<Book>.ownedIdentities(): Set<CatalogueIdentity> =
+    mapNotNull(Book::catalogueOrigin).mapTo(mutableSetOf()) { origin -> origin.identity }

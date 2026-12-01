@@ -671,7 +671,17 @@ private class FakeLibrary(
     ): Book {
         onProgress(ImportProgress(ImportStage.PARSING, progress))
         failure?.let { throw it }
-        val book = Book(fileName, "Title", "en", BookFormat.EPUB, fileName, catalogue = origin)
+        val book = Book(
+            fileName,
+            "Title",
+            "en",
+            BookFormat.EPUB,
+            fileName,
+            catalogueSource = origin?.source,
+            catalogueSourceId = origin?.sourceId,
+            cataloguePageUrl = origin?.pageUrl,
+            catalogueLicence = origin?.licence,
+        )
         stored = stored + book
         return book
     }

@@ -249,14 +249,14 @@ data class AppEnvironment(
      */
     val samples: SampleLibrary? = null,
     /**
-     * The **Catalogue** this build ships (issue #362; ADR-0054): the **Entries**
+     * The **Catalogue** this build ships (issue #362; ADR-0055): the **Entries**
      * read from the committed asset, never fetched. Empty when the platform wires
      * none or the asset is missing or refused, so the section stays reachable and
      * the app stays usable; the list itself is view state over these entries.
      */
     val catalogue: List<CatalogueEntry> = emptyList(),
     /**
-     * The **Catalogue**'s one HTTP seam (issue #361; ADR-0054): the driver a
+     * The **Catalogue**'s one HTTP seam (issue #361; ADR-0055): the driver a
      * reader's `Download` calls. `null` when the platform wires none, so the
      * action stays `Download` and fails honestly instead of crashing; nothing is
      * prefetched or queued, and the transfer dies with the app.
@@ -834,6 +834,7 @@ private fun AppScreens(
                                 difficulty = difficultyStates.toSortedMap().values.firstNotNullOfOrNull { state ->
                                     (state.status as? DifficultyState.Ready)?.metadata
                                 },
+                                catalogue = environment.catalogue,
                                 onBack = { stack = stack.back() },
                             )
 
@@ -1490,7 +1491,7 @@ private fun LibraryDestination(
  * The **Catalogue** destination (issues #362, #363): the list over the entries this
  * build ships, narrowed by the reader's query and language chips. The query and the
  * chip selection are the controller's view state; the books the **Library** holds
- * mark entries owned without a network call (ADR-0055). A row opens its book's page.
+ * mark entries owned without a network call (ADR-0056). A row opens its book's page.
  */
 @Composable
 private fun CatalogueDestination(
@@ -1522,10 +1523,9 @@ private fun CatalogueBookDestination(
     books: List<Book>,
     onBack: () -> Unit,
 ) {
-    val state = controller.state(books)
     CatalogueBookScreen(
         entry = entry,
-        state = state.stateOf(entry),
+        state = controller.stateOf(entry, books),
         actions = CatalogueBookActions(
             onBack = onBack,
             onDownload = { controller.download(entry) },

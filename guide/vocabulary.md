@@ -31,7 +31,7 @@ nothing about its words rather than claiming none.
 
 ## Managing your vocabulary
 
-The Vocabulary list — the second section — shows every saved word with its level,
+The Vocabulary list — the third section — shows every saved word with its level,
 translation and context sentence, and the count beside the title says how many
 words you have saved. The list opens on the words you last touched, and its order
 stays put while you work in it: changing a word's level never makes the rows jump

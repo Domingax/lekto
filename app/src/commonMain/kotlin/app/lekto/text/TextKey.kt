@@ -162,6 +162,9 @@ enum class TextKey {
     /** The progress bar's accessible name, naming the book it belongs to. */
     CATALOGUE_DOWNLOAD_PROGRESS,
 
+    /** The list's one quiet line: the sources and the licences the shipped entries name. */
+    CATALOGUE_SOURCES,
+
     // Vocabulary.
     VOCABULARY_EMPTY_TITLE,
     VOCABULARY_EMPTY,

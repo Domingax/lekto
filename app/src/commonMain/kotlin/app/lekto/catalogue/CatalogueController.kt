@@ -8,12 +8,13 @@ import app.lekto.core.book.Book
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.CatalogueIdentity
 import app.lekto.core.catalogue.CatalogueListing
 import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.catalogue.DownloadProgress
+import app.lekto.core.catalogue.identity
 import app.lekto.core.catalogue.origin
-import app.lekto.text.AppMessage
-import app.lekto.text.TextKey
+import app.lekto.core.catalogue.ownedIdentities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -30,20 +31,25 @@ import kotlinx.coroutines.launch
  *
  * [NotDownloaded] is the entry's resting state. [Downloading] carries the
  * determinate share the transfer has arrived at, floored to the whole percentage
- * the row and the bar print. [Failed] carries the block's one sentence and leaves
- * the entry retryable. [InLibrary] means the vault holds a **Book** whose
- * **Catalogue origin** names this entry.
+ * the row and the bar print. [Failed] leaves the entry retryable, and the screen
+ * prints the one sentence a failure has. [InLibrary] means the vault holds a
+ * **Book** whose **Catalogue origin** names this entry.
  */
 sealed interface CatalogueEntryState {
 
     /** The entry is offered and nothing is in flight; the action is a filled `Download`. */
     data object NotDownloaded : CatalogueEntryState
 
-    /** The transfer is running: [fraction] is 0–1, from the source's declared length. */
-    data class Downloading(val fraction: Float) : CatalogueEntryState
+    /**
+     * The transfer is running: [fraction] is 0–1, from the source's declared
+     * length. [completing] is true once the body is whole and the import is under
+     * way; from that instant the action bar drops `Cancel`, because a cancel can
+     * no longer prevent the write.
+     */
+    data class Downloading(val fraction: Float, val completing: Boolean = false) : CatalogueEntryState
 
-    /** The transfer or the import failed; [message] is the dismissible block's sentence. */
-    data class Failed(val message: AppMessage) : CatalogueEntryState
+    /** The transfer or the import failed; the action bar prints the one failure sentence. */
+    data object Failed : CatalogueEntryState
 
     /** The vault holds the book; the action is `Back to the catalogue`. */
     data object InLibrary : CatalogueEntryState
@@ -56,14 +62,16 @@ sealed interface CatalogueEntryState {
  *
  * It is view state only — nothing here reaches the **Vault** — so it lives no
  * longer than the app's Catalogue controller. [entryStates] is keyed by the
- * entry's stable identity ([catalogueRowKey]); [stateOf] falls back to the
- * listing's own ownership when a caller built the state without the map.
+ * entry's [CatalogueIdentity]; [stateOf] falls back to the listing's own
+ * ownership when a caller built the state without the map.
  */
 data class CatalogueUiState(
     val listing: CatalogueListing,
+    /** What the shipped asset says about its sources, for the list's one quiet line. */
+    val sources: List<CatalogueSourceFacts> = emptyList(),
     val query: String = "",
     val selectedLanguages: Set<String> = emptySet(),
-    val entryStates: Map<String, CatalogueEntryState> = emptyMap(),
+    val entryStates: Map<CatalogueIdentity, CatalogueEntryState> = emptyMap(),
 ) {
     /** The rows to draw, already ordered by title by the core rule. */
     val rows get() = listing.rows
@@ -83,13 +91,12 @@ data class CatalogueUiState(
     val noMatch get() = rows.isEmpty() && searching
 
     /** The one state [entry] is in on the row and on its page. */
-    fun stateOf(entry: CatalogueEntry): CatalogueEntryState {
-        val key = catalogueRowKey(entry)
-        entryStates[key]?.let { state -> return state }
-        val owned = rows.any { row -> catalogueRowKey(row.entry) == key && row.owned }
-        return if (owned) CatalogueEntryState.InLibrary else CatalogueEntryState.NotDownloaded
-    }
+    fun stateOf(entry: CatalogueEntry): CatalogueEntryState = entryStates[entry.identity] ?: listing.ownedState(entry)
 }
+
+/** The state an entry the session has not touched is in: owned by the vault, or idle. */
+private fun CatalogueListing.ownedState(entry: CatalogueEntry): CatalogueEntryState =
+    if (owns(entry)) CatalogueEntryState.InLibrary else CatalogueEntryState.NotDownloaded
 
 /**
  * The **Catalogue**'s state holder (issues #362, #363): the list's query and
@@ -105,11 +112,19 @@ data class CatalogueUiState(
  * A download is one job per entry on the injected [dispatcher]. The controller's
  * [scope] outlives the book's page, so going back leaves the transfer running and
  * its row counting; reopening the row shows the same progress and `Cancel`.
- * Cancelling stops the read and leaves nothing written. On success the bytes go
- * through the ordinary [BookLibrary.import] with the entry's [CatalogueOrigin],
- * the local-change signal tells **Sync** and export, the library is re-read, and
- * the entry becomes [CatalogueEntryState.InLibrary]. A failure becomes the
- * dismissible block and leaves the entry retryable.
+ * Cancelling stops waiting at once and leaves nothing written. Once the body is
+ * whole the entry is completing: the import follows, `Cancel` is gone, and a
+ * cancel that arrives then cannot lose the book. On success the bytes go through
+ * the ordinary [BookLibrary.import] with the entry's [CatalogueOrigin], the
+ * local-change signal tells **Sync** and export, the library is re-read, and the
+ * entry becomes [CatalogueEntryState.InLibrary]. A failure is the dismissible
+ * block and leaves the entry retryable.
+ *
+ * Ownership is read from the vault on every [state] and [stateOf] call, not kept
+ * for the session: a book deleted through the **Library** stops marking its entry
+ * owned, so it becomes downloadable again (US28). What the session imported is
+ * kept only while the vault still holds it, so a caller whose list predates an
+ * import still sees the book it just wrote.
  *
  * A build with no [downloader] keeps the action as `Download` and fails honestly
  * when it is pressed rather than crashing.
@@ -128,6 +143,9 @@ class CatalogueController(
     /** The languages the asset holds, each once, in the **Languages** surface's name order. */
     val offeredLanguages: List<String> = CatalogueListing.of(entries).offeredLanguages
 
+    /** What the shipped entries say about their sources; a new source appears without an app edit. */
+    private val sources: List<CatalogueSourceFacts> = catalogueSources(entries)
+
     /** The text in the search field. */
     var query by mutableStateOf("")
         private set
@@ -136,20 +154,24 @@ class CatalogueController(
     var selectedLanguages by mutableStateOf(initialSelection(offeredLanguages, readingLanguages))
         private set
 
-    /** The books a download imported, merged with the Library's own list so ownership survives a stale caller. */
-    private var imported by mutableStateOf<List<Book>>(emptyList())
+    /**
+     * The books a download imported in this session. It is a plain field, not
+     * observable: a download's own state change recomposes the surfaces, and a
+     * read of [state] reconciles this list with the vault.
+     */
+    private var imported: List<Book> = emptyList()
 
     /**
-     * Every entry's download state, keyed by [catalogueRowKey]; an absent key is
-     * [CatalogueEntryState.NotDownloaded].
+     * Every entry's download state, keyed by [CatalogueIdentity]; an absent key
+     * means the entry is not downloading or failed.
      */
-    private var downloads by mutableStateOf<Map<String, CatalogueEntryState>>(emptyMap())
+    private var downloads by mutableStateOf<Map<CatalogueIdentity, CatalogueEntryState>>(emptyMap())
 
     /** The live job per entry, so one entry never runs two transfers. */
-    private val jobs = mutableMapOf<String, Job>()
+    private val jobs = mutableMapOf<CatalogueIdentity, Job>()
 
     /** The attempt each entry's job belongs to, so a cancelled attempt cannot overwrite the next one's state. */
-    private val attempts = mutableMapOf<String, Any>()
+    private val attempts = mutableMapOf<CatalogueIdentity, Any>()
 
     /** Whether the chips already opened on the reader's declared languages. */
     private var opened = readingLanguages.isNotEmpty()
@@ -196,12 +218,12 @@ class CatalogueController(
      * cannot start a second transfer: the entry already has a job.
      */
     fun download(entry: CatalogueEntry) {
-        val key = catalogueRowKey(entry)
+        val key = entry.identity
         if (jobs[key]?.isActive == true) return
         val source = downloader
         val books = library
         if (source == null || books == null) {
-            downloads = downloads + (key to failedState())
+            downloads = downloads + (key to CatalogueEntryState.Failed)
             return
         }
         val token = Any()
@@ -213,7 +235,7 @@ class CatalogueController(
     /** The transfer itself: download, import, signal the change, reload, and settle the entry's state. */
     private suspend fun runDownload(
         entry: CatalogueEntry,
-        key: String,
+        key: CatalogueIdentity,
         token: Any,
         source: BookDownloader,
         books: BookLibrary,
@@ -221,6 +243,9 @@ class CatalogueController(
         val job = currentCoroutineContext()[Job]
         try {
             val bytes = source.download(entry.fileUrl) { progress -> report(key, token, progress) }
+            // The body is whole, so the import follows and `Cancel` is gone; a
+            // cancel that landed first has already ended this attempt.
+            if (!markCompleting(key, token)) return
             val book = books.import(entry.fileName, bytes, origin = entry.origin())
             changes.contentChanged()
             imported = reload(books, book)
@@ -229,14 +254,25 @@ class CatalogueController(
             settle(key, token, null)
             throw cancel
         } catch (_: Exception) { // The block says one honest sentence; the entry stays retryable.
-            settle(key, token, failedState())
+            settle(key, token, CatalogueEntryState.Failed)
         } finally {
             if (jobs[key] === job) jobs.remove(key)
         }
     }
 
+    /**
+     * Marks this attempt as completing, once the body is whole and the write
+     * follows. Returns false when the attempt was cancelled or replaced before
+     * it got here, which is how a cancel that lands before the import prevents it.
+     */
+    private fun markCompleting(key: CatalogueIdentity, token: Any): Boolean {
+        if (attempts[key] !== token) return false
+        downloads = downloads + (key to CatalogueEntryState.Downloading(1f, completing = true))
+        return true
+    }
+
     /** Clears this attempt's entry, or leaves it in [failure] when the transfer or import failed. */
-    private fun settle(key: String, token: Any, failure: CatalogueEntryState.Failed?) {
+    private fun settle(key: CatalogueIdentity, token: Any, failure: CatalogueEntryState.Failed?) {
         if (attempts[key] !== token) return
         downloads = if (failure == null) downloads - key else downloads + (key to failure)
     }
@@ -244,9 +280,13 @@ class CatalogueController(
     /**
      * Stops [entry]'s transfer and leaves the entry `Not downloaded`: the read is
      * cancelled, no bytes are imported, and the row and page return to idle.
+     *
+     * Once the body is whole the entry is completing, so this is a no-op: the
+     * import is under way and the bar no longer offers `Cancel`.
      */
     fun cancel(entry: CatalogueEntry) {
-        val key = catalogueRowKey(entry)
+        val key = entry.identity
+        if (downloads[key].isCompleting) return
         attempts.remove(key)
         jobs.remove(key)?.cancel()
         downloads = downloads - key
@@ -254,39 +294,73 @@ class CatalogueController(
 
     /** Starts [entry]'s transfer again after a failure; a running or owned entry is left alone. */
     fun retry(entry: CatalogueEntry) {
-        val key = catalogueRowKey(entry)
-        if (downloads[key] is CatalogueEntryState.Failed) download(entry)
+        val key = entry.identity
+        if (downloads[key] == CatalogueEntryState.Failed) download(entry)
     }
 
     /** Dismisses [entry]'s failure block and returns the action to `Download`. */
     fun dismissFailure(entry: CatalogueEntry) {
-        val key = catalogueRowKey(entry)
-        if (downloads[key] is CatalogueEntryState.Failed) downloads = downloads - key
+        val key = entry.identity
+        if (downloads[key] == CatalogueEntryState.Failed) downloads = downloads - key
     }
 
     /** The screen's state for [books], the **Library**'s books whose origins mark entries owned. */
     fun state(books: List<Book> = emptyList()): CatalogueUiState {
-        val all = (books + imported).distinctBy(Book::id)
-        val owned = all.mapNotNull(Book::catalogue).mapTo(mutableSetOf()) { origin ->
-            origin.source to origin.sourceId
-        }
+        val listing = CatalogueListing.of(entries, booksHeldByTheVault(books), query, selectedLanguages)
         val states = entries.associate { entry ->
-            val key = catalogueRowKey(entry)
+            val key = entry.identity
             key to when {
-                (entry.source to entry.sourceId) in owned -> CatalogueEntryState.InLibrary
+                listing.owns(entry) -> CatalogueEntryState.InLibrary
                 else -> downloads[key] ?: CatalogueEntryState.NotDownloaded
             }
         }
         return CatalogueUiState(
-            listing = CatalogueListing.of(entries, all, query, selectedLanguages),
+            listing = listing,
+            sources = sources,
             query = query,
             selectedLanguages = selectedLanguages,
             entryStates = states,
         )
     }
 
+    /**
+     * One entry's state for [books], without building the whole list: the book
+     * page reads this rather than filtering and ordering every entry to find one.
+     */
+    fun stateOf(entry: CatalogueEntry, books: List<Book> = emptyList()): CatalogueEntryState {
+        val held = booksHeldByTheVault(books)
+        if (entry.identity in held.ownedIdentities()) return CatalogueEntryState.InLibrary
+        return downloads[entry.identity] ?: CatalogueEntryState.NotDownloaded
+    }
+
+    /**
+     * The caller's [books] merged with the ones this session imported, pruned to
+     * what the vault still holds. The merge keeps a just-imported book visible
+     * while the caller's list is still the one composed before the import; the
+     * prune is what lets a book deleted through the **Library** make its entry
+     * downloadable again (US28). The vault is read only when a book the session
+     * imported is missing from the caller's list, so a stale list costs one read
+     * and an ordinary refresh costs none.
+     */
+    private fun booksHeldByTheVault(books: List<Book>): List<Book> {
+        if (imported.isEmpty()) return books
+        val listed = books.mapTo(mutableSetOf(), Book::id)
+        val missing = imported.filterNot { book -> book.id in listed }
+        if (missing.isNotEmpty()) {
+            val held = missing.filter { book -> stillInVault(book.id) }.mapTo(mutableSetOf(), Book::id)
+            imported = imported.filter { book -> book.id in listed || book.id in held }
+        }
+        return (books + imported).distinctBy(Book::id)
+    }
+
+    /** Whether the vault still holds [id]; a build with no vault cannot prove it gone, so it is kept. */
+    private fun stillInVault(id: String): Boolean = library
+        ?.let { books -> runCatching { books.books() }.getOrNull() }
+        ?.any { book -> book.id == id }
+        ?: true
+
     /** Reports one chunk's progress to the attempt that owns it; a cancelled or replaced attempt is ignored. */
-    private fun report(key: String, token: Any, progress: DownloadProgress) {
+    private fun report(key: CatalogueIdentity, token: Any, progress: DownloadProgress) {
         if (attempts[key] !== token) return
         val fraction = progress.bytesRead.toFloat() / progress.totalBytes.toFloat()
         val current = downloads[key]
@@ -301,10 +375,6 @@ class CatalogueController(
     }
 
     private companion object {
-        /** The one sentence a failed transfer or import shows, from the language table. */
-        fun failedState(): CatalogueEntryState.Failed =
-            CatalogueEntryState.Failed(AppMessage.of(TextKey.CATALOGUE_DOWNLOAD_FAILED))
-
         /** The declared languages the asset offers, or every offered language when none is. */
         fun initialSelection(offered: List<String>, readingLanguages: List<String>): Set<String> {
             val declared = readingLanguages.toSet().intersect(offered.toSet())
@@ -312,3 +382,7 @@ class CatalogueController(
         }
     }
 }
+
+/** Whether this state's body is whole, so the import is under way and `Cancel` must not be offered. */
+private val CatalogueEntryState?.isCompleting: Boolean
+    get() = this is CatalogueEntryState.Downloading && completing

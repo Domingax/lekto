@@ -55,6 +55,28 @@ class CatalogueReadTest :
             readCatalogue(bytes) shouldBe CatalogueRead.Refused(CatalogueFormatVersion.VERSION + 1)
         }
 
+        test("an unknown version is refused before its entries are read, even when their shape changed") {
+            // A future format may rename or drop entry fields. The version is the
+            // app's "too old" signal, and it must reach that answer rather than
+            // reporting the file as malformed.
+            val bytes = buildJsonObject {
+                put("formatVersion", JsonPrimitive(CatalogueFormatVersion.VERSION + 1))
+                put(
+                    "entries",
+                    JsonArray(
+                        listOf(
+                            buildJsonObject {
+                                put("work", JsonPrimitive("pride-and-prejudice"))
+                                put("manifest", JsonArray(listOf(JsonPrimitive("epub"))))
+                            },
+                        ),
+                    ),
+                )
+            }.toString().encodeToByteArray()
+
+            readCatalogue(bytes) shouldBe CatalogueRead.Refused(CatalogueFormatVersion.VERSION + 1)
+        }
+
         test("a blank required field is malformed") {
             val malformed = listOf(
                 entryJson(source = " "),

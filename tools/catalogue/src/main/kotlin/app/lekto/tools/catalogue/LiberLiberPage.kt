@@ -19,7 +19,7 @@ internal sealed interface BookPageRead {
  * The facts a Liber Liber work page supplies: its canonical address, the
  * edition licence, the language, and the opaque endpoint whose interstitial
  * names the static EPUB. The page's notes and synopsis are deliberately never
- * read (ticket #364, ADR-0054).
+ * read (ticket #364, ADR-0055).
  */
 internal data class BookPage(val pageUrl: String, val licence: String, val language: String, val epubEndpoint: String)
 

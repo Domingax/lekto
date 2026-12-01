@@ -1,6 +1,8 @@
 package app.lekto.catalogue
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import app.lekto.App
 import app.lekto.InMemoryLibrary
 import app.lekto.core.catalogue.CatalogueEntry
@@ -24,6 +27,7 @@ import app.lekto.navigation.shellSectionTag
 import app.lekto.testkit.BookDownloadResponse
 import app.lekto.testkit.InMemoryBookDownloader
 import app.lekto.testkit.TEST_EPUB_BYTES
+import app.lekto.theme.LektoTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,7 +96,7 @@ class CatalogueBookScreenSemanticsTest {
             "The Moonstone. Wilkie Collins. English. In your library.",
         )
         compose.onNodeWithTag(catalogueOwnedTag(entry), useUnmergedTree = true).assertExists()
-        assertEquals(entry.origin(), library.books().single().catalogue)
+        assertEquals(entry.origin(), library.books().single().catalogueOrigin)
     }
 
     @Test
@@ -169,6 +173,23 @@ class CatalogueBookScreenSemanticsTest {
             "The Moonstone. Wilkie Collins. English. Not downloaded.",
         )
         assertTrue("a cancelled transfer imports nothing", library.books().isEmpty())
+    }
+
+    @Test
+    fun aCompletingTransferOffersNoCancel() {
+        compose.setContent {
+            LektoTheme {
+                CatalogueBookScreen(
+                    entry = entry,
+                    state = CatalogueEntryState.Downloading(1f, completing = true),
+                    actions = CatalogueBookActions(),
+                    modifier = Modifier.size(width = 360.dp, height = 640.dp),
+                )
+            }
+        }
+
+        compose.onNodeWithTag(CATALOGUE_CANCEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CATALOGUE_ACTION_PROGRESS_TAG).assertExists()
     }
 
     @Test

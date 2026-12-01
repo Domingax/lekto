@@ -34,7 +34,8 @@ desktop rail carry four items, and the icon set gains a fifteenth (`book-plus`,
 "add a book") through the pinned Lucide tag and `tools/icons/fetch.sh`. The back
 stack rule applies unchanged: a section's bar item returns to its first screen,
 and tapping the current section does the same. `docs/design.md` §5, §6, §8 and
-the new §7.9 are updated as the specification in this change; the icon, the
-screen and the `tools/catalogue` module land in the implementing pull request,
-which must also declare the module in `LektoArchitecture`'s policies. Import
-stays the Library's word: the Catalogue is a place, a file picker is not.
+§7.9 specify the section. The icon (`app/.../ui/icons/BookPlus.kt`), the screens
+(`app/.../catalogue/`) and the `tools/catalogue` module are in the tree, and
+`LektoArchitecture` declares the module's policy, so the section, its icon and
+the pipeline that fills it ship together. Import stays the Library's word: the
+Catalogue is a place, a file picker is not.

@@ -7,10 +7,14 @@ import java.net.HttpURLConnection
 import java.net.URI
 
 /**
- * Opens [url] over HTTP, follows redirects and hands the answer to [body] before
- * disconnecting. It is the one place the JVM wire rules live — redirects are
- * followed, because a GitHub release's stable `releases/latest/download/…` alias
- * answers with one — so every downloader cannot drift.
+ * Opens [url] over HTTP and hands the answer to [body] before disconnecting. It
+ * is the one place the JVM wire rules live.
+ *
+ * [followRedirects] is the caller's decision, on purpose: the pack and manifest
+ * callers follow one, because a GitHub release's stable
+ * `releases/latest/download/…` alias answers with one, while the **Catalogue**'s
+ * downloader refuses it — one tap is one request, and a source that redirects is
+ * a failure the app reports rather than a second request it makes.
  *
  * [userAgent], when given, is sent as the request's `User-Agent`; the pack and
  * manifest callers leave it out and keep the JVM's default. It is blocking, and
@@ -18,9 +22,14 @@ import java.net.URI
  * [IOException]; the HTTP status and the declared length are the caller's to
  * interpret.
  */
-internal fun <T> withHttpResponse(url: String, userAgent: String? = null, body: (HttpGetResponse) -> T): T {
+internal fun <T> withHttpResponse(
+    url: String,
+    userAgent: String? = null,
+    followRedirects: Boolean = true,
+    body: (HttpGetResponse) -> T,
+): T {
     val connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
-        instanceFollowRedirects = true
+        instanceFollowRedirects = followRedirects
         connectTimeout = TIMEOUT_MILLIS
         readTimeout = TIMEOUT_MILLIS
         requestMethod = "GET"
@@ -42,7 +51,8 @@ internal fun <T> withHttpResponse(url: String, userAgent: String? = null, body: 
 
 /**
  * [withHttpResponse] for the pack and manifest callers: a non-2xx answer throws
- * [IOException], exactly as it did before the response-aware variant existed.
+ * [IOException], exactly as it did before the response-aware variant existed,
+ * and redirects are followed as they always were.
  */
 internal fun <T> withHttpGet(url: String, body: (InputStream) -> T): T = withHttpResponse(url) { response ->
     if (response.status !in HTTP_OK until HTTP_REDIRECT) {

@@ -17,9 +17,9 @@ set.
 ## Lucide — ISC
 
 Applies to every icon in `app/src/commonMain/kotlin/app/lekto/ui/icons/`:
-`book-open`, `bookmark`, `settings`, `search`, `import`, `arrow-left`,
+`book-open`, `book-plus`, `bookmark`, `settings`, `search`, `import`, `arrow-left`,
 `volume-2`, `a-large-small`, `x`, `trash`, `chevron-left`, `chevron-right`,
-`info`.
+`check`, `info`.
 
 ```
 ISC License

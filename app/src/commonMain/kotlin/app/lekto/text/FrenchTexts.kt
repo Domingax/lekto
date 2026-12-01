@@ -92,6 +92,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Édition du domaine public de {0}, sous {1}.",
     TextKey.CATALOGUE_CREDIT_LICENSED to "Édition de {0}, sous {1}.",
     TextKey.CATALOGUE_DOWNLOAD_PROGRESS to "Progression du téléchargement de {0}",
+    TextKey.CATALOGUE_SOURCES to "Sources : {0}",
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "Aucun mot enregistré",
@@ -280,7 +281,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
         "Le dictionnaire hors ligne n'est pas encore installé. Son attribution complète apparaîtra ici " +
         "une fois installé.",
     TextKey.ATTRIBUTION_CATALOGUE_GRANT to
-        "Les entrées du Catalogue proviennent de Standard Ebooks et de Liber Liber. " +
+        "Les entrées du Catalogue sont publiées par les sources du domaine public nommées ci-dessous. " +
         "Chaque entrée indique sa source et sa licence sur sa page.",
     TextKey.ATTRIBUTION_DIFFICULTY_GRANT to
         "Les données de difficulté des mots sont dérivées de wordfreq par Robyn Speer, sous licence " +

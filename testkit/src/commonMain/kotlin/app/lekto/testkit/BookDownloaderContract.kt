@@ -3,23 +3,26 @@ package app.lekto.testkit
 import app.lekto.core.catalogue.BookDownloadException
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.DownloadProgress
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * The specification of the [BookDownloader] seam, as executable cases
- * (issue #361; ADR-0054). It is framework-free, so the in-memory fake runs it in
+ * (issue #361; ADR-0055). It is framework-free, so the in-memory fake runs it in
  * `core/commonTest` and the JVM driver runs it over an in-process HTTP server in
  * `core/jvmTest` — the same behaviours, so a future source's driver cannot
  * silently differ.
  *
  * The cases pin the acceptance criteria the Catalogue depends on: the body's
  * bytes and a progress sequence ending at the whole length, one request that
- * names the app, a followed redirect, and a distinct failure for a 404, a
- * missing length, an empty body, a non-EPUB body and a closed connection.
- * Cancellation is observed through the seam alone: the coroutine is cancelled
- * while the source is in flight, the call returns nothing, and the source sees
- * the read stop.
+ * names the app, a redirect that fails the download rather than becoming a
+ * second request, and a distinct failure for a 404, a missing length, an empty
+ * body, a non-EPUB body and a closed connection. Cancellation is observed
+ * through the seam alone: the coroutine is cancelled once the client itself has
+ * reported progress — not merely once the source started writing — the call
+ * returns nothing, and the source sees the read stop.
  *
  * Each case prepares a fresh seam and answer from [fixture], so cases cannot
  * leak state into one another.
@@ -34,7 +37,7 @@ class BookDownloaderContract(private val fixture: BookDownloaderFixture) {
         SuspendContractCase("an empty body fails as empty") { rejectsEmpty() },
         SuspendContractCase("a body that is not an EPUB is refused") { rejectsNonEpub() },
         SuspendContractCase("an HTTP error status fails as a status") { rejectsStatus() },
-        SuspendContractCase("a redirect is followed to the body") { followsRedirect() },
+        SuspendContractCase("a redirect fails without a second request") { rejectsRedirect() },
         SuspendContractCase("a closed connection fails as a transport failure") { rejectsClosed() },
         SuspendContractCase("cancelling stops the transfer and returns nothing") { cancels() },
     )
@@ -101,12 +104,15 @@ class BookDownloaderContract(private val fixture: BookDownloaderFixture) {
         expectEquals(NOT_FOUND, failure.status, "the HTTP status")
     }
 
-    private suspend fun followsRedirect() {
+    private suspend fun rejectsRedirect() {
         val prepared = fixture.prepare(BookDownloadResponse.Redirect(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+        val before = fixture.requests().size
 
-        val bytes = prepared.downloader.download(prepared.url)
-
-        expectTrue(bytes.contentEquals(TEST_EPUB_BYTES), "the body behind a redirect")
+        val failure = expectFails<BookDownloadException.HttpStatus>("a redirect") {
+            prepared.downloader.download(prepared.url)
+        }
+        expectEquals(REDIRECT, failure.status, "the redirect's status")
+        expectEquals(1, fixture.requests().size - before, "a redirect must not cost a second request")
     }
 
     private suspend fun rejectsClosed() {
@@ -128,29 +134,58 @@ class BookDownloaderContract(private val fixture: BookDownloaderFixture) {
                 rest = body.copyOfRange(body.size / 2, body.size),
             ),
         )
-        val steps = mutableListOf<DownloadProgress>()
+        val steps = Channel<DownloadProgress>(Channel.UNLIMITED)
+        val firstStep = CompletableDeferred<Unit>()
         var returned: ByteArray? = null
 
         coroutineScope {
             val transfer = launch {
-                returned = prepared.downloader.download(prepared.url) { progress -> steps += progress }
+                returned = prepared.downloader.download(prepared.url) { progress ->
+                    steps.trySend(progress)
+                    firstStep.complete(Unit)
+                }
             }
             fixture.awaitStarted()
+            // The source writing its first chunk is not the same instant as the
+            // client delivering a progress callback. Wait for the client's own
+            // step, so the cancel always lands inside a transfer that has reported
+            // progress rather than in the gap before its first callback.
+            firstStep.await()
             transfer.cancel()
-            fixture.release()
             transfer.join()
+            fixture.release()
         }
         fixture.awaitStopped()
+        steps.close()
 
+        val recorded = steps.recorded()
         expectTrue(returned == null, "a cancelled download must return nothing")
-        expectTrue(steps.isNotEmpty(), "a cancelled download must have started")
-        expectTrue(steps.last().bytesRead < steps.last().totalBytes, "cancellation must stop before the whole body")
+        expectTrue(recorded.isNotEmpty(), "a cancelled download must have started")
+        expectTrue(
+            recorded.last().bytesRead < recorded.last().totalBytes,
+            "cancellation must stop before the whole body",
+        )
     }
 
     private companion object {
         const val NOT_FOUND = 404
 
+        /** The status a redirect answers with (temporary or permanent, both refused). */
+        const val REDIRECT = 302
+
         /** A rest chunk large enough that a stalled transfer leaves no doubt about where it stopped. */
         const val SLOW_BODY_BYTES = 128 * 1024
+    }
+}
+
+/**
+ * Every step the channel buffered, in order. The channel makes the callback safe
+ * on whichever thread the seam reports progress from, which a plain list is not.
+ */
+private fun Channel<DownloadProgress>.recorded(): List<DownloadProgress> {
+    val drained = mutableListOf<DownloadProgress>()
+    while (true) {
+        val step = tryReceive().getOrNull() ?: return drained
+        drained += step
     }
 }

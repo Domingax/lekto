@@ -1,5 +1,7 @@
 package app.lekto.catalogue
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import app.lekto.App
 import app.lekto.InMemoryLibrary
 import app.lekto.core.catalogue.CatalogueEntry
@@ -33,6 +36,7 @@ import app.lekto.testkit.InMemoryBookDownloader
 import app.lekto.testkit.TEST_EPUB_BYTES
 import app.lekto.theme.Dark
 import app.lekto.theme.LanguageHues
+import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -103,7 +107,7 @@ class CatalogueBookScreenSemanticsTest {
             "The Moonstone. Wilkie Collins. English. In your library.",
         )
         onNodeWithTag(catalogueOwnedTag(entry), useUnmergedTree = true).assertExists()
-        assertEquals(entry.origin(), library.books().single().catalogue)
+        assertEquals(entry.origin(), library.books().single().catalogueOrigin)
     }
 
     @Test
@@ -183,6 +187,25 @@ class CatalogueBookScreenSemanticsTest {
             "The Moonstone. Wilkie Collins. English. Not downloaded.",
         )
         assertTrue(library.books().isEmpty(), "a cancelled transfer imports nothing")
+    }
+
+    @Test
+    fun aCompletingTransferOffersNoCancel() = runComposeUiTest {
+        // The body is whole and the import is under way: the bar keeps the
+        // determinate track but drops the one action that can no longer win.
+        setContent {
+            LektoTheme {
+                CatalogueBookScreen(
+                    entry = entry,
+                    state = CatalogueEntryState.Downloading(1f, completing = true),
+                    actions = CatalogueBookActions(),
+                    modifier = Modifier.size(width = 360.dp, height = 640.dp),
+                )
+            }
+        }
+
+        onNodeWithTag(CATALOGUE_CANCEL_TAG).assertDoesNotExist()
+        onNodeWithTag(CATALOGUE_ACTION_PROGRESS_TAG).assertExists()
     }
 
     @Test

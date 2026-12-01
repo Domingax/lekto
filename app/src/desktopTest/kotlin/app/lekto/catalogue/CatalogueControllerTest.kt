@@ -13,13 +13,13 @@ import app.lekto.core.book.ReadingProgress
 import app.lekto.core.book.ReadingSession
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueOrigin
+import app.lekto.core.catalogue.DownloadProgress
 import app.lekto.core.catalogue.origin
 import app.lekto.core.text.TextBlock
 import app.lekto.testkit.BookDownloadResponse
 import app.lekto.testkit.InMemoryBookDownloader
 import app.lekto.testkit.TEST_EPUB_BYTES
-import app.lekto.text.AppMessage
-import app.lekto.text.TextKey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -112,13 +112,12 @@ class CatalogueControllerTest {
         controller.download(entry)
         advanceUntilIdle()
 
-        val failed = assertIs<CatalogueEntryState.Failed>(controller.state().stateOf(entry))
-        assertEquals(AppMessage.of(TextKey.CATALOGUE_DOWNLOAD_FAILED), failed.message)
+        assertEquals(CatalogueEntryState.Failed, controller.state().stateOf(entry))
 
         controller.retry(entry)
         advanceUntilIdle()
         assertEquals(2, downloader.requests.size, "Retry asks the source again")
-        assertIs<CatalogueEntryState.Failed>(controller.state().stateOf(entry))
+        assertEquals(CatalogueEntryState.Failed, controller.state().stateOf(entry))
 
         controller.dismissFailure(entry)
         assertEquals(CatalogueEntryState.NotDownloaded, controller.state().stateOf(entry))
@@ -170,8 +169,83 @@ class CatalogueControllerTest {
         controller.download(entry)
         advanceUntilIdle()
 
-        assertIs<CatalogueEntryState.Failed>(controller.state().stateOf(entry))
+        assertEquals(CatalogueEntryState.Failed, controller.state().stateOf(entry))
         assertTrue(library.books().isEmpty())
+    }
+
+    @Test
+    fun aBookDeletedThroughTheLibraryMakesItsEntryDownloadableAgain() = runTest {
+        val library = RecordingLibrary()
+        val downloader = InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES))
+        val controller = controller(library, LocalChanges(), downloader)
+
+        controller.download(entry)
+        advanceUntilIdle()
+        assertEquals(CatalogueEntryState.InLibrary, controller.state().stateOf(entry))
+
+        library.delete(library.books().single().id)
+
+        assertEquals(
+            CatalogueEntryState.NotDownloaded,
+            controller.state(library.books()).stateOf(entry),
+            "a deleted book must not keep its entry marked owned",
+        )
+
+        controller.download(entry)
+        advanceUntilIdle()
+        assertEquals(2, downloader.requests.size, "the entry can be downloaded again")
+        assertEquals(CatalogueEntryState.InLibrary, controller.state(library.books()).stateOf(entry))
+    }
+
+    @Test
+    fun aJustImportedBookStaysOwnedWhileTheCallersListStillPredatesIt() = runTest {
+        val library = RecordingLibrary()
+        val controller =
+            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+
+        controller.download(entry)
+        advanceUntilIdle()
+
+        // The composed list has not re-read the vault yet: the import must still count.
+        assertEquals(CatalogueEntryState.InLibrary, controller.stateOf(entry))
+
+        library.delete(library.books().single().id)
+
+        assertEquals(CatalogueEntryState.NotDownloaded, controller.stateOf(entry))
+    }
+
+    @Test
+    fun anEntrysStateIsReadWithoutFilteringTheWholeList() = runTest {
+        val library = RecordingLibrary()
+        val controller =
+            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+
+        controller.download(entry)
+        advanceUntilIdle()
+        controller.search("a query that hides every entry")
+
+        assertTrue(controller.state(library.books()).rows.isEmpty(), "the query hides the row")
+        assertEquals(CatalogueEntryState.InLibrary, controller.stateOf(entry, library.books()))
+    }
+
+    @Test
+    fun aCancelAtTheLastByteStillPreventsTheWrite() = runTest {
+        val library = RecordingLibrary()
+        val downloader = WholeBodyStalledDownloader()
+        val controller = controller(library, LocalChanges(), downloader)
+
+        controller.download(entry)
+        runCurrent()
+
+        val downloading = assertIs<CatalogueEntryState.Downloading>(controller.state().stateOf(entry))
+        assertEquals(1f, downloading.fraction, SHARE_TOLERANCE)
+        assertTrue(!downloading.completing, "the bar still offers Cancel at the last byte")
+
+        controller.cancel(entry)
+        runCurrent()
+
+        assertEquals(CatalogueEntryState.NotDownloaded, controller.state().stateOf(entry))
+        assertTrue(library.imports.isEmpty(), "a cancel before the import leaves no book behind")
     }
 
     @Test
@@ -182,7 +256,7 @@ class CatalogueControllerTest {
 
         controller.download(entry)
 
-        assertIs<CatalogueEntryState.Failed>(controller.state().stateOf(entry))
+        assertEquals(CatalogueEntryState.Failed, controller.state().stateOf(entry))
     }
 
     private fun TestScope.controller(
@@ -226,7 +300,10 @@ private class RecordingLibrary(private val failure: Exception? = null) : BookLib
             format = BookFormat.ofFileName(fileName) ?: BookFormat.EPUB,
             fileName = fileName,
             author = null,
-            catalogue = origin,
+            catalogueSource = origin?.source,
+            catalogueSourceId = origin?.sourceId,
+            cataloguePageUrl = origin?.pageUrl,
+            catalogueLicence = origin?.licence,
         )
         imports += Imported(fileName, bytes.copyOf(), origin)
         stored += book
@@ -262,3 +339,20 @@ private const val HALF_PERCENT = 50
 
 /** A float comparison's slack, well below the whole percentage. */
 private const val SHARE_TOLERANCE = 0.001f
+
+/**
+ * A [app.lekto.core.catalogue.BookDownloader] that has reported the whole body but
+ * has not returned: the boundary after the last byte and before the import, where
+ * a cancel must still win and the bar must still offer it.
+ */
+private class WholeBodyStalledDownloader : app.lekto.core.catalogue.BookDownloader {
+
+    private val hold = CompletableDeferred<Unit>()
+
+    override suspend fun download(url: String, onProgress: (DownloadProgress) -> Unit): ByteArray {
+        val total = TEST_EPUB_BYTES.size.toLong()
+        onProgress(DownloadProgress(total, total))
+        hold.await()
+        return TEST_EPUB_BYTES
+    }
+}

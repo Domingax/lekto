@@ -59,6 +59,22 @@ class CatalogueListingTest :
             }
         }
 
+        test("ownership answers for an entry the query or a chip hides") {
+            val entry = anEntry(sourceId = "pride")
+            val owned = aBook(CatalogueOrigin("standard_ebooks", "pride", "https://example.com/pride", "CC0-1.0"))
+
+            val hiddenByQuery = CatalogueListing.of(listOf(entry), books = listOf(owned), query = "zzz")
+            val hiddenByChip = CatalogueListing.of(
+                listOf(entry),
+                books = listOf(owned),
+                selectedLanguages = setOf("it"),
+            )
+
+            hiddenByQuery.rows shouldBe emptyList()
+            hiddenByQuery.owns(entry) shouldBe true
+            hiddenByChip.owns(entry) shouldBe true
+        }
+
         test("rows are ordered by title, ignoring case, whatever order the entries arrive in") {
             val entries = listOf(
                 anEntry(title = "zebra", sourceId = "zebra"),
@@ -193,5 +209,8 @@ private fun aBook(catalogue: CatalogueOrigin?): Book = Book(
     language = "en",
     format = BookFormat.EPUB,
     fileName = "book.epub",
-    catalogue = catalogue,
+    catalogueSource = catalogue?.source,
+    catalogueSourceId = catalogue?.sourceId,
+    cataloguePageUrl = catalogue?.pageUrl,
+    catalogueLicence = catalogue?.licence,
 )

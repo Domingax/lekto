@@ -11,6 +11,10 @@ until you download it, and a book you already have reads **In your library**.
 The language chips open on the languages of your own books when the Catalogue
 offers them, and otherwise show everything it holds.
 
+At the foot of the list, a quiet line names the sources the books come from and
+the licences they arrive under, so you can see the terms before you download
+anything.
+
 ## Downloading a book from the Catalogue
 
 Choose a row in the Catalogue to open the book's page: its plate, title, author
@@ -21,7 +25,9 @@ At the foot of the page there is one action at a time. Choose **Download** and
 the bar shows **Downloading**, the percentage and a thin rule, with **Cancel**
 beside it. The row in the list keeps the same count behind the page: going back
 does not stop the download, and opening the row again returns to the page where
-**Cancel** is. Cancel writes nothing, so the book stays **Not downloaded**.
+**Cancel** is. Cancel writes nothing, so the book stays **Not downloaded**. Once
+the whole file has arrived the book is being saved: **Cancel** goes, because from
+then on there is no download left to stop.
 
 A finished download lands in your Library as an ordinary book: you read it, keep
 your place in it, record vocabulary from it, sync it and export it like a book
@@ -176,7 +182,9 @@ the book coming back; see [Vault and sync](/vault-and-sync) for how a deletion i
 remembered.
 
 Deleting a book is permanent, so Lekto offers it only from the Library, never
-from inside a [reading session](/reading).
+from inside a [reading session](/reading). Deleting a book you downloaded from
+the Catalogue also frees its entry: it reads **Not downloaded** again and you can
+download it once more.
 
 ## Bringing books in
 

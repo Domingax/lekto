@@ -246,7 +246,7 @@ Four sections:
   as a filled button in the empty state. A tab that opens a file picker is not a place. The
   **Catalogue** is a section for the opposite reason: it holds books of its own, the reader
   browses and searches them, and it keeps its own view state — a place, where Import is an action
-  (ADR-0056).
+  (ADR-0057).
 - **The reader leaves the shell** and is full-screen. Its chrome is two bands, 48 dp and 64 dp,
   always visible: there is no "just the content" mode.
 - **A bar's controls reach the window's edge.** The reader's top band and every sub-screen header
@@ -712,10 +712,11 @@ page closes the gap on its own.
 
 At its foot a fixed action bar holds **one state at a time**, on one centred axis: a filled
 `Download` with no sentence beneath it; while it runs, `Downloading` with a tabular percentage over
-a 3 dp rule and `Cancel`; `In your library` with a check and `Back to the catalogue`; and after a
-failure, a bordered block in the red with a sentence, `Retry` filled and `Dismiss` underlined.
-Nothing on the page is a product promise — no tagline, no "lands in your vault", no "reading opens
-elsewhere". A book's page tells the book.
+a 3 dp rule and `Cancel` — until the body is whole, when the import follows and `Cancel` is gone,
+so no control is offered where it can no longer change the outcome; `In your library` with a check
+and `Back to the catalogue`; and after a failure, a bordered block in the red with a sentence,
+`Retry` filled and `Dismiss` underlined. Nothing on the page is a product promise — no tagline, no
+"lands in your vault", no "reading opens elsewhere". A book's page tells the book.
 
 **Cancel lives on the fourth cover; the running book lives on both.** Going back does not stop a
 download: its row keeps counting, and opening that row returns to the page where `Cancel` is. The
@@ -734,6 +735,11 @@ language's hue, the ink behind the active one — over the **Reading languages**
 offers; an offered language with no entry is not a chip. They open on the reader's declared
 languages, and when none of those is offered every chip is selected, so the shelf shows what it
 has instead of explaining what it does not.
+
+A quiet line at the foot of the list names the sources and the licences their entries arrive
+under, taken from the shipped entries themselves — `Standard Ebooks (CC0-1.0) · Liber Liber
+(CC-BY-NC-SA-4.0)`. It is a fact about the asset, never a sentence about the product, and a source
+or a licence the pipeline adds appears without an app change.
 
 **States**: a query with no match names it back and offers `Clear search`; a failed download is a
 block inside the action bar, never a screen. There is no empty catalogue — the asset ships with
@@ -903,6 +909,13 @@ the page behind it.
   entrance in `library/ShelfEntrance.kt`; the Vocabulary list's row in
   `vocabulary/VocabularyRow.kt`, whose level sheet and desktop column are
   `vocabulary/VocabularyLevelSheet.kt`. A new screen follows §7's shape and §4's spacing.
+- The **Catalogue** — `app/src/commonMain/kotlin/app/lekto/catalogue/`: `CatalogueScreen` and its
+  `CatalogueRow`, `CatalogueBookScreen` and its `CatalogueActionBar`, `CatalogueController` (the
+  query, the chips and the one download state the row and the page share), `CataloguePlate` (the
+  **Entry**'s face), `DropCapParagraph` (the synopsis's first letter), `CatalogueProgress` (the two
+  3 dp rules) and `CatalogueSourceFacts` (the sources and licences the shipped entries supply). Its
+  one HTTP seam is `BookDownloader` in `core/src/commonMain/kotlin/app/lekto/core/catalogue/`, with
+  the JVM driver beside it in `core/src/jvmSharedMain/` (§7.9).
 - The first-launch guide — `app/src/commonMain/kotlin/app/lekto/guide/`: `GuideScreen` draws
   the screens from the reader's own page and lookup sheet, `GuideController` owns the flow,
   `GuideSample` builds that page, its notes and the sheet's answer from the sample's own maps
@@ -935,7 +948,7 @@ the page behind it.
 - The mastery selector — `app/src/commonMain/kotlin/app/lekto/reader/MasterySelector.kt`: the level
   named beside the five numbered chips — the caller's line, so the reader's footer states its saved
   or suggested level there (§7.3) — shared by the reader's lookup footer (§7.3) and the
-  Vocabulary list's level sheet (§7.4), so the two never drift into two selectors (#178).
+  Vocabulary list's level sheet (§7.4), so the two never drift into two selectors.
 - The shell, its four sections and the back stack — `app/src/commonMain/kotlin/app/lekto/navigation/`:
   `AppShell` (a bar on a phone, a column beside the screen from 600 dp), `Destination` (§6's places,
   each naming the section it belongs to) and `BackStack` (the history as a value). The platform's own

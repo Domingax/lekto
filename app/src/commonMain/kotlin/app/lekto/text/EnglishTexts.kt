@@ -92,6 +92,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Public domain edition from {0}, under {1}.",
     TextKey.CATALOGUE_CREDIT_LICENSED to "Edition from {0}, under {1}.",
     TextKey.CATALOGUE_DOWNLOAD_PROGRESS to "Download progress for {0}",
+    TextKey.CATALOGUE_SOURCES to "Sources: {0}",
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "No words saved yet",
@@ -274,8 +275,8 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ATTRIBUTION_DICTIONARY_NOT_INSTALLED to
         "The offline dictionary isn't installed yet. Its full attribution appears here once it is.",
     TextKey.ATTRIBUTION_CATALOGUE_GRANT to
-        "Catalogue entries come from Standard Ebooks and Liber Liber. Each entry names its source and " +
-        "licence on its page.",
+        "Catalogue entries are published by the public-domain sources named below. Each entry names " +
+        "its source and licence on its page.",
     TextKey.ATTRIBUTION_DIFFICULTY_GRANT to
         "Word-difficulty data is derived from wordfreq by Robyn Speer, licensed under CC BY-SA 4.0. " +
         "Lekto is not affiliated with, nor endorsed by, wordfreq.",

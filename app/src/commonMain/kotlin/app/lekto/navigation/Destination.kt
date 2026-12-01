@@ -7,7 +7,7 @@ import app.lekto.text.TextKey
 import app.lekto.vocabulary.VocabularyBook
 
 /**
- * The shell's four sections (docs/design.md §6; ADR-0056): **Library**,
+ * The shell's four sections (docs/design.md §6; ADR-0057): **Library**,
  * **Catalogue**, **Vocabulary** and **Settings**. A section is a place the bar
  * offers, not a screen: the screens a section owns (the **Languages** surface,
  * **Appearance**, the attribution screen) are entries inside it, so the bar marks
@@ -15,7 +15,7 @@ import app.lekto.vocabulary.VocabularyBook
  *
  * **Import** is deliberately absent: it is the Library's action, not a place to
  * go. The **Catalogue** is a place for the opposite reason — it holds books of its
- * own, browsed and searched (ADR-0056).
+ * own, browsed and searched (ADR-0057).
  */
 enum class ShellSection(val label: TextKey) {
     LIBRARY(TextKey.LIBRARY),
@@ -53,7 +53,7 @@ sealed interface Destination {
 
     /**
      * The **Catalogue**: the public-domain books Lekto offers, searched and
-     * narrowed by **Reading language** (ADR-0056; docs/design.md §7.9).
+     * narrowed by **Reading language** (ADR-0057; docs/design.md §7.9).
      */
     data object Catalogue : Destination {
         override val section: ShellSection = ShellSection.CATALOGUE

@@ -14,7 +14,10 @@ package app.lekto.core.catalogue
  */
 sealed class BookDownloadException(message: String, cause: Throwable? = null) : Exception(message, cause) {
 
-    /** The source answered with a non-2xx [status], e.g. a 404 for a removed book. */
+    /**
+     * The source answered with a non-2xx [status], e.g. a 404 for a removed book
+     * or a 3xx redirect the seam refuses to follow.
+     */
     class HttpStatus(val status: Int) : BookDownloadException("the download failed with HTTP $status")
 
     /**

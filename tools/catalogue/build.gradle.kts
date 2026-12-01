@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The catalogue pipeline (ticket #360): a standalone JVM CLI that walks
 // Standard Ebooks' public sitemap and writes the committed Catalogue asset the
-// app ships (ADR-0054). It is run by hand, is off the application CI path and
+// app ships (ADR-0055). It is run by hand, is off the application CI path and
 // depends on no Lekto module, so the architecture policy keeps it a leaf.
 plugins {
     alias(libs.plugins.kotlinJvm)

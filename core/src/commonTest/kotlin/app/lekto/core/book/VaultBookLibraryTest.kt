@@ -107,8 +107,8 @@ class VaultBookLibraryTest :
 
             val book = library.import("Pride.epub", byteArrayOf(1), origin = origin)
 
-            book.catalogue shouldBe origin
-            BookRecord.bookOf(checkNotNull(vault.get(book.id))).catalogue shouldBe origin
+            book.catalogueOrigin shouldBe origin
+            BookRecord.bookOf(checkNotNull(vault.get(book.id))).catalogueOrigin shouldBe origin
             library.books() shouldContainExactly listOf(book)
         }
 

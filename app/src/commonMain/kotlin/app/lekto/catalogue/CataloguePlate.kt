@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -85,6 +86,27 @@ internal fun CataloguePlate(
     modifier: Modifier = Modifier,
     width: Dp = CATALOGUE_PLATE_WIDTH,
 ) {
+    CataloguePlateFrame(language, width, modifier) { look ->
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            PlateTitle(title, look.ink, look.titleSize)
+        }
+        PlateCode(language, look.ink, look.codeSize)
+    }
+}
+
+/**
+ * The plate without its words: the field, the spine, the hairline and the radius,
+ * with [words] drawn on the field. [CataloguePlate] is this plus the title and the
+ * code; a screenshot golden uses it with ink bars, because glyphs are the one
+ * thing a golden cannot pin across machines.
+ */
+@Composable
+internal fun CataloguePlateFrame(
+    language: String,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    words: @Composable ColumnScope.(CataloguePlateLook) -> Unit,
+) {
     val look = plateLook(language, width)
     Box(
         modifier = modifier
@@ -102,16 +124,13 @@ internal fun CataloguePlate(
                 .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                PlateTitle(title, look.ink, look.titleSize)
-            }
-            PlateCode(language, look.ink, look.codeSize)
+            words(look)
         }
     }
 }
 
 /** The field, spine, ink and two type sizes one plate is drawn with. */
-private class PlateLook(
+internal class CataloguePlateLook(
     val field: Color,
     val spine: Color,
     val ink: Color,
@@ -121,14 +140,14 @@ private class PlateLook(
 
 /** The plate's colours and sizes for [language] at [width]. */
 @Composable
-private fun plateLook(language: String, width: Dp): PlateLook {
+private fun plateLook(language: String, width: Dp): CataloguePlateLook {
     val theme = MaterialTheme.colorScheme
     val hue = LanguageHues.fill(language, theme)
     val dark = isDarkPaper(theme.background)
     val field = lerp(theme.background, hue, if (dark) DARK_FIELD_SHARE else LIGHT_FIELD_SHARE)
     val spine = lerp(theme.background, hue, if (dark) DARK_SPINE_SHARE else LIGHT_SPINE_SHARE)
     val density = LocalDensity.current
-    return PlateLook(
+    return CataloguePlateLook(
         field = field,
         spine = spine,
         ink = contentColorOn(field),

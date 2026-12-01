@@ -13,8 +13,9 @@ import kotlinx.coroutines.yield
  * The in-memory [BookDownloader]: a scripted source the Catalogue's screens and
  * the shared [BookDownloaderContract] run against without a socket. It records
  * each request, feeds a configured body's bytes and progress, answers each
- * failure with the matching [BookDownloadException], and stalls a [Slow]
- * response so a test can cancel while it is in flight and observe the read stop.
+ * failure with the matching [BookDownloadException] — a redirect included, which
+ * is never followed — and stalls a [Slow] response so a test can cancel while it
+ * is in flight and observe the read stop.
  *
  * It is a test double of the seam, not a copy of the JVM driver's wire logic:
  * [BookDownloadResponse] says what the source answers, and the fake turns that
@@ -31,13 +32,20 @@ class InMemoryBookDownloader(private val response: BookDownloadResponse) : BookD
 
     override suspend fun download(url: String, onProgress: (DownloadProgress) -> Unit): ByteArray {
         requests += BookDownloadRequest(url, BookDownloader.USER_AGENT)
+        refusal(response)?.let { failure -> throw failure }
         return when (response) {
             is BookDownloadResponse.Complete -> complete(response, onProgress)
-            is BookDownloadResponse.Status -> throw BookDownloadException.HttpStatus(response.code)
-            is BookDownloadResponse.Redirect -> complete(response.target, onProgress)
-            is BookDownloadResponse.Truncated -> throw BookDownloadException.Transport()
             is BookDownloadResponse.Slow -> slow(response, onProgress)
+            else -> error("a refused answer must not reach the transfer")
         }
+    }
+
+    /** The typed failure a bare answer stands for, or `null` for one that carries a body. */
+    private fun refusal(answer: BookDownloadResponse): BookDownloadException? = when (answer) {
+        is BookDownloadResponse.Status -> BookDownloadException.HttpStatus(answer.code)
+        is BookDownloadResponse.Redirect -> BookDownloadException.HttpStatus(REDIRECT)
+        is BookDownloadResponse.Truncated -> BookDownloadException.Transport()
+        is BookDownloadResponse.Complete, is BookDownloadResponse.Slow -> null
     }
 
     /** Suspends until a [BookDownloadResponse.Slow] answer has reported its first chunk. */
@@ -89,6 +97,9 @@ class InMemoryBookDownloader(private val response: BookDownloadResponse) : BookD
 
     private companion object {
         const val CHUNK_BYTES = 64 * 1024
+
+        /** The status a redirect answers with; the fake never follows it. */
+        const val REDIRECT = 302
     }
 }
 

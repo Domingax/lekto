@@ -1,8 +1,9 @@
 # Development
 
 How Lekto is built, tested and gated. Platform packaging is in
-[`platforms.md`](platforms.md); the dictionary pipeline is in
-[`dictionary-pipeline.md`](dictionary-pipeline.md).
+[`platforms.md`](platforms.md); the dictionary and catalogue pipelines are in
+[`dictionary-pipeline.md`](dictionary-pipeline.md) and
+[`catalogue-pipeline.md`](catalogue-pipeline.md).
 
 ## Toolchain
 
@@ -160,6 +161,7 @@ never when it finds issues.
 | Architecture | `architecture/src/test` | `:architecture:test` | a JVM |
 | Dictionary pack | `tools/dictionaries/src/test` | `:tools:dictionaries:test` | a JVM |
 | Catalogue pipeline | `tools/catalogue/src/test` | `:tools:catalogue:test` | a JVM |
+| Catalogue asset | `tools/catalogue/src/test`, `core/jvmTest` | `:tools:catalogue:test` (its source goldens and the built-twice byte identity), `:core:jvmTest` (the shipped asset still reads) | a JVM |
 | WebDAV integration | `integrations/webdav/src/jvmTest` | `:integrations:webdav:jvmTest` | a JVM; the container cases add Docker and skip without |
 | WebDAV on Android | `integrations/webdav/src/androidHostTest` | `:integrations:webdav:testAndroidHostTest` | a JVM + an Android SDK |
 | Anki integration | `integrations/anki/src/jvmTest` | `:integrations:anki:jvmTest` | a JVM |

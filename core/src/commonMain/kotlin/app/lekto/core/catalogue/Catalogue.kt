@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  * because a source need not supply them; the reader folds a blank optional field
  * to absent, so a surface hides it rather than printing nothing. [fileName]
  * exists because **Import** derives the format from the name's extension, and a
- * source that offers no EPUB is not a source (ADR-0054). [licence] is the SPDX
+ * source that offers no EPUB is not a source (ADR-0055). [licence] is the SPDX
  * identifier shown verbatim, stored per entry so the non-commercial editions
  * stay enumerable (ADR-0055).
  */
@@ -35,21 +35,35 @@ data class CatalogueEntry(
 )
 
 /**
+ * The identity the **Catalogue** matches on (ADR-0056): a **Catalogue source**
+ * and an id within that source. It is a value rather than a joined string
+ * because a source id may itself contain `/` — `jane-austen/pride-and-prejudice`
+ * — so `source/sourceId` would not identify one entry.
+ */
+data class CatalogueIdentity(val source: String, val sourceId: String)
+
+/**
  * Where a downloaded **Book** came from (CONTEXT.md, "Catalogue origin";
- * ADR-0055): its **Catalogue source**, its identity in that source, the page
+ * ADR-0056): its **Catalogue source**, its identity in that source, the page
  * that describes it, and the licence of the edition taken.
  *
- * [source] and [sourceId] together are the identity the **Catalogue** matches
- * against its **Entries**, so a book the **Library** already holds is marked
- * owned without asking the network. A book imported by hand carries no origin,
- * which is the only difference between it and a downloaded one.
+ * Its [identity] is what the **Catalogue** matches against its **Entries**, so a
+ * book the **Library** already holds is marked owned without asking the network.
+ * A book imported by hand carries no origin, which is the only difference
+ * between it and a downloaded one.
  */
 @Serializable
 data class CatalogueOrigin(val source: String, val sourceId: String, val pageUrl: String, val licence: String)
 
+/** The identity this origin names, so an entry and a book compare as one. */
+val CatalogueOrigin.identity: CatalogueIdentity get() = CatalogueIdentity(source, sourceId)
+
+/** The identity this entry is offered under. */
+val CatalogueEntry.identity: CatalogueIdentity get() = CatalogueIdentity(source, sourceId)
+
 /**
  * The **Catalogue origin** an [entry] is stored under when it becomes a
- * **Book** (ADR-0055): the source and identity the **Catalogue** matches on, the
+ * **Book** (ADR-0056): the source and identity the **Catalogue** matches on, the
  * page that describes the edition, and the licence it arrived under.
  */
 fun CatalogueEntry.origin(): CatalogueOrigin = CatalogueOrigin(
@@ -92,6 +106,11 @@ sealed interface CatalogueRead {
  * document whose `formatVersion` is not [CatalogueFormatVersion.VERSION] is
  * [CatalogueRead.Refused], never misread.
  *
+ * The version is read **before** the entries, from a header that ignores
+ * everything else, so a future format whose entries changed shape is still
+ * refused rather than reported as [CatalogueRead.Malformed]: the app can tell
+ * "this build is too old" from "this file is broken".
+ *
  * An entry is refused as [CatalogueRead.Malformed] when a required field is
  * blank, its [CatalogueEntry.fileName] does not name an EPUB, or either address
  * is not a non-blank absolute http(s) URL. Nothing is fetched: an address is
@@ -101,18 +120,35 @@ sealed interface CatalogueRead {
  * break an older app. The version bump is what signals a breaking change.
  */
 fun readCatalogue(bytes: ByteArray): CatalogueRead {
+    val text = bytes.decodeToString()
+    return when (val version = formatVersionOf(text)) {
+        null -> CatalogueRead.Malformed
+        CatalogueFormatVersion.VERSION -> readEntries(text)
+        else -> CatalogueRead.Refused(version)
+    }
+}
+
+/** The document's handshake alone, or `null` when the bytes are not a document at all. */
+private fun formatVersionOf(text: String): Int? = try {
+    catalogueJson.decodeFromString<CatalogueHeader>(text).formatVersion
+} catch (ignored: SerializationException) {
+    null
+}
+
+/** The entries, once the version is one this build reads. */
+private fun readEntries(text: String): CatalogueRead {
     val document = try {
-        catalogueJson.decodeFromString<CatalogueDocument>(bytes.decodeToString())
+        catalogueJson.decodeFromString<CatalogueDocument>(text)
     } catch (ignored: SerializationException) {
         return CatalogueRead.Malformed
     }
     val entries = document.entries.map(CatalogueEntry::withoutBlankOptionalFields)
-    return when {
-        document.formatVersion != CatalogueFormatVersion.VERSION -> CatalogueRead.Refused(document.formatVersion)
-        entries.all(CatalogueEntry::isValid) -> CatalogueRead.Read(entries)
-        else -> CatalogueRead.Malformed
-    }
+    return if (entries.all(CatalogueEntry::isValid)) CatalogueRead.Read(entries) else CatalogueRead.Malformed
 }
+
+/** The document's handshake alone, so the version is checked before the entries are read. */
+@Serializable
+private data class CatalogueHeader(val formatVersion: Int)
 
 /** The wire shape of the catalogue, owned by the producer (`tools/catalogue`). */
 @Serializable

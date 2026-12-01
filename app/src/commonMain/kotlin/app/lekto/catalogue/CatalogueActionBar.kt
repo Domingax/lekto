@@ -70,12 +70,14 @@ private val FAILURE_PADDING_VERTICAL = 16.dp
  *
  * Idle is a filled `Download` with no sentence beneath it. A running transfer
  * shows `Downloading` and the tabular whole percentage over a 3 dp determinate
- * rule and `Cancel`. A book in the **Library** shows the bare check,
- * `In your library` and `Back to the catalogue`. A failure is a red-bordered
- * block with one honest sentence, `Retry` filled and `Dismiss` underlined.
+ * rule and `Cancel`; once the body is whole the entry is completing and `Cancel`
+ * is gone. A book in the **Library** shows the bare check, `In your library` and
+ * `Back to the catalogue`. A failure is a red-bordered block with one honest
+ * sentence, `Retry` filled and `Dismiss` underlined.
  *
  * `Cancel` and `Download` can never coexist: the bar is one `when` over the one
- * controller state the row behind reads too.
+ * controller state the row behind reads too, and a state where `Cancel` is shown
+ * is a state where cancelling still prevents the write.
  */
 @Composable
 internal fun CatalogueActionBar(
@@ -107,20 +109,30 @@ internal fun CatalogueActionBar(
                     Text(texts[TextKey.DOWNLOAD])
                 }
 
-                is CatalogueEntryState.Downloading -> DownloadingState(entry, state.fraction, actions)
+                is CatalogueEntryState.Downloading -> DownloadingState(entry, state, actions)
 
                 CatalogueEntryState.InLibrary -> OwnedState(actions)
 
-                is CatalogueEntryState.Failed -> FailedState(state.message, actions)
+                CatalogueEntryState.Failed -> FailedState(actions)
             }
         }
     }
 }
 
-/** The running state: the label and its percentage on one row, the rule, and `Cancel`. */
+/**
+ * The running state: the label and its percentage on one row, the rule, and
+ * `Cancel` — until the body is whole. Then the entry is completing, the import
+ * follows, and the bar drops `Cancel` rather than offer an action that cannot
+ * stop the write.
+ */
 @Composable
-private fun DownloadingState(entry: CatalogueEntry, fraction: Float, actions: CatalogueBookActions) {
+private fun DownloadingState(
+    entry: CatalogueEntry,
+    state: CatalogueEntryState.Downloading,
+    actions: CatalogueBookActions,
+) {
     val texts = LocalAppTexts.current
+    val fraction = state.fraction
     Column(
         modifier = Modifier.widthIn(max = ACTION_WIDTH).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
@@ -137,11 +149,13 @@ private fun DownloadingState(entry: CatalogueEntry, fraction: Float, actions: Ca
             )
         }
         CatalogueActionProgress(entry.title, fraction)
-        UnderlinedAction(
-            text = texts[TextKey.CANCEL],
-            onClick = actions.onCancel,
-            modifier = Modifier.align(Alignment.CenterHorizontally).testTag(CATALOGUE_CANCEL_TAG),
-        )
+        if (!state.completing) {
+            UnderlinedAction(
+                text = texts[TextKey.CANCEL],
+                onClick = actions.onCancel,
+                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(CATALOGUE_CANCEL_TAG),
+            )
+        }
     }
 }
 
@@ -176,7 +190,7 @@ private fun OwnedState(actions: CatalogueBookActions) {
 
 /** The failed state: one sentence in a red-bordered block, `Retry` filled and `Dismiss` underlined. */
 @Composable
-private fun FailedState(message: AppMessage, actions: CatalogueBookActions) {
+private fun FailedState(actions: CatalogueBookActions) {
     val texts = LocalAppTexts.current
     Column(
         modifier = Modifier
@@ -189,7 +203,7 @@ private fun FailedState(message: AppMessage, actions: CatalogueBookActions) {
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
     ) {
         Text(
-            text = texts.message(message),
+            text = texts[TextKey.CATALOGUE_DOWNLOAD_FAILED],
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.fillMaxWidth(),
         )

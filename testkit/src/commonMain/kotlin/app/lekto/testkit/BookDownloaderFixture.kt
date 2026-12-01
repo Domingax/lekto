@@ -25,7 +25,11 @@ sealed interface BookDownloadResponse {
     /** A bare HTTP status, e.g. a 404 for a removed book. */
     data class Status(val code: Int) : BookDownloadResponse
 
-    /** A redirect to a complete body, so the contract proves the seam follows it. */
+    /**
+     * A redirect to a complete body. The seam must **fail** on it rather than
+     * follow it (issue #361): one tap is one request, so [target] is never asked
+     * for.
+     */
     data class Redirect(val target: Complete) : BookDownloadResponse
 
     /** A connection that closes after [delivered] of [declaredLength] bytes. */

@@ -12,6 +12,11 @@ import kotlin.time.Instant
  * The book's original bytes are the record's attachment, not part of the body,
  * because they are binary (ADR-0016); the parsed text is derived and kept
  * elsewhere (ADR-0005).
+ *
+ * A downloaded book's **Catalogue origin** is four optional fields of that same
+ * body (ADR-0056), so it needs no second record and no schema bump:
+ * [SCHEMA_VERSION] stays 1 and a body written before the fields existed still
+ * decodes.
  */
 object BookRecord {
 

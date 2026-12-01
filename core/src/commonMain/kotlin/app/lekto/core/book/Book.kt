@@ -16,10 +16,15 @@ import kotlinx.serialization.Serializable
  * none, and a placeholder carry `null`. It is appended last and defaulted, so a
  * record written before it existed still decodes (ADR-0003).
  *
- * [catalogue] is where a downloaded book came from (ADR-0055); a book imported
- * by hand carries `null`. It is appended and defaulted for the same reason as
- * [author]: the record stays one record, and one written before the origin
- * existed still decodes as a hand-imported book.
+ * [catalogueSource], [catalogueSourceId], [cataloguePageUrl] and
+ * [catalogueLicence] are where a downloaded book came from (ADR-0056). They are
+ * four optional, individually defaulted fields rather than a nested object, so a
+ * record written before the origin existed — or a partial one written by a
+ * build that knew only some of the facts — still decodes and stays listed.
+ * [catalogueOrigin] is the one accessor that assembles them, and it answers only
+ * when both the source and the identity are present: those two are what the
+ * **Catalogue** matches on, and the page and the licence are what it cites.
+ * A book imported by hand carries none of the four.
  */
 @Serializable
 data class Book(
@@ -29,8 +34,29 @@ data class Book(
     val format: BookFormat,
     val fileName: String,
     val author: String? = null,
-    val catalogue: CatalogueOrigin? = null,
-)
+    val catalogueSource: String? = null,
+    val catalogueSourceId: String? = null,
+    val cataloguePageUrl: String? = null,
+    val catalogueLicence: String? = null,
+) {
+
+    /**
+     * Where this book was downloaded from, or `null` when it was imported by
+     * hand or its record is too partial to name an **Entry**. Both the
+     * **Catalogue source** and the identity within it must be present.
+     */
+    val catalogueOrigin: CatalogueOrigin?
+        get() {
+            val source = catalogueSource?.takeIf(String::isNotBlank) ?: return null
+            val sourceId = catalogueSourceId?.takeIf(String::isNotBlank) ?: return null
+            return CatalogueOrigin(
+                source = source,
+                sourceId = sourceId,
+                pageUrl = cataloguePageUrl.orEmpty(),
+                licence = catalogueLicence.orEmpty(),
+            )
+        }
+}
 
 /**
  * A book opened for reading: the [book] and the [text] the reader renders. The
