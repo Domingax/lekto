@@ -18,6 +18,17 @@ data class CatalogueSourceFacts(
     val pageUrl: String,
 )
 
+/** The facts a source id names, or `null` for an id this build does not know. */
+fun catalogueSource(source: String): CatalogueSourceFacts? =
+    CATALOGUE_SOURCES.firstOrNull { facts -> facts.id == source }
+
+/**
+ * The display name a reader sees for [source] (docs/design.md §7.9). An unknown
+ * id is shown verbatim rather than invented: the asset is data, and the source
+ * itself is the honest name when this build has no mapping yet.
+ */
+fun catalogueSourceName(source: String): String = catalogueSource(source)?.name ?: source
+
 /**
  * The sources this build names, in the order the attribution screen lists them.
  * Standard Ebooks is the English source the asset ships today; Liber Liber is the

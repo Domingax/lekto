@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.lekto.core.catalogue.CatalogueListing
 import app.lekto.core.catalogue.CatalogueRow
 import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
@@ -64,33 +63,9 @@ internal fun catalogueLanguageTag(language: String): String = "catalogue-languag
 private val LANGUAGE_DOT_SIZE = 7.dp
 private val LANGUAGE_DOT_RING = 1.5.dp
 
-/** The list's state (issue #362): the rows the query and chips leave, and the narrowings themselves. */
-data class CatalogueUiState(
-    val listing: CatalogueListing,
-    val query: String = "",
-    val selectedLanguages: Set<String> = emptySet(),
-) {
-    /** The rows to draw, already ordered by title by the core rule. */
-    val rows get() = listing.rows
-
-    /** The languages the asset holds, and therefore the only chips it may offer. */
-    val offeredLanguages get() = listing.offeredLanguages
-
-    /** Whether the query or the chips are narrowing the list; the count shows only then. */
-    val narrowed: Boolean
-        get() = query.isNotBlank() ||
-            (selectedLanguages.isNotEmpty() && selectedLanguages != offeredLanguages.toSet())
-
-    /** Whether the search field holds a query, so a no-match state names it back. */
-    val searching get() = query.isNotBlank()
-
-    /** A query that leaves no row: the one empty state the Catalogue can show. */
-    val noMatch get() = rows.isEmpty() && searching
-}
-
 /**
- * The list's one tap per control (issue #362). A row's `onOpen` is a no-op in this
- * ticket; ticket #363 passes the push to the book's page.
+ * The list's one tap per control (issues #362, #363). A row's `onOpen` pushes the
+ * book's page; the screen itself never fetches.
  */
 data class CatalogueActions(
     val onSearch: (String) -> Unit = {},
@@ -246,6 +221,7 @@ private fun CatalogueBody(state: CatalogueUiState, actions: CatalogueActions, mo
                 itemsIndexed(state.rows, key = { _, row -> catalogueRowKey(row.entry) }) { index, row ->
                     CatalogueRowItem(
                         row = row,
+                        state = state.stateOf(row.entry),
                         last = index == state.rows.lastIndex,
                         onOpen = actions.onOpen,
                     )

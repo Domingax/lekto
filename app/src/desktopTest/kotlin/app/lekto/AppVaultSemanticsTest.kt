@@ -102,7 +102,7 @@ class AppVaultSemanticsTest {
     @Test
     fun anAuthorlessImportLandsOnTheShelf() = runComposeUiTest {
         val library = libraryOver(InMemoryVaultStore(), mapOf(BookFormat.TXT to TxtParser()))
-        val book = library.import("notes.txt", "Un texte sans auteur.".encodeToByteArray()) { }
+        val book = library.import("notes.txt", "Un texte sans auteur.".encodeToByteArray(), onProgress = { })
 
         setContent { App(environment(library)) }
 

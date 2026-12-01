@@ -72,7 +72,7 @@ internal fun shellSectionTag(section: ShellSection): String = "shell-section-${s
 private val ShellRailBreakpoint = 600.dp
 
 /** The left column's width: an icon and a word, with the screen's own edge padding. */
-private val ShellRailWidth = 200.dp
+internal val ShellRailWidth = 200.dp
 
 /** The bottom bar's height: a 24 dp icon over its label, well inside the 48 dp touch target. */
 private val ShellBarHeight = 64.dp

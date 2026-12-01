@@ -48,6 +48,18 @@ data class CatalogueEntry(
 data class CatalogueOrigin(val source: String, val sourceId: String, val pageUrl: String, val licence: String)
 
 /**
+ * The **Catalogue origin** an [entry] is stored under when it becomes a
+ * **Book** (ADR-0055): the source and identity the **Catalogue** matches on, the
+ * page that describes the edition, and the licence it arrived under.
+ */
+fun CatalogueEntry.origin(): CatalogueOrigin = CatalogueOrigin(
+    source = source,
+    sourceId = sourceId,
+    pageUrl = pageUrl,
+    licence = licence,
+)
+
+/**
  * The **Catalogue** asset's format handshake (issue #359).
  *
  * The producer (`tools/catalogue`) duplicates [VERSION] because it depends on no

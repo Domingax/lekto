@@ -57,6 +57,9 @@ import app.lekto.core.book.ReadingSession
 import app.lekto.core.book.ReadingState
 import app.lekto.core.book.SampleLibrary
 import app.lekto.core.book.paragraphAt
+import app.lekto.core.catalogue.BookDownloader
+import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.dictionary.DictionaryPackInstaller
 import app.lekto.core.difficulty.DifficultyInstaller
 import app.lekto.core.guide.GuideProgress
@@ -2429,7 +2432,7 @@ class AppSemanticsTest {
 
     @Test
     fun aVaultWithABookDoesNotOpenTheGuide() = runComposeUiTest {
-        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0)) {} }
+        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0), onProgress = {}) }
 
         setContent {
             App(
@@ -2469,7 +2472,7 @@ class AppSemanticsTest {
 
     @Test
     fun theSettingsRowReopensTheGuideAtTheQuestion() = runComposeUiTest {
-        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0)) {} }
+        val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0), onProgress = {}) }
 
         setContent { App(environment(library, samples = guideSamples())) }
 
@@ -2841,6 +2844,8 @@ private fun difficultyServices(): DifficultyServices {
 internal fun environment(
     library: BookLibrary,
     samples: SampleLibrary? = null,
+    catalogue: List<CatalogueEntry> = emptyList(),
+    bookDownloader: BookDownloader? = null,
     guide: GuideProgressStore = InMemoryGuideProgressStore(GuideProgress.SEEN),
     pickFile: (suspend () -> PickedFile?)? = null,
     dictionary: DictionaryServices? = null,
@@ -2866,6 +2871,8 @@ internal fun environment(
     segmenter = WhitespaceTextSegmenter(),
     library = library,
     samples = samples,
+    catalogue = catalogue,
+    bookDownloader = bookDownloader,
     guide = guide,
     mastery = MasteryLookup.AllKnown,
     lemmas = lemmas,
@@ -3164,13 +3171,19 @@ internal class InMemoryLibrary(
         return if (book != null && offset != null) ReadingProgress(offset, longText(book).renderedLength()) else null
     }
 
-    @Synchronized override fun import(fileName: String, bytes: ByteArray, onProgress: (ImportProgress) -> Unit): Book {
+    @Synchronized override fun import(
+        fileName: String,
+        bytes: ByteArray,
+        onProgress: (ImportProgress) -> Unit,
+        origin: CatalogueOrigin?,
+    ): Book {
         val book = Book(
             id = "b${stored.size + 1}",
             title = "The Lantern Keeper",
             language = "en",
             format = BookFormat.ofFileName(fileName) ?: BookFormat.TXT,
             fileName = fileName,
+            catalogue = origin,
         )
         stored = stored + book
         return book

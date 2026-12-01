@@ -19,6 +19,9 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lekto.catalogue.CatalogueBookActions
+import app.lekto.catalogue.CatalogueBookScreen
+import app.lekto.catalogue.CatalogueEntryState
 import app.lekto.catalogue.CatalogueScreen
 import app.lekto.catalogue.CatalogueUiState
 import app.lekto.core.book.Book
@@ -74,7 +77,9 @@ import app.lekto.settings.VaultUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
 import app.lekto.testkit.guideSample
 import app.lekto.testkit.testVocabularyEntry
+import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
+import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
@@ -103,8 +108,11 @@ import kotlin.test.assertTrue
  */
 private const val MEASURED_PERCENT = 28
 
+/** A share inside a running transfer, so the downloading bar is walked as a determinate track. */
+private const val SAMPLE_DOWNLOAD_SHARE = 0.42f
+
 @OptIn(ExperimentalTestApi::class)
-@Suppress("TooManyFunctions") // One surface per test; the walk is one assertion, the fixtures differ.
+@Suppress("TooManyFunctions", "LargeClass") // One surface per test; the walk is one assertion, the fixtures differ.
 class TouchTargetSemanticsTest {
 
     private val readingBook = Book(
@@ -147,6 +155,35 @@ class TouchTargetSemanticsTest {
         setContent { Phone { Catalogue() } }
 
         assertEveryTouchTargetClearsTheFloor("Catalogue")
+    }
+
+    @Test
+    fun theCatalogueBooksIdleActionClearsTheFloor() = runComposeUiTest {
+        setContent { Phone { CatalogueBook(CatalogueEntryState.NotDownloaded) } }
+
+        assertEveryTouchTargetClearsTheFloor("Catalogue book, idle")
+    }
+
+    @Test
+    fun theCatalogueBooksDownloadingActionClearsTheFloor() = runComposeUiTest {
+        setContent { Phone { CatalogueBook(CatalogueEntryState.Downloading(SAMPLE_DOWNLOAD_SHARE)) } }
+
+        assertEveryTouchTargetClearsTheFloor("Catalogue book, downloading")
+    }
+
+    @Test
+    fun theCatalogueBooksFailedActionClearsTheFloor() = runComposeUiTest {
+        val failure = CatalogueEntryState.Failed(AppMessage.of(TextKey.CATALOGUE_DOWNLOAD_FAILED))
+        setContent { Phone { CatalogueBook(failure) } }
+
+        assertEveryTouchTargetClearsTheFloor("Catalogue book, failed")
+    }
+
+    @Test
+    fun theCatalogueBooksOwnedActionClearsTheFloor() = runComposeUiTest {
+        setContent { Phone { CatalogueBook(CatalogueEntryState.InLibrary) } }
+
+        assertEveryTouchTargetClearsTheFloor("Catalogue book, in your library")
     }
 
     @Test
@@ -506,6 +543,29 @@ class TouchTargetSemanticsTest {
                     listing = CatalogueListing.of(listOf(entry)),
                     selectedLanguages = setOf("en"),
                 ),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    @Composable
+    private fun CatalogueBook(state: CatalogueEntryState) {
+        LektoTheme {
+            CatalogueBookScreen(
+                entry = CatalogueEntry(
+                    source = "standard_ebooks",
+                    sourceId = "the-moonstone",
+                    title = "The Moonstone",
+                    author = "Wilkie Collins",
+                    language = "en",
+                    description = "A diamond, a household and a long night.",
+                    fileUrl = "https://example.com/the-moonstone.epub",
+                    pageUrl = "https://example.com/the-moonstone",
+                    fileName = "the-moonstone.epub",
+                    licence = "CC0-1.0",
+                ),
+                state = state,
+                actions = CatalogueBookActions(),
                 modifier = Modifier.fillMaxSize(),
             )
         }

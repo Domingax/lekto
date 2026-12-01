@@ -2,6 +2,7 @@ package app.lekto.navigation
 
 import app.lekto.core.book.Book
 import app.lekto.core.book.ReadingSession
+import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.text.TextKey
 import app.lekto.vocabulary.VocabularyBook
 
@@ -52,10 +53,19 @@ sealed interface Destination {
 
     /**
      * The **Catalogue**: the public-domain books Lekto offers, searched and
-     * narrowed by **Reading language** (ADR-0056; docs/design.md §7.9). Its book
-     * page is a pushed screen in this same section, added by the next ticket.
+     * narrowed by **Reading language** (ADR-0056; docs/design.md §7.9).
      */
     data object Catalogue : Destination {
+        override val section: ShellSection = ShellSection.CATALOGUE
+    }
+
+    /**
+     * One **Catalogue Entry**'s fourth cover (issue #363; docs/design.md §7.9): a
+     * pushed screen inside the **Catalogue** section that tells the book and
+     * carries the one action that downloads it. The entry travels by value, so
+     * Back returns to the list and focus returns to its row.
+     */
+    data class CatalogueBook(val entry: CatalogueEntry) : Destination {
         override val section: ShellSection = ShellSection.CATALOGUE
     }
 

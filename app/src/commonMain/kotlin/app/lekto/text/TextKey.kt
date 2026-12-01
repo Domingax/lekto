@@ -127,8 +127,10 @@ enum class TextKey {
     CATALOGUE_COUNT_ONE,
     CATALOGUE_COUNT_MANY,
 
-    /** The two states a row can show before downloading exists (issue #362). */
+    /** The four states an entry can show (issues #362, #363); one word each, no ellipsis. */
     CATALOGUE_STATE_NOT_DOWNLOADED,
+    CATALOGUE_STATE_DOWNLOADING,
+    CATALOGUE_STATE_FAILED,
     CATALOGUE_STATE_IN_LIBRARY,
 
     /** `English · Not downloaded`: the language name and the state word in one line. */
@@ -143,6 +145,22 @@ enum class TextKey {
 
     /** The chip row's accessible group name; the screen shows no visible heading for it. */
     CATALOGUE_LANGUAGE_FILTER,
+
+    /** A determinate download's whole percentage, shared by the row and the page. */
+    CATALOGUE_PERCENT,
+
+    /** The page's done action, and its failure block's actions. */
+    CATALOGUE_BACK_TO_CATALOGUE,
+    CATALOGUE_DOWNLOAD_FAILED,
+    RETRY,
+
+    /** The credit line, built from the entry's licence rather than a fixed promise. */
+    CATALOGUE_CREDIT_AUTHOR,
+    CATALOGUE_CREDIT_PUBLIC_DOMAIN,
+    CATALOGUE_CREDIT_LICENSED,
+
+    /** The progress bar's accessible name, naming the book it belongs to. */
+    CATALOGUE_DOWNLOAD_PROGRESS,
 
     // Vocabulary.
     VOCABULARY_EMPTY_TITLE,

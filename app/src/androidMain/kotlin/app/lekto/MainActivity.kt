@@ -16,6 +16,7 @@ import androidx.core.view.WindowCompat
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.SampleLibrary
 import app.lekto.core.catalogue.CatalogueEntry
+import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.secret.AndroidSecretStore
 import app.lekto.core.speech.AndroidPronouncer
 import app.lekto.core.text.IcuTextSegmenter
@@ -127,6 +128,8 @@ private fun LektoApp(
     val readingPreferences = remember { androidReadingPreferences(context) }
     val appTheme = remember { androidAppTheme(context) }
     val ankiSettings = remember { androidAnkiSettings(context) }
+    // The Catalogue's one HTTP seam (issue #361): one tap, one request, no queue.
+    val bookDownloader = remember { JvmBookDownloader() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             picker.resolve(null)
@@ -144,6 +147,7 @@ private fun LektoApp(
             library = library,
             samples = samples,
             catalogue = catalogue,
+            bookDownloader = bookDownloader,
             guide = androidGuideProgress(context),
             vocabulary = vocabulary,
             readerLevels = readerLevels,

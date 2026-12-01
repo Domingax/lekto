@@ -225,6 +225,7 @@ private fun placeSentence(texts: AppTexts, destination: Destination): String = w
     is Destination.Reading -> texts.message(AppMessage.of(TextKey.ANNOUNCE_READING, destination.book.title))
     Destination.Library -> texts[TextKey.LIBRARY]
     Destination.Catalogue -> texts[TextKey.CATALOGUE]
+    is Destination.CatalogueBook -> texts[TextKey.CATALOGUE]
     is Destination.Vocabulary -> texts[TextKey.VOCABULARY]
     Destination.Settings -> texts[TextKey.SETTINGS]
     Destination.Languages -> texts[TextKey.LANGUAGES]

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.catalogue.shippedCatalogue
 import app.lekto.core.speech.JvmPronouncer
 import app.lekto.core.text.IcuTextSegmenter
@@ -32,6 +33,8 @@ fun main() {
         val library = remember { desktopBookLibrary() }
         val samples = remember { desktopSampleLibrary() }
         val catalogue = remember { shippedCatalogue().orEmpty() }
+        // The Catalogue's one HTTP seam (issue #361): one tap, one request, no queue.
+        val bookDownloader = remember { JvmBookDownloader() }
         val guide = remember { desktopGuideProgress() }
         val vocabulary = remember { desktopVocabulary() }
         val readerLevels = remember { desktopReaderLevels() }
@@ -83,6 +86,7 @@ fun main() {
                     library = library,
                     samples = samples,
                     catalogue = catalogue,
+                    bookDownloader = bookDownloader,
                     guide = guide,
                     vocabulary = vocabulary,
                     readerLevels = readerLevels,
