@@ -390,7 +390,7 @@ private fun InkBar(colour: Color, width: Dp, height: Dp) {
     Box(Modifier.width(width).height(height).background(colour, LektoRadii.Control))
 }
 
-/** The wide book page's plate, per docs/design.md §7.9. */
+/** The book page's plate: 104 dp on a phone, 180 dp on a wide window (docs/design.md §7.9). */
 private val PAGE_PLATE_WIDTH = 104.dp
 
 /** One fact's label and value, as two bars. */
