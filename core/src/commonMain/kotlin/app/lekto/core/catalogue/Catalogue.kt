@@ -18,7 +18,10 @@ import kotlinx.serialization.json.Json
  * exists because **Import** derives the format from the name's extension, and a
  * source that offers no EPUB is not a source (ADR-0055). [licence] is the SPDX
  * identifier shown verbatim, stored per entry so the non-commercial editions
- * stay enumerable (ADR-0055).
+ * stay enumerable (ADR-0055). [coverUrl], appended and defaulted, is the
+ * source's small portrait cover when it publishes one; a source that does not
+ * (Liber Liber) leaves it absent, and every surface falls back to the
+ * **Catalogue plate**.
  */
 @Serializable
 data class CatalogueEntry(
@@ -32,6 +35,7 @@ data class CatalogueEntry(
     val pageUrl: String,
     val fileName: String,
     val licence: String,
+    val coverUrl: String? = null,
 )
 
 /**
@@ -112,9 +116,11 @@ sealed interface CatalogueRead {
  * "this build is too old" from "this file is broken".
  *
  * An entry is refused as [CatalogueRead.Malformed] when a required field is
- * blank, its [CatalogueEntry.fileName] does not name an EPUB, or either address
- * is not a non-blank absolute http(s) URL. Nothing is fetched: an address is
- * judged by its form here and followed only on a download. An unknown source id
+ * blank, its [CatalogueEntry.fileName] does not name an EPUB, or an address is
+ * not a non-blank absolute http(s) URL. The optional [CatalogueEntry.coverUrl]
+ * is judged the same way when present; an absent one is the source publishing no
+ * cover. Nothing is fetched: an address is judged by its form here and followed
+ * only on a download. An unknown source id
  * is tolerated, because a source is data the app maps to a name; unknown JSON
  * keys are tolerated at the same format version, so an additive field does not
  * break an older app. The version bump is what signals a breaking change.
@@ -158,6 +164,7 @@ private data class CatalogueDocument(val formatVersion: Int, val entries: List<C
 private fun CatalogueEntry.withoutBlankOptionalFields(): CatalogueEntry = copy(
     author = author?.takeIf(String::isNotBlank),
     description = description?.takeIf(String::isNotBlank),
+    coverUrl = coverUrl?.takeIf(String::isNotBlank),
 )
 
 /** Whether this entry can become a book: every required fact is present and an address is usable. */
@@ -168,7 +175,8 @@ private fun CatalogueEntry.isValid(): Boolean = source.isNotBlank() &&
     licence.isNotBlank() &&
     fileName.namesAnEpub() &&
     fileUrl.isAbsoluteHttpUrl() &&
-    pageUrl.isAbsoluteHttpUrl()
+    pageUrl.isAbsoluteHttpUrl() &&
+    (coverUrl == null || coverUrl.isAbsoluteHttpUrl())
 
 /** Whether this is a file name **Import** reads as an EPUB, matched as [app.lekto.core.book.BookFormat] does. */
 private fun String.namesAnEpub(): Boolean = isNotBlank() && endsWith(".epub", ignoreCase = true)

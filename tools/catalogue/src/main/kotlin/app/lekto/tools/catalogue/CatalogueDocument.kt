@@ -6,9 +6,10 @@ import kotlinx.serialization.json.Json
 
 /**
  * One **Entry** in the shipped **Catalogue** asset (ticket #357): the wire shape
- * `core`'s `readCatalogue` decodes. [author] and [description] are optional and
- * absent keys rather than nulls; every other field is required. The field order
- * is fixed because the producer serialises the data class in declaration order.
+ * `core`'s `readCatalogue` decodes. [author], [description] and [coverUrl] are
+ * optional and absent keys rather than nulls; every other field is required. The
+ * field order is fixed because the producer serialises the data class in
+ * declaration order.
  */
 @Serializable
 data class CatalogueEntry(
@@ -22,6 +23,7 @@ data class CatalogueEntry(
     val pageUrl: String,
     val fileName: String,
     val licence: String,
+    val coverUrl: String? = null,
 )
 
 /** The asset's document shape: the format handshake plus the **Entries**. */

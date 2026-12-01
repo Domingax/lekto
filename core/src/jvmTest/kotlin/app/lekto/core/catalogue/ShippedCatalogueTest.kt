@@ -21,4 +21,13 @@ class ShippedCatalogueTest :
             entries.map(CatalogueEntry::source).distinct() shouldContain "standard_ebooks"
             entries.all { entry -> entry.licence.isNotBlank() } shouldBe true
         }
+
+        test("the shipped English entries carry source covers and the Italian ones keep the plate") {
+            val entries = shippedCatalogue().shouldNotBeNull()
+            val english = entries.filter { entry -> entry.source == "standard_ebooks" }
+            val italian = entries.filter { entry -> entry.source == "liber_liber" }
+
+            english.any { entry -> entry.coverUrl != null } shouldBe true
+            italian.none { entry -> entry.coverUrl != null } shouldBe true
+        }
     })

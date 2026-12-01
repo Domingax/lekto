@@ -11,7 +11,8 @@
       "fileUrl": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub?source=download",
       "pageUrl": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
       "fileName": "jane-austen_pride-and-prejudice.epub",
-      "licence": "CC0-1.0"
+      "licence": "CC0-1.0",
+      "coverUrl": "https://standardebooks.org/images/covers/jane-austen_pride-and-prejudice/495dd49502f1fd5609a27a16f5af2f0a387accb4/cover@2x.jpg"
     },
     {
       "source": "standard_ebooks",
@@ -23,7 +24,8 @@
       "fileUrl": "https://standardebooks.org/ebooks/joseph-conrad_ford-madox-ford/the-inheritors/downloads/joseph-conrad-ford-madox-ford_the-inheritors.epub?source=download",
       "pageUrl": "https://standardebooks.org/ebooks/joseph-conrad_ford-madox-ford/the-inheritors",
       "fileName": "joseph-conrad-ford-madox-ford_the-inheritors.epub",
-      "licence": "CC0-1.0"
+      "licence": "CC0-1.0",
+      "coverUrl": "https://standardebooks.org/images/covers/joseph-conrad_ford-madox-ford_the-inheritors/3b1d3715949aa9dbf4d9237b5ac2b736bdac5a61/cover@2x.jpg"
     },
     {
       "source": "standard_ebooks",
@@ -35,7 +37,8 @@
       "fileUrl": "https://standardebooks.org/ebooks/victor-hugo/les-miserables/isabel-f-hapgood/downloads/victor-hugo_les-miserables_isabel-f-hapgood.epub?source=download",
       "pageUrl": "https://standardebooks.org/ebooks/victor-hugo/les-miserables/isabel-f-hapgood",
       "fileName": "victor-hugo_les-miserables_isabel-f-hapgood.epub",
-      "licence": "CC0-1.0"
+      "licence": "CC0-1.0",
+      "coverUrl": "https://standardebooks.org/images/covers/victor-hugo_les-miserables_isabel-f-hapgood/d24bd5229513305c563c9f12fc84b7f3408c4d15/cover@2x.jpg"
     }
   ]
 }

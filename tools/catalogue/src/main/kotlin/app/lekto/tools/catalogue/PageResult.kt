@@ -53,9 +53,34 @@ internal fun parseStandardEbooksPage(html: String, requestedPageUrl: String): Pa
             pageUrl = pageUrl,
             fileName = fileName,
             licence = licence,
+            coverUrl = coverUrlOf(document, pageUrl),
         ),
     )
 }
+
+/**
+ * The page's small portrait cover, the one its own downloads block prints: the
+ * hashed `/images/covers/...` address from `figure.realistic-ebook`, preferring
+ * the `@2x.jpg` variant over the 1x. It deliberately avoids `schema:image`, the
+ * full-size `downloads/cover.jpg` that is too heavy for a row, and the
+ * recommendations' covers further down the page.
+ */
+private fun coverUrlOf(document: Document, pageUrl: String): String? {
+    val picture = document.selectFirst("section#read-free figure.realistic-ebook picture") ?: return null
+    val source = picture.select("source[type=\"image/jpeg\"]")
+        .firstOrNull { source -> source.attr("srcset").contains(COVER_2X) }
+    val raw = source?.let { element -> jpegUrl(element.attr("srcset"), COVER_2X) }
+        ?: picture.selectFirst("img[src]")?.attr("src")?.takeIf { src -> src.isNotBlank() }
+    return raw?.let { value -> runCatching { URI(pageUrl).resolve(value.trim()).toString() }.getOrNull() }
+}
+
+/** The URL a `srcset` pairs with [marker], e.g. the `2x` variant of the portrait cover. */
+private fun jpegUrl(srcset: String, marker: String): String? = srcset
+    .split(',')
+    .map(String::trim)
+    .firstOrNull { candidate -> candidate.startsWith(marker) || candidate.contains(marker) }
+    ?.substringBefore(' ')
+    ?.takeIf { url -> url.isNotBlank() }
 
 /** The page's own canonical address, falling back to the sitemap URL that was fetched. */
 private fun canonicalPageUrl(document: Document, requestedPageUrl: String): String =
@@ -147,6 +172,9 @@ private fun licenceOf(raw: String?): String? {
         else -> null
     }
 }
+
+/** The 2x JPEG variant of a Standard Ebooks page's own portrait cover. */
+private const val COVER_2X = "cover@2x.jpg"
 
 private val BLOCK_TAGS = setOf(
     "p",

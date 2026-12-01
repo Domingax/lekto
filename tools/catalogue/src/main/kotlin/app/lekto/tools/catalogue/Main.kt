@@ -44,7 +44,7 @@ fun main(args: Array<String>) {
     }
 }
 
-/** `--output <path>`, defaulting to the committed asset beside the tool's module. */
+/** `--output <path>`, defaulting to the committed asset two directories above the tool's module. */
 private fun outputPath(args: Array<String>): Path {
     val flag = args.indexOf("--output")
     if (flag < 0) {
@@ -65,4 +65,4 @@ private fun fail(error: Exception) {
 }
 
 private const val USAGE = "usage: catalogue [--output <path>]"
-private const val DEFAULT_OUTPUT = "../core/src/commonMain/resources/catalogue/catalogue.json"
+private const val DEFAULT_OUTPUT = "../../core/src/commonMain/resources/catalogue/catalogue.json"

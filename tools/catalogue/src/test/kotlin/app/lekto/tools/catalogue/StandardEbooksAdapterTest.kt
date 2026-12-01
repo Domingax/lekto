@@ -105,6 +105,32 @@ class StandardEbooksAdapterTest {
         )
     }
 
+    @Test
+    fun `a page keeps the hashed small portrait cover and prefers its 2x JPEG`() {
+        val entry = (
+            parseStandardEbooksPage(
+                Fixtures.text("se-pride-and-prejudice.html"),
+                PRIDE_PAGE_URL,
+            ) as PageResult.Parsed
+            )
+            .entry
+
+        assertEquals(
+            "https://standardebooks.org/images/covers/jane-austen_pride-and-prejudice/" +
+                "495dd49502f1fd5609a27a16f5af2f0a387accb4/cover@2x.jpg",
+            entry.coverUrl,
+        )
+    }
+
+    @Test
+    fun `a page with no portrait cover omits the field rather than borrowing the schema image`() {
+        val html = without("section#read-free figure.realistic-ebook", Fixtures.text("se-pride-and-prejudice.html"))
+
+        val entry = (parseStandardEbooksPage(html, PRIDE_PAGE_URL) as PageResult.Parsed).entry
+
+        assertNull(entry.coverUrl)
+    }
+
     private fun sitemapFetcher(): FixtureFetcher = FixtureFetcher(
         mapOf(
             StandardEbooks.SITEMAP_URL to Fixtures.text("se-sitemap-excerpt.xml"),

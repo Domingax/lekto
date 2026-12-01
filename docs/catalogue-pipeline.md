@@ -21,9 +21,9 @@ nothing, so a partial asset is never committed.
 
 ```sh
 # Run the live walk and rewrite the committed asset. Gradle runs the tool from
-# its module directory, so the output path is relative to tools/catalogue.
+# its module directory, so the output path climbs out of `tools/catalogue`.
 scripts/gradlew-locked :tools:catalogue:run \
-  --args="--output ../core/src/commonMain/resources/catalogue/catalogue.json"
+  --args="--output ../../core/src/commonMain/resources/catalogue/catalogue.json"
 
 # The golden and determinism tests; no network.
 scripts/gradlew-locked :tools:catalogue:test
@@ -58,6 +58,15 @@ the diff non-empty.
 5. **Resolved file address.** Emit the href with `?source=download`. The bare
    href returns an XHTML interstitial, not an EPUB; the app's one request per tap
    needs the resolved URL. `fileName` is the href's real basename.
+6. **Small cover.** Read the page's own portrait `<img>` inside
+   `section#read-free figure.realistic-ebook picture`, preferring its
+   `cover@2x.jpg` srcset variant and resolving it against the page URL, and store
+   it as `coverUrl`. The address is hashed and cannot be derived from the work's
+   slug, so it must come from the page. The full-size `schema:image`
+   (`downloads/cover.jpg`, 400 KB–1 MB) is deliberately not used: a row needs the
+   ~83 KB 2x portrait, not a wall poster. No extra request is made — the URL
+   comes from the page already fetched — and the covers themselves are fetched by
+   the app, never bundled.
 
 The page-level guards remain even after the sitemap filter: a page with
 `article.ebook-placeholder`, no language, an unknown licence or no compatible
@@ -97,6 +106,11 @@ Kobo editions are rejected by name as well, because all three end in `.epub`.
    entry omits `description` entirely (absent key, never `null` or `""`),
    because the source's notes and synopses fall outside the licence that covers
    its editions.
+6. **No cover.** The work page publishes only a 1200 × 600 illustration, not the
+   EPUB's portrait cover. Extracting the real cover would mean downloading every
+   EPUB, which the source offers as a paid bulk option, so the walk emits no
+   `coverUrl` for `liber_liber`. Those entries keep the **Catalogue plate**
+   everywhere; this is the source's limit, not an app fallback.
 
 On the full index the walk is about **986 requests** — 1 index, 493 work pages
 and 492 interstitials whose work page answered — roughly 22 minutes at one

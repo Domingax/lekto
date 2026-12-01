@@ -43,6 +43,31 @@ class CatalogueReadTest :
             )
         }
 
+        test("an entry with a source cover reads its cover, and one without reads no cover") {
+            val cover = "https://standardebooks.org/images/covers/jane-austen_pride-and-prejudice/abc/cover@2x.jpg"
+            val read = readCatalogue(
+                catalogueJson(
+                    listOf(
+                        entryJson(coverUrl = cover),
+                        entryJson(sourceId = "no-cover", title = "No Cover", coverUrl = null),
+                    ),
+                ),
+            )
+
+            read shouldBe CatalogueRead.Read(
+                listOf(
+                    anEntry(coverUrl = cover),
+                    anEntry(sourceId = "no-cover", title = "No Cover", coverUrl = null),
+                ),
+            )
+        }
+
+        test("a blank optional cover reads as absent") {
+            val read = readCatalogue(catalogueJson(listOf(entryJson(coverUrl = " "))))
+
+            read shouldBe CatalogueRead.Read(listOf(anEntry(coverUrl = null)))
+        }
+
         test("a blank optional author or description reads as absent") {
             val read = readCatalogue(catalogueJson(listOf(entryJson(author = "", description = " "))))
 
@@ -118,6 +143,9 @@ class CatalogueReadTest :
             malformedUrls.forEach { url ->
                 readCatalogue(catalogueJson(listOf(entryJson(fileUrl = url)))) shouldBe CatalogueRead.Malformed
                 readCatalogue(catalogueJson(listOf(entryJson(pageUrl = url)))) shouldBe CatalogueRead.Malformed
+                if (url.isNotBlank()) {
+                    readCatalogue(catalogueJson(listOf(entryJson(coverUrl = url)))) shouldBe CatalogueRead.Malformed
+                }
             }
         }
 
@@ -213,6 +241,7 @@ private fun anEntry(
     pageUrl: String = "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
     fileName: String = "pride-and-prejudice.epub",
     licence: String = "CC0-1.0",
+    coverUrl: String? = null,
 ): CatalogueEntry = CatalogueEntry(
     source,
     sourceId,
@@ -224,6 +253,7 @@ private fun anEntry(
     pageUrl,
     fileName,
     licence,
+    coverUrl,
 )
 
 /** The producer's JSON shape for one entry, omitting an optional field when it is null. */
@@ -239,6 +269,7 @@ private fun entryJson(
     pageUrl: String = "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
     fileName: String = "pride-and-prejudice.epub",
     licence: String = "CC0-1.0",
+    coverUrl: String? = null,
 ): JsonObject = buildJsonObject {
     put("source", source)
     put("sourceId", sourceId)
@@ -250,6 +281,7 @@ private fun entryJson(
     put("pageUrl", pageUrl)
     put("fileName", fileName)
     put("licence", licence)
+    coverUrl?.let { put("coverUrl", it) }
 }
 
 /** A whole asset carrying [entries], with the handshake [version]. */
