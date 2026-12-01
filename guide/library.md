@@ -7,9 +7,31 @@ desktop alike.
 The next section in the bar is the **Catalogue**: the public-domain books Lekto
 offers, which you can browse, search and narrow by **Reading language**. It is not
 your Vault and not a second Library — a catalogue book reads **Not downloaded**
-until you have chosen it, and a book you already have reads **In your library**.
+until you download it, and a book you already have reads **In your library**.
 The language chips open on the languages of your own books when the Catalogue
 offers them, and otherwise show everything it holds.
+
+## Downloading a book from the Catalogue
+
+Choose a row in the Catalogue to open the book's page: its plate, title, author
+and **Reading language**, the source's synopsis when it supplies one, the
+`Source` and `Licence`, and a credit line built from that licence.
+
+At the foot of the page there is one action at a time. Choose **Download** and
+the bar shows **Downloading**, the percentage and a thin rule, with **Cancel**
+beside it. The row in the list keeps the same count behind the page: going back
+does not stop the download, and opening the row again returns to the page where
+**Cancel** is. Cancel writes nothing, so the book stays **Not downloaded**.
+
+A finished download lands in your Library as an ordinary book: you read it, keep
+your place in it, record vocabulary from it, sync it and export it like a book
+you imported yourself. Its row and its page then read **In your library**, and
+**Back to the catalogue** returns to the list.
+
+If the download fails, the page shows a block saying so, with **Retry** and
+**Dismiss**. The catalogue row reads **Failed** until you retry it or dismiss the
+block. A download dies with the app: there is no queue and nothing runs in the
+background after you close Lekto.
 
 ## What you see
 

@@ -53,8 +53,10 @@ the screen — a column at the left on a desktop:
 - The **Library** lists the books you have imported. It is where the app opens.
 - The **Catalogue** lists the public-domain books Lekto offers, with a search field
   and language chips to narrow them. A book that is already in your Library reads
-  **In your library**; the rest read **Not downloaded**. It is a place of its own,
-  not your Vault: nothing is added to your Library until you choose a book there.
+  **In your library**; the rest read **Not downloaded**. Choose a row to open the
+  book's page and **Download** it there; it then lands in your Library like a book
+  you imported. It is a place of its own, not your Vault: nothing is added to your
+  Library until you download it.
 - **Vocabulary** holds the words you have saved.
 - **Settings** holds everything else: appearance, languages, the provider, the Vault.
 
