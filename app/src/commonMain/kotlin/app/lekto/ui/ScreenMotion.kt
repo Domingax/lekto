@@ -21,12 +21,12 @@ import kotlin.math.roundToInt
  * the push's, so every surface that pages shares one interval and one curve.
  *
  * Shared by the shell's [ScreenHost] and the first-launch guide, which walks its
- * four screens the same way; neither surface chooses its own travel.
+ * steps the same way; neither surface chooses its own travel.
  */
-internal fun pushTransform(policy: MotionPolicy): ContentTransform = when {
-    !policy.travelEnabled -> stillTransform()
-
-    else -> (
+internal fun pushTransform(policy: MotionPolicy): ContentTransform = if (!policy.travelEnabled) {
+    stillTransform()
+} else {
+    (
         slideInHorizontally(travel()) { width -> width } togetherWith
             slideOutHorizontally(travel()) { width -> -parallaxOf(width) }
         ).apply { targetContentZIndex = FOREGROUND }
@@ -36,20 +36,20 @@ internal fun pushTransform(policy: MotionPolicy): ContentTransform = when {
  * The reverse of [pushTransform]: the screen being uncovered enters from the
  * leading edge while the screen that covered it leaves towards the trailing one.
  */
-internal fun popTransform(policy: MotionPolicy): ContentTransform = when {
-    !policy.travelEnabled -> stillTransform()
-
-    else -> (
+internal fun popTransform(policy: MotionPolicy): ContentTransform = if (!policy.travelEnabled) {
+    stillTransform()
+} else {
+    (
         slideInHorizontally(travel()) { width -> -parallaxOf(width) } togetherWith
             slideOutHorizontally(travel()) { width -> width }
         ).apply { targetContentZIndex = BACKGROUND }
 }
 
 /** A section switch or a `replace`: the two screens cross over instead of travelling. */
-internal fun crossOverTransform(policy: MotionPolicy): ContentTransform = when {
-    !policy.travelEnabled -> stillTransform()
-
-    else -> (
+internal fun crossOverTransform(policy: MotionPolicy): ContentTransform = if (!policy.travelEnabled) {
+    stillTransform()
+} else {
+    (
         fadeIn(fade()) togetherWith fadeOut(fade())
         ).apply { targetContentZIndex = FOREGROUND }
 }

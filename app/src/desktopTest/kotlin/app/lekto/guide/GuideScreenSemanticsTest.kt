@@ -50,6 +50,8 @@ import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.LocalReduceMotion
+import app.lekto.ui.Announcer
+import app.lekto.ui.LocalAnnouncer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -272,17 +274,17 @@ class GuideScreenSemanticsTest {
 
         mainClock.autoAdvance = false
         current.value = GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true)
+        waitForIdle()
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(STEP_SAMPLE_MILLIS)
 
-        val leaving = onNodeWithText(LANGUAGE_TITLE).getUnclippedBoundsInRoot()
         val arriving = onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
 
         assertTrue(
             arriving.left > languageAtRest.left + STEP_TRAVEL_FLOOR,
             "the page enters from the trailing edge: $arriving / $languageAtRest",
         )
-        assertTrue(leaving.left < languageAtRest.left, "the question travels behind it: $leaving")
+        onNodeWithText(LANGUAGE_TITLE).assertDoesNotExist()
         assertEquals(barAtRest, onNodeWithTag(GUIDE_SKIP_TAG).getUnclippedBoundsInRoot(), "the bar stays put")
     }
 
@@ -295,14 +297,14 @@ class GuideScreenSemanticsTest {
 
         mainClock.autoAdvance = false
         current.value = GuideUiState(stage = GuideStage.LANGUAGE)
+        waitForIdle()
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(STEP_SAMPLE_MILLIS)
 
-        val leaving = onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
         val arriving = onNodeWithText(LANGUAGE_TITLE).getUnclippedBoundsInRoot()
 
         assertTrue(arriving.left < pageAtRest.left, "the question returns from the leading edge: $arriving")
-        assertTrue(leaving.left > pageAtRest.left, "the page leaves towards the trailing edge: $leaving")
+        onNodeWithText(PAGE_TITLE).assertDoesNotExist()
     }
 
     @Test
@@ -334,17 +336,21 @@ class GuideScreenSemanticsTest {
     }
 
     @Test
-    fun theGuideOpensAtRest() = runComposeUiTest {
-        mainClock.autoAdvance = false
+    fun aStepChangeIsAnnouncedOnce() = runComposeUiTest {
+        val announcer = Announcer()
+        val current = mutableStateOf(GuideUiState(stage = GuideStage.LANGUAGE))
         setContent {
-            GuideUnderTest(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true), GuideActions())
+            CompositionLocalProvider(LocalAppTexts provides texts, LocalAnnouncer provides announcer) {
+                LektoTheme { GuideUnderTest(current.value, GuideActions()) }
+            }
         }
-        mainClock.advanceTimeByFrame()
-        val first = onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
+        waitForIdle()
+        assertEquals(0, announcer.count, "the first composition is silent")
 
-        mainClock.advanceTimeBy(STEP_SETTLE_MILLIS)
+        current.value = GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true)
+        waitForIdle()
 
-        assertEquals(first, onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot(), "the first frame is already at rest")
+        assertEquals(PAGE_TITLE, announcer.message, "the arriving step speaks its title")
     }
 
     @Test

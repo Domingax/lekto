@@ -689,7 +689,7 @@ The guide is a **first session**, not front matter: four screens the reader walk
 
 A build whose roster carries **one** language asks nothing: it opens on the page, and the tap screen names the language it reads. The download never gates the demonstration: every screen reads the sample's own colour maps and glossary, so the page, the tap and the band work before, during and after the bytes land. Nothing is lost when the gesture is absent: the selected word is a static wash, not a pulse.
 
-**The guide's steps are pushed screens.** A step forward — the question to the page's first beat, one beat to the next, the page to the tap, the tap to the bands — enters from the trailing edge over the push's 300 ms while the step it leaves travels the 8 % parallax behind it; Back reverses the same move. The bar and its five marks keep their place, like the shell's bar while a screen moves, and the first frame is already at rest. Reduced motion changes the step without travel.
+**The guide's steps are pushed screens.** A step forward — the question to the page's first beat, one beat to the next, the page to the tap, the tap to the bands — enters from the trailing edge over the push's 300 ms while the step it leaves travels the 8 % parallax behind it; Back reverses the same move. The bar and its five marks stay outside the move, like the shell's bar while a screen moves, the step that leaves is inert, and the one live region speaks the arriving title once; the first frame is already at rest. Reduced motion changes the step without travel.
 
 
 ### 7.9 Catalogue
@@ -894,8 +894,9 @@ the page behind it.
   the composable every screen is wrapped in.
 - The interaction layer — `app/src/commonMain/kotlin/app/lekto/ui/`: `Pressable.kt` (the one press
   primitive), `FilledAction.kt` (the filled counterpart of `TextAction`), `Haptics.kt` (the
-  platform tick), `Sheet.kt` (the panel host), `ScreenHost.kt` (push/pop), `FocusReturn.kt` (the
-  focus contract), `Announcements.kt` (the live region), `ScrollEdge.kt` (the 1 dp rule),
+  platform tick), `Sheet.kt` (the panel host), `ScreenHost.kt` (the screen host),
+  `ScreenMotion.kt` (the push, pop and cross-over transforms the shell and the guide share),
+  `FocusReturn.kt` (the focus contract), `Announcements.kt` (the live region), `ScrollEdge.kt` (the 1 dp rule),
   `RowHover.kt` (the pointer's measured band), `TextAction.kt` (the row's quiet action),
   `MenuAction.kt` (one dropdown row, without Material's ripple), `RowDelete.kt` (the row's
   delete), `ConfirmationDialog.kt` (the irreversible action's question) and `LookupSheet.kt`

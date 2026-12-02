@@ -18,8 +18,9 @@ beats, the tap and the bands are five **Guide steps** in walking order; a step
 forward enters from the trailing edge over the push's 300 ms with the step it
 leaves at the 8 % parallax, and Back reverses it. The guide's bar and its five
 marks stay outside the move, as the shell's bar does, so the progress is always
-readable while the body travels. Reduced motion changes the step without travel,
-and the first frame is already at rest. The transforms are the shell's own
+readable while the body travels. The step that leaves is inert and the arriving
+title is announced once, as a pushed screen's is. Reduced motion changes the step
+without travel, and the first frame is already at rest. The transforms are the shell's own
 ([`ui/ScreenMotion.kt`](../../app/src/commonMain/kotlin/app/lekto/ui/ScreenMotion.kt)),
 not a second copy with a guide-specific curve.
 

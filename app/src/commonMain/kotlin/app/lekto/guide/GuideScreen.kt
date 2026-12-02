@@ -28,9 +28,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,6 +60,7 @@ import app.lekto.reader.WordTap
 import app.lekto.reader.readerColor
 import app.lekto.reader.readerSwipeInput
 import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoRadii
@@ -65,11 +69,13 @@ import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
 import app.lekto.theme.contentColorOn
 import app.lekto.ui.FilledAction
+import app.lekto.ui.LocalAnnouncer
 import app.lekto.ui.SelectablePressable
 import app.lekto.ui.TextAction
 import app.lekto.ui.icons.ChevronLeft
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.inert
 import app.lekto.ui.popTransform
 import app.lekto.ui.pushTransform
 import app.lekto.ui.rowHover
@@ -115,13 +121,12 @@ private const val GUIDE_STEPS = 5
  * which way the reader is travelling. The page's two beats are two places of
  * their own: the colour arrives as a screen change, not as a redraw in place.
  */
-@Suppress("MagicNumber") // The orders are the walking sequence, not a measurement.
-internal enum class GuideStep(val order: Int) {
-    LANGUAGE(0),
-    PAGE_PLAIN(1),
-    PAGE_COLOURED(2),
-    TAP(3),
-    LEVEL(4),
+internal enum class GuideStep {
+    LANGUAGE,
+    PAGE_PLAIN,
+    PAGE_COLOURED,
+    TAP,
+    LEVEL,
 }
 
 /** Which place [this] state shows; the guide bar and its marks stay outside the move. */
@@ -236,6 +241,17 @@ fun GuideScreen(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize()) {
+        val announce = LocalAnnouncer.current
+        val texts = LocalAppTexts.current
+        var previousStep by remember { mutableStateOf<GuideStep?>(null) }
+        // A move speaks the screen it has just entered, exactly once, through the
+        // app's one live region (issue #339): the first composition is silent, as
+        // the shell's root is.
+        LaunchedEffect(state.step) {
+            val before = previousStep
+            previousStep = state.step
+            if (before != null) announce?.announce(guideStepTitle(state, texts))
+        }
         val swipeBack = rememberUpdatedState<(PageSwipe) -> Unit> { swipe ->
             if (swipe == PageSwipe.PREVIOUS) actions.onBack()
         }
@@ -284,7 +300,7 @@ private fun ColumnScope.GuideStepHost(
         modifier = Modifier.fillMaxWidth().weight(1f),
         contentKey = { shown -> shown.step },
         transitionSpec = {
-            if (targetState.step.order > initialState.step.order) {
+            if (targetState.step > initialState.step) {
                 pushTransform(policy)
             } else {
                 popTransform(policy)
@@ -299,7 +315,15 @@ private fun ColumnScope.GuideStepHost(
             guideNotesOf(shown, segmenter, translationLanguage)
         }
         val beat = GuideBeat(shown, document, notes, download, actions)
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // The step leaving a move is unreachable while it travels, exactly like the
+        // shell's base: the live step keeps its controls, the other keeps none.
+        val active = shown.step == state.step
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .then(if (active) Modifier else Modifier.inert()),
+        ) {
             when (shown.stage) {
                 GuideStage.LANGUAGE -> LanguageQuestion(beat, languages)
                 GuideStage.PAGE -> PageBeat(beat)
@@ -325,6 +349,21 @@ private fun guideNotesOf(
 ): List<GuideNote> = state.sample?.let { sample ->
     guideNotes(sample, state.band, segmenter, translationLanguage)
 }.orEmpty()
+
+/** The sentence a step speaks: the screen's own title, which its heading shows. */
+private fun guideStepTitle(state: GuideUiState, texts: AppTexts): String = when (state.stage) {
+    GuideStage.LANGUAGE -> texts[TextKey.GUIDE_LANGUAGE_TITLE]
+
+    GuideStage.PAGE -> texts[
+        if (state.plain) TextKey.GUIDE_PAGE_PLAIN_TITLE else TextKey.GUIDE_PAGE_COLOURED_TITLE,
+    ]
+
+    GuideStage.TAP -> texts[TextKey.GUIDE_TAP_TITLE]
+
+    GuideStage.LEVEL -> texts.message(
+        AppMessage.of(TextKey.GUIDE_LEVEL_TITLE, state.sample?.language?.let(texts::languageName).orEmpty()),
+    )
+}
 
 /** The guide's bar: the back chevron at the head, then the step marks, `Skip` at the trailing edge. */
 @Composable
