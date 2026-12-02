@@ -5,7 +5,10 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Debug
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.DocumentsContract
+import android.system.Os
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -64,6 +67,7 @@ class MainActivity : Activity() {
     private lateinit var selections: EditText
     private lateinit var target: EditText
     private lateinit var radioGroup: RadioGroup
+    private var importedPfd: ParcelFileDescriptor? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,6 +110,7 @@ class MainActivity : Activity() {
 
         root.addView(row(downloadButton(), loadButton(), unloadButton()))
         root.addView(row(runButton(), stopButton(), shareButton()))
+        root.addView(row(importButton(), fileButton()))
 
         root.addView(label("Langue cible"))
         target = EditText(this).apply { setText("French") }
@@ -214,6 +219,156 @@ class MainActivity : Activity() {
             }
             startActivity(Intent.createChooser(intent, "Partager le journal"))
         }
+    }
+
+    private fun importButton() = Button(this).apply {
+        text = "Importer (lire sur place)"
+        setOnClickListener { pickModel() }
+    }
+
+    /** Control for the import test: the same file, loaded by an ordinary path. */
+    private fun fileButton() = Button(this).apply {
+        text = "Tester un fichier"
+        setOnClickListener {
+            if (busy) return@setOnClickListener
+            busy = true
+            Thread {
+                try {
+                    loadPlainFile()
+                } catch (t: Throwable) {
+                    appendLog("fichier : ${t.message}")
+                } finally {
+                    finishWork()
+                }
+            }.start()
+        }
+    }
+
+    private fun loadPlainFile() {
+        val path = File(getExternalFilesDir(null), "spike-test.gguf").absolutePath
+        appendLog("fichier : $path")
+        LlamaBridge.shutdown()
+        LlamaBridge.updateGenerateParams(
+            temperature = 0f,
+            maxTokens = 64,
+            topP = 0.9f,
+            topK = 40,
+            repeatPenalty = 1.1f,
+            contextLength = 512,
+            numThreads = 4,
+            useMmap = true,
+            flashAttention = false,
+            batchSize = 128,
+            gpuLayers = 0,
+        )
+        val started = SystemClock.elapsedRealtime()
+        val ok = LlamaBridge.initGenerateModel(path)
+        appendLog("chargé depuis le chemin : $ok en ${SystemClock.elapsedRealtime() - started} ms")
+        if (ok) {
+            LlamaBridge.sessionReset()
+            val out = StringBuilder()
+            LlamaBridge.generateStream(
+                "Once upon a time",
+                object : GenStream {
+                    override fun onDelta(text: String) {
+                        out.append(text)
+                    }
+
+                    override fun onComplete() = Unit
+
+                    override fun onError(message: String) {
+                        out.append(" ERREUR: $message")
+                    }
+                },
+            )
+            appendLog("génération : ${out.toString().trim().take(200)}")
+        }
+    }
+
+    /** Opens the system picker at the test file, then loads it through its descriptor. */
+    private fun pickModel() {
+        val initial = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:Download/spike-test.gguf",
+        )
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial)
+            },
+            PICK_MODEL,
+        )
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_MODEL || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val pfd = try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            contentResolver.openFileDescriptor(uri, "r")
+        } catch (t: Throwable) {
+            appendLog("import : ${t.message}")
+            return
+        } ?: run {
+            appendLog("import : pas de descripteur")
+            return
+        }
+        importedPfd?.close()
+        importedPfd = pfd
+        val fdPath = "/proc/self/fd/${pfd.fd}"
+        appendLog("importé : $uri")
+        appendLog("descripteur : $fdPath → ${runCatching { Os.readlink(fdPath) }.getOrNull()}")
+
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                LlamaBridge.shutdown()
+                loadedFileName = null
+                LlamaBridge.updateGenerateParams(
+                    temperature = 0f,
+                    maxTokens = 64,
+                    topP = 0.9f,
+                    topK = 40,
+                    repeatPenalty = 1.1f,
+                    contextLength = 512,
+                    numThreads = 4,
+                    useMmap = true,
+                    flashAttention = false,
+                    batchSize = 128,
+                    gpuLayers = 0,
+                )
+                val started = SystemClock.elapsedRealtime()
+                val ok = LlamaBridge.initGenerateModel(fdPath)
+                val ms = SystemClock.elapsedRealtime() - started
+                appendLog("chargé depuis le descripteur : $ok en $ms ms")
+                if (ok) {
+                    LlamaBridge.sessionReset()
+                    val out = StringBuilder()
+                    LlamaBridge.generateStream(
+                        "Once upon a time",
+                        object : GenStream {
+                            override fun onDelta(text: String) {
+                                out.append(text)
+                            }
+
+                            override fun onComplete() = Unit
+
+                            override fun onError(message: String) {
+                                out.append(" ERREUR: $message")
+                            }
+                        },
+                    )
+                    appendLog("génération : ${out.toString().trim().take(200)}")
+                }
+            } catch (t: Throwable) {
+                appendLog("import : ${t.message}")
+            } finally {
+                finishWork()
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------- state ----
@@ -532,6 +687,8 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        const val PICK_MODEL: Int = 1001
+
         const val DEFAULT_SELECTIONS: String =
             "ring || He gave her a ring.\n" +
                 "bank || We sat on the bank of the river.\n" +
