@@ -110,36 +110,38 @@ class OfflineTranslatorDebugActivity : Activity() {
         )
         this.translator = translator
 
-        job = scope.launch {
-            show { status.text = "Checking the model file…" }
-            val availability = translator.availability()
-            if (availability != OfflineAvailability.Ready) {
-                show { status.text = unavailableMessage(availability) }
-                return@launch
-            }
+        job = scope.launch { streamTranslation(translator, language) }
+    }
 
-            show { status.text = "Loading the model…" }
-            val prepared = translator.prepare()
-            if (prepared != OfflineAvailability.Ready) {
-                show { status.text = unavailableMessage(prepared) }
-                return@launch
-            }
+    private suspend fun streamTranslation(translator: OfflineTranslator, language: String) {
+        show { status.text = "Checking the model file…" }
+        val availability = translator.availability()
+        if (availability != OfflineAvailability.Ready) {
+            show { status.text = unavailableMessage(availability) }
+            return
+        }
 
-            show { status.text = "Translating…" }
-            show { answer.text = "" }
-            val streamed = StringBuilder()
-            translator.translate(SENTENCE, language).collect { event ->
-                when (event) {
-                    is OfflineTranslationEvent.Delta -> {
-                        streamed.append(event.text)
-                        show { answer.text = streamed.toString() }
-                    }
+        show { status.text = "Loading the model…" }
+        val prepared = translator.prepare()
+        if (prepared != OfflineAvailability.Ready) {
+            show { status.text = unavailableMessage(prepared) }
+            return
+        }
 
-                    OfflineTranslationEvent.Completed -> show { status.text = "Done." }
+        show { status.text = "Translating…" }
+        show { answer.text = "" }
+        val streamed = StringBuilder()
+        translator.translate(SENTENCE, language).collect { event ->
+            when (event) {
+                is OfflineTranslationEvent.Delta -> {
+                    streamed.append(event.text)
+                    show { answer.text = streamed.toString() }
+                }
 
-                    is OfflineTranslationEvent.Failed -> show {
-                        status.text = "Failed: ${event.reason}."
-                    }
+                OfflineTranslationEvent.Completed -> show { status.text = "Done." }
+
+                is OfflineTranslationEvent.Failed -> show {
+                    status.text = "Failed: ${event.reason}."
                 }
             }
         }
