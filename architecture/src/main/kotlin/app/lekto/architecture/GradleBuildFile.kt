@@ -65,7 +65,7 @@ object GradleBuildFile {
     }
 
     /** Copies [text] with comments removed and string literals kept. */
-    private fun stripComments(text: String): String {
+    fun stripComments(text: String): String {
         val output = StringBuilder()
         var index = 0
         while (index < text.length) {

@@ -26,7 +26,18 @@ object RepositoryScanner {
     fun scan(root: File): Repository {
         val modules = GradleBuildFile.includedModules(File(root, SETTINGS_FILE).readText())
             .map { path -> module(root, path) }
-        return Repository(modules, modules.flatMap { module -> scanSources(root, module.path) })
+        return Repository(
+            modules,
+            modules.flatMap { module ->
+                scanSources(root, module.path)
+            },
+            buildFiles(root, modules),
+        )
+    }
+
+    private fun buildFiles(root: File, modules: List<Module>): Map<String, String> = modules.associate { module ->
+        val buildFile = File(root, "${GradleBuildFile.moduleDirectory(module.path)}/build.gradle.kts")
+        module.path to if (buildFile.isFile) buildFile.readText() else ""
     }
 
     private fun module(root: File, path: String): Module {

@@ -142,7 +142,13 @@ allprojects {
 // Sonar project (they never ship or are standalone), so their findings must not be
 // fed to it.
 val sonarKotlinModules =
-    listOf(project(":core"), project(":app"), project(":integrations:webdav"), project(":integrations:anki"))
+    listOf(
+        project(":core"),
+        project(":app"),
+        project(":integrations:webdav"),
+        project(":integrations:anki"),
+        project(":integrations:offline-translation"),
+    )
 
 // detekt writes `<task>.xml` directly under the directory; ktlint nests its report
 // one level down, per source set. Both are Checkstyle XML, so the detekt merger
@@ -242,6 +248,7 @@ dependencies {
     kover(project(":core"))
     kover(project(":integrations:webdav"))
     kover(project(":integrations:anki"))
+    kover(project(":integrations:offline-translation"))
     kover(project(":app"))
 }
 

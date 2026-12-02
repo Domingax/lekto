@@ -104,6 +104,11 @@ kotlin {
                 // first-class client. The domain never names it; only this entry
                 // point does.
                 implementation(project(":integrations:webdav"))
+                // The offline translator (spec #367; ticket #369): the Android
+                // engine adapter, wired here and only here. The module's JVM
+                // target reports EngineUnavailable, so desktop still compiles
+                // while it wires no offline engine.
+                implementation(project(":integrations:offline-translation"))
             }
         }
         getByName("desktopMain").dependencies {
