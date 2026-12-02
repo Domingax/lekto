@@ -146,6 +146,16 @@ One deliberate borrowing: a **screen title** is set in the reading serif — "Li
 sound like a book's headings. The **Resume block**'s snippet borrows it too, because that line is the
 page the reader is about to read. Every other piece of interface text is sans.
 
+**Copy says what the reader can do, not how the app works.** Every sentence in the
+interface must change what the reader can do or decide; if it only describes the
+system, cut it. In particular: no implementation narration ("loaded the first time
+you translate, released when you leave the book"), no privacy or platform aside
+("nothing leaves the phone", "on this device", "outside the vault"), no restating
+what the screen already shows ("one engine answers at a time"), and no prompt or
+instruction disclosure ("what's sent?"). A setting may state what it costs or needs —
+a size, a download, a memory floor — because that changes the reader's choice; it may
+not explain the mechanism behind it.
+
 The scale actually used, and nothing else:
 
 | Role | Face | Size | Weight |
@@ -498,21 +508,24 @@ the word has no context, or a failure the app wrote — and the one live region 
 same sentence. There is no toast, no dialog and no undo.
 
 A **phrase** is the word panel's sibling on the same shell: the phrase in the serif with
-the close icon, then the answer in the body size. **With a provider**, the translation stands first
-and the disclosure beneath it — `What's sent?` — names the provider and says the selection and its
-sentence leave the device. **Without a provider**, the sheet says that a phrase needs an AI while a
-word has its offline dictionary, offers the settings link, and keeps the **Translation shortcut**,
-which needs nothing configured. The body scrolls under the sheet's cap, so a long phrase or a long
-translation never clips or pushes the shortcut past the edge. A failure is a sentence in the panel;
-the reading session is never interrupted.
+the close icon, then the answer in the body size, labelled for what it is — `The sentence,
+translated` when the **Offline translator** answers, `The phrase, translated` when a
+provider does. The panel names the engine by name only — `Offline translator` or the
+provider's — with no "on this device" clause and no prompt disclosure (§3, Copy).
+**Without an engine**, the sheet says that a phrase needs one while a word has its offline
+dictionary, offers the settings link, the provider when one is configured, and keeps the
+**Translation shortcut**, which needs nothing configured. The body scrolls under the
+sheet's cap, so a long phrase or a long translation never clips or pushes the shortcut past
+the edge. A failure is a sentence in the panel; the reading session is never interrupted.
 
 There are **no dictionary tabs**. The app has one offline dictionary and four external references
 that leave the app; presenting them as tabs would promise a symmetry that does not exist.
 
 **States**: a missing dictionary still allows the save, and says so
 (`The offline dictionary isn't installed yet.`) while offering `Install the offline dictionary`, which
-leaves the book for Settings ▸ Languages; a phrase with no provider
-explains that a phrase needs an AI while a word does not, and offers the settings link; a failure
+leaves the book for Settings ▸ Languages; a phrase with no engine
+explains that a phrase needs an engine while a word does not, and offers the settings
+link, the provider when one is configured, and the **Translation shortcut**; a failure
 is a sentence inside the panel, never a dialogue over the reader.
 
 ### 7.4 Vocabulary
