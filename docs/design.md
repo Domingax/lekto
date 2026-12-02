@@ -629,7 +629,7 @@ costs a network call or writes a secret gets an explicit action; anything irreve
 in red. `Connection` is the explicit action for a secret: it tests first and writes only when the
 endpoint answered.
 
-### 7.6 Appearance, App language, Languages, LLM provider, Vault and sync, Anki, About
+### 7.6 Appearance, App language, Languages, Translation, LLM provider, Vault and sync, Anki, About
 
 - **Appearance** — the four theme entries, each *shown on its own paper*: a 48 × 34 preview with two
   lines of ink, System split down the middle. A theme is chosen by looking at it, and the current one
@@ -649,6 +649,19 @@ endpoint answered.
   corrupt or incompatible asset says so, and reads differently from one never installed. The
   downloads are never full-width filled buttons, **Reload list** is the header's quiet action, and
   the attribution link sits at the foot in the muted ink.
+- **Translation** — which engine answers, then the **Offline translator**'s model card. The two
+  engine rows are a choosing group: `Offline translator`, its model name and size underneath, and
+  `Your provider`, inert until a provider is configured. The card always names the model, its
+  `size · languages · licence` line, and one of exactly seven states: `Not downloaded` with
+  `Download 1.26 GB`, `Downloading · 43 %` with the bytes written and a progress rule, `Checking
+  the file…` while the download verifies, `Installed` with `Delete`, `Download failed.` with
+  `Try again`, `Not enough space.` naming what is needed and what is free, and `Unavailable on
+  this phone.` naming the 6 GB phone the feature needs. It never says when the model is loaded or
+  released, never mentions a fingerprint, and shows the licence even before the download. The
+  offline row answers only once a model is installed; below the memory floor the card and the row
+  say so, and the Settings index reads `Not available on this phone`. Deleting asks first, and the
+  dialog promises the provider only when one is configured; with no key it says the model can be
+  downloaded again.
 - **LLM provider** — provider, key, model. The key is masked with a reveal, and the screen says
   where it is stored: the device's keychain, never the vault. `Connection` tests it and stores it
   only when the provider answered; a stored key shows masked dots rather than an empty field.

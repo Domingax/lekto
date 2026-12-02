@@ -1,0 +1,202 @@
+package app.lekto.offline
+
+import app.lekto.OfflineTranslationServices
+import app.lekto.core.offline.OfflineDownloadProgress
+import app.lekto.core.offline.OfflineModel
+import app.lekto.core.offline.OfflineModelState
+import app.lekto.core.offline.OfflineModels
+import app.lekto.core.offline.TranslationEngine
+import app.lekto.core.offline.afterModelInstalled
+import app.lekto.core.offline.afterModelRemoved
+import app.lekto.core.offline.withChoice
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * What the **Translation** screen and its Settings row render (issue #370; spec
+ * #367): the engine choice, the model's seven-state card, and the download
+ * progress while one runs. [loaded] is false until the stored choice and the
+ * installed file have been read, so the index never flashes a default it is about
+ * to replace.
+ */
+data class TranslationUiState(
+    val available: Boolean = false,
+    val loaded: Boolean = false,
+    val engine: TranslationEngine = TranslationEngine.PROVIDER,
+    val model: OfflineModel = OfflineModels.SHIPPED,
+    val modelState: OfflineModelState = OfflineModelState.NotDownloaded,
+    val progress: OfflineDownloadProgress? = null,
+    /** Whether a provider is configured, so deleting the model can hand answering back to it. */
+    val providerConfigured: Boolean = false,
+)
+
+/**
+ * The **Offline translator**'s settings state holder (issue #370): it reads the
+ * engine choice and the model's installed state, installs the model off the UI
+ * thread with visible progress, removes it, and applies the two rules that make
+ * the choice honest — a first install selects the offline engine unless the
+ * reader chose otherwise, and deleting the model falls back to a configured
+ * provider only.
+ *
+ * It owns no **API key** and never reads one: [providerConfigured] is the app's
+ * answer, so the screen decides copy and fallback without touching a secret.
+ */
+class OfflineTranslationController(
+    private val services: OfflineTranslationServices?,
+    private val providerConfigured: () -> Boolean,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher),
+) {
+
+    private val _state = MutableStateFlow(
+        TranslationUiState(available = services != null, providerConfigured = providerConfigured()),
+    )
+
+    /** The screen's one state. */
+    val state: StateFlow<TranslationUiState> = _state.asStateFlow()
+
+    /** Set while an install or a removal runs, so a second tap cannot start a second one. */
+    private var working: Boolean = false
+
+    /** Reads the stored choice and the installed file's state, off the UI thread. */
+    fun refresh() {
+        val wired = services ?: return
+        scope.launch {
+            val settings = withContext(dispatcher) { wired.engineSettings.load() }
+            val modelState = withContext(dispatcher) { wired.models.status() }
+            _state.update { current ->
+                current.copy(
+                    available = true,
+                    loaded = true,
+                    engine = settings.engine,
+                    model = wired.models.currentModel,
+                    modelState = if (working) current.modelState else modelState,
+                    progress = if (working) current.progress else null,
+                    providerConfigured = providerConfigured(),
+                )
+            }
+        }
+    }
+
+    /** Downloads and installs the model, reporting progress and the outcome as the card's state. */
+    fun install() {
+        val wired = services ?: return
+        if (working) return
+        working = true
+        val model = wired.models.currentModel
+        _state.update { current ->
+            current.copy(
+                modelState = OfflineModelState.Downloading,
+                progress = OfflineDownloadProgress.Downloading(0, model.sizeBytes),
+            )
+        }
+        scope.launch {
+            try {
+                val result = withContext(dispatcher) {
+                    wired.models.install { progress -> _state.update { current -> current.report(progress) } }
+                }
+                applyInstalled(wired, result)
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    /** Picks an engine for this reader; a model-less offline choice and a keyless provider are refused. */
+    fun choose(engine: TranslationEngine) {
+        val wired = services ?: return
+        if (!canChoose(engine)) return
+        scope.launch {
+            val settings = withContext(dispatcher) {
+                wired.engineSettings.load().withChoice(engine).also(wired.engineSettings::save)
+            }
+            _state.update { state -> state.copy(engine = settings.engine) }
+        }
+    }
+
+    /** The two choices the screen cannot honestly offer yet: no model, or no provider. */
+    private fun canChoose(engine: TranslationEngine): Boolean {
+        val current = _state.value
+        return when (engine) {
+            TranslationEngine.OFFLINE -> current.modelState == OfflineModelState.Installed
+            TranslationEngine.PROVIDER -> current.providerConfigured
+        }
+    }
+
+    /** Deletes the model and applies the fallback rule, off the UI thread. */
+    fun remove() {
+        val wired = services ?: return
+        if (working) return
+        working = true
+        scope.launch {
+            try {
+                val removed = withContext(dispatcher) { wired.models.remove() }
+                val settings = withContext(dispatcher) {
+                    val stored = wired.engineSettings.load()
+                    val next = stored.afterModelRemoved(providerConfigured())
+                    if (next != stored) wired.engineSettings.save(next)
+                    next
+                }
+                _state.update { current ->
+                    current.copy(
+                        engine = settings.engine,
+                        modelState = removed,
+                        progress = null,
+                        providerConfigured = providerConfigured(),
+                    )
+                }
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    /** The app reports whether a provider is configured, so the screen's copy and the fallback stay honest. */
+    fun setProviderConfigured(configured: Boolean) {
+        _state.update { current -> current.copy(providerConfigured = configured) }
+    }
+
+    /** The install outcome, plus the first-install preselect when the model landed. */
+    private suspend fun applyInstalled(wired: OfflineTranslationServices, result: OfflineModelState) {
+        val engine = if (result == OfflineModelState.Installed) {
+            withContext(dispatcher) {
+                val stored = wired.engineSettings.load()
+                val next = stored.afterModelInstalled()
+                if (next != stored) wired.engineSettings.save(next)
+                next.engine
+            }
+        } else {
+            _state.value.engine
+        }
+        _state.update { current ->
+            current.copy(
+                engine = engine,
+                model = wired.models.currentModel,
+                modelState = result,
+                progress = null,
+                providerConfigured = providerConfigured(),
+            )
+        }
+    }
+}
+
+/** Maps a downloader's progress to the card's state: the file arrives, then it is checked. */
+private fun TranslationUiState.report(progress: OfflineDownloadProgress): TranslationUiState = when (progress) {
+    is OfflineDownloadProgress.Downloading -> copy(
+        modelState = OfflineModelState.Downloading,
+        progress = progress,
+    )
+
+    OfflineDownloadProgress.Verifying -> copy(
+        modelState = OfflineModelState.Checking,
+        progress = progress,
+    )
+}

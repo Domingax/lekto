@@ -77,6 +77,7 @@ private val PREVIEW_GROUPS = listOf(
         PreviewRow(title = 0.44f, value = 0.16f),
         PreviewRow(title = 0.44f, value = 0.18f),
         PreviewRow(title = 0.52f, value = 0.32f),
+        PreviewRow(title = 0.38f, value = 0.30f),
     ),
     listOf(
         PreviewRow(title = 0.42f, value = 0.30f),

@@ -1,6 +1,7 @@
 package app.lekto.settings
 
 import app.lekto.core.llm.LlmProvider
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.integrations.anki.AnkiCards
 
 /**
@@ -27,10 +28,15 @@ data class SettingsActions(
     val onOpenLanguages: () -> Unit = {},
     val onOpenGuide: () -> Unit = {},
     val onOpenProvider: () -> Unit = {},
+    val onOpenTranslation: () -> Unit = {},
     val onOpenVault: () -> Unit = {},
     val onOpenAttribution: () -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onOpenAnki: () -> Unit = {},
+    val onSelectTranslationEngine: (TranslationEngine) -> Unit = {},
+    val onDownloadModel: () -> Unit = {},
+    val onRetryModelDownload: () -> Unit = {},
+    val onDeleteModel: () -> Unit = {},
     val onSelectAnkiCards: (AnkiCards) -> Unit = {},
     val onOpenSource: () -> Unit = {},
     val onSelectAppLanguage: (String) -> Unit = {},

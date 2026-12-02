@@ -110,6 +110,14 @@ sealed interface Destination {
         override val section: ShellSection = ShellSection.SETTINGS
     }
 
+    /**
+     * The **Translation** screen (issue #370; spec #367): the engine choice and
+     * the **Offline translator**'s model card, an entry inside **Settings**.
+     */
+    data object TranslationSettings : Destination {
+        override val section: ShellSection = ShellSection.SETTINGS
+    }
+
     /** The **Vault and sync** screen (issue #213): an entry inside **Settings**. */
     data object VaultSettings : Destination {
         override val section: ShellSection = ShellSection.SETTINGS

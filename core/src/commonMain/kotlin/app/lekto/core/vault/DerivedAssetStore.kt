@@ -34,6 +34,16 @@ class DerivedAssetStore(private val files: VaultFileSystem) {
     /** Every derived path currently stored. */
     fun paths(): List<String> = files.listFiles()
 
+    /**
+     * The stored length of [path], or `null` when nothing lives there. A large
+     * asset is measured without being read, so a complete file is told from a
+     * partial one cheaply (ADR-0017).
+     */
+    fun size(path: String): Long? {
+        VaultPaths.requireRelativePath(path)
+        return files.size(path)
+    }
+
     /** Removes every derived asset whose path starts with [prefix], as deleting a book removes its images. */
     fun removeUnder(prefix: String) {
         VaultPaths.requireRelativePath(prefix.trimEnd('/'))

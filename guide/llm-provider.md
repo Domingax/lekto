@@ -2,7 +2,9 @@
 
 You can connect your own **LLM provider** to translate a selected phrase or
 sentence in context, directly from the device. Lekto asks it for your
-**Translation language** (chosen on the **Languages** surface).
+**Translation language** (chosen on the **Languages** surface). You can also run
+the **Offline translator** instead, with no account and no network; the two sit
+beside each other in **Settings → Translation**.
 
 ## Bring your own key
 
@@ -45,13 +47,41 @@ your provider needs a key, a discreet note under the field reminds you to enter 
 **Connection** checks that a provider works before you rely on it. A rejected key
 is reported inline, and nothing is stored.
 
+## The offline translator
+
+The **Offline translator** answers a selected phrase without a provider, an
+account or a network. It is a model Lekto downloads once into its own private
+storage, outside your **Vault**, so it never appears in an export or a sync
+payload. At launch the model is **Hy-MT3-1.8B**, about 1.26 GB, with 102
+languages and the Apache-2.0 licence; the model card names its author, licence
+and source.
+
+Open **Settings → Translation**. The screen offers two engines: **Offline
+translator** and **Your provider**. The offline row waits for the model, so
+install it first with **Download 1.26 GB**. The download shows how far it has
+come, keeps what it has when the connection drops, and resumes on **Try again**.
+When the bytes arrive, the card says **Checking the file…** while Lekto verifies
+them, then **Installed**. A download that was interrupted or damaged says so;
+**Delete** removes the file and reclaims the space whenever you want it back.
+
+The model needs a phone with 6 GB of memory. Below that floor the card reads
+**Unavailable on this phone** and offers no download, because the model could not
+run there. Word lookup is untouched: a single word still comes from the
+**Dictionary pack**.
+
+Installing the model for the first time selects the **Offline translator** for
+you; after that your own choice is kept. Deleting the model hands answering back
+to your provider only when one is configured — with no key, the panel says the
+model is missing and offers the ways to get an answer back.
+
 ## When no provider is connected
 
-You do not need a key to look a phrase up. With no provider connected, the panel
-offers a **Translation shortcut**: an outbound link that opens an external
-translation service with your selected phrase already filled in. Like a
-**Dictionary shortcut**, Lekto never embeds or scrapes the service. See
-[Settings and FAQ](/settings-and-faq) for where to connect a provider.
+You do not need a key to look a phrase up. With no provider connected and no
+offline model installed, the panel offers a **Translation shortcut**: an outbound
+link that opens an external translation service with your selected phrase already
+filled in. Like a **Dictionary shortcut**, Lekto never embeds or scrapes the
+service. See [Settings and FAQ](/settings-and-faq) for where to connect a
+provider or install the offline model.
 
 The shortcut translates into your **Translation language**, so it appears once you
 have chosen one on the **Languages** surface.

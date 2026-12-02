@@ -17,15 +17,18 @@ import java.net.URI
  * a failure the app reports rather than a second request it makes.
  *
  * [userAgent], when given, is sent as the request's `User-Agent`; the pack and
- * manifest callers leave it out and keep the JVM's default. It is blocking, and
- * the caller runs it off the UI thread. A transport failure throws
- * [IOException]; the HTTP status and the declared length are the caller's to
- * interpret.
+ * manifest callers leave it out and keep the JVM's default. [headers] carries any
+ * other request property a caller needs — a model download's `Range`, say — so
+ * the wire rules stay in one place. It is blocking, and the caller runs it off
+ * the UI thread. A transport failure throws [IOException]; the HTTP status and the
+ * declared length are the caller's to interpret.
  */
+@Suppress("LongParameterList") // The one wire seam keeps every request knob together on purpose.
 internal fun <T> withHttpResponse(
     url: String,
     userAgent: String? = null,
     followRedirects: Boolean = true,
+    headers: Map<String, String> = emptyMap(),
     body: (HttpGetResponse) -> T,
 ): T {
     val connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
@@ -34,6 +37,7 @@ internal fun <T> withHttpResponse(
         readTimeout = TIMEOUT_MILLIS
         requestMethod = "GET"
         if (userAgent != null) setRequestProperty("User-Agent", userAgent)
+        headers.forEach { (name, value) -> setRequestProperty(name, value) }
     }
     try {
         val status = connection.responseCode

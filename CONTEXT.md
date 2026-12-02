@@ -446,6 +446,13 @@ and kept outside the **Vault**. It needs no **API key** and no network, so a sel
 phrase or sentence is translated without anything leaving the device.
 _Avoid_: Local model, on-device model, embedded AI
 
+**Memory floor**:
+The device memory below which the **Offline translator** is shown but not offered,
+because the model could not run there. It is compared with the platform's reported
+total memory, not the number printed on the phone's box, and the interface states the
+requirement in the round figure a reader recognizes — a phone with 6 GB of memory.
+_Avoid_: Minimum RAM, device requirement
+
 **Translation shortcut**:
 An outbound link from the lookup panel that opens an external translation service with
 a selected phrase or sentence already filled in. Like a **Dictionary shortcut**, Lekto

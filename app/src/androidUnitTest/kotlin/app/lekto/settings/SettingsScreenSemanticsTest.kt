@@ -20,10 +20,14 @@ import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
+import app.lekto.core.offline.OFFLINE_MODEL_MEMORY_FLOOR_BYTES
+import app.lekto.core.offline.OfflineModelState
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.sync.SyncSettings
 import app.lekto.core.theme.AppTheme
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiCards
+import app.lekto.offline.TranslationUiState
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -201,6 +205,48 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
+    fun theTranslationRowNamesTheInstalledOfflineTranslator() {
+        render(
+            translation = TranslationUiState(
+                available = true,
+                loaded = true,
+                engine = TranslationEngine.OFFLINE,
+                modelState = OfflineModelState.Installed,
+            ),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().assertTextContains("Offline translator")
+    }
+
+    @Test
+    fun theTranslationRowSaysWhenTheModelIsMissing() {
+        render(
+            translation = TranslationUiState(
+                available = true,
+                loaded = true,
+                engine = TranslationEngine.OFFLINE,
+                modelState = OfflineModelState.NotDownloaded,
+            ),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Offline translator, not installed")
+    }
+
+    @Test
+    fun theTranslationRowSaysThePhoneCannotRunTheModel() {
+        render(
+            translation = TranslationUiState(
+                available = true,
+                loaded = true,
+                engine = TranslationEngine.OFFLINE,
+                modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES),
+            ),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this phone")
+    }
+
+    @Test
     fun theAnkiRowSaysWhyItCannotBeUsedWithoutABridge() {
         render(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
 
@@ -277,6 +323,7 @@ class SettingsScreenSemanticsTest {
         appTheme: AppTheme = AppTheme.SYSTEM,
         readingLanguages: List<String> = emptyList(),
         provider: ProviderUiState = ProviderUiState(),
+        translation: TranslationUiState = TranslationUiState(),
         sync: SyncUiState = SyncUiState(),
         anki: AnkiUiState = AnkiUiState(),
         actions: SettingsActions = SettingsActions(),
@@ -290,6 +337,7 @@ class SettingsScreenSemanticsTest {
                     appTheme = appTheme,
                     readingLanguages = readingLanguages,
                     provider = provider,
+                    translation = translation,
                     sync = sync,
                     anki = anki,
                 ),

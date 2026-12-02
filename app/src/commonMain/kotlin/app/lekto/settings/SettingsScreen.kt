@@ -24,8 +24,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
+import app.lekto.core.offline.OfflineModelState
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.navigation.ShellSection
+import app.lekto.offline.TranslationUiState
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -50,6 +53,9 @@ internal const val APP_LANGUAGE_LINK_TAG: String = "settings-app-language"
 
 /** The test tag on the way to the **LLM provider** screen, so a UI test can click exactly it. */
 internal const val PROVIDER_LINK_TAG: String = "settings-provider"
+
+/** The test tag on the way to the **Translation** screen, so a UI test can click exactly it. */
+internal const val TRANSLATION_LINK_TAG: String = "settings-translation"
 
 /** The test tag on the way to the **Vault and sync** screen, so a UI test can click exactly it. */
 internal const val VAULT_LINK_TAG: String = "settings-vault"
@@ -134,6 +140,12 @@ private fun ReadingGroup(state: SettingsUiState, actions: SettingsActions) {
                 title = texts[TextKey.SETTINGS_READING_LANGUAGES],
                 value = readingLanguagesValue(state),
                 onClick = actions.onOpenLanguages,
+            ),
+            IndexEntry(
+                tag = TRANSLATION_LINK_TAG,
+                title = texts[TextKey.SECTION_TRANSLATION],
+                value = translationValue(state.translation),
+                onClick = actions.onOpenTranslation,
             ),
         ),
     )
@@ -238,6 +250,32 @@ private fun readingLanguagesValue(state: SettingsUiState): String {
         texts[TextKey.SETTINGS_NO_READING_LANGUAGES]
     } else {
         state.readingLanguages.joinToString(", ") { language -> texts.languageName(language) }
+    }
+}
+
+/**
+ * The **Translation** row's value (issue #370; spec #367): the engine that will
+ * answer and, for the **Offline translator**, whether its model is installed.
+ * Below the memory floor the row names the phone's limit instead of a choice the
+ * reader cannot make; while the stored choice is still being read it shows no
+ * value, so the default never flashes over it.
+ */
+@Composable
+private fun translationValue(state: TranslationUiState): String? {
+    val texts = LocalAppTexts.current
+    return when {
+        !state.available -> texts[TextKey.SETTINGS_NOT_AVAILABLE]
+
+        !state.loaded -> null
+
+        state.modelState is OfflineModelState.BelowMemoryFloor -> texts[TextKey.TRANSLATION_INDEX_BELOW_FLOOR]
+
+        state.engine == TranslationEngine.OFFLINE && state.modelState == OfflineModelState.Installed ->
+            texts[TextKey.TRANSLATION_INDEX_OFFLINE]
+
+        state.engine == TranslationEngine.OFFLINE -> texts[TextKey.TRANSLATION_INDEX_OFFLINE_MISSING]
+
+        else -> texts[TextKey.YOUR_PROVIDER]
     }
 }
 

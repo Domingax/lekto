@@ -85,6 +85,9 @@ import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.llm.LlmClient
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmSettingsStore
+import app.lekto.core.offline.OfflineModelCatalog
+import app.lekto.core.offline.OfflineModelInstaller
+import app.lekto.core.offline.TranslationEngineStore
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.reading.ReadingPreferencesStore
 import app.lekto.core.readinglevel.ReaderLevels
@@ -134,6 +137,8 @@ import app.lekto.navigation.AppShell
 import app.lekto.navigation.BackStack
 import app.lekto.navigation.Destination
 import app.lekto.navigation.PlatformBackHandler
+import app.lekto.offline.OfflineTranslationController
+import app.lekto.offline.TranslationUiState
 import app.lekto.reader.BookImageLoader
 import app.lekto.reader.BookImageStore
 import app.lekto.reader.MasteryController
@@ -166,6 +171,7 @@ import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationSettingsScreen
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.VaultTransferController
@@ -321,6 +327,13 @@ data class AppEnvironment(
     val vaultTransfer: VaultTransfer? = null,
     val secrets: SecretStore? = null,
     val llm: LlmServices? = null,
+    /**
+     * The **Offline translator**'s install surface (issue #370; spec #367): the
+     * model's lifecycle and the reader's engine choice, both app-private. `null`
+     * where the platform does not ship the model — desktop at launch — so the
+     * screen stays reachable and says the feature is unavailable.
+     */
+    val offlineTranslation: OfflineTranslationServices? = null,
     val sync: SyncServices? = null,
     /**
      * The outbound Anki bridge (issue #344; ticket #350): `null` where the
@@ -360,6 +373,24 @@ data class LlmServices(
      * endpoint the client cannot call.
      */
     val providers: List<LlmProvider> = LlmProvider.entries,
+)
+
+/**
+ * The **Offline translator** pieces a platform entry point supplies (issue #370;
+ * spec #367): the model's installer over a dedicated app-private root, the
+ * app-private engine choice, and the shipped catalogue a manifest can update.
+ * There is deliberately no translator yet — #371 wires the engine; this ticket
+ * installs, verifies and deletes the file.
+ */
+data class OfflineTranslationServices(
+    val models: OfflineModelInstaller,
+    val engineSettings: TranslationEngineStore,
+    /**
+     * The model catalogue the card reads and a fetched `models.json` updates. It
+     * is optional so a platform can wire the installer alone; a build with no
+     * catalogue still renders and downloads the shipped entry.
+     */
+    val catalog: OfflineModelCatalog? = null,
 )
 
 /**
@@ -532,6 +563,32 @@ fun App(
         environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher, environment.ankiSettings) }
     }
     val ankiState = anki?.state?.collectAsState()?.value ?: AnkiUiState()
+    // The **Offline translator** install surface (issue #370): the model's state
+    // and the reader's engine choice, read once and observed as state. The
+    // provider answer is read through `rememberUpdatedState`, so the controller
+    // kept by `remember` sees the latest configuration on a delete fallback.
+    val providerConfiguredNow = rememberUpdatedState(isProviderConfigured(providerState))
+    val offlineTranslation = remember(environment.offlineTranslation, environment.dispatcher, scope) {
+        environment.offlineTranslation?.let { services ->
+            OfflineTranslationController(
+                services = services,
+                providerConfigured = { providerConfiguredNow.value },
+                dispatcher = environment.dispatcher,
+                scope = scope,
+            )
+        }
+    }
+    LaunchedEffect(environment.offlineTranslation, offlineTranslation) {
+        val services = environment.offlineTranslation ?: return@LaunchedEffect
+        // The shipped entry renders at once; a published manifest only moves the
+        // pinned URL and fingerprint, and a refused or absent one leaves it alone.
+        withContext(environment.dispatcher) { services.catalog?.reload() }
+        offlineTranslation?.refresh()
+    }
+    LaunchedEffect(offlineTranslation, providerConfiguredNow.value) {
+        offlineTranslation?.setProviderConfigured(providerConfiguredNow.value)
+    }
+    val translationState = offlineTranslation?.state?.collectAsState()?.value ?: TranslationUiState()
     LaunchedEffect(anki) {
         // The choice is read before availability, so the moment the Settings row
         // can be opened its value is the stored one: no flash of the default
@@ -613,11 +670,13 @@ fun App(
         mastery = mastery,
         vaultTransfer = vaultTransfer,
         provider = provider,
+        translation = offlineTranslation,
         sync = sync,
         languageSettings = languageSettings,
         state = SettingsUiState(
             vault = vaultState,
             provider = providerState,
+            translation = translationState,
             sync = syncState,
             appLanguage = languageSettings?.appLanguage ?: AppLanguages.ENGLISH,
             appTheme = appTheme?.theme ?: AppTheme.DEFAULT,
@@ -801,6 +860,11 @@ private fun AppScreens(
                     onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
                     onOpenLanguages = { stack = stack.push(Destination.Languages) },
                     onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
+                    onOpenTranslation = { stack = stack.push(Destination.TranslationSettings) },
+                    onSelectTranslationEngine = { engine -> settings.translation?.choose(engine) },
+                    onDownloadModel = { settings.translation?.install() },
+                    onRetryModelDownload = { settings.translation?.install() },
+                    onDeleteModel = { settings.translation?.remove() },
                     onOpenVault = { stack = stack.push(Destination.VaultSettings) },
                     onOpenAttribution = { stack = stack.push(Destination.Attribution) },
                     onOpenAbout = { stack = stack.push(Destination.About) },
@@ -866,6 +930,12 @@ private fun AppScreens(
 
                             Destination.ProviderSettings -> ProviderSettingsScreen(
                                 state = settings.state.provider,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.TranslationSettings -> TranslationSettingsScreen(
+                                state = settings.state.translation,
                                 actions = settingsActions,
                                 onBack = { stack = stack.back() },
                             )
@@ -1460,10 +1530,15 @@ private class Settings(
     val mastery: MasteryController?,
     val vaultTransfer: VaultTransferController?,
     val provider: ProviderController?,
+    val translation: OfflineTranslationController?,
     val sync: SyncController?,
     val languageSettings: LanguageSettingsController?,
     val state: SettingsUiState,
 )
+
+/** Whether the reader has a usable provider: a stored key, or a complete keyless one such as Ollama. */
+private fun isProviderConfigured(state: ProviderUiState): Boolean =
+    state.hasStoredKey || (state.selectedProvider?.requiresKey == false && state.config.isComplete)
 
 /** The library destination wrapped so its navigation bundle stays out of [AppScreens]. */
 @Suppress("LongParameterList") // The composition's inputs; a bundle is [LibraryNavigation] already.

@@ -3,6 +3,7 @@ package app.lekto.settings
 import app.lekto.anki.AnkiUiState
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.theme.AppTheme
+import app.lekto.offline.TranslationUiState
 
 /**
  * What the settings screen renders: one state bundle per section. A later
@@ -29,6 +30,7 @@ data class SettingsUiState(
     val readingLanguages: List<String> = emptyList(),
     val vault: VaultUiState = VaultUiState(),
     val provider: ProviderUiState = ProviderUiState(),
+    val translation: TranslationUiState = TranslationUiState(),
     val sync: SyncUiState = SyncUiState(),
     val anki: AnkiUiState = AnkiUiState(),
 )

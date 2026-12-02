@@ -223,6 +223,7 @@ private fun placeSentence(texts: AppTexts, destination: Destination): String = w
     Destination.Appearance -> texts[TextKey.SECTION_APPEARANCE]
     Destination.AppLanguage -> texts[TextKey.SECTION_APP_LANGUAGE]
     Destination.ProviderSettings -> texts[TextKey.SECTION_LLM_PROVIDER]
+    Destination.TranslationSettings -> texts[TextKey.SECTION_TRANSLATION]
     Destination.VaultSettings -> texts[TextKey.VAULT_AND_SYNC]
     Destination.AnkiSettings -> texts[TextKey.SECTION_ANKI]
     Destination.Attribution -> texts[TextKey.ATTRIBUTION]

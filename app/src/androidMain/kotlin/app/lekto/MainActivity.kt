@@ -129,6 +129,9 @@ private fun LektoApp(
     val readingPreferences = remember { androidReadingPreferences(context) }
     val appTheme = remember { androidAppTheme(context) }
     val ankiSettings = remember { androidAnkiSettings(context) }
+    // The model's installer reads the device's memory once and the engine choice is
+    // read back through it, so the bundle is held for the composition's lifetime.
+    val offlineTranslation = remember { androidOfflineTranslation(context) }
     // The Catalogue's one HTTP seam (issue #361): one tap, one request, no queue.
     val bookDownloader = remember { JvmBookDownloader() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -173,6 +176,7 @@ private fun LektoApp(
             vaultTransfer = vaultTransfer,
             secrets = AndroidSecretStore(context),
             llm = androidLlm(context),
+            offlineTranslation = offlineTranslation,
             sync = sync,
             anki = anki,
             ankiSettings = ankiSettings,

@@ -24,6 +24,15 @@ itself.
   separate choice, the **Translation language**.
 - **Reading languages** — the languages your books are in, most-read first. The row
   names them; the **Languages** screen is one tap away.
+- **Translation** — which engine answers a phrase: the **Offline translator** or
+  your provider. The screen shows the model's name, its size and language coverage,
+  and its licence before anything is downloaded. The **Offline translator** is
+  offered once its model is installed; **Your provider** is inert until a provider
+  is configured. The model is a 1.26 GB download that reports its progress, keeps a
+  partial download so a dropped connection resumes, checks the file before it is
+  used, and can be deleted to reclaim the space. A phone below the model's memory
+  floor shows the option as **Unavailable on this phone**. See
+  [LLM provider and privacy](/llm-provider).
 - **Languages** — the languages Lekto offers for reading, ordered by the ones you
   have most books in. Choose the **Translation language** you want translations in —
   only the languages Lekto publishes an offline dictionary for are offered, and your
@@ -81,6 +90,24 @@ see the failure. Check that the key is correct, that the provider is the one the
 key belongs to, and that the model is available to it — **Load models** lists what
 the provider offers, so you can pick a valid one. See
 [LLM provider and privacy](/llm-provider).
+
+### The offline translator download failed
+
+A failed model download says it was interrupted or damaged, and **Try again**
+resumes from the bytes already on your device. Check that you are online and that
+the phone has room for the rest of the file: the card says how much space the model
+needs and how much is free, and it stops before starting a download that cannot
+fit. If it reports **Not enough space.**, free some room and try again. See
+[LLM provider and privacy](/llm-provider).
+
+### Why can't I choose the offline translator?
+
+Check **Settings → Translation**. A phone below the model's **Memory floor** shows
+the option as **Unavailable on this phone** and names the 6 GB phone the feature
+needs; nothing is downloaded on a device that could not run it. On a phone that
+meets the floor, choose the **Offline translator** only after its model is
+installed — until then, the card offers **Download 1.26 GB** and the row waits for
+it.
 
 ### Every word is still highlighted
 
