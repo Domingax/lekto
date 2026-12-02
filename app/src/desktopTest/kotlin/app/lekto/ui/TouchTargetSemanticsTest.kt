@@ -43,12 +43,9 @@ import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
 import app.lekto.dictionary.WordLookupActions
 import app.lekto.dictionary.WordLookupPanel
-import app.lekto.guide.GUIDE_DEFAULT_BAND
 import app.lekto.guide.GuideScreen
 import app.lekto.guide.GuideStage
 import app.lekto.guide.GuideUiState
-import app.lekto.guide.guideDocument
-import app.lekto.guide.guideNotes
 import app.lekto.language.LanguagesScreen
 import app.lekto.language.LanguagesUiState
 import app.lekto.library.LibraryActions
@@ -603,8 +600,7 @@ class TouchTargetSemanticsTest {
                         plain = false,
                     ),
                     languages = sampleRosterLanguages(),
-                    document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, segmenter),
-                    notes = guideNotes(sample, GUIDE_DEFAULT_BAND, segmenter, "fr"),
+                    segmenter = segmenter,
                     translationLanguage = "fr",
                     modifier = Modifier.fillMaxSize(),
                 )

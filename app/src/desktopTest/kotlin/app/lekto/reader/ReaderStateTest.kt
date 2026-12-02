@@ -52,15 +52,15 @@ class ReaderStateTest {
     }
 
     @Test
-    fun theChevronsRecordTheDirectionOfTravel() {
+    fun theChevronsRecordAnExplicitTurn() {
         val state = ReaderState(onPositionChange = {}, initialOffset = 0, initiallyFinished = false)
         state.bind(firstWindow, textLength = 1000, initialOffset = 0)
 
         state.next()
-        assertEquals(PageTurn(sequence = 1, forward = true), state.turn)
+        assertEquals(PageTurn(sequence = 1), state.turn)
 
         state.previous()
-        assertEquals(PageTurn(sequence = 2, forward = false), state.turn)
+        assertEquals(PageTurn(sequence = 2), state.turn)
     }
 
     @Test

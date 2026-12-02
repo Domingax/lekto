@@ -267,7 +267,7 @@ class GuideLayoutTest {
         GuideScreen(
             state = GuideUiState(stage = GuideStage.LANGUAGE),
             languages = sampleRosterLanguages(),
-            document = null,
+            segmenter = WhitespaceTextSegmenter(),
         )
     }
 
@@ -276,8 +276,7 @@ class GuideLayoutTest {
         GuideScreen(
             state = GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = false),
             languages = sampleRosterLanguages(),
-            document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, WhitespaceTextSegmenter()),
-            notes = guideNotes(sample, GUIDE_DEFAULT_BAND, WhitespaceTextSegmenter(), "fr"),
+            segmenter = WhitespaceTextSegmenter(),
             download = GuideDownloadUiState(GuideDownloadPhase.INSTALLED, "en"),
             translationLanguage = "fr",
         )
@@ -294,8 +293,7 @@ class GuideLayoutTest {
                 tapped = guideNotes(sample, GUIDE_DEFAULT_BAND, WhitespaceTextSegmenter(), "fr").first(),
             ),
             languages = sampleRosterLanguages(),
-            document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, WhitespaceTextSegmenter()),
-            notes = guideNotes(sample, GUIDE_DEFAULT_BAND, WhitespaceTextSegmenter(), "fr"),
+            segmenter = WhitespaceTextSegmenter(),
             translationLanguage = "fr",
         )
     }
@@ -305,7 +303,7 @@ class GuideLayoutTest {
         GuideScreen(
             state = GuideUiState(stage = GuideStage.LEVEL, sample = sample, plain = false),
             languages = sampleRosterLanguages(),
-            document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, WhitespaceTextSegmenter()),
+            segmenter = WhitespaceTextSegmenter(),
             download = GuideDownloadUiState(GuideDownloadPhase.INSTALLED, "en"),
             translationLanguage = "fr",
         )
