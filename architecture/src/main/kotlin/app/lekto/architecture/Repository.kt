@@ -10,7 +10,12 @@ package app.lekto.architecture
  * repository — including one that is deliberately broken — without touching the
  * working tree (ticket #9).
  */
-data class Repository(val modules: List<Module>, val sources: List<KotlinSource>)
+data class Repository(
+    val modules: List<Module>,
+    val sources: List<KotlinSource>,
+    /** Each module's `build.gradle.kts` text, empty when it has none. */
+    val buildFiles: Map<String, String> = emptyMap(),
+)
 
 /** A Gradle module declared in `settings.gradle.kts`, e.g. `:core`. */
 data class Module(val path: String, val dependencies: List<DeclaredDependency>)

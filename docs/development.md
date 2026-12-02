@@ -116,7 +116,7 @@ its ISC and Feather/MIT notices live in `THIRD-PARTY-NOTICES.md`.
 Coverage is measured with **Kover** (Apache-2.0), JetBrains' Kotlin coverage
 engine and the KMP-native alternative to JaCoCo. The root project is Kover's
 *merging* module, so one report covers `core`, `integrations/webdav`,
-`integrations/anki` and `app`.
+`integrations/anki`, `integrations/offline-translation` and `app`.
 The `koverXmlReport` task runs the JVM tests it needs and writes a
 JaCoCo-compatible report to
 `build/reports/kover/report.xml`. Applying Kover instruments the JVM test runs, so
@@ -166,6 +166,8 @@ never when it finds issues.
 | WebDAV on Android | `integrations/webdav/src/androidHostTest` | `:integrations:webdav:testAndroidHostTest` | a JVM + an Android SDK |
 | Anki integration | `integrations/anki/src/jvmTest` | `:integrations:anki:jvmTest` | a JVM |
 | Anki on Android | `integrations/anki/src/androidHostTest` | `:integrations:anki:testAndroidHostTest` | a JVM + an Android SDK |
+| Offline translator | `integrations/offline-translation/src/jvmTest` | `:integrations:offline-translation:jvmTest` | a JVM |
+| Offline translator on Android | `integrations/offline-translation/src/androidHostTest` | `:integrations:offline-translation:testAndroidHostTest` | a JVM + an Android SDK |
 | Android instrumented | `app/androidInstrumentedTest` | `:app:connectedCheck` | an emulator (nightly) |
 
 The Android host lanes require the SDK. Without one, the modules build as JVM-only
@@ -205,7 +207,7 @@ yet; it is empty.
 
 ## Android host lane
 
-Four host lanes run platform code on a simulated Android runtime through
+Five host lanes run platform code on a simulated Android runtime through
 Robolectric, on the host JVM and with no emulator:
 
 - `core/androidHostTest` (`:core:testAndroidHostTest`);
@@ -213,9 +215,11 @@ Robolectric, on the host JVM and with no emulator:
 - `integrations/webdav/androidHostTest`
   (`:integrations:webdav:testAndroidHostTest`);
 - `integrations/anki/androidHostTest`
-  (`:integrations:anki:testAndroidHostTest`).
+  (`:integrations:anki:testAndroidHostTest`);
+- `integrations/offline-translation/androidHostTest`
+  (`:integrations:offline-translation:testAndroidHostTest`).
 
-All four are part of `check` when the Android SDK is present, and the `fast` CI
+All five are part of `check` when the Android SDK is present, and the `fast` CI
 lane runs them. The app's release unit-test variant is disabled: the Compose test
 rule's host Activity is debug-only.
 

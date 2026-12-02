@@ -12,6 +12,7 @@ data lives in the **Vault** on the device (ADR-0002).
 | `testkit` | Contract suites and in-memory fakes for the other modules' tests. Test-scoped; never production. |
 | `integrations/webdav` | The WebDAV sync driver (JVM and Android) behind one `WebDavTransport` seam. |
 | `integrations/anki` | The outbound Anki bridge and its pure note mapping, behind one `AnkiBridge` port (Android first; desktop unavailable until AnkiConnect). |
+| `integrations/offline-translation` | The on-device translation engine adapter behind `core`'s `OfflineTranslator` port (Android first; desktop reports the engine unavailable). |
 | `app` | The Compose Multiplatform application (Android + desktop). |
 | `tools/dictionaries` | The standalone dictionary-pack pipeline and sample catalogue. |
 | `tools/catalogue` | The standalone catalogue pipeline: walks each book source and writes the bundled Catalogue asset. |
@@ -39,6 +40,8 @@ tools/catalogue     (standalone)
   `testkit`; that edge is test-only.
 - `integrations/*` depend on `core` through its published seams; `core` never
   names an integration.
+- Only `integrations/offline-translation` names the on-device engine
+  (`com.llamatik`); an architecture rule fails any other module that declares it.
 - Only `app` may depend on an integration in production; it is the composition
   root. `testkit` may depend on one for the shared fakes it hosts, under
   `testkit`'s own test-only scope, and that edge never reaches the shipped app.
