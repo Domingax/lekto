@@ -2,17 +2,10 @@ package app.lekto.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +25,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.IntOffset
 import app.lekto.navigation.BackStack
 import app.lekto.navigation.Destination
 import app.lekto.navigation.ScreenMove
@@ -43,7 +35,6 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoMotion
 import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
-import kotlin.math.roundToInt
 
 /**
  * The screen host (issue #336; docs/design.md §8, §9; ADR-0053): a pushed screen
@@ -280,33 +271,11 @@ private fun Layer(
  * the eye follows; a section switch and a `replace` cross over. Reduced motion
  * resolves to a still frame.
  */
-private fun screenTransform(move: ScreenMove, policy: MotionPolicy): ContentTransform {
-    if (!policy.travelEnabled) return EnterTransition.None togetherWith ExitTransition.None
-    val slide = tween<IntOffset>(
-        durationMillis = LektoMotion.Push.durationMillis,
-        easing = LektoMotion.Push.easing,
-    )
-    val fade = tween<Float>(
-        durationMillis = LektoMotion.Push.durationMillis,
-        easing = LektoMotion.Push.easing,
-    )
-    return when (move) {
-        ScreenMove.Push -> (
-            slideInHorizontally(slide) { width -> width } togetherWith
-                slideOutHorizontally(slide) { width -> -parallaxOf(width) }
-            ).apply { targetContentZIndex = FOREGROUND }
-
-        ScreenMove.Pop -> (
-            slideInHorizontally(slide) { width -> -parallaxOf(width) } togetherWith
-                slideOutHorizontally(slide) { width -> width }
-            ).apply { targetContentZIndex = BACKGROUND }
-
-        ScreenMove.Select, ScreenMove.Replace -> (
-            fadeIn(fade) togetherWith fadeOut(fade)
-            ).apply { targetContentZIndex = FOREGROUND }
-
-        ScreenMove.Root -> EnterTransition.None togetherWith ExitTransition.None
-    }
+private fun screenTransform(move: ScreenMove, policy: MotionPolicy): ContentTransform = when (move) {
+    ScreenMove.Push -> pushTransform(policy)
+    ScreenMove.Pop -> popTransform(policy)
+    ScreenMove.Select, ScreenMove.Replace -> crossOverTransform(policy)
+    ScreenMove.Root -> stillTransform()
 }
 
 /** The interval the reader's own push and pop run over. */
@@ -324,17 +293,6 @@ private fun Modifier.readerLayer(progress: State<Float>, crossfade: Boolean): Mo
         translationX = (1f - progress.value) * size.width
     }
 }
-
-/** The base's share of the push, as a pixel offset across [width]. */
-private fun parallaxOf(width: Int): Int = (width * LektoMotion.PUSH_PARALLAX).roundToInt()
-
-/**
- * The two depths a pushing layer can take: the arriving screen is in front; the
- * screen it covers is behind. They are not `0` and `1` because a layer keeps the
- * z-index it entered with, so a pushed screen is always recognised above any base.
- */
-private const val FOREGROUND = 2f
-private const val BACKGROUND = -2f
 
 /**
  * Makes a layer unreachable (issue #336; docs/design.md §8, §9): no focus, no

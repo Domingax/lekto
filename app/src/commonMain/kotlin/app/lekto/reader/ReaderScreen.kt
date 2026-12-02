@@ -33,7 +33,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -60,7 +59,6 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoMotion
 import app.lekto.theme.LocalReduceMotion
-import app.lekto.theme.MotionPolicy
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.ui.DismissScrim
@@ -570,8 +568,8 @@ internal class ReaderState(
 
     /**
      * The last page turn the reader asked for, or `null` when the page moved for
-     * another reason — opening, resuming, a reflow or a chapter jump — so the page
-     * only animates the turns it owns (issue #338, `docs/design.md` §8).
+     * another reason — opening, resuming, a reflow or a chapter jump — so only an
+     * explicit turn speaks the new position (issue #338, `docs/design.md` §8).
      */
     var turn by mutableStateOf<PageTurn?>(null)
         private set
@@ -631,8 +629,8 @@ internal class ReaderState(
      * Moves to the page before. Inside a chapter it is already measured, so the
      * anchor lands on its first character; across a boundary the window holds
      * nothing before the chapter start, so the anchor steps just behind it and
-     * the pager measures the chapter before (ADR-0040). A move is recorded as a
-     * backward turn so the entering page animates from the leading edge.
+     * the pager measures the chapter before (ADR-0040). A move is recorded as an
+     * explicit turn so the new position is announced.
      */
     fun previous() {
         val current = page ?: return
@@ -642,7 +640,7 @@ internal class ReaderState(
             current.start > 0 -> moveTo(current.start - 1)
             else -> return
         }
-        turned(forward = false)
+        turned()
     }
 
     /**
@@ -657,14 +655,14 @@ internal class ReaderState(
             openEnd()
         } else {
             moveTo(current.end)
-            turned(forward = true)
+            turned()
         }
     }
 
-    /** Records an explicit turn, with the direction the reader is travelling. */
-    private fun turned(forward: Boolean) {
+    /** Records an explicit turn so the new position is announced. */
+    private fun turned() {
         turns += 1
-        turn = PageTurn(turns, forward)
+        turn = PageTurn(turns)
     }
 
     /** Raises the full-screen end state. */
@@ -714,8 +712,8 @@ internal class ReaderState(
     /**
      * Moves to [offset] — a chapter's first block — and saves it at once, so
      * **Last read** moves and the target is shown without waiting for the book to
-     * be counted (ADR-0037, ADR-0040). A jump is not a page turn, so it draws the
-     * page at rest rather than sliding it in (issue #338).
+     * be counted (ADR-0037, ADR-0040). A jump is not a page turn, so it says
+     * nothing to the live region (issue #338).
      */
     fun jumpTo(offset: Int) {
         chaptersVisible = false
@@ -811,7 +809,6 @@ private fun ColumnScope.ReaderPage(
         readerSurfaceTap(pageTap, enabled = dismissOverlay == null, liftPx = { lift.value }),
     )
     val press = rememberWordPress(pageTap, pageStart, enabled = dismissOverlay == null, liftPx = { lift.value })
-    val turn = rememberPageTurn(state.turn, MotionPolicy(LocalReduceMotion.current), state.page, state.anchor)
     val latestSwipe = rememberUpdatedState<(PageSwipe) -> Unit> { swipe ->
         when (swipe) {
             PageSwipe.PREVIOUS -> state.previous()
@@ -854,7 +851,6 @@ private fun ColumnScope.ReaderPage(
             lift = lift,
             layout = layout,
             press = press.press,
-            turn = turn,
             onPrevious = state::previous,
             onNext = state::next,
         ) { result -> layout = result }
@@ -905,7 +901,6 @@ private fun PageText(
     lift: State<Float>,
     layout: TextLayoutResult?,
     press: WordPress?,
-    turn: State<PageTurnFrame>,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onLayout: (TextLayoutResult) -> Unit,
@@ -932,11 +927,6 @@ private fun PageText(
                     inlineContent = inlineContent,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            val frame = turn.value
-                            translationX = frame.translation.toPx()
-                            alpha = frame.alpha
-                        }
                         .testTag(READER_PAGE_TEXT_TAG)
                         .pageTurnActions(
                             previous = texts[TextKey.PREVIOUS_PAGE],

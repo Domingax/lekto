@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -177,8 +180,7 @@ class ReaderScreenSemanticsTest {
 
     /**
      * Reduced motion keeps the ink as a still tint — the press answer is feedback,
-     * not movement — while the page turn drops its slide (docs/design.md §8, §9).
-     * The slide's absence is pinned by `PageTurnTest`.
+     * not movement (docs/design.md §8, §9).
      */
     @Test
     fun reducedMotionStillPaintsTheWordAsAStillTint() = runComposeUiTest {
@@ -453,6 +455,28 @@ class ReaderScreenSemanticsTest {
         assertTrue(reported > 0, "turning to page two must report a non-zero character offset")
     }
 
+    /**
+     * A page is a still sheet (docs/design.md §8; ADR-0058): the next page is
+     * drawn in its final frame, so the first frame after a turn is the settled
+     * frame. The old slide-and-fade would have drawn the entering page away from
+     * its place and at zero alpha here.
+     */
+    @Test
+    fun aPageTurnIsDrawnAtRestOnItsFirstFrame() = runComposeUiTest {
+        setContent { Reader(renderer) }
+        onNodeWithText("On the quiet evening", substring = true).assertIsDisplayed()
+
+        mainClock.autoAdvance = false
+        onNodeWithTag(READER_NEXT_PAGE_TAG).performClick()
+        mainClock.advanceTimeByFrame()
+        val first = onNodeWithTag(READER_PAGE_TAG).captureToImage()
+
+        mainClock.advanceTimeBy(1_000)
+        val settled = onNodeWithTag(READER_PAGE_TAG).captureToImage()
+
+        assertTrue(first.samePixelsAs(settled), "a page turn draws its page at rest: no slide, no fade")
+    }
+
     @Test
     fun selectingAPhraseByLongPressDragReportsIt() = runComposeUiTest {
         var selected: PhraseSelection? = null
@@ -637,6 +661,16 @@ private fun ComposeUiTest.firstWordTapPoint(): Offset {
     val page = onNodeWithTag(READER_PAGE_TAG).fetchSemanticsNode().boundsInRoot
     val text = onNodeWithTag(READER_PAGE_TEXT_TAG).fetchSemanticsNode().boundsInRoot
     return Offset(text.left - page.left + 8f, text.top - page.top + 8f)
+}
+
+/** Whether two captures are the same drawing, pixel for pixel. */
+private fun ImageBitmap.samePixelsAs(other: ImageBitmap): Boolean {
+    if (width != other.width || height != other.height) return false
+    val first = toPixelMap()
+    val second = other.toPixelMap()
+    return (0 until width).all { x ->
+        (0 until height).all { y -> first[x, y] == second[x, y] }
+    }
 }
 
 /** Every line's bounds in the page's own text, so a test can prove the layout did not move. */

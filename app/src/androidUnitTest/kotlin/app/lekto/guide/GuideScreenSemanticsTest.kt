@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.book.Book
@@ -47,6 +49,7 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.theme.LektoTheme
+import app.lekto.theme.LocalReduceMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -55,6 +58,19 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+
+/** The two titles the step tests follow across a move. */
+private const val LANGUAGE_TITLE = "Which language would you like to read first?"
+private const val PAGE_TITLE = "Lekto rethinks the way you discover a new language"
+
+/** When a move is sampled, well inside its 300 ms interval. */
+private const val STEP_SAMPLE_MILLIS: Long = 150L
+
+/** Long enough that any move has settled. */
+private const val STEP_SETTLE_MILLIS: Long = 1_000L
+
+/** The travel the arriving step must have crossed at the sample. */
+private val STEP_TRAVEL_FLOOR = 40.dp
 
 /**
  * The first-launch guide on a **simulated Android runtime** (issue #277): the
@@ -244,6 +260,105 @@ class GuideScreenSemanticsTest {
         compose.onNodeWithTag(GUIDE_BACK_TAG).assertDoesNotExist()
     }
 
+    /**
+     * The guide's screens move like every pushed screen (docs/design.md §8): the
+     * step forward enters from the trailing edge while the step it leaves travels
+     * the push's parallax behind it. Only the body moves — the bar and its five
+     * marks keep their place, like the shell's bar while a screen moves.
+     */
+    @Test
+    fun aStepForwardEntersFromTheTrailingEdge() {
+        val current = mutableStateOf(GuideUiState(stage = GuideStage.LANGUAGE))
+        compose.setContent { GuideUnderTest(current.value, GuideActions()) }
+        compose.waitForIdle()
+        val languageAtRest = compose.onNodeWithText(LANGUAGE_TITLE).getUnclippedBoundsInRoot()
+        val barAtRest = compose.onNodeWithTag(GUIDE_SKIP_TAG).getUnclippedBoundsInRoot()
+
+        compose.mainClock.autoAdvance = false
+        current.value = GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(STEP_SAMPLE_MILLIS)
+
+        val leaving = compose.onNodeWithText(LANGUAGE_TITLE).getUnclippedBoundsInRoot()
+        val arriving = compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "the page enters from the trailing edge: $arriving / $languageAtRest",
+            arriving.left > languageAtRest.left + STEP_TRAVEL_FLOOR,
+        )
+        assertTrue("the question travels behind it: $leaving", leaving.left < languageAtRest.left)
+        assertEquals("the bar stays put", barAtRest, compose.onNodeWithTag(GUIDE_SKIP_TAG).getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun aStepBackReversesTheMove() {
+        val current = mutableStateOf(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true))
+        compose.setContent { GuideUnderTest(current.value, GuideActions()) }
+        compose.waitForIdle()
+        val pageAtRest = compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
+
+        compose.mainClock.autoAdvance = false
+        current.value = GuideUiState(stage = GuideStage.LANGUAGE)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(STEP_SAMPLE_MILLIS)
+
+        val leaving = compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
+        val arriving = compose.onNodeWithText(LANGUAGE_TITLE).getUnclippedBoundsInRoot()
+
+        assertTrue("the question returns from the leading edge: $arriving", arriving.left < pageAtRest.left)
+        assertTrue("the page leaves towards the trailing edge: $leaving", leaving.left > pageAtRest.left)
+    }
+
+    @Test
+    fun reducedMotionChangesTheStepWithoutTravel() {
+        val current = mutableStateOf(GuideUiState(stage = GuideStage.LANGUAGE))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                GuideUnderTest(current.value, GuideActions())
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        current.value = GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true)
+        compose.waitForIdle()
+        // The change composes on one frame and resolves on the next; with no
+        // transition spec neither layer is kept beyond it.
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithText(LANGUAGE_TITLE).assertDoesNotExist()
+        val arriving = compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
+        compose.mainClock.advanceTimeBy(STEP_SETTLE_MILLIS)
+
+        assertEquals(
+            "reduced motion drops the travel; the step is already where it will settle",
+            arriving,
+            compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot(),
+        )
+    }
+
+    @Test
+    fun theGuideOpensAtRest() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            GuideUnderTest(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true), GuideActions())
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        val first = compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot()
+
+        compose.mainClock.advanceTimeBy(STEP_SETTLE_MILLIS)
+
+        assertEquals(
+            "the first frame is already at rest",
+            first,
+            compose.onNodeWithText(PAGE_TITLE).getUnclippedBoundsInRoot(),
+        )
+    }
+
     @Test
     fun theBackChevronHeadsTheBarAfterTheFirstScreen() {
         render(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true))
@@ -339,8 +454,7 @@ class GuideScreenSemanticsTest {
                             tapped = note("calm"),
                         ),
                         languages = sampleRosterLanguages(),
-                        document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, segmenter),
-                        notes = guideNotes(sample, GUIDE_DEFAULT_BAND, segmenter, "fr"),
+                        segmenter = segmenter,
                         translationLanguage = "fr",
                     )
                 }
@@ -374,8 +488,7 @@ class GuideScreenSemanticsTest {
                             tapped = note("calm"),
                         ),
                         languages = sampleRosterLanguages(),
-                        document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, segmenter),
-                        notes = guideNotes(sample, GUIDE_DEFAULT_BAND, segmenter, "fr"),
+                        segmenter = segmenter,
                         translationLanguage = "fr",
                         actions = GuideActions(
                             onDismissLookup = { lookupOpen.value = false },
@@ -658,8 +771,7 @@ class GuideScreenSemanticsTest {
                     GuideScreen(
                         state = current.value,
                         languages = sampleRosterLanguages(),
-                        document = guideDocument(sample, GUIDE_DEFAULT_BAND, plain = false, segmenter),
-                        notes = guideNotes(sample, GUIDE_DEFAULT_BAND, segmenter, "fr"),
+                        segmenter = segmenter,
                         download = download,
                         translationLanguage = "fr",
                     )
@@ -780,16 +892,13 @@ class GuideScreenSemanticsTest {
         downloadState: androidx.compose.runtime.MutableState<GuideDownloadUiState> = mutableStateOf(download),
         savedLevel: androidx.compose.runtime.MutableState<MasteryLevel?> = mutableStateOf(state.savedLevel),
     ) {
-        val document = sample?.let { chosen -> guideDocument(chosen, state.band, state.plain, segmenter) }
-        val notes = sample?.let { chosen -> guideNotes(chosen, state.band, segmenter, "fr") }.orEmpty()
         compose.setContent {
             CompositionLocalProvider(LocalAppTexts provides texts) {
                 LektoTheme {
                     GuideScreen(
                         state = state.copy(sample = sample, savedLevel = savedLevel.value),
                         languages = languages,
-                        document = document,
-                        notes = notes,
+                        segmenter = segmenter,
                         download = downloadState.value,
                         translationLanguage = "fr",
                         actions = actions,
@@ -845,16 +954,10 @@ class GuideScreenSemanticsTest {
 /** The guide inside the test's text and theme providers, so a stage can be swapped without re-setting content. */
 @androidx.compose.runtime.Composable
 private fun GuideUnderTest(state: GuideUiState, actions: GuideActions) {
-    val sample = state.sample
-    val document = sample?.let { chosen -> guideDocument(chosen, state.band, state.plain, WhitespaceTextSegmenter()) }
-    val notes = sample?.let { chosen ->
-        guideNotes(chosen, state.band, WhitespaceTextSegmenter(), "fr")
-    }.orEmpty()
     GuideScreen(
         state = state,
         languages = sampleRosterLanguages(),
-        document = document,
-        notes = notes,
+        segmenter = WhitespaceTextSegmenter(),
         translationLanguage = "fr",
         actions = actions,
     )

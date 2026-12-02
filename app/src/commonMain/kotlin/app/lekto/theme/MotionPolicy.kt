@@ -8,7 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *
  * A thumb still gets an answer: the ink wash stays, as a still tint under the
  * finger, because the ink is feedback rather than movement. Travel, scale and the
- * growing ripple are dropped, so a page turn, a sheet lift and the 0.972
+ * growing ripple are dropped, so a pushed screen, a sheet lift and the 0.972
  * press-in all resolve to their final frame. Nothing becomes unreachable and
  * every panel still appears.
  *

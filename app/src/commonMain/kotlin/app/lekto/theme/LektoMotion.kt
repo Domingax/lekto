@@ -2,8 +2,6 @@ package app.lekto.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /**
  * One cubic Bézier curve with its control points kept, so a motion token is
@@ -43,9 +41,6 @@ object LektoMotion {
     /** A pushed screen enters from the trailing edge; its base travels [PUSH_PARALLAX]. */
     val Push = MotionSpec(durationMillis = 300, easing = MotionCurve(0.2f, 0f, 0f, 1f))
 
-    /** A page turns, sliding by [PageSlide]. */
-    val Page = MotionSpec(durationMillis = 300, easing = MotionCurve(0.2f, 0f, 0f, 1f))
-
     /**
      * The word's state layer: the wash and its 2 dp ring open under the finger
      * (`docs/design.md` §2.3). It is the one surface that does not take [Ripple]:
@@ -70,9 +65,6 @@ object LektoMotion {
 
     /** How far the base layer travels behind a pushed screen, as a share of the push. */
     const val PUSH_PARALLAX: Float = 0.08f
-
-    /** How far the entering page slides, in dp (the design's 22 px). */
-    val PageSlide: Dp = 22.dp
 
     /** The size a pressed surface takes while the finger is down. */
     const val PRESSED_SCALE: Float = 0.972f

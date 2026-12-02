@@ -1,5 +1,8 @@
 # Touch answers a finger: motion, transient depth, and a card shelf
 
+> **Superseded in part by [ADR-0058](0058-screens-move-pages-do-not.md):** a page
+> turn is a still cut, not a 22 px slide. The rest of this decision stands.
+
 Lekto's design language was written for a still surface. `docs/design.md` §4 says **no shadows**
 and §8 says **nothing moves**; `ui/PlainClickable.kt` exists so that a whole row does not blink
 when it is tapped, and the app has no explicit animation at all. The identity that rule protects

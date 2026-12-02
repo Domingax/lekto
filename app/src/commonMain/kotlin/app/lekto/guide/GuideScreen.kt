@@ -3,6 +3,7 @@
 
 package app.lekto.guide
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +43,7 @@ import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.language.OfferedLanguage
+import app.lekto.core.text.TextSegmenter
 import app.lekto.core.text.baseLanguage
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.dictionary.Pronunciation
@@ -59,6 +61,8 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
+import app.lekto.theme.LocalReduceMotion
+import app.lekto.theme.MotionPolicy
 import app.lekto.theme.contentColorOn
 import app.lekto.ui.FilledAction
 import app.lekto.ui.SelectablePressable
@@ -66,6 +70,8 @@ import app.lekto.ui.TextAction
 import app.lekto.ui.icons.ChevronLeft
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.popTransform
+import app.lekto.ui.pushTransform
 import app.lekto.ui.rowHover
 
 /** The test tag on the guide's current title, so a test can read the screen it is on. */
@@ -103,6 +109,29 @@ internal const val GUIDE_LEVEL_PREVIEW_TAG: String = "guide-level-preview"
 
 /** The number of marks in the guide's progress row: the four guide screens plus the arrival. */
 private const val GUIDE_STEPS = 5
+
+/**
+ * The five places the guide's body stands in, in walking order, so a move knows
+ * which way the reader is travelling. The page's two beats are two places of
+ * their own: the colour arrives as a screen change, not as a redraw in place.
+ */
+@Suppress("MagicNumber") // The orders are the walking sequence, not a measurement.
+internal enum class GuideStep(val order: Int) {
+    LANGUAGE(0),
+    PAGE_PLAIN(1),
+    PAGE_COLOURED(2),
+    TAP(3),
+    LEVEL(4),
+}
+
+/** Which place [this] state shows; the guide bar and its marks stay outside the move. */
+internal val GuideUiState.step: GuideStep
+    get() = when (stage) {
+        GuideStage.LANGUAGE -> GuideStep.LANGUAGE
+        GuideStage.PAGE -> if (plain) GuideStep.PAGE_PLAIN else GuideStep.PAGE_COLOURED
+        GuideStage.TAP -> GuideStep.TAP
+        GuideStage.LEVEL -> GuideStep.LEVEL
+    }
 
 /**
  * The gap between a beat's heading and the block it introduces (issue #277's third
@@ -181,7 +210,9 @@ private class GuideBeat(
  * reader's chrome, page turns or **Aa** panel — and the sheet is the reader's own
  * [WordLookupPanel] fed from the sample's glossary, so neither a drawing nor a
  * second implementation can drift from what the product actually shows. The
- * sample's colours come from its own band map.
+ * sample's colours come from its own band map. The page and its notes are derived
+ * from the state the screen is showing, so the step that leaves a move keeps its
+ * own plain or coloured page while the next one arrives.
  *
  * The arrangement is the guide's, not the reader's: the progress marks, the back
  * chevron and `Skip` share one bar, each screen's title is the guide's own, and the
@@ -193,20 +224,18 @@ private class GuideBeat(
  * On desktop the arrow keys page the screens and `Escape` is `Skip` (installed by
  * the composition root).
  */
-@Suppress("LongParameterList") // The state, its roster, the page, the notes, the download and the actions.
+@Suppress("LongParameterList") // The state, its roster, the segmenter, the download and the actions.
 @Composable
 fun GuideScreen(
     state: GuideUiState,
     languages: List<OfferedLanguage>,
-    document: ReaderDocument?,
-    notes: List<GuideNote> = emptyList(),
+    segmenter: TextSegmenter,
     download: GuideDownloadUiState = GuideDownloadUiState(),
     translationLanguage: String? = null,
     actions: GuideActions = GuideActions(),
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize()) {
-        val beat = GuideBeat(state, document, notes, download, actions)
         val swipeBack = rememberUpdatedState<(PageSwipe) -> Unit> { swipe ->
             if (swipe == PageSwipe.PREVIOUS) actions.onBack()
         }
@@ -220,20 +249,82 @@ fun GuideScreen(
                 .readerSwipeInput(enabled = state.stage != GuideStage.LANGUAGE, onSwipe = swipeBack),
         ) {
             GuideBar(state.stage, actions.onBack, actions.onSkip)
-            when (state.stage) {
+            GuideStepHost(state, languages, segmenter, download, translationLanguage, actions)
+        }
+        if (state.stage == GuideStage.TAP && state.tapped != null) {
+            // The reader's own sheet, including its scrim: a tap that is not on
+            // the sheet closes it and reaches nothing else.
+            TapSheet(state, actions, state.tapped, translationLanguage, open = state.lookupOpen)
+        }
+    }
+}
+
+/**
+ * The guide's body and the move between its steps (docs/design.md §8): a step
+ * forward enters from the trailing edge over the push's interval, with the step
+ * that leaves travelling the parallax behind it; a step back reverses it. The bar
+ * and its five marks stay where they are, like the shell's bar while a screen
+ * moves, and the first composition is already at rest. The page's two beats are
+ * two steps, so the colour arrives as a screen change rather than a redraw in
+ * place. Reduced motion changes the step without travel.
+ */
+@Suppress("LongParameterList") // The state, its roster, the segmenter, the download and the actions.
+@Composable
+private fun ColumnScope.GuideStepHost(
+    state: GuideUiState,
+    languages: List<OfferedLanguage>,
+    segmenter: TextSegmenter,
+    download: GuideDownloadUiState,
+    translationLanguage: String?,
+    actions: GuideActions,
+) {
+    val policy = MotionPolicy(LocalReduceMotion.current)
+    AnimatedContent(
+        targetState = state,
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        contentKey = { shown -> shown.step },
+        transitionSpec = {
+            if (targetState.step.order > initialState.step.order) {
+                pushTransform(policy)
+            } else {
+                popTransform(policy)
+            }
+        },
+        label = "guide-step",
+    ) { shown ->
+        val document = remember(shown.sample, shown.band, shown.plain, shown.savedKey, shown.savedLevel) {
+            guideDocumentOf(shown, segmenter)
+        }
+        val notes = remember(shown.sample, shown.band, translationLanguage) {
+            guideNotesOf(shown, segmenter, translationLanguage)
+        }
+        val beat = GuideBeat(shown, document, notes, download, actions)
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            when (shown.stage) {
                 GuideStage.LANGUAGE -> LanguageQuestion(beat, languages)
                 GuideStage.PAGE -> PageBeat(beat)
                 GuideStage.TAP -> TapBeat(beat)
                 GuideStage.LEVEL -> LevelBeat(beat)
             }
         }
-        if (state.stage == GuideStage.TAP && state.tapped != null) {
-            // The reader's own sheet, including its scrim: a tap that is not on
-            // the sheet closes it and reaches nothing else.
-            TapSheet(beat, state.tapped, translationLanguage, open = state.lookupOpen)
-        }
     }
 }
+
+/** The page [state] shows, with the demonstrated save folded into its colours. */
+private fun guideDocumentOf(state: GuideUiState, segmenter: TextSegmenter): ReaderDocument? =
+    state.sample?.let { sample ->
+        val saved = state.savedKey?.let { key -> state.savedLevel?.let { level -> key to level } }
+        guideDocument(sample, state.band, state.plain, segmenter, saved = saved)
+    }
+
+/** The four notes [state]'s band produces, in the reader's translation language. */
+private fun guideNotesOf(
+    state: GuideUiState,
+    segmenter: TextSegmenter,
+    translationLanguage: String?,
+): List<GuideNote> = state.sample?.let { sample ->
+    guideNotes(sample, state.band, segmenter, translationLanguage)
+}.orEmpty()
 
 /** The guide's bar: the back chevron at the head, then the step marks, `Skip` at the trailing edge. */
 @Composable
@@ -488,9 +579,16 @@ private fun ColumnScope.TapBeat(beat: GuideBeat) {
 }
 
 /** The real sheet over the tap screen, for the word the reader tapped and the sample's answer. */
+@Suppress("LongParameterList") // Its state, its actions, the word, the language and its open flag are independent.
 @Composable
-private fun TapSheet(beat: GuideBeat, note: GuideNote?, translationLanguage: String?, open: Boolean) {
-    val sample = beat.state.sample ?: return
+private fun TapSheet(
+    state: GuideUiState,
+    actions: GuideActions,
+    note: GuideNote?,
+    translationLanguage: String?,
+    open: Boolean,
+) {
+    val sample = state.sample ?: return
     if (note == null) return
     val lookup = remember(sample, note, translationLanguage) { guideLookup(sample, note, translationLanguage) }
     val shortcuts = remember(note, translationLanguage) {
@@ -500,19 +598,19 @@ private fun TapSheet(beat: GuideBeat, note: GuideNote?, translationLanguage: Str
         result = lookup,
         term = note.surface,
         shortcuts = shortcuts,
-        actions = WordLookupActions(onOpenShortcut = {}, onDismiss = beat.actions.onDismissLookup),
+        actions = WordLookupActions(onOpenShortcut = {}, onDismiss = actions.onDismissLookup),
         pronunciation = Pronunciation(
-            onSpeak = { beat.actions.onSpeakWord(note.surface, note.key.language) },
+            onSpeak = { actions.onSpeakWord(note.surface, note.key.language) },
         ),
         vocabulary = VocabularyPanel(
-            entry = beat.state.savedLevel?.takeIf { beat.state.savedKey == note.key }?.let { level ->
+            entry = state.savedLevel?.takeIf { state.savedKey == note.key }?.let { level ->
                 savedEntry(note, level)
             },
-            onSave = beat.actions.onSaveWord,
-            saveFailed = beat.state.saveFailed,
+            onSave = actions.onSaveWord,
+            saveFailed = state.saveFailed,
         ),
         context = note.context,
-        onOpenSettings = beat.actions.onOpenSettings,
+        onOpenSettings = actions.onOpenSettings,
         modifier = Modifier.fillMaxSize(),
         open = open,
     )

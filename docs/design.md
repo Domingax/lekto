@@ -687,7 +687,9 @@ The guide is a **first session**, not front matter: four screens the reader walk
 
 **`Skip` sits on every screen**, at the trailing edge of the step bar, and it does not merely close: it lands on the shelf, records the guide as completed, leaves the sample coloured at the default band and the level undeclared. Every screen after the first carries a back chevron at the head of that bar, and a left-to-right swipe or the left arrow does the same; a leftward swipe does nothing, a swipe never advances, and the question — with no previous step — ignores both. On Android the system Back is still `Skip`, on desktop `Escape` is, and the two arrow keys page both directions. The guide opens **once**: a device that has not completed it and whose vault holds no book gets the five screens; a device that has completed it, or that already has a book, gets the `Guide` row in Settings ▸ Application. The document records completion only, so an unfinished guide starts over on the next launch. The Settings row replays from the language question, and the answer replaces the device's sample so the shelf follows the demonstration.
 
-A build whose roster carries **one** language asks nothing: it opens on the page, and the tap screen names the language it reads. The download never gates the demonstration: every screen reads the sample's own colour maps and glossary, so the page, the tap and the band work before, during and after the bytes land. The colours arrive without a transition — there is no motion to reduce — and nothing is lost when the gesture is absent: the selected word is a static wash, not a pulse.
+A build whose roster carries **one** language asks nothing: it opens on the page, and the tap screen names the language it reads. The download never gates the demonstration: every screen reads the sample's own colour maps and glossary, so the page, the tap and the band work before, during and after the bytes land. Nothing is lost when the gesture is absent: the selected word is a static wash, not a pulse.
+
+**The guide's steps are pushed screens.** A step forward — the question to the page's first beat, one beat to the next, the page to the tap, the tap to the bands — enters from the trailing edge over the push's 300 ms while the step it leaves travels the 8 % parallax behind it; Back reverses the same move. The bar and its five marks keep their place, like the shell's bar while a screen moves, and the first frame is already at rest. Reduced motion changes the step without travel.
 
 
 ### 7.9 Catalogue
@@ -827,15 +829,19 @@ it.
 reverses it, and a section switch or a `replace` crosses over. The base layer is inert while the
 screen is pushed, so neither a tap nor a keyboard nor a screen reader can reach behind it. Focus
 moves to the back control and returns to the row or card that opened the screen; when it has
-disappeared — marking a book finished removes its card — the section title takes it.
+disappeared — marking a book finished removes its card — the section title takes it. The
+first-launch guide walks its steps the same way (§7.8), with its own bar standing as the shell's
+does.
 
-**A page turns** over 300 ms with a 22 px slide; only the entering page moves.
+**A page turns at once.** The page is a still sheet: a turn draws the next page in its final frame,
+with no slide and no fade. Only the **Reading progress** line and the live region's announcement say
+it moved; the reader asked for the next page and gets it.
 
 **Reduced motion.** The platform's setting is honoured. Travel, scale and shadow are dropped —
-including the 0.972 press-in, the page slide and the sheet lift — and the ink wash stays as a
-**still** tint under the finger, clearing when it lifts, because that is feedback rather than
-movement. Nothing becomes unreachable, and every panel still appears. A desktop window has no
-standard setting, so it stays on the full motion unless the platform exposes one.
+including the 0.972 press-in, the pushed screen, the guide's step and the sheet lift — and the ink
+wash stays as a **still** tint under the finger, clearing when it lifts, because that is feedback
+rather than movement. Nothing becomes unreachable, and every panel still appears. A desktop window
+has no standard setting, so it stays on the full motion unless the platform exposes one.
 
 **Announcements.** Screen changes, level writes, theme changes, page turns and a finished book
 each write one short sentence to a polite live region. The message carries a counter, so the same

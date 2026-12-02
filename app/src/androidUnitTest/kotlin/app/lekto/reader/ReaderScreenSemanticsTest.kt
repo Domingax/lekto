@@ -227,8 +227,7 @@ class ReaderScreenSemanticsTest {
 
     /**
      * Reduced motion keeps the ink as a still tint — the press answer is feedback,
-     * not movement — while the page turn drops its slide (docs/design.md §8, §9).
-     * The slide's absence is pinned by the desktop `PageTurnTest`.
+     * not movement (docs/design.md §8, §9).
      */
     @Test
     fun reducedMotionStillPaintsTheWordAsAStillTint() {

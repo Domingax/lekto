@@ -116,8 +116,6 @@ import app.lekto.guide.GuideDownloadController
 import app.lekto.guide.GuideDownloadUiState
 import app.lekto.guide.GuideProgressController
 import app.lekto.guide.GuideScreen
-import app.lekto.guide.guideDocument
-import app.lekto.guide.guideNotes
 import app.lekto.integrations.anki.AnkiBatchResult
 import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.AnkiSendResult
@@ -1012,7 +1010,6 @@ private fun GuideDestination(
     onFinish: () -> Unit,
 ) {
     val state = guide.state
-    val sample = state.sample
     val scope = rememberCoroutineScope()
     // The guide's demonstrated save is a level write like any other: it speaks the
     // saved level's name through the app's one live region (issue #339), and only
@@ -1022,13 +1019,6 @@ private fun GuideDestination(
     // The guide's speaker is a demonstration: a spoken word needs no receipt, and
     // the guide carries no line for a missing voice.
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { }
-    val document = remember(sample, state.band, state.plain, state.savedKey, state.savedLevel) {
-        val saved = state.savedKey?.let { key -> state.savedLevel?.let { level -> key to level } }
-        sample?.let { chosen -> guideDocument(chosen, state.band, state.plain, environment.segmenter, saved = saved) }
-    }
-    val notes = remember(sample, state.band, translationLanguage) {
-        sample?.let { chosen -> guideNotes(chosen, state.band, environment.segmenter, translationLanguage) }.orEmpty()
-    }
     val keys = remember { FocusRequester() }
     LaunchedEffect(state.lookupOpen) { if (!state.lookupOpen) keys.requestFocus() }
     Box(
@@ -1041,8 +1031,7 @@ private fun GuideDestination(
         GuideScreen(
             state = state,
             languages = languages,
-            document = document,
-            notes = notes,
+            segmenter = environment.segmenter,
             download = download?.state ?: GuideDownloadUiState(),
             translationLanguage = translationLanguage,
             actions = GuideActions(
