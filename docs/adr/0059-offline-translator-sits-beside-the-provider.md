@@ -45,8 +45,9 @@ download.
 **Android ships first.** The runtime's JVM artefact covers Linux x86-64, Windows
 x86-64 and macOS arm64, while the desktop lane also promises macOS Intel and Linux
 arm64. Shipping desktop now would mean a platform whose translation silently does
-not work, so desktop is deferred until the runtime covers those targets; the
-settings screen stays reachable there and says the feature is unavailable.
+not work, so desktop is deferred until the runtime covers those targets. The
+desktop build wires no offline services at all, so the **Translation** row and its
+screen are absent there rather than promising a feature that cannot run.
 
 **The panel names the engine, and only the engine.** Copy in `docs/design.md` §3
 and §7.3 says what the reader can do, not how the app works: the panel says
