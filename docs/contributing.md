@@ -18,6 +18,9 @@ Install the hook once per clone with `./scripts/setup.sh`.
 
 ## Pull requests
 
+A pull request's title becomes its commit when the branch is squash-merged, so
+it keeps the same `<type>(<scope>): <description>` shape as a [commit](#commits).
+
 Keep the change small and single-purpose. Link the issue with `Closes #<n>` and
 follow `.github/pull_request_template.md`:
 
