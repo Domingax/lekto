@@ -17,12 +17,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.lekto.core.dictionary.DictionarySource
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.dictionary.translationShortcut
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
+import app.lekto.theme.PanelSentence
 import app.lekto.ui.Announcer
 import app.lekto.ui.LocalAnnouncer
 import kotlin.test.Test
@@ -32,9 +35,9 @@ import kotlin.test.assertTrue
 /**
  * The lookup panel in phrase mode through semantics (issues #87, #89, #371,
  * #372): a selected phrase shows the zero-configuration Translation shortcut;
- * the chosen engine's answer streams in, named by name only, with an answer
- * label that differs for the **Offline translator** and a provider; every
- * offline failure is an inline sentence with its own next step — install,
+ * the chosen engine's answer streams in, named by name only, with no label
+ * between the engine and the answer; every offline failure is an inline sentence
+ * with its own next step — install,
  * download again, retry, or the configured provider; cancellation rests
  * neutrally; and a screen reader hears the completed answer once, never token by
  * token (docs/design.md §3, §7.3).
@@ -118,7 +121,7 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun anOfflineAnswerIsLabelledAsASentenceAndNamesTheOfflineTranslator() = runComposeUiTest {
+    fun anOfflineAnswerNamesTheOfflineTranslatorWithNoAnswerLabel() = runComposeUiTest {
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
@@ -129,8 +132,44 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
-        onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The sentence, translated")
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+        onNodeWithText("The sentence, translated").assertDoesNotExist()
+    }
+
+    @Test
+    fun theAnswerReadsImmediatelyAfterTheEngineLine() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        val engine = onNodeWithTag(TRANSLATION_ENGINE_TAG).getUnclippedBoundsInRoot()
+        val answer = onNodeWithTag(TRANSLATION_RESULT_TAG).getUnclippedBoundsInRoot()
+
+        assertTrue(
+            engine.bottom.value <= answer.top.value,
+            "the answer must follow the engine line, not sit above or beside it",
+        )
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun theSentenceIsNormalWeightAndOnlyTheSelectionIsBold() {
+        assertEquals(17.sp, PanelSentence.fontSize)
+        assertEquals(FontWeight.Normal, PanelSentence.fontWeight)
+
+        val sentence = annotatedSentence("“The lantern glows in the dark.”", "lantern").asComposeString()
+        val bold = sentence.spanStyles
+
+        assertEquals(1, bold.size, "only the selected span is restyled")
+        assertEquals(5, bold.single().start)
+        assertEquals(12, bold.single().end)
+        assertEquals(FontWeight.Bold, bold.single().item.fontWeight)
     }
 
     @Test
@@ -208,7 +247,7 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun aProviderAnswerIsLabelledAsAPhraseAndNamesTheProvider() = runComposeUiTest {
+    fun aProviderAnswerNamesTheProviderWithNoAnswerLabel() = runComposeUiTest {
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
@@ -220,8 +259,8 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("OpenAI")
-        onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The phrase, translated")
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+        onNodeWithText("The phrase, translated").assertDoesNotExist()
     }
 
     @Test

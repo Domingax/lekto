@@ -7,10 +7,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,20 +30,19 @@ import app.lekto.offline.TranslationUiState
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
-import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The **Translation** screen through semantics (issue #370; docs/design.md §7.5,
- * §7.6): the two engine choices, the model card's seven states, the download and
- * its verification, deletion with and without a configured provider, and the copy
- * that keeps a failure honest without naming a fingerprint.
+ * The **Translation** screen through semantics (issues #370, #377; docs/design.md
+ * §7.5, §7.6): the segmented engine choice, its hairline and disabled paint, and
+ * the two index rows that open the **Offline model** and **LLM provider** screens.
+ * The model card's seven states and the delete dialog live on the model screen's
+ * own suite now.
  */
 @OptIn(ExperimentalTestApi::class)
-@Suppress("TooManyFunctions", "LargeClass") // One screen, one test per state; splitting hides the seven states.
+@Suppress("TooManyFunctions", "LargeClass") // One screen, one test per state; splitting hides the index.
 class TranslationSettingsScreenSemanticsTest {
 
     @Test
@@ -55,124 +57,168 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theCardRendersWithNoNetworkFromTheShippedEntry() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.NotDownloaded))
+    fun theEngineChoiceCarriesItsGroupLabelAndAHairlineBetweenTheSegments() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.Installed))
 
-        onNodeWithText("Hy-MT3-1.8B").performScrollTo().assertIsDisplayed()
-        onNodeWithText("1.26 GB · 102 languages · Apache-2.0").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Not downloaded").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Download 1.26 GB").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Engine").performScrollTo().assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_SEGMENT_DIVIDER_TAG).assertIsDisplayed()
     }
 
     @Test
-    fun theCardNamesTheModelsAuthorAndLicenceBeforeAnyDownload() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.NotDownloaded))
+    fun theTwoConfigurationRowsCarryTheConfigurationLabel() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.Installed))
 
-        onNodeWithText("Hy-MT3-1.8B").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Tencent Hunyuan").performScrollTo().assertIsDisplayed()
-        onNodeWithText("1.26 GB · 102 languages · Apache-2.0").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Configuration").performScrollTo().assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).assertIsDisplayed()
     }
 
     @Test
-    fun aDownloadReportsProgressAndThenTheCheckingState() = runComposeUiTest {
+    fun theOfflineRowNamesTheNotDownloadedModelAndOpensItsScreen() = runComposeUiTest {
+        var opened = false
+        translate(
+            state = state(modelState = OfflineModelState.NotDownloaded),
+            actions = SettingsActions(onOpenTranslationModel = { opened = true }),
+        )
+
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
+            .performScrollTo()
+            .assertIsEnabled()
+            .assertTextContains("Offline translator")
+            .assertTextContains("Not downloaded")
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).performClick()
+
+        assertTrue(opened, "the model row opens the Offline model screen")
+    }
+
+    @Test
+    fun theOfflineRowSaysDownloadingWhileBytesArrive() = runComposeUiTest {
         translate(
             state = state(
                 modelState = OfflineModelState.Downloading,
-                progress = OfflineDownloadProgress.Downloading(DOWNLOADED_BYTES, OfflineModels.SHIPPED.sizeBytes),
+                progress = OfflineDownloadProgress.Downloading(
+                    DOWNLOADED_BYTES,
+                    OfflineModels.SHIPPED.sizeBytes,
+                ),
             ),
         )
 
-        onNodeWithText("Downloading · 40 %").performScrollTo().assertIsDisplayed()
-        onNodeWithText("540 MB of 1.26 GB").performScrollTo().assertIsDisplayed()
-        onNodeWithTag(MODEL_PROGRESS_TAG).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Downloading…")
     }
 
     @Test
-    fun theVerificationStateSaysTheFileIsBeingChecked() = runComposeUiTest {
+    fun theOfflineRowSaysCheckingWhileTheFileVerifies() = runComposeUiTest {
         translate(state = state(modelState = OfflineModelState.Checking))
 
-        onNodeWithText("Checking the file…").performScrollTo().assertIsDisplayed()
-        onNodeWithTag(MODEL_PROGRESS_TAG).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Checking…")
     }
 
     @Test
-    fun theInstalledCardShowsTheLicenceAndDeleteWithoutALifecycleSentence() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.Installed, engine = TranslationEngine.OFFLINE))
+    fun theOfflineRowSaysInstalled() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.Installed))
 
-        onNodeWithText("Installed").performScrollTo().assertIsDisplayed()
-        onNodeWithText("1.26 GB · 102 languages · Apache-2.0").performScrollTo().assertIsDisplayed()
-        onNodeWithTag(MODEL_DELETE_TAG).performScrollTo().assertIsDisplayed()
-        onNodeWithText("loaded", substring = true).assertDoesNotExist()
-        onNodeWithText("released", substring = true).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Installed")
     }
 
     @Test
-    fun aFailedDownloadIsInterruptedOrDamagedAndNeverNamesTheFingerprint() = runComposeUiTest {
+    fun theOfflineRowSaysFailed() = runComposeUiTest {
         translate(state = state(modelState = OfflineModelState.Failed))
 
-        onNodeWithText("Download failed.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("The download was interrupted or damaged. Try again.", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
-        onNodeWithText("fingerprint", substring = true).assertDoesNotExist()
-        onNodeWithText("SHA", substring = true).assertDoesNotExist()
-        onNodeWithText("checksum", substring = true).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Failed")
     }
 
     @Test
-    fun aFullDiskSaysWhatIsNeededAndWhatIsFree() = runComposeUiTest {
+    fun theOfflineRowSaysNotEnoughSpace() = runComposeUiTest {
         translate(state = state(modelState = OfflineModelState.NoSpace(freeBytes = 400_000_000)))
 
-        onNodeWithText("Not enough space.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("This needs 1.26 GB. 400 MB is free.").performScrollTo().assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Not enough space")
     }
 
     @Test
-    fun belowTheFloorTheCardNamesThePhoneAndDisablesTheOfflineRow() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)))
+    fun theOfflineRowSaysThePhoneCannotRunTheModel() = runComposeUiTest {
+        translate(
+            state = state(
+                modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES),
+            ),
+        )
 
-        onNodeWithText("Unavailable on this phone.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("This needs a phone with 6 GB of memory.").performScrollTo().assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
+            .performScrollTo()
+            .assertTextContains("Not available on this phone")
         onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
     }
 
     @Test
-    fun anInstalledOlderVersionOffersTheUpdateAndTheDownloadAgainAction() = runComposeUiTest {
-        var downloaded = false
+    fun anInstalledOlderVersionReadsUpdateAvailable() = runComposeUiTest {
         translate(
             state = state(
                 model = OfflineModels.SHIPPED.copy(version = NEW_VERSION),
                 modelState = OfflineModelState.Installed,
                 installedVersion = OLD_VERSION,
             ),
-            actions = SettingsActions(onDownloadModel = { downloaded = true }),
         )
 
-        onNodeWithText("A newer version is available.").performScrollTo().assertIsDisplayed()
-        onNodeWithTag(MODEL_UPDATE_TAG).performScrollTo().performClick()
-
-        assertTrue(downloaded)
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Update available")
     }
 
     @Test
-    fun aModelInstalledFromTheCurrentVersionShowsNoUpdateNote() = runComposeUiTest {
+    fun theOfflineRowIsInertOnlyWhenThePlatformHasNoOfflineServices() = runComposeUiTest {
+        translate(state = TranslationUiState(available = false))
+
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
+            .performScrollTo()
+            .assertHasNoClickAction()
+            .assertTextContains("Offline translator")
+            .assertTextContains("Not available on this phone")
+    }
+
+    @Test
+    fun theProviderRowNamesTheConfiguredProviderAndItsModel() = runComposeUiTest {
         translate(
             state = state(
-                model = OfflineModels.SHIPPED.copy(version = NEW_VERSION),
                 modelState = OfflineModelState.Installed,
-                installedVersion = NEW_VERSION,
+                providerLabel = "Anthropic",
+                providerModel = "claude-3",
             ),
         )
 
-        onNodeWithText("A newer version is available.").assertDoesNotExist()
-        onNodeWithTag(MODEL_UPDATE_TAG).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).assertTextContains("Your provider")
+            .assertTextContains("Anthropic · claude-3")
     }
 
     @Test
-    fun theOfflineRowIsInertUntilAModelIsInstalled() = runComposeUiTest {
+    fun theUnconfiguredProviderRowSaysHowToSetOneUp() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.Installed, providerConfigured = false))
+
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).assertTextContains("Configure a provider")
+    }
+
+    @Test
+    fun theProviderRowOpensTheProviderScreen() = runComposeUiTest {
+        var opened = false
+        translate(
+            state = state(modelState = OfflineModelState.Installed),
+            actions = SettingsActions(onOpenProvider = { opened = true }),
+        )
+
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).performScrollTo().performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun theStoredUsableOfflineChoiceIsTheSelectedSegment() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.Installed, engine = TranslationEngine.OFFLINE))
+
+        onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsSelected()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsNotSelected()
+    }
+
+    @Test
+    fun theOfflineSegmentIsInactiveUntilAModelIsInstalled() = runComposeUiTest {
         translate(state = state(modelState = OfflineModelState.NotDownloaded))
 
-        onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
+        onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled().assertIsNotSelected()
     }
 
     @Test
@@ -186,14 +232,6 @@ class TranslationSettingsScreenSemanticsTest {
         onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().performClick()
 
         assertEquals(TranslationEngine.OFFLINE, chosen)
-    }
-
-    @Test
-    fun theStoredUsableOfflineChoiceIsTheSelectedSegment() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.Installed, engine = TranslationEngine.OFFLINE))
-
-        onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsSelected()
-        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsNotSelected()
     }
 
     @Test
@@ -225,64 +263,14 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theProviderSectionNamesTheConfiguredProviderAndItsModel() = runComposeUiTest {
-        translate(
-            state = state(
-                modelState = OfflineModelState.Installed,
-                providerLabel = "Anthropic",
-                providerModel = "claude-3",
-            ),
-        )
-
-        onNodeWithText("Anthropic · claude-3").performScrollTo().assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun theUnconfiguredProviderSectionSaysHowToSetOneUp() = runComposeUiTest {
+    fun theProviderSegmentIsInertWhenNoProviderIsConfigured() = runComposeUiTest {
         translate(state = state(modelState = OfflineModelState.Installed, providerConfigured = false))
 
-        onNodeWithText("Configure a provider").performScrollTo().assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).performScrollTo().assertIsNotEnabled().assertIsNotSelected()
     }
 
     @Test
-    fun theProviderConfigurationActionOpensTheProviderScreen() = runComposeUiTest {
-        var opened = false
-        translate(
-            state = state(modelState = OfflineModelState.Installed),
-            actions = SettingsActions(onOpenProvider = { opened = true }),
-        )
-
-        onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().performClick()
-
-        assertTrue(opened)
-    }
-
-    @Test
-    fun aDeletedModelStillLeavesTheProviderConfigurableAndTheCardVisible() = runComposeUiTest {
-        translate(
-            state = state(
-                modelState = OfflineModelState.NotDownloaded,
-                engine = TranslationEngine.PROVIDER,
-                providerConfigured = true,
-            ),
-        )
-
-        onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
-        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsSelected()
-        onNodeWithTag(MODEL_CARD_TAG).performScrollTo().assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun theProviderRowIsInertWhenNoProviderIsConfigured() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.Installed, providerConfigured = false))
-
-        onNodeWithTag(TRANSLATION_PROVIDER_TAG).performScrollTo().assertIsNotEnabled()
-    }
-
-    @Test
-    fun theProviderRowAnswersWhenAProviderIsConfigured() = runComposeUiTest {
+    fun theProviderSegmentAnswersWhenAProviderIsConfigured() = runComposeUiTest {
         var chosen: TranslationEngine? = null
         translate(
             state = state(modelState = OfflineModelState.Installed, providerConfigured = true),
@@ -295,70 +283,28 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     @Test
-    fun downloadingRaisesTheDownloadAction() = runComposeUiTest {
-        var downloaded = false
+    fun aDeletedModelKeepsTheProviderSelectedAndBothRowsVisible() = runComposeUiTest {
         translate(
-            state = state(modelState = OfflineModelState.NotDownloaded),
-            actions = SettingsActions(onDownloadModel = { downloaded = true }),
+            state = state(
+                modelState = OfflineModelState.NotDownloaded,
+                engine = TranslationEngine.PROVIDER,
+                providerConfigured = true,
+            ),
         )
 
-        onNodeWithTag(MODEL_DOWNLOAD_TAG).performScrollTo().performClick()
-
-        assertTrue(downloaded)
+        onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsSelected()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertIsEnabled()
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).assertIsDisplayed()
     }
 
     @Test
-    fun aFailedDownloadOffersTryAgain() = runComposeUiTest {
-        var retried = false
-        translate(
-            state = state(modelState = OfflineModelState.Failed),
-            actions = SettingsActions(onRetryModelDownload = { retried = true }),
-        )
+    fun theScreenNoLongerShowsTheModelCardOrTheProviderForm() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.Installed))
 
-        onNodeWithTag(MODEL_RETRY_TAG).performScrollTo().performClick()
-
-        assertTrue(retried)
-    }
-
-    @Test
-    fun theDeleteDialogPromisesTheProviderOnlyWhenOneIsConfigured() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.Installed, providerConfigured = true))
-
-        onNodeWithTag(MODEL_DELETE_TAG).performScrollTo().performClick()
-
-        onNodeWithText("Your provider will answer until you download it again.").assertIsDisplayed()
-    }
-
-    @Test
-    fun theDeleteDialogSaysTheModelCanBeDownloadedAgainWithNoProvider() = runComposeUiTest {
-        translate(state = state(modelState = OfflineModelState.Installed, providerConfigured = false))
-
-        onNodeWithTag(MODEL_DELETE_TAG).performScrollTo().performClick()
-
-        onNodeWithText("Download it again whenever you want offline translation.").assertIsDisplayed()
-    }
-
-    @Test
-    fun confirmingTheDeleteRaisesItAndNothingHappensBeforeTheConfirmation() = runComposeUiTest {
-        var deleted = false
-        translate(
-            state = state(modelState = OfflineModelState.Installed, providerConfigured = true),
-            actions = SettingsActions(onDeleteModel = { deleted = true }),
-        )
-
-        onNodeWithTag(MODEL_DELETE_TAG).performScrollTo().performClick()
-        assertFalse(deleted, "opening the dialog must not delete the model")
-        onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).performClick()
-
-        assertTrue(deleted)
-    }
-
-    @Test
-    fun anUnwiredBuildSaysTranslationIsUnavailableInsteadOfOfferingACard() = runComposeUiTest {
-        translate(state = TranslationUiState(available = false))
-
-        onNodeWithText("Offline translation isn't available in this build.").performScrollTo().assertIsDisplayed()
         onNodeWithTag(MODEL_CARD_TAG).assertDoesNotExist()
+        onNodeWithText("Download 1.26 GB").assertDoesNotExist()
+        onNodeWithText("Configure the provider").assertDoesNotExist()
     }
 
     @Test
@@ -366,8 +312,11 @@ class TranslationSettingsScreenSemanticsTest {
         translate(state = state(modelState = OfflineModelState.Installed), texts = appTextsFor("fr"))
 
         onNodeWithText("Traduction").assertIsDisplayed()
-        onNodeWithText("Installé").performScrollTo().assertIsDisplayed()
-        onNodeWithText("1.26 GB · 102 langues · Apache-2.0").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Moteur").assertIsDisplayed()
+        onNodeWithText("Configuration").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Traducteur hors ligne")
+            .assertTextContains("Installé")
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).assertTextContains("Votre fournisseur")
     }
 
     /** Renders the translation screen in the app theme, sized like a phone. */
@@ -400,7 +349,7 @@ class TranslationSettingsScreenSemanticsTest {
         const val NEW_VERSION: String = "hy-mt3-1.8b-q4_k_m-2"
     }
 
-    /** A state with the shipped model, so the card's copy is the one the reader sees. */
+    /** A state with the shipped model, so the row's copy is the one the reader sees. */
     @Suppress("LongParameterList") // One test helper mirroring the screen's state and actions.
     private fun state(
         modelState: OfflineModelState,

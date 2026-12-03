@@ -27,15 +27,17 @@ itself.
 - **Translation** — the one place where you choose and configure how a phrase is
   translated. A segmented control offers the **Offline translator** and **Your
   provider**; each is available once its engine can answer — the offline one when
-  its model is installed, your provider when one is configured. The model's card
-  and the provider's summary and configuration link are both always shown, so you
-  can set up the engine you are not using yet. The screen shows the model's name,
-  its author, its size and language coverage, and its licence before anything is
-  downloaded. The model is a 1.26 GB download that reports its progress, keeps a
-  partial download so a dropped connection resumes, checks the file before it is
-  used, and can be deleted to reclaim the space. A phone below the model's memory
-  floor shows the option as **Unavailable on this phone**. See
-  [LLM provider and privacy](/llm-provider).
+  its model is installed, your provider when one is configured. Below it, two
+  configuration rows open each engine's own screen: **Offline translator** carries
+  the model's status and opens the **Offline model** screen, and **Your provider**
+  carries the provider's name and model and opens the **LLM provider** screen. Both
+  rows stay available so you can set up the engine you are not using yet. The model
+  screen shows the model's name, its author, its size and language coverage, and
+  its licence before anything is downloaded. The model is a 1.26 GB download that
+  reports its progress, keeps a partial download so a dropped connection resumes,
+  checks the file before it is used, and can be deleted to reclaim the space. A
+  phone below the model's memory floor shows the option as **Unavailable on this
+  phone**. See [LLM provider and privacy](/llm-provider).
 - **Languages** — the languages Lekto offers for reading, ordered by the ones you
   have most books in. Choose the **Translation language** you want translations in —
   only the languages Lekto publishes an offline dictionary for are offered, and your
@@ -60,8 +62,8 @@ itself.
   **Context**), and the read-only target deck per reading language and `Lekto`
   note type. It is visible on every device but inert when AnkiDroid is absent or
   its API is off. See [Anki](/anki).
-- **LLM provider** — a screen of its own, reached from **Translation** by
-  **Configure the provider**. Choose a provider, enter an API key, load and pick a
+- **LLM provider** — a screen of its own, reached from **Translation** by the
+  **Your provider** row. Choose a provider, enter an API key, load and pick a
   model, and test the connection. See
   [LLM provider and privacy](/llm-provider).
 - **Guide** — replays the first-launch guide from its first screen, including the
@@ -92,7 +94,7 @@ See [Pronunciation](/pronunciation).
 ### My provider rejects the key
 
 Press **Connection** on the **LLM provider** screen (Settings → Translation →
-Configure the provider) to see the failure. Check that the key is correct, that the provider is the one the
+Your provider) to see the failure. Check that the key is correct, that the provider is the one the
 key belongs to, and that the model is available to it — **Load models** lists what
 the provider offers, so you can pick a valid one. See
 [LLM provider and privacy](/llm-provider).
@@ -101,9 +103,9 @@ the provider offers, so you can pick a valid one. See
 
 A failed model download says it was interrupted or damaged, and **Try again**
 resumes from the bytes already on your device. Check that you are online and that
-the phone has room for the rest of the file: the card says how much space the model
-needs and how much is free, and it stops before starting a download that cannot
-fit. If it reports **Not enough space.**, free some room and try again. See
+the phone has room for the rest of the file: the model screen says how much space
+the model needs and how much is free, and it stops before starting a download that
+cannot fit. If it reports **Not enough space.**, free some room and try again. See
 [LLM provider and privacy](/llm-provider).
 
 ### The offline translator won't start or ran out of memory
@@ -126,8 +128,9 @@ Check **Settings → Translation**. A phone below the model's **Memory floor** s
 the option as **Unavailable on this phone** and names the 6 GB phone the feature
 needs; nothing is downloaded on a device that could not run it. On a phone that
 meets the floor, the **Offline translator** segment becomes available only after
-its model is installed — until then, the card offers **Download 1.26 GB** and the
-segment waits for it.
+its model is installed — until then, the **Offline translator** row says
+**Not downloaded**, the model screen offers **Download 1.26 GB**, and the segment
+waits for it.
 
 ### Every word is still highlighted
 

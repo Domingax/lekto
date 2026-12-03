@@ -1,4 +1,4 @@
-@file:Suppress("MagicNumber") // The preview lays out the screen's frame in design tokens and fixed heights.
+@file:Suppress("MagicNumber") // The preview lays out the screens' frames in design tokens and fixed heights.
 
 package app.lekto.settings
 
@@ -7,9 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,21 +36,27 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.icons.ChevronRight
+import app.lekto.ui.icons.LektoIcons
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.test.Test
 
 /**
- * The **Translation** screen's visual anatomy in the screenshot lane (spec #367;
- * docs/design.md §7.5, §7.6), one plate in the Light paper.
+ * The **Translation** screen and its **Offline model** sub-screen in the
+ * screenshot lane (spec #367; docs/design.md §7.5, §7.6), one plate each in the
+ * Light paper.
  *
- * It is deliberately text-free, like the other goldens: glyphs are rendered with
- * the host's fonts and would not verify on another machine. Instead it records the
- * screen's frame — the back arrow and serif title as bars, the engine group's two
- * choosing rows with the selected row's check, the hairline between them, then the
- * model card: its name, author, `size · languages · licence` line, the installed
- * state and the quiet update note with its `Download again`, and the red **Delete**
- * action. A spacing step, a hairline, a check or a button shape that moves is
- * caught here; the semantics suites cover the words.
+ * They are deliberately text-free, like the other goldens: glyphs are rendered
+ * with the host's fonts and would not verify on another machine. The
+ * **Translation** plate records the screen's frame — the back arrow and serif
+ * title as bars, the **Engine** label over the two segments with their 1 dp
+ * hairline and the selected segment filled with ink, then the **Configuration**
+ * label over two index rows with their values, hairlines and chevrons. The
+ * **Offline model** plate records the card: its name, author,
+ * `size · languages · licence` line, the installed state, the quiet update note
+ * with its `Download again`, and the red **Delete** action. A spacing step, a
+ * hairline, a chevron or a segment shape that moves is caught here; the
+ * semantics suites cover the words.
  *
  * Record with `./gradlew :app:recordRoborazziDesktop`; verify with
  * `./gradlew :app:verifyRoborazziDesktop`.
@@ -60,13 +69,19 @@ class TranslationGoldenTest {
         setContent { LektoTheme(theme = Light) { TranslationPreview() } }
         onRoot().captureRoboImage("translation-light.png")
     }
+
+    @Test
+    fun lightOfflineModel() = runComposeUiTest {
+        setContent { LektoTheme(theme = Light) { OfflineModelPreview() } }
+        onRoot().captureRoboImage("translation-model-light.png")
+    }
 }
 
 /** The phone frame the planche draws every screen at. */
 private val SCREEN_WIDTH = 360.dp
 private val SCREEN_HEIGHT = 640.dp
 
-/** The screen's frame: its header, the engine choices and the model card. */
+/** The **Translation** frame: its header, the engine choice, then the two configuration rows. */
 @Composable
 private fun TranslationPreview() {
     Column(
@@ -83,8 +98,7 @@ private fun TranslationPreview() {
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
         ) {
             EngineSegmentsPreview()
-            ModelCardPreview()
-            ProviderSectionPreview()
+            ConfigurationPreview()
         }
     }
 }
@@ -102,17 +116,24 @@ private fun HeaderPreview() {
     }
 }
 
-/** The two engines as one segmented control, the first selected. */
+/** The engine group label, then the two segments parted by a 1 dp hairline. */
 @Composable
 private fun EngineSegmentsPreview() {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(LektoRadii.Control)
-            .border(1.dp, MaterialTheme.colorScheme.outline, LektoRadii.Control),
-    ) {
-        SegmentPreview(selected = true)
-        SegmentPreview(selected = false)
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+        Bar(width = 52.dp, height = 11.dp, muted = true)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .clip(LektoRadii.Control)
+                .border(1.dp, MaterialTheme.colorScheme.outline, LektoRadii.Control),
+        ) {
+            SegmentPreview(selected = true)
+            Spacer(
+                Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline),
+            )
+            SegmentPreview(selected = false)
+        }
     }
 }
 
@@ -123,7 +144,7 @@ private fun RowScope.SegmentPreview(selected: Boolean) {
         Modifier
             .weight(1f)
             .heightIn(min = TouchTarget)
-            .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.background)
+            .background(if (selected) MaterialTheme.colorScheme.onBackground else Color.Transparent)
             .padding(vertical = LektoSpacing.BetweenRows),
         contentAlignment = Alignment.Center,
     ) {
@@ -135,13 +156,58 @@ private fun RowScope.SegmentPreview(selected: Boolean) {
     }
 }
 
-/** The provider under the card: its small label, its name and model, then its quiet door. */
+/** The **Configuration** label, then the offline and provider rows with their chevrons. */
 @Composable
-private fun ProviderSectionPreview() {
+private fun ConfigurationPreview() {
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
-        Bar(width = 88.dp, height = 10.dp, muted = true)
-        Bar(width = 142.dp, height = 13.dp)
-        Bar(width = 104.dp, height = 11.dp)
+        Bar(width = 88.dp, height = 11.dp, muted = true)
+        Column {
+            ConfigRowPreview(title = 0.50f, value = 0.22f)
+            Hairline()
+            ConfigRowPreview(title = 0.42f, value = 0.36f)
+        }
+    }
+}
+
+/** One index row: its title, its value under it, and the chevron at the edge. */
+@Composable
+private fun ConfigRowPreview(title: Float, value: Float) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TouchTarget)
+            .padding(vertical = LektoSpacing.BetweenRows),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+        ) {
+            Bar(width = TITLE_WIDTH * title, height = 15.dp)
+            Bar(width = TITLE_WIDTH * value, height = 12.dp, muted = true)
+        }
+        ChevronPreview()
+    }
+}
+
+/** The **Offline model** frame: its header, then the model card and its actions. */
+@Composable
+private fun OfflineModelPreview() {
+    Column(
+        modifier = Modifier
+            .width(SCREEN_WIDTH)
+            .height(SCREEN_HEIGHT)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(vertical = LektoSpacing.InsidePanel),
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
+    ) {
+        HeaderPreview()
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        ) {
+            ModelCardPreview()
+        }
     }
 }
 
@@ -175,6 +241,17 @@ private fun Hairline() {
     )
 }
 
+/** The `chevron-right` the row ends with, drawn at its real size and muted tint. */
+@Composable
+private fun ChevronPreview() {
+    Icon(
+        imageVector = LektoIcons.ChevronRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(CHEVRON_SIZE),
+    )
+}
+
 /** A bar where a line of text would be: its width, its height, its mutedness or its own ink. */
 @Composable
 private fun Bar(width: Dp, height: Dp, muted: Boolean = false, ink: Color? = null) {
@@ -186,5 +263,11 @@ private fun Bar(width: Dp, height: Dp, muted: Boolean = false, ink: Color? = nul
     Spacer(Modifier.width(width).height(height).background(colour))
 }
 
-/** The 48 dp row floor, so the preview's engine rows keep the screen's target. */
+/** The 48 dp row floor, so the preview's segments and rows keep the screen's target. */
 private val TouchTarget = LektoSpacing.TouchTarget
+
+/** The width a row's title and value bars are measured against. */
+private val TITLE_WIDTH = 212.dp
+
+/** The chevron's frame, the size the icon draws at. */
+private val CHEVRON_SIZE = 16.dp

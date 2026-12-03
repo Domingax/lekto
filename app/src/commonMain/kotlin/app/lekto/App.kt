@@ -175,6 +175,7 @@ import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationModelScreen
 import app.lekto.settings.TranslationSettingsScreen
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultTransfer
@@ -770,14 +771,17 @@ fun App(
 }
 
 /**
- * Opening **Translation** re-reads the choice and the installed file, and is the one
- * place that fetches the published catalogue: the card is current even after the
- * reader changed the engine or re-downloaded in the panel.
+ * Opening **Translation** or its **Offline model** screen re-reads the choice and
+ * the installed file, and is the one place that fetches the published catalogue:
+ * the row's status and the card are current even after the reader changed the
+ * engine, downloaded, or re-downloaded in the panel.
  */
 @Composable
 private fun RefreshTranslationOnOpen(destination: Destination, translation: OfflineTranslationController?) {
     LaunchedEffect(translation, destination) {
-        if (destination == Destination.TranslationSettings) translation?.refresh(reloadManifest = true)
+        if (destination == Destination.TranslationSettings || destination == Destination.TranslationModel) {
+            translation?.refresh(reloadManifest = true)
+        }
     }
 }
 
@@ -898,6 +902,7 @@ private fun AppScreens(
                     onOpenLanguages = { stack = stack.push(Destination.Languages) },
                     onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
                     onOpenTranslation = { stack = stack.push(Destination.TranslationSettings) },
+                    onOpenTranslationModel = { stack = stack.push(Destination.TranslationModel) },
                     onSelectTranslationEngine = { engine -> settings.translation?.choose(engine) },
                     onDownloadModel = { settings.translation?.install() },
                     onRetryModelDownload = { settings.translation?.install() },
@@ -973,6 +978,12 @@ private fun AppScreens(
                             )
 
                             Destination.TranslationSettings -> TranslationSettingsScreen(
+                                state = settings.state.translation,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.TranslationModel -> TranslationModelScreen(
                                 state = settings.state.translation,
                                 actions = settingsActions,
                                 onBack = { stack = stack.back() },

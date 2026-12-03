@@ -25,7 +25,7 @@ device.
 
 ## Choosing the model
 
-Open **Settings → Translation** and choose **Configure the provider** under the
+Open **Settings → Translation** and choose the **Your provider** row under the
 segmented control. Pick your provider first: Lekto
 asks it for the models it offers and lists them, so you never type a name from
 memory. Then open the **Model** field — its list drops straight out of the field,
@@ -58,23 +58,24 @@ languages and the Apache-2.0 licence; the model card names its author, licence
 and source.
 
 Open **Settings → Translation**. A segmented control offers **Offline
-translator** and **Your provider**, with both configurations below it. The offline
-segment waits for the model, so install it first with **Download 1.26 GB**. The
-download shows how far it has come, keeps what it has when the connection drops,
-and resumes on **Try again**. When the bytes arrive, the card says **Checking the
-file…** while Lekto verifies them, then **Installed**. A download that was
-interrupted or damaged says so; **Delete** removes the file and reclaims the space
-whenever you want it back.
+translator** and **Your provider**, with two configuration rows below it. The
+offline row waits for the model: open it to reach the **Offline model** screen and
+install the model first with **Download 1.26 GB**. The download shows how far it
+has come, keeps what it has when the connection drops, and resumes on **Try
+again**. When the bytes arrive, the screen says **Checking the file…** while Lekto
+verifies them, then **Installed**, and the row under Translation carries that same
+short status. A download that was interrupted or damaged says so; **Delete**
+removes the file and reclaims the space whenever you want it back.
 
-The model needs a phone with 6 GB of memory. Below that floor the card reads
-**Unavailable on this phone** and offers no download, because the model could not
-run there. Word lookup is untouched: a single word still comes from the
+The model needs a phone with 6 GB of memory. Below that floor the model screen
+reads **Unavailable on this phone.** and offers no download, while the row under
+Translation reads **Not available on this phone**; the model could not run there. Word lookup is untouched: a single word still comes from the
 **Dictionary pack**.
 
 The offline translator ships on Android first. On the desktop, **Settings →
-Translation** still shows the segmented control and the provider configuration,
-but the offline segment reads **Not available** and no model can be downloaded; use
-your **LLM provider** or the translation shortcut there. See
+Translation** still shows the segmented control and the provider row, but the
+offline row is inert and reads **Not available on this phone**, and no model can be
+downloaded; use your **LLM provider** or the translation shortcut there. See
 [Lekto on the desktop](/desktop).
 
 Installing the model for the first time selects the **Offline translator** for
@@ -90,11 +91,10 @@ and its source whether or not it is installed. The weights belong to their autho
 and are downloaded when you install the model, not bundled with Lekto.
 
 The lookup panel names the engine that answered — `Offline translator` or your
-provider's name — and labels the answer `The sentence, translated` for the
-offline engine and `The phrase, translated` for a provider. The offline header
-shows the whole sentence it translated, with your selected part in bold, and a
-**Why the whole sentence?** action explains that a word's meaning depends on its
-context; a provider keeps the phrase.
+provider's name — and the answer follows that line directly. The offline header
+shows the whole sentence it translated in a smaller serif, with only your selected
+part in bold, and a **Why the whole sentence?** action explains that a word's
+meaning depends on its context; a provider keeps the phrase.
 
 ## When no provider is connected
 

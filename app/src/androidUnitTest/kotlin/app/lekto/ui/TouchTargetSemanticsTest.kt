@@ -74,6 +74,7 @@ import app.lekto.settings.ProviderUiState
 import app.lekto.settings.SettingsScreen
 import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationModelScreen
 import app.lekto.settings.TranslationSettingsScreen
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultUiState
@@ -435,11 +436,11 @@ class TouchTargetSemanticsTest {
     }
 
     @Test
-    fun theTranslationScreensRetryClearsTheFloor() {
+    fun theOfflineModelScreensRetryClearsTheFloor() {
         compose.setContent {
             Phone(tall = true) {
                 LektoTheme {
-                    TranslationSettingsScreen(
+                    TranslationModelScreen(
                         state = translationState(OfflineModelState.Failed),
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -447,7 +448,23 @@ class TouchTargetSemanticsTest {
             }
         }
 
-        compose.assertEveryTouchTargetClearsTheFloor("Translation, a failed download")
+        compose.assertEveryTouchTargetClearsTheFloor("Offline model, a failed download")
+    }
+
+    @Test
+    fun theOfflineModelScreenClearsTheFloor() {
+        compose.setContent {
+            Phone(tall = true) {
+                LektoTheme {
+                    TranslationModelScreen(
+                        state = translationState(OfflineModelState.Installed),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        compose.assertEveryTouchTargetClearsTheFloor("Offline model")
     }
 
     @Test

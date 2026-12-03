@@ -21,6 +21,7 @@ import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
+import app.lekto.theme.PanelSentence
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
 import app.lekto.ui.TextAction
@@ -53,9 +54,10 @@ private const val NO_SELECTION = -1
 /**
  * The header (issues #87, #377; docs/design.md §3, §7.3): the phrase in the serif
  * with the close icon, or — when the **Offline translator** answers — the whole
- * sentence that was sent, with the selected part in bold and a quiet explanation
- * of why the sentence is shown. A provider keeps the phrase and offers no
- * explanation. A long line wraps instead of clipping.
+ * sentence that was sent in [PanelSentence]'s smaller normal-weight serif, with
+ * the selected part in bold and a quiet explanation of why the sentence is shown.
+ * A provider keeps the phrase and offers no explanation. A long line wraps
+ * instead of clipping.
  */
 @Composable
 internal fun PhraseHeader(phrase: String, sentence: String?, engine: TranslationEngine?, onDismiss: () -> Unit) {
@@ -84,7 +86,7 @@ private fun SentenceHeader(phrase: String, sentence: String) {
     val quoted = texts.message(AppMessage.of(TextKey.QUOTED_PHRASE, sentence))
     Text(
         text = annotatedSentence(quoted, phrase).asComposeString(),
-        style = MaterialTheme.typography.headlineSmall,
+        style = PanelSentence,
         modifier = Modifier.testTag(PHRASE_HEADER_TAG),
     )
     TextAction(
@@ -117,7 +119,7 @@ private fun PhraseTitle(phrase: String) {
 }
 
 /** The header's text with its selected span drawn in bold, and nothing else restyled. */
-private fun AnnotatedSentence.asComposeString(): AnnotatedString = buildAnnotatedString {
+internal fun AnnotatedSentence.asComposeString(): AnnotatedString = buildAnnotatedString {
     append(text)
     boldRange?.let { range -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), range.first, range.last + 1) }
 }

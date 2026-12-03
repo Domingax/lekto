@@ -170,6 +170,7 @@ import app.lekto.settings.LEKTO_SOURCE_URL
 import app.lekto.settings.MODEL_FIELD_TAG
 import app.lekto.settings.PROVIDER_CONNECT_TAG
 import app.lekto.settings.PROVIDER_PICKER_TAG
+import app.lekto.settings.PROVIDER_SETTINGS_TITLE_TAG
 import app.lekto.settings.ProviderController
 import app.lekto.settings.SETTINGS_TITLE_TAG
 import app.lekto.settings.SYNC_CONNECT_TAG
@@ -179,7 +180,8 @@ import app.lekto.settings.SYNC_USERNAME_FIELD_TAG
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.TRANSLATION_LINK_TAG
-import app.lekto.settings.TRANSLATION_PROVIDER_CONFIGURE_TAG
+import app.lekto.settings.TRANSLATION_OFFLINE_ROW_TAG
+import app.lekto.settings.TRANSLATION_PROVIDER_ROW_TAG
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
@@ -780,6 +782,20 @@ class AppSemanticsTest {
 
         onNodeWithTag(LANGUAGES_ATTRIBUTION_TAG).performClick()
         onNodeWithText("Wiktionary contributors").assertIsDisplayed()
+    }
+
+    @Test
+    fun translationOffersBothConfigurationRowsAndOpensTheProvider() = runComposeUiTest {
+        setContent { App(environment(InMemoryLibrary())) }
+
+        tapSection(ShellSection.SETTINGS)
+        onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
+
+        // The desktop build wires no offline services, so its row is a printed
+        // row with no press; the provider row still opens the provider screen.
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).performScrollTo().assertHasNoClickAction()
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).performScrollTo().performClick()
+        onNodeWithTag(PROVIDER_SETTINGS_TITLE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -2721,7 +2737,7 @@ class AppSemanticsTest {
     private fun ComposeUiTest.openProvider() {
         tapSection(ShellSection.SETTINGS)
         onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
-        onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).performScrollTo().performClick()
     }
 
     /** Reaches the **Vault and sync** screen from Settings and its doorway (issue #213). */

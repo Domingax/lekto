@@ -118,6 +118,16 @@ sealed interface Destination {
         override val section: ShellSection = ShellSection.SETTINGS
     }
 
+    /**
+     * The **Offline model** screen (issue #377; spec #367): the model card and its
+     * delete dialog, one tap below **Translation**. The row that opens it is the
+     * only door to the card now, so the model's download and its removal live
+     * where the reader chose to configure them.
+     */
+    data object TranslationModel : Destination {
+        override val section: ShellSection = ShellSection.SETTINGS
+    }
+
     /** The **Vault and sync** screen (issue #213): an entry inside **Settings**. */
     data object VaultSettings : Destination {
         override val section: ShellSection = ShellSection.SETTINGS

@@ -166,6 +166,7 @@ The scale actually used, and nothing else:
 | Screen title | serif | 26 sp | bold |
 | Section or panel title | serif | 19–24 sp | bold |
 | A vocabulary word | serif | 18 sp | bold |
+| The lookup panel's sentence | serif | 17 sp | normal, selection bold |
 | Resume snippet | serif | 15 sp | normal |
 | Resume line | sans | 13 sp | normal |
 | Row title | sans | 15–16 sp | medium |
@@ -511,15 +512,14 @@ the word has no context, or a failure the app wrote — and the one live region 
 same sentence. There is no toast, no dialog and no undo.
 
 A **phrase** is the word panel's sibling on the same shell: the phrase in the serif with
-the close icon, then the answer in the body size, labelled for what it is — `The sentence,
-translated` when the **Offline translator** answers, `The phrase, translated` when a
-provider does. The offline engine translates the **Containing sentence**, so its header
-shows that sentence, quoted and in the smaller serif, with the selected part in bold; a
-quiet action below it may explain why in one sentence — a word's meaning depends on its
-context. A sentence that is blank or no longer than the selection keeps the phrase header.
-A provider keeps the phrase and offers no explanation. The panel names the engine by name
-only — `Offline translator` or the provider's — with no "on this device" clause, no raw
-prompt and no request disclosure (§3, Copy).
+the close icon, then the engine line and the answer in the body size, with no label
+between them. The offline engine translates the **Containing sentence**, so its header
+shows that sentence, quoted in the panel's smaller normal-weight serif, with only the
+selected part in bold; a quiet action below it may explain why in one sentence — a word's
+meaning depends on its context. A sentence that is blank or no longer than the selection
+keeps the phrase header. A provider keeps the phrase and offers no explanation. The panel
+names the engine by name only — `Offline translator` or the provider's — with no "on this
+device" clause, no raw prompt and no request disclosure (§3, Copy).
 **Without an engine**, the sheet says that a phrase needs one while a word has its offline
 dictionary, offers the settings link, the provider when one is configured, and keeps the
 **Translation shortcut**, which needs nothing configured. While the offline model loads,
@@ -662,16 +662,26 @@ endpoint answered.
   corrupt or incompatible asset says so, and reads differently from one never installed. The
   downloads are never full-width filled buttons, **Reload list** is the header's quiet action, and
   the attribution link sits at the foot in the muted ink.
-- **Translation** — a **segmented control** with `Offline translator` and `Your provider`, then the
-  configuration of both engines, always visible so an engine that cannot answer yet can still be
-  set up. A segment is inert until its engine is usable: offline once a model is installed and the
-  phone is above the **Memory floor**, the provider once one is configured (a stored key or a
-  complete keyless provider). The selected segment is the stored engine only while that engine is
-  usable; a stored choice whose engine has gone away leaves both unselected and the panel explains
-  the stored choice. Deleting the model hands the choice to a configured provider; removing the
-  provider hands it to an installed model; when the other engine is unavailable the stored choice
-  stays and nothing is selected. Configuring the missing engine again enables its segment, and a
-  stored choice that matches it is selected again.
+- **Translation** — a **segmented control** under the small `Engine` label, with `Offline
+  translator` and `Your provider`, then two index rows under the `Configuration` label —
+  `Offline translator` and `Your provider` — in the main Settings index's own row style. The
+  segments are parted by a 1 dp hairline inside the control's rounded border: the chosen one is
+  filled with ink and paper text, an available but unchosen one is bare paper with ink text, and
+  an engine that cannot answer is faded to 38 % over a muted surface and takes no press. A
+  segment is inert until its engine is usable: offline once a model is installed and the phone is
+  above the **Memory floor**, the provider once one is configured (a stored key or a complete
+  keyless provider). The selected segment is the stored engine only while that engine is usable;
+  a stored choice whose engine has gone away leaves both unselected. Deleting the model hands the
+  choice to a configured provider; removing the provider hands it to an installed model; when the
+  other engine is unavailable the stored choice stays and nothing is selected. Configuring the
+  missing engine again enables its segment, and a stored choice that matches it is selected again.
+  The rows never select an engine; they configure one. The offline row carries the model's status
+  — `Not downloaded`, `Downloading…`, `Checking…`, `Installed`, `Failed`, `Not enough space`,
+  `Not available on this phone`, or `Update available` — and opens the **Offline model** screen;
+  the provider row carries `Anthropic · claude-3` or `Configure a provider` and opens the **LLM
+  provider** screen. Both rows stay reachable while their engine is not usable, so the reader can
+  set it up from here; only a platform with no offline services makes the offline row inert.
+  The **Offline model** screen holds the card and its delete dialog, one tap below Translation.
   The offline card always names the model and its author, its `size · languages · licence` line,
   and one of exactly seven states: `Not downloaded` with `Download 1.26 GB`, `Downloading · 43 %`
   with the bytes written and a progress rule, `Checking the file…` while the download verifies,
@@ -683,10 +693,10 @@ endpoint answered.
   installed card whose catalogue version has moved adds the quiet line `A newer version is
   available.` and `Download again`, within **Installed** rather than as an eighth state. Deleting
   asks first, and the dialog promises the provider only when one is configured; with no key it
-  says the model can be downloaded again.
-  The provider section shows the configured provider and model (`Anthropic · claude-3`) or
-  `Configure a provider`, and a quiet `Configure the provider` action that opens the **LLM
-  provider** screen; Back returns to **Translation**.
+  says the model can be downloaded again. Back returns to **Translation**, whose row carries the
+  card's short status rather than the card itself.
+  The provider row shows the configured provider and model (`Anthropic · claude-3`) or
+  `Configure a provider`, and opens the **LLM provider** screen; Back returns to **Translation**.
 - **LLM provider** — provider, key, model, reached from **Translation** rather than from its own
   index row. The key is masked with a reveal, and the screen says where it is stored: the device's
   keychain, never the vault. `Connection` tests it and stores it only when the provider answered;

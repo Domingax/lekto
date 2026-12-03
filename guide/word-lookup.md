@@ -33,13 +33,11 @@ list. See [Reading](/reading#on-a-desktop).
 Press and hold a word, then drag to the last word of the phrase and release. The
 same sheet opens in phrase mode: the phrase in the reading serif, the engine that
 answered, and the answer in the body size. The engine is named by name only —
-`Offline translator` or your provider's — and the answer is labelled for what it
-is: `The sentence, translated` when the **Offline translator** answers, `The
-phrase, translated` when your provider does. The offline engine translates the
-sentence that contains the phrase, so it shows that whole sentence in the header,
-with the part you selected in bold; a quiet **Why the whole sentence?** action
-explains that a word's meaning depends on its context. Your provider keeps the
-phrase in the header.
+`Offline translator` or your provider's — and the answer follows it directly. The
+offline engine translates the sentence that contains the phrase, so it shows that
+whole sentence in the header in a smaller serif, with only the part you selected
+in bold; a quiet **Why the whole sentence?** action explains that a word's meaning
+depends on its context. Your provider keeps the phrase in the header.
 
 The first offline translation says `Loading the model…` while the model gets
 ready; later ones start at once. An answer in progress offers `Cancel`, and

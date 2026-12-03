@@ -45,9 +45,6 @@ internal const val TRANSLATION_SETTINGS_TAG: String = "lookup-translation-settin
 /** The test tag on the engine's name, so a test can read which engine answered. */
 internal const val TRANSLATION_ENGINE_TAG: String = "lookup-translation-engine"
 
-/** The test tag on the answer's label, which says whether a sentence or a phrase was translated. */
-internal const val TRANSLATION_ANSWER_LABEL_TAG: String = "lookup-translation-answer-label"
-
 /** The test tag on the control that stops an in-flight translation. */
 internal const val TRANSLATION_CANCEL_TAG: String = "lookup-translation-cancel"
 
@@ -86,10 +83,9 @@ data class PhraseLookupActions(
  * It is the word panel's sibling on the same sheet shell (docs/design.md §7.3):
  * the phrase — or, for the **Offline translator**, the whole sentence that was
  * sent, its selected part in bold, with a quiet explanation of why — in the serif
- * with the close icon, then the answer in the body size, labelled for what it is
- * — `The sentence, translated` when the offline engine answers, `The phrase,
- * translated` when a provider does. The panel names the engine by name only,
- * never "on this device" and never the raw prompt (§3, Copy).
+ * with the close icon, then the engine line and the answer in the body size with
+ * no label between them. The panel names the engine by name only, never "on this
+ * device" and never the raw prompt (§3, Copy).
  * The sheet is capped at [app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION] of the
  * screen and its body scrolls, so a long phrase or a long translation never
  * pushes the shortcut past the edge. A failure is an inline sentence that names
@@ -186,14 +182,12 @@ private fun TranslationSection(
 
         is PhraseTranslationState.Streaming -> {
             EngineLine(translation)
-            AnswerLabel(translation.engine)
             StreamingResult(state.text)
             CancelAction(actions.onCancel)
         }
 
         is PhraseTranslationState.Done -> {
             EngineLine(translation)
-            AnswerLabel(translation.engine)
             DoneResult(state.text, translation.engine)
         }
 
@@ -263,22 +257,6 @@ private fun EngineLine(translation: PhraseTranslationUiState) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(TRANSLATION_ENGINE_TAG),
-    )
-}
-
-/** The answer is a sentence in the offline case and a phrase in the provider case. */
-@Composable
-private fun AnswerLabel(engine: TranslationEngine?) {
-    val key = when (engine) {
-        TranslationEngine.OFFLINE -> TextKey.THE_SENTENCE_TRANSLATED
-        TranslationEngine.PROVIDER -> TextKey.THE_PHRASE_TRANSLATED
-        null -> return
-    }
-    Text(
-        LocalAppTexts.current[key],
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag(TRANSLATION_ANSWER_LABEL_TAG),
     )
 }
 

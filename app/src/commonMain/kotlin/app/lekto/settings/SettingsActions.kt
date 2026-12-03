@@ -29,6 +29,7 @@ data class SettingsActions(
     val onOpenGuide: () -> Unit = {},
     val onOpenProvider: () -> Unit = {},
     val onOpenTranslation: () -> Unit = {},
+    val onOpenTranslationModel: () -> Unit = {},
     val onOpenVault: () -> Unit = {},
     val onOpenAttribution: () -> Unit = {},
     val onOpenAbout: () -> Unit = {},

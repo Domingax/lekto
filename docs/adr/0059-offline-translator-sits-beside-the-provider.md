@@ -76,24 +76,29 @@ lifecycle ruling is the one the adapter and its tests now enforce.
 
 **The reader chooses the engine in one segmented control, and the panel names the
 engine, and only the engine.** **Translation** is the single door to both engines:
-a segmented control selects `Offline translator` or `Your provider`, each segment
-inert until its engine can answer, with both configurations — the model card and
-the provider's summary and door — always visible below it. A stored choice whose
-engine is unusable selects nothing; deleting the model or removing the provider
-hands the choice to the other engine only when that one is usable, and leaves the
-stored choice for the panel to explain otherwise. The provider screen keeps its
-place behind **Translation**; the index carries no separate **LLM provider** row.
+a segmented control under an `Engine` label selects `Offline translator` or `Your
+provider`, each segment inert until its engine can answer, with a 1 dp hairline
+between the two and a disabled segment faded over a muted surface. Two index rows
+under a `Configuration` label — in the main Settings index's own style — open the
+configuration screens: `Offline translator` carries the model's status and opens
+the **Offline model** screen, where the card and its delete dialog live;
+`Your provider` carries the provider's name and model and opens the **LLM
+provider** screen. Both rows stay reachable while their engine is unusable, so an
+engine that cannot answer yet can still be set up; deleting the model or removing
+the provider hands the choice to the other engine only when that one is usable,
+and leaves the stored choice for the panel to explain otherwise. The index carries
+no separate **LLM provider** row.
 
 Copy in `docs/design.md` §3 and §7.3 says what the reader can do, not how the app
 works: the panel says `Offline translator` or the provider's name, never "on this
 device", and offers no "What's sent?" disclosure or raw prompt. One deliberate
 exception is allowed because it explains what the reader sees: the offline panel
-shows the **Containing sentence** it translated with the selected part in bold, and
-a quiet action may explain in one sentence that a word's meaning depends on its
-context. The answer's shape still differs honestly — the offline engine labels it
-`The sentence, translated`, a provider `The phrase, translated` — because the
-reader is reading two different things, and a provider keeps the phrase header with
-no explanation.
+shows the **Containing sentence** it translated in a smaller normal-weight serif,
+with only the selected part in bold, and a quiet action may explain in one sentence
+that a word's meaning depends on its context. The engine line and the answer sit
+together with no label between them: `The sentence, translated` and `The phrase,
+translated` said nothing the header and the answer did not already show, so
+issue #377 removed them. A provider keeps the phrase header with no explanation.
 
 ## Why not the alternatives
 
