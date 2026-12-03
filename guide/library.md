@@ -16,9 +16,10 @@ Where a source publishes a cover, the rows and the book's page show it; a cover
 may take a moment to appear the first time. Offline, or where a source has no
 cover, the language plate is the book's face rather than an empty space.
 
-At the foot of the list, a quiet line names the sources the books come from and
-the licences they arrive under, so you can see the terms before you download
-anything.
+The sources and the licences the books arrive under are listed in **Attribution**,
+reached from Settings, with each licence's own terms. Each book's page also shows
+its own `Source` and `Licence`, and opens the edition where it came from with
+`Open source page`.
 
 ## Downloading a book from the Catalogue
 

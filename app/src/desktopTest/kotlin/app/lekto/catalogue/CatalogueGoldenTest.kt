@@ -57,8 +57,8 @@ import kotlin.test.Test
 
 /**
  * The **Catalogue**'s visual anatomy in the screenshot lane (docs/design.md
- * §7.9; docs/development.md's golden rule): the list's plate, its rows and its
- * one quiet source line, and the book page's plate and action bar.
+ * §7.9; docs/development.md's golden rule): the list's plate, its rows, and the
+ * book page's plate and action bar.
  *
  * It is text-free, like the Library's and the theme's goldens: glyphs render with
  * the host's fonts and would not verify on another machine. The plate is the
@@ -141,10 +141,10 @@ private val CHIP_BAR = LineBar(height = 10.dp, share = 0.5f)
 private val TITLE_BAR = LineBar(height = 14.dp, share = 0.58f)
 private val AUTHOR_BAR = LineBar(height = 10.dp, share = 0.3f)
 private val META_BAR = LineBar(height = 8.dp, share = 0.42f)
-private val SOURCES_BAR = LineBar(height = 8.dp, share = 0.62f)
 private val SYNOPSIS_BAR = LineBar(height = 11.dp, share = 0.92f)
 private val FACT_LABEL_BAR = LineBar(height = 8.dp, share = 0.4f)
 private val FACT_VALUE_BAR = LineBar(height = 11.dp, share = 0.7f)
+private val SOURCE_PAGE_BAR = LineBar(height = 9.dp, share = 0.34f)
 private val PERCENT_BAR = LineBar(height = 9.dp, share = 0.2f)
 
 /** One preview row: the language its plate takes and the state its trailing slot echoes. */
@@ -158,8 +158,8 @@ private val PREVIEW_ROWS = listOf(
 )
 
 /**
- * The list's frame: the title, the search surface, the language chips, four rows
- * across four languages and states, and the quiet source line at the foot.
+ * The list's frame: the title, the search surface, the language chips, and four
+ * rows across four languages and states.
  */
 @Composable
 private fun CatalogueListPreview(covered: Boolean = false) {
@@ -195,7 +195,6 @@ private fun CatalogueListPreview(covered: Boolean = false) {
                 RowPreview(row, last = index == PREVIEW_ROWS.lastIndex, covered = covered && index == 0)
             }
         }
-        RowPreviewSourceLine()
     }
 }
 
@@ -341,17 +340,11 @@ private fun StateSlot(row: PreviewRow) {
     }
 }
 
-/** The list's quiet source line, as one muted bar. */
-@Composable
-private fun RowPreviewSourceLine() {
-    val theme = MaterialTheme.colorScheme
-    Line(theme.onSurfaceVariant, SOURCES_BAR, top = LektoSpacing.BetweenRelatedLines)
-}
-
 /**
  * The book page's frame: the header with its back chevron, the plate on its rule
- * and the metadata beside it, the synopsis and fact bars, and the fixed action
- * bar's filled action over its determinate rule.
+ * and the metadata beside it, the synopsis and fact bars, the credit and the
+ * source-page action, and the fixed action bar's filled action over its
+ * determinate rule.
  */
 @Composable
 private fun CatalogueBookPagePreview() {
@@ -387,6 +380,7 @@ private fun CatalogueBookPagePreview() {
             SynopsisPreview()
             PageFactsPreview()
             Line(theme.onSurfaceVariant, META_BAR, top = 14.dp)
+            Line(theme.onSurfaceVariant, SOURCE_PAGE_BAR, top = 10.dp)
         }
         ActionBarPreview()
     }

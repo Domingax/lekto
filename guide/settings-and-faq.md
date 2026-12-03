@@ -56,7 +56,8 @@ itself.
   shelf follows the demonstration. The guide itself opens only once, on a device
   that has no books; this row is the way back to it afterwards.
 - **Attribution** — the licences and sources of the data you download, of the
-  public-domain books the **Catalogue** offers, and of the icons the app draws.
+  public-domain books the **Catalogue** offers, each licence linked to its own
+  terms, and of the icons the app draws.
 - **About** — the version of Lekto you are running, the licence it is released
   under, and a link to its source code.
 

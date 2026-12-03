@@ -42,6 +42,7 @@ import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.ScrollEdge
+import app.lekto.ui.TextAction
 
 /** The test tag on the page's back control, so a test can click exactly it. */
 internal const val CATALOGUE_BACK_TAG: String = "catalogue-back"
@@ -93,6 +94,7 @@ data class CatalogueBookActions(
     val onDismissFailure: () -> Unit = {},
     val onRead: () -> Unit = {},
     val onBackToCatalogue: () -> Unit = onBack,
+    val onOpenSourcePage: () -> Unit = {},
 )
 
 /**
@@ -100,13 +102,14 @@ data class CatalogueBookActions(
  * **Catalogue plate** on its rule at 104 dp (180 dp on a wide window), the title,
  * the **Author** and the language banded beside it on a phone; the source's
  * synopsis in the reading serif at a 46-character measure with a drop cap only
- * when the source supplies one; the `Source` and `Licence` facts; and a credit
- * line built from the licence.
+ * when the source supplies one; the `Source` and `Licence` facts; a credit line
+ * built from the licence; and an action that opens the edition on its source's
+ * page.
  *
  * The header and the fixed [CatalogueActionBar] hold their place while the middle
- * scrolls, so Back is never scrolled away and the page's one action is always at
- * the foot. The bar reads the same [CatalogueEntryState] as the row that opened
- * the page, so the two can never disagree about the word. [covers] is the
+ * scrolls, so Back is never scrolled away and the book's one download action is
+ * always at the foot. The bar reads the same [CatalogueEntryState] as the row that
+ * opened the page, so the two can never disagree about the word. [covers] is the
  * source-cover seam: when the entry names a cover the plate is replaced by it,
  * and otherwise the plate stays.
  */
@@ -137,7 +140,11 @@ internal fun CatalogueBookScreen(
                         .verticalScroll(scroll)
                         .padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel),
                 ) {
-                    if (wide) WideBody(entry, covers) else PhoneBody(entry, covers)
+                    if (wide) {
+                        WideBody(entry, covers, actions.onOpenSourcePage)
+                    } else {
+                        PhoneBody(entry, covers, actions.onOpenSourcePage)
+                    }
                 }
                 ScrollEdge(scroll, Modifier.align(Alignment.TopCenter))
             }
@@ -148,7 +155,7 @@ internal fun CatalogueBookScreen(
 
 /** The wide page: the 180 dp plate spans the metadata and the text beside it. */
 @Composable
-private fun WideBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?) {
+private fun WideBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?, onOpenSourcePage: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         PlateOnRule(entry, WIDE_PLATE_WIDTH, covers)
         Spacer(Modifier.width(WIDE_BAND_GAP))
@@ -156,14 +163,14 @@ private fun WideBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?) {
             Metadata(entry, wide = true)
             SynopsisBlock(entry)
             FactsBlock(entry)
-            CreditBlock(entry)
+            CreditBlock(entry, onOpenSourcePage)
         }
     }
 }
 
 /** The phone page: the 104 dp plate banded beside title, author and language, then the text full width. */
 @Composable
-private fun PhoneBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?) {
+private fun PhoneBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?, onOpenSourcePage: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             PlateOnRule(entry, PHONE_PLATE_WIDTH, covers)
@@ -172,7 +179,7 @@ private fun PhoneBody(entry: CatalogueEntry, covers: CatalogueCoverLoader?) {
         }
         SynopsisBlock(entry)
         FactsBlock(entry)
-        CreditBlock(entry)
+        CreditBlock(entry, onOpenSourcePage)
     }
 }
 
@@ -286,17 +293,26 @@ private fun Fact(label: String, value: String) {
     }
 }
 
-/** The credit line built from the entry's own licence, never a fixed product promise. */
+/** The credit line built from the entry's own licence, and the action that opens its source page. */
 @Composable
-private fun CreditBlock(entry: CatalogueEntry) {
+private fun CreditBlock(entry: CatalogueEntry, onOpenSourcePage: () -> Unit) {
     val texts = LocalAppTexts.current
-    val credit = catalogueCredit(texts, entry) ?: return
-    Text(
-        text = credit,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = FACTS_RULE_GAP).testTag(CATALOGUE_CREDIT_TAG),
-    )
+    catalogueCredit(texts, entry)?.let { credit ->
+        Text(
+            text = credit,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = FACTS_RULE_GAP).testTag(CATALOGUE_CREDIT_TAG),
+        )
+    }
+    if (entry.pageUrl.isNotBlank()) {
+        TextAction(
+            onClick = onOpenSourcePage,
+            modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines).testTag(CATALOGUE_SOURCE_PAGE_TAG),
+        ) {
+            Text(texts[TextKey.CATALOGUE_SOURCE_PAGE])
+        }
+    }
 }
 
 /** The test tag on the synopsis, so a test can prove a missing source's synopsis draws no block. */
@@ -304,6 +320,9 @@ internal const val CATALOGUE_SYNOPSIS_TAG: String = "catalogue-synopsis"
 
 /** The test tag on the credit line. */
 internal const val CATALOGUE_CREDIT_TAG: String = "catalogue-credit"
+
+/** The test tag on the action that opens the edition on its source's page. */
+internal const val CATALOGUE_SOURCE_PAGE_TAG: String = "catalogue-source-page"
 
 /**
  * The page's credit from the entry's own licence (docs/design.md §7.9): the

@@ -16,19 +16,26 @@ import app.lekto.core.catalogue.CatalogueEntry
 data class CatalogueSourceFacts(
     /** The id the asset writes in an entry's `source` field. */
     val id: String,
-    /** The name the **Catalogue** and the attribution screen show. */
+    /** The name a book's page and the attribution screen show. */
     val name: String,
     /** The SPDX identifier shown verbatim for the entries that carry it. */
     val licence: String,
+    /**
+     * The page that states [licence]'s terms, for the ids this build knows; null
+     * for an id it does not, which still appears by its identifier rather than
+     * borrowing another licence's address.
+     */
+    val licenceUrl: String?,
     /** The source's own page, the origin of the pages its entries name. */
     val pageUrl: String,
 )
 
 /**
- * The facts [entries] support, in the order the surfaces list them: by display
- * name, then by licence. It is derived from the shipped asset, so a source the
- * pipeline adds appears without an app edit, and an entry with a different
- * licence adds its own fact rather than being reported as the first one's.
+ * The facts [entries] support, in the order the attribution screen lists them:
+ * by display name, then by licence. It is derived from the shipped asset, so a
+ * source the pipeline adds appears without an app edit, and an entry with a
+ * different licence adds its own fact rather than being reported as the first
+ * one's.
  */
 fun catalogueSources(entries: List<CatalogueEntry>): List<CatalogueSourceFacts> = entries
     .map { entry ->
@@ -36,6 +43,7 @@ fun catalogueSources(entries: List<CatalogueEntry>): List<CatalogueSourceFacts> 
             id = entry.source,
             name = catalogueSourceName(entry.source),
             licence = entry.licence,
+            licenceUrl = catalogueLicenceUrl(entry.licence),
             pageUrl = entry.pageUrl.sourcePage(),
         )
     }
@@ -54,6 +62,19 @@ fun catalogueSourceName(source: String): String = CATALOGUE_SOURCE_NAMES[source]
 private val CATALOGUE_SOURCE_NAMES: Map<String, String> = mapOf(
     "standard_ebooks" to "Standard Ebooks",
     "liber_liber" to "Liber Liber",
+)
+
+/**
+ * The page that carries [licence]'s own terms, for the SPDX ids this build knows.
+ * An id it does not know returns null rather than a guessed address; the licence
+ * still appears by its identifier.
+ */
+fun catalogueLicenceUrl(licence: String): String? = CATALOGUE_LICENCE_URLS[licence]
+
+/** The deeds the shipped editions' licences point at. */
+private val CATALOGUE_LICENCE_URLS: Map<String, String> = mapOf(
+    "CC0-1.0" to "https://creativecommons.org/publicdomain/zero/1.0/",
+    "CC-BY-NC-SA-4.0" to "https://creativecommons.org/licenses/by-nc-sa/4.0/",
 )
 
 /** `a_new_source` reads as "A new source", which is honest about where an unknown id came from. */

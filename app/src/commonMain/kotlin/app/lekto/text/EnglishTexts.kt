@@ -93,7 +93,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Public domain edition from {0}, under {1}.",
     TextKey.CATALOGUE_CREDIT_LICENSED to "Edition from {0}, under {1}.",
     TextKey.CATALOGUE_DOWNLOAD_PROGRESS to "Download progress for {0}",
-    TextKey.CATALOGUE_SOURCES to "Sources: {0}",
+    TextKey.CATALOGUE_SOURCE_PAGE to "Open source page",
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "No words saved yet",
