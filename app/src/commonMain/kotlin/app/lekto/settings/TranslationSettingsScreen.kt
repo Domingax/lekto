@@ -233,6 +233,11 @@ private fun ModelCard(state: TranslationUiState, onDownload: () -> Unit, onRetry
     ) {
         Text(model.name, style = MaterialTheme.typography.titleMedium)
         Text(
+            text = model.author,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
             text = metaLine(model),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

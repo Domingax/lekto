@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.lekto.core.dictionary.PackMetadata
 import app.lekto.core.difficulty.DifficultyMetadata
+import app.lekto.core.offline.OfflineModel
+import app.lekto.core.offline.OfflineModels
 import app.lekto.testkit.testDifficultyMetadata
 import app.lekto.testkit.testPackMetadata
 import org.junit.Rule
@@ -63,6 +65,22 @@ class AttributionScreenSemanticsTest {
     }
 
     @Test
+    fun `the offline model names its author licence and source even before install on Android`() {
+        compose.setContent { Attribution(null, model = OfflineModels.SHIPPED) }
+
+        // Apache-2.0 requires the notice to travel with the work, so the model's
+        // identity is named whether or not its weights have been downloaded.
+        compose.onNodeWithText("Hy-MT3-1.8B").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tencent Hunyuan").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Apache-2.0 — https://www.apache.org/licenses/LICENSE-2.0")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `the icons and the mark's letter name their licences on Android`() {
         compose.setContent { Attribution(null) }
 
@@ -76,11 +94,16 @@ class AttributionScreenSemanticsTest {
     }
 
     @Composable
-    private fun Attribution(metadata: PackMetadata?, difficulty: DifficultyMetadata? = null) {
+    private fun Attribution(
+        metadata: PackMetadata?,
+        difficulty: DifficultyMetadata? = null,
+        model: OfflineModel? = null,
+    ) {
         MaterialTheme {
             AttributionScreen(
                 metadata = metadata,
                 difficulty = difficulty,
+                model = model,
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
             )
         }

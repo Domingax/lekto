@@ -62,6 +62,15 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     @Test
+    fun theCardNamesTheModelsAuthorAndLicenceBeforeAnyDownload() = runComposeUiTest {
+        translate(state = state(modelState = OfflineModelState.NotDownloaded))
+
+        onNodeWithText("Hy-MT3-1.8B").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Tencent Hunyuan").performScrollTo().assertIsDisplayed()
+        onNodeWithText("1.26 GB · 102 languages · Apache-2.0").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun aDownloadReportsProgressAndThenTheCheckingState() = runComposeUiTest {
         translate(
             state = state(

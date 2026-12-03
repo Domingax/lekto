@@ -323,10 +323,14 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
         "The launcher mark's letter is the outline of a Noto Serif glyph (SIL OFL 1.1): " +
         "Copyright 2022 The Noto Project Authors; the font itself is not bundled with Lekto. " +
         "The full notices are in the project's THIRD-PARTY-NOTICES.md.",
+    TextKey.ATTRIBUTION_MODEL_GRANT to
+        "Offline translation uses a model you download when you install it; it is not bundled " +
+        "with Lekto. Its author, licence and source are named below.",
     TextKey.FIELD_SOURCE to "Source",
     TextKey.FIELD_DATA to "Data",
     TextKey.FIELD_LICENCE to "Licence",
     TextKey.FIELD_MODIFICATIONS to "Modifications",
+    TextKey.FIELD_AUTHOR to "Author",
 
     // Messages.
     TextKey.MESSAGE_IMPORT_FAILED to "The import failed.",

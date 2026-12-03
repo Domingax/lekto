@@ -909,6 +909,7 @@ private fun AppScreens(
                                     (state.status as? DifficultyState.Ready)?.metadata
                                 },
                                 catalogue = environment.catalogue,
+                                model = environment.offlineTranslation?.models?.currentModel,
                                 onBack = { stack = stack.back() },
                             )
 

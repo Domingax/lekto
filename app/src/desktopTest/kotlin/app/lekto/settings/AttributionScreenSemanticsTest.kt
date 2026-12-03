@@ -12,6 +12,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.core.dictionary.PackMetadata
 import app.lekto.core.difficulty.DifficultyMetadata
+import app.lekto.core.offline.OfflineModel
+import app.lekto.core.offline.OfflineModels
 import app.lekto.testkit.testDifficultyMetadata
 import app.lekto.testkit.testPackMetadata
 import kotlin.test.Test
@@ -53,6 +55,22 @@ class AttributionScreenSemanticsTest {
     }
 
     @Test
+    fun theOfflineModelNamesItsAuthorLicenceAndSourceEvenBeforeInstall() = runComposeUiTest {
+        setContent { Attribution(null, model = OfflineModels.SHIPPED) }
+
+        // Apache-2.0 requires the notice to travel with the work, so the model's
+        // identity is named whether or not its weights have been downloaded.
+        onNodeWithText("Hy-MT3-1.8B").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Tencent Hunyuan").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Apache-2.0 — https://www.apache.org/licenses/LICENSE-2.0")
+            .performScrollTo()
+            .assertIsDisplayed()
+        onNodeWithText("https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun theIconsAndTheMarksLetterNameTheirLicences() = runComposeUiTest {
         setContent { Attribution(null) }
 
@@ -66,11 +84,16 @@ class AttributionScreenSemanticsTest {
     }
 
     @Composable
-    private fun Attribution(metadata: PackMetadata?, difficulty: DifficultyMetadata? = null) {
+    private fun Attribution(
+        metadata: PackMetadata?,
+        difficulty: DifficultyMetadata? = null,
+        model: OfflineModel? = null,
+    ) {
         MaterialTheme {
             AttributionScreen(
                 metadata = metadata,
                 difficulty = difficulty,
+                model = model,
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
             )
         }

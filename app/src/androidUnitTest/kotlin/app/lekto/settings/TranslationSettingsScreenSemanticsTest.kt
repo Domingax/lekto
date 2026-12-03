@@ -61,6 +61,15 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     @Test
+    fun theCardNamesTheModelsAuthorAndLicenceBeforeAnyDownload() {
+        render(state = state(modelState = OfflineModelState.NotDownloaded))
+
+        compose.onNodeWithText("Hy-MT3-1.8B").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tencent Hunyuan").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1.26 GB · 102 languages · Apache-2.0").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun theCardRendersWithNoNetworkFromTheShippedEntry() {
         render(state = state(modelState = OfflineModelState.NotDownloaded))
 

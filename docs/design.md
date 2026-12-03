@@ -651,8 +651,9 @@ endpoint answered.
   the attribution link sits at the foot in the muted ink.
 - **Translation** — which engine answers, then the **Offline translator**'s model card. The two
   engine rows are a choosing group: `Offline translator`, its model name and size underneath, and
-  `Your provider`, inert until a provider is configured. The card always names the model, its
-  `size · languages · licence` line, and one of exactly seven states: `Not downloaded` with
+  `Your provider`, inert until a provider is configured. The card always names the model
+  and its author, its `size · languages · licence` line, and one of exactly seven states:
+  `Not downloaded` with
   `Download 1.26 GB`, `Downloading · 43 %` with the bytes written and a progress rule, `Checking
   the file…` while the download verifies, `Installed` with `Delete`, `Download failed.` with
   `Try again`, `Not enough space.` naming what is needed and what is free, and `Unavailable on

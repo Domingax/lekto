@@ -25,13 +25,13 @@ itself.
 - **Reading languages** — the languages your books are in, most-read first. The row
   names them; the **Languages** screen is one tap away.
 - **Translation** — which engine answers a phrase: the **Offline translator** or
-  your provider. The screen shows the model's name, its size and language coverage,
-  and its licence before anything is downloaded. The **Offline translator** is
-  offered once its model is installed; **Your provider** is inert until a provider
-  is configured. The model is a 1.26 GB download that reports its progress, keeps a
-  partial download so a dropped connection resumes, checks the file before it is
-  used, and can be deleted to reclaim the space. A phone below the model's memory
-  floor shows the option as **Unavailable on this phone**. See
+  your provider. The screen shows the model's name, its author, its size and
+  language coverage, and its licence before anything is downloaded. The **Offline
+  translator** is offered once its model is installed; **Your provider** is inert
+  until a provider is configured. The model is a 1.26 GB download that reports its
+  progress, keeps a partial download so a dropped connection resumes, checks the
+  file before it is used, and can be deleted to reclaim the space. A phone below
+  the model's memory floor shows the option as **Unavailable on this phone**. See
   [LLM provider and privacy](/llm-provider).
 - **Languages** — the languages Lekto offers for reading, ordered by the ones you
   have most books in. Choose the **Translation language** you want translations in —
@@ -65,7 +65,9 @@ itself.
   shelf follows the demonstration. The guide itself opens only once, on a device
   that has no books; this row is the way back to it afterwards.
 - **Attribution** — the licences and sources of the data you download, of the
-  public-domain books the **Catalogue** offers, and of the icons the app draws.
+  **Offline translator**'s model, of the public-domain books the **Catalogue**
+  offers, and of the icons the app draws. The model's author, licence and source
+  are named even when the model is not installed.
 - **About** — the version of Lekto you are running, the licence it is released
   under, and a link to its source code.
 
