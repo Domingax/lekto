@@ -115,14 +115,16 @@ class CatalogueBookScreenSemanticsTest {
     }
 
     @Test
-    fun aWideWindowAlsoShowsTheSourcePageAction() = runSkikoComposeUiTest(size = Size(1200f, 900f)) {
+    fun aWideWindowAlsoShowsTheSourcePageAction() = runSkikoComposeUiTest(
+        size = Size(WIDE_WINDOW_WIDTH.value, WIDE_WINDOW_HEIGHT.value),
+    ) {
         setContent {
             LektoTheme {
                 CatalogueBookScreen(
                     entry = entry,
                     state = CatalogueEntryState.NotDownloaded,
                     actions = CatalogueBookActions(),
-                    modifier = Modifier.size(width = 1200.dp, height = 900.dp),
+                    modifier = Modifier.size(width = WIDE_WINDOW_WIDTH, height = WIDE_WINDOW_HEIGHT),
                 )
             }
         }
@@ -398,6 +400,10 @@ class CatalogueBookScreenSemanticsTest {
         const val HALF_SHARE: Float = 0.5f
     }
 }
+
+/** A window past the shell's 1100 dp breakpoint, so the book page lays out its wide body. */
+private val WIDE_WINDOW_WIDTH = 1200.dp
+private val WIDE_WINDOW_HEIGHT = 900.dp
 
 /** An entry shaped like a source's, with every field the page reads populated. */
 private fun anEntry(): CatalogueEntry = CatalogueEntry(
