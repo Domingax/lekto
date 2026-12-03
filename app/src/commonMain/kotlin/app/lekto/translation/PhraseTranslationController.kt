@@ -156,7 +156,7 @@ class PhraseTranslationController(
      * reason instead of the app reloading the same model in a loop.
      */
     fun readerOpened() {
-        uncleanLastRun = runMarker?.isUnclean() == true
+        uncleanLastRun = safeMarker { marker -> marker.isUnclean() } == true
     }
 
     /**
@@ -178,7 +178,7 @@ class PhraseTranslationController(
     /** Stops the stream and leaves a neutral resting state, with no stale half-answer. */
     fun cancel() {
         begin()
-        runMarker?.clear()
+        clearRun()
         _state.update { current ->
             if (current.state.isInFlight()) {
                 current.copy(state = PhraseTranslationState.Stopped)
@@ -240,7 +240,7 @@ class PhraseTranslationController(
     /** Stops the stream — the panel closed — without releasing the loaded model. */
     fun dismiss() {
         begin()
-        runMarker?.clear()
+        clearRun()
         _state.value = PhraseTranslationUiState()
     }
 
@@ -250,7 +250,7 @@ class PhraseTranslationController(
         translator?.release()
         modelLoaded = false
         uncleanLastRun = false
-        runMarker?.clear()
+        clearRun()
         _state.value = PhraseTranslationUiState()
     }
 
@@ -316,12 +316,10 @@ class PhraseTranslationController(
         val offlineRun = OfflineRun(sentence, language, fallback)
         // From here until the run ends, a process death leaves the marker set so the
         // next reader open can say what happened instead of loading again blindly.
-        runMarker?.markUnclean()
         job = scope.launch {
-            val prepared = if (modelLoaded) {
-                OfflineAvailability.Ready
-            } else {
-                withContext(dispatcher) { offline.prepare() }
+            val prepared = withContext(dispatcher) {
+                markRun()
+                if (modelLoaded) OfflineAvailability.Ready else offline.prepare()
             }
             if (!isCurrent(run)) return@launch
             when (prepared) {
@@ -389,7 +387,7 @@ class PhraseTranslationController(
     }
 
     private fun complete() {
-        runMarker?.clear()
+        clearRun()
         _state.update { current ->
             val streaming = current.state as? PhraseTranslationState.Streaming ?: return@update current
             current.copy(state = PhraseTranslationState.Done(streaming.text))
@@ -397,7 +395,7 @@ class PhraseTranslationController(
     }
 
     private fun unavailable(state: PhraseTranslationState, providerName: String?) {
-        runMarker?.clear()
+        clearRun()
         _state.value = PhraseTranslationUiState(
             engine = TranslationEngine.OFFLINE,
             providerName = providerName,
@@ -406,7 +404,7 @@ class PhraseTranslationController(
     }
 
     private fun failed(providerName: String?, reason: OfflineFailure) {
-        runMarker?.clear()
+        clearRun()
         _state.value = PhraseTranslationUiState(
             engine = TranslationEngine.OFFLINE,
             providerName = providerName,
@@ -420,6 +418,20 @@ class PhraseTranslationController(
         val stored = store.load()
         val next = stored.afterModelInstalled()
         if (next != stored) store.save(next)
+    }
+
+    /** The run marker is a convenience, never a way to fail a translation: a disk error is ignored. */
+    private fun markRun() {
+        safeMarker { marker -> marker.markUnclean() }
+    }
+
+    private fun clearRun() {
+        safeMarker { marker -> marker.clear() }
+    }
+
+    private fun <T> safeMarker(action: (OfflineRunMarker) -> T): T? {
+        val marker = runMarker ?: return null
+        return runCatching { action(marker) }.getOrNull()
     }
 
     private fun providerSetup(): ProviderSetup? {
