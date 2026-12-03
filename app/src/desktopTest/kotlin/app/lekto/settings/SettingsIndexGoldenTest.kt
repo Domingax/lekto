@@ -80,11 +80,14 @@ private val PREVIEW_GROUPS = listOf(
         PreviewRow(title = 0.38f, value = 0.30f),
     ),
     listOf(
-        PreviewRow(title = 0.42f, value = 0.30f),
         PreviewRow(title = 0.44f, value = 0.34f),
         PreviewRow(title = 0.30f, value = 0.44f),
     ),
-    listOf(PreviewRow(title = 0.40f, value = null), PreviewRow(title = 0.22f, value = 0.20f)),
+    listOf(
+        PreviewRow(title = 0.40f, value = null),
+        PreviewRow(title = 0.30f, value = null),
+        PreviewRow(title = 0.22f, value = 0.20f),
+    ),
 )
 
 /** The phone frame: the title, then one block per group. */

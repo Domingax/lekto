@@ -19,8 +19,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
-import app.lekto.core.llm.LlmProvider
-import app.lekto.core.llm.LlmProviderConfig
 import app.lekto.core.offline.OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.TranslationEngine
@@ -69,7 +67,7 @@ class SettingsScreenSemanticsTest {
         var appLanguage = false
         var languages = false
         var guide = false
-        var provider = false
+        var translation = false
         var vault = false
         var attribution = false
         var about = false
@@ -79,7 +77,7 @@ class SettingsScreenSemanticsTest {
                 onOpenAppLanguage = { appLanguage = true },
                 onOpenLanguages = { languages = true },
                 onOpenGuide = { guide = true },
-                onOpenProvider = { provider = true },
+                onOpenTranslation = { translation = true },
                 onOpenVault = { vault = true },
                 onOpenAttribution = { attribution = true },
                 onOpenAbout = { about = true },
@@ -90,7 +88,7 @@ class SettingsScreenSemanticsTest {
         onNodeWithTag(APP_LANGUAGE_LINK_TAG).performScrollTo().performClick()
         onNodeWithTag(LANGUAGES_LINK_TAG).performScrollTo().performClick()
         onNodeWithTag(GUIDE_LINK_TAG).performScrollTo().performClick()
-        onNodeWithTag(PROVIDER_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
         onNodeWithTag(VAULT_LINK_TAG).performScrollTo().performClick()
         onNodeWithTag(ATTRIBUTION_LINK_TAG).performScrollTo().performClick()
         onNodeWithTag(ABOUT_LINK_TAG).performScrollTo().performClick()
@@ -99,7 +97,7 @@ class SettingsScreenSemanticsTest {
         assertTrue(appLanguage, "App language opens its screen")
         assertTrue(languages, "Reading languages opens the Languages surface")
         assertTrue(guide, "Guide reopens the first-launch screens")
-        assertTrue(provider, "LLM provider opens its screen")
+        assertTrue(translation, "Translation is the single door to both engines")
         assertTrue(vault, "Vault and sync opens its screen")
         assertTrue(attribution, "Attribution opens its screen")
         assertTrue(about, "About opens its screen")
@@ -111,14 +109,21 @@ class SettingsScreenSemanticsTest {
             appLanguage = "fr",
             appTheme = AppTheme.SEPIA,
             readingLanguages = listOf("en", "es"),
-            provider = AnthropicConfigured,
+            translation = TranslationUiState(
+                available = true,
+                loaded = true,
+                engine = TranslationEngine.PROVIDER,
+                providerConfigured = true,
+                providerLabel = "Anthropic",
+                providerModel = "claude-3",
+            ),
             sync = syncedTwoMinutesAgo(),
         )
 
         onNodeWithTag(APPEARANCE_LINK_TAG).assertTextContains("Sepia")
         onNodeWithTag(APP_LANGUAGE_LINK_TAG).assertTextContains("French")
         onNodeWithTag(LANGUAGES_LINK_TAG).assertTextContains("English, Spanish")
-        onNodeWithTag(PROVIDER_LINK_TAG).assertTextContains("Anthropic, configured")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Your provider")
         onNodeWithTag(VAULT_LINK_TAG).assertTextContains("Synced 2 minutes ago.")
         onNodeWithTag(ABOUT_LINK_TAG).assertTextContains("Version $APP_VERSION")
     }
@@ -166,10 +171,18 @@ class SettingsScreenSemanticsTest {
 
     @Test
     fun anUnwiredAreaSaysSoRatherThanNamingAFakeValue() = runComposeUiTest {
-        settings(provider = ProviderUiState(), sync = SyncUiState())
+        settings(provider = ProviderUiState(), sync = SyncUiState(), translation = TranslationUiState(loaded = true))
 
-        onNodeWithTag(PROVIDER_LINK_TAG).assertTextContains("Not available")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available")
         onNodeWithTag(VAULT_LINK_TAG).assertTextContains("Not available")
+    }
+
+    @Test
+    fun theProviderRowIsGoneBecauseTranslationIsItsSingleDoor() = runComposeUiTest {
+        settings()
+
+        onNodeWithText("LLM provider").assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -210,7 +223,7 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theTranslationRowSaysWhenTheModelIsMissing() = runComposeUiTest {
+    fun theTranslationRowSaysSetUpRatherThanAStoredChoiceThatCannotAnswer() = runComposeUiTest {
         settings(
             translation = TranslationUiState(
                 available = true,
@@ -220,7 +233,8 @@ class SettingsScreenSemanticsTest {
             ),
         )
 
-        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Offline translator, not installed")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Set up")
+        onNodeWithText("Offline translator, not installed").assertDoesNotExist()
     }
 
     @Test
@@ -344,15 +358,6 @@ class SettingsScreenSemanticsTest {
         }
     }
 }
-
-/** A provider with a stored key, so the row reads "Anthropic · configured". */
-private val AnthropicConfigured = ProviderUiState(
-    available = true,
-    providers = LlmProvider.entries,
-    config = LlmProviderConfig(provider = LlmProvider.ANTHROPIC),
-    hasStoredKey = true,
-    providerChosen = true,
-)
 
 /** A sync that last ran two minutes before the clock the test passes the screen. */
 private fun syncedTwoMinutesAgo(): SyncUiState = SyncUiState(

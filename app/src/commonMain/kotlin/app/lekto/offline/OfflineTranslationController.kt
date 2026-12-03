@@ -39,6 +39,10 @@ data class TranslationUiState(
     val progress: OfflineDownloadProgress? = null,
     /** Whether a provider is configured, so deleting the model can hand answering back to it. */
     val providerConfigured: Boolean = false,
+    /** The configured provider's display name, when there is one, for the screen's summary. */
+    val providerLabel: String? = null,
+    /** The configured provider's model, when there is one, for the screen's summary. */
+    val providerModel: String? = null,
 ) {
 
     /** A model installed from an older catalogue entry than the one now published. */
@@ -46,6 +50,17 @@ data class TranslationUiState(
         get() = modelState == OfflineModelState.Installed &&
             installedVersion != null && installedVersion != model.version
 }
+
+/**
+ * What the app knows about the reader's provider when it changes (issues #370,
+ * #377): whether one can answer, and the name and model the **Translation**
+ * screen summarises. It is not the provider's configuration and never its key.
+ */
+data class TranslationProviderStatus(
+    val configured: Boolean = false,
+    val label: String? = null,
+    val model: String? = null,
+)
 
 /**
  * The **Offline translator**'s settings state holder (issue #370): it reads the
@@ -172,9 +187,44 @@ class OfflineTranslationController(
         }
     }
 
-    /** The app reports whether a provider is configured, so the screen's copy and the fallback stay honest. */
+    /**
+     * The app reports whether a provider is configured, and its name and model
+     * for the screen's summary (issue #377). Losing the provider while it was the
+     * stored answer hands the choice back to an installed offline model; when no
+     * model is installed the stored provider choice stays and no engine is active.
+     */
+    fun setProviderStatus(status: TranslationProviderStatus) {
+        _state.update { current ->
+            current.copy(
+                providerConfigured = status.configured,
+                providerLabel = status.label,
+                providerModel = status.model,
+            )
+        }
+        if (!status.configured) fallBackFromProvider()
+    }
+
+    /** The app reports whether a provider is configured, keeping the summary unchanged. */
     fun setProviderConfigured(configured: Boolean) {
-        _state.update { current -> current.copy(providerConfigured = configured) }
+        setProviderStatus(TranslationProviderStatus(configured = configured))
+    }
+
+    /** Hands a lost provider's choice to the installed offline model, never to a missing one. */
+    private fun fallBackFromProvider() {
+        val wired = services ?: return
+        scope.launch {
+            val next = withContext(dispatcher) {
+                val stored = wired.engineSettings.load()
+                if (stored.engine == TranslationEngine.PROVIDER &&
+                    wired.models.status() == OfflineModelState.Installed
+                ) {
+                    stored.copy(engine = TranslationEngine.OFFLINE).also(wired.engineSettings::save)
+                } else {
+                    stored
+                }
+            }
+            _state.update { current -> current.copy(engine = next.engine) }
+        }
     }
 
     /** The install outcome, plus the first-install preselect when the model landed. */

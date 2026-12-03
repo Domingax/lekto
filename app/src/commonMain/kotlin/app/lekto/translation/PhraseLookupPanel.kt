@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.offline.TranslationEngine
-import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -24,8 +23,6 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
 import app.lekto.ui.LocalAnnouncer
 import app.lekto.ui.LocalSheetDismiss
-import app.lekto.ui.LookupCloseButton
-import app.lekto.ui.LookupHeader
 import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
 import app.lekto.ui.TextAction
@@ -87,10 +84,12 @@ data class PhraseLookupActions(
  * and always offers the zero-configuration **Translation shortcut**.
  *
  * It is the word panel's sibling on the same sheet shell (docs/design.md §7.3):
- * the phrase in the serif with the close icon, then the answer in the body size,
- * labelled for what it is — `The sentence, translated` when the offline engine
- * answers, `The phrase, translated` when a provider does. The panel names the
- * engine by name only, never "on this device" and never what is sent (§3, Copy).
+ * the phrase — or, for the **Offline translator**, the whole sentence that was
+ * sent, its selected part in bold, with a quiet explanation of why — in the serif
+ * with the close icon, then the answer in the body size, labelled for what it is
+ * — `The sentence, translated` when the offline engine answers, `The phrase,
+ * translated` when a provider does. The panel names the engine by name only,
+ * never "on this device" and never the raw prompt (§3, Copy).
  * The sheet is capped at [app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION] of the
  * screen and its body scrolls, so a long phrase or a long translation never
  * pushes the shortcut past the edge. A failure is an inline sentence that names
@@ -104,6 +103,7 @@ fun PhraseLookupPanel(
     shortcut: TranslationShortcut?,
     actions: PhraseLookupActions,
     translation: PhraseTranslationUiState = PhraseTranslationUiState(),
+    sentence: String? = null,
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     inColumn: Boolean = false,
@@ -139,7 +139,7 @@ fun PhraseLookupPanel(
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
         ) {
-            PhraseHeader(phrase, dismiss)
+            PhraseHeader(phrase, sentence, translation.engine, dismiss)
             SheetDivider()
             Column(
                 Modifier
@@ -151,24 +151,6 @@ fun PhraseLookupPanel(
             }
         }
         ShortcutSection(shortcut, actions)
-    }
-}
-
-/**
- * The phrase in the serif with the close as an icon (docs/design.md §3, §7.3):
- * the same header grammar as the word panel, so the two sheets cannot drift
- * apart. A long phrase wraps instead of clipping.
- */
-@Composable
-private fun PhraseHeader(phrase: String, onDismiss: () -> Unit) {
-    val texts = LocalAppTexts.current
-    LookupHeader {
-        Text(
-            text = texts.message(AppMessage.of(TextKey.QUOTED_PHRASE, phrase)),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.weight(1f).padding(bottom = LektoSpacing.BetweenRelatedLines),
-        )
-        LookupCloseButton(onDismiss = onDismiss, tag = PHRASE_CLOSE_TAG)
     }
 }
 

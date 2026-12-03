@@ -43,7 +43,11 @@ import org.robolectric.annotation.Config
  * the absence of any "what's sent" disclosure under Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
-@Suppress("TooManyFunctions", "LargeClass") // One panel, one test per state; splitting the class hides the surface.
+@Suppress(
+    "TooManyFunctions",
+    "LargeClass",
+    "MagicNumber",
+) // One panel, one test per state; splitting the class hides the surface.
 // `android-compileSdk`; Robolectric 4.16 supports API 36. The qualifiers give the
 // sheet a phone-sized window (360 × 800 dp), so its 60 % cap leaves room for the
 // prompt and the shortcut, and the test reads them where a reader would.
@@ -135,6 +139,80 @@ class PhraseLookupPanelSemanticsTest {
         compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
         compose.onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The sentence, translated")
         compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+    }
+
+    @Test
+    fun `the offline header shows the whole sentence it sent`() {
+        compose.setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "The lantern glows in the dark.",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille dans le noir."),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(PHRASE_HEADER_TAG).assertTextEquals("“The lantern glows in the dark.”")
+        compose.onNodeWithText("the lantern glows").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the offline header explains why the whole sentence is shown and toggles it`() {
+        compose.setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "The lantern glows in the dark.",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille dans le noir."),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).performClick()
+
+        compose.onNodeWithText("a word's meaning depends on its context", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("The part you selected is in bold.", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).performClick()
+        compose.onNodeWithText("a word's meaning depends on its context", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the provider header keeps the phrase and offers no explanation`() {
+        compose.setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "The lantern glows in the dark.",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(PHRASE_HEADER_TAG).assertTextEquals("“lantern”")
+        compose.onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a blank or identical sentence keeps the phrase header`() {
+        compose.setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "lantern",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne."),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(PHRASE_HEADER_TAG).assertTextEquals("“lantern”")
+        compose.onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -469,6 +547,7 @@ class PhraseLookupPanelSemanticsTest {
     @Composable
     private fun Panel(
         phrase: String = "the lantern glows",
+        sentence: String? = null,
         shortcut: TranslationShortcut? = translationShortcut(phrase, "en", "fr"),
         translation: PhraseTranslationUiState = PhraseTranslationUiState(),
         onOpenShortcut: (TranslationShortcut) -> Unit = {},
@@ -495,11 +574,27 @@ class PhraseLookupPanelSemanticsTest {
                         onRetry = onRetry,
                     ),
                     translation = translation,
+                    sentence = sentence,
                     onOpenSettings = onOpenSettings,
                     modifier = modifier,
                 )
             }
         }
+    }
+
+    @Test
+    fun `the annotated sentence bolds the selected part at its place`() {
+        val annotated = annotatedSentence("“The lantern glows in the dark.”", "lantern")
+
+        assertEquals("“The lantern glows in the dark.”", annotated.text)
+        assertEquals(5..11, annotated.boldRange)
+    }
+
+    @Test
+    fun `a selection the sentence does not contain has no bold span`() {
+        val annotated = annotatedSentence("“The lantern glows in the dark.”", "lighthouse")
+
+        assertEquals(null, annotated.boldRange)
     }
 
     private companion object {

@@ -36,8 +36,10 @@ answered, and the answer in the body size. The engine is named by name only —
 `Offline translator` or your provider's — and the answer is labelled for what it
 is: `The sentence, translated` when the **Offline translator** answers, `The
 phrase, translated` when your provider does. The offline engine translates the
-sentence that contains the phrase, so a word with several meanings is read in
-context.
+sentence that contains the phrase, so it shows that whole sentence in the header,
+with the part you selected in bold; a quiet **Why the whole sentence?** action
+explains that a word's meaning depends on its context. Your provider keeps the
+phrase in the header.
 
 The first offline translation says `Loading the model…` while the model gets
 ready; later ones start at once. An answer in progress offers `Cancel`, and

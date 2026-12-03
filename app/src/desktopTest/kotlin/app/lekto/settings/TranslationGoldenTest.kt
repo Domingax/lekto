@@ -3,10 +3,12 @@
 package app.lekto.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,11 +21,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
@@ -77,8 +82,9 @@ private fun TranslationPreview() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
         ) {
-            EngineChoicesPreview()
+            EngineSegmentsPreview()
             ModelCardPreview()
+            ProviderSectionPreview()
         }
     }
 }
@@ -96,40 +102,46 @@ private fun HeaderPreview() {
     }
 }
 
-/** The two engines as one choosing group, the first selected. */
+/** The two engines as one segmented control, the first selected. */
 @Composable
-private fun EngineChoicesPreview() {
-    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
-        Bar(width = 54.dp, height = 10.dp, muted = true)
-        EngineRowPreview(selected = true)
-        Hairline()
-        EngineRowPreview(selected = false)
+private fun EngineSegmentsPreview() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(LektoRadii.Control)
+            .border(1.dp, MaterialTheme.colorScheme.outline, LektoRadii.Control),
+    ) {
+        SegmentPreview(selected = true)
+        SegmentPreview(selected = false)
     }
 }
 
-/** One engine: its title, its model line and, when chosen, the check at the edge. */
+/** One segment: an ink block for the chosen engine, a bare bar for the other. */
 @Composable
-private fun EngineRowPreview(selected: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(TouchTarget)
+private fun RowScope.SegmentPreview(selected: Boolean) {
+    Box(
+        Modifier
+            .weight(1f)
+            .heightIn(min = TouchTarget)
+            .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.background)
             .padding(vertical = LektoSpacing.BetweenRows),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
-        ) {
-            Bar(width = 132.dp, height = 15.dp)
-            Bar(width = 96.dp, height = 10.dp, muted = true)
-        }
-        if (selected) {
-            Box(
-                Modifier.size(18.dp).background(MaterialTheme.colorScheme.onBackground, CircleShape),
-            )
-        }
+        Bar(
+            width = 112.dp,
+            height = 12.dp,
+            ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+/** The provider under the card: its small label, its name and model, then its quiet door. */
+@Composable
+private fun ProviderSectionPreview() {
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+        Bar(width = 88.dp, height = 10.dp, muted = true)
+        Bar(width = 142.dp, height = 13.dp)
+        Bar(width = 104.dp, height = 11.dp)
     }
 }
 
@@ -163,10 +175,14 @@ private fun Hairline() {
     )
 }
 
-/** A bar where a line of text would be: its width, its height and whether it is muted. */
+/** A bar where a line of text would be: its width, its height, its mutedness or its own ink. */
 @Composable
-private fun Bar(width: Dp, height: Dp, muted: Boolean = false) {
-    val colour = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground
+private fun Bar(width: Dp, height: Dp, muted: Boolean = false, ink: Color? = null) {
+    val colour = ink ?: if (muted) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onBackground
+    }
     Spacer(Modifier.width(width).height(height).background(colour))
 }
 

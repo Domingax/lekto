@@ -249,6 +249,10 @@ enum class TextKey {
     LOADING_MODEL,
     USE_PROVIDER,
 
+    /** Why the offline engine shows the whole sentence, with the selected part in bold. */
+    WHY_THE_WHOLE_SENTENCE,
+    WHOLE_SENTENCE_EXPLANATION,
+
     // The offline translator's panel states (issue #371; #372 refines their next steps).
     TRANSLATION_STOPPED,
     OFFLINE_NOT_INSTALLED,
@@ -269,13 +273,13 @@ enum class TextKey {
     /** The **Translation** screen and its **Offline translator** card (issue #370; spec #367). */
     SECTION_TRANSLATION,
     TRANSLATION_UNAVAILABLE,
-    TRANSLATION_ENGINE,
     OFFLINE_TRANSLATOR,
     YOUR_PROVIDER,
-    OFFLINE_ENGINE_DETAIL,
     TRANSLATION_INDEX_OFFLINE,
-    TRANSLATION_INDEX_OFFLINE_MISSING,
     TRANSLATION_INDEX_BELOW_FLOOR,
+    TRANSLATION_INDEX_CONFIGURE,
+    TRANSLATION_PROVIDER_NOT_CONFIGURED,
+    TRANSLATION_CONFIGURE_PROVIDER,
     MODEL_NOT_DOWNLOADED,
     MODEL_DOWNLOADING_PERCENT,
     MODEL_DOWNLOAD_PROGRESS_DETAIL,

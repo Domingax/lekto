@@ -24,14 +24,17 @@ itself.
   separate choice, the **Translation language**.
 - **Reading languages** — the languages your books are in, most-read first. The row
   names them; the **Languages** screen is one tap away.
-- **Translation** — which engine answers a phrase: the **Offline translator** or
-  your provider. The screen shows the model's name, its author, its size and
-  language coverage, and its licence before anything is downloaded. The **Offline
-  translator** is offered once its model is installed; **Your provider** is inert
-  until a provider is configured. The model is a 1.26 GB download that reports its
-  progress, keeps a partial download so a dropped connection resumes, checks the
-  file before it is used, and can be deleted to reclaim the space. A phone below
-  the model's memory floor shows the option as **Unavailable on this phone**. See
+- **Translation** — the one place where you choose and configure how a phrase is
+  translated. A segmented control offers the **Offline translator** and **Your
+  provider**; each is available once its engine can answer — the offline one when
+  its model is installed, your provider when one is configured. The model's card
+  and the provider's summary and configuration link are both always shown, so you
+  can set up the engine you are not using yet. The screen shows the model's name,
+  its author, its size and language coverage, and its licence before anything is
+  downloaded. The model is a 1.26 GB download that reports its progress, keeps a
+  partial download so a dropped connection resumes, checks the file before it is
+  used, and can be deleted to reclaim the space. A phone below the model's memory
+  floor shows the option as **Unavailable on this phone**. See
   [LLM provider and privacy](/llm-provider).
 - **Languages** — the languages Lekto offers for reading, ordered by the ones you
   have most books in. Choose the **Translation language** you want translations in —
@@ -57,8 +60,9 @@ itself.
   **Context**), and the read-only target deck per reading language and `Lekto`
   note type. It is visible on every device but inert when AnkiDroid is absent or
   its API is off. See [Anki](/anki).
-- **LLM provider** — a screen of its own, reached from Settings. Choose a provider,
-  enter an API key, load and pick a model, and test the connection. See
+- **LLM provider** — a screen of its own, reached from **Translation** by
+  **Configure the provider**. Choose a provider, enter an API key, load and pick a
+  model, and test the connection. See
   [LLM provider and privacy](/llm-provider).
 - **Guide** — replays the first-launch guide from its first screen, including the
   language question; the answer replaces the sample your device holds, so the
@@ -87,8 +91,8 @@ See [Pronunciation](/pronunciation).
 
 ### My provider rejects the key
 
-Press **Connection** on the **LLM provider** screen (Settings → LLM provider) to
-see the failure. Check that the key is correct, that the provider is the one the
+Press **Connection** on the **LLM provider** screen (Settings → Translation →
+Configure the provider) to see the failure. Check that the key is correct, that the provider is the one the
 key belongs to, and that the model is available to it — **Load models** lists what
 the provider offers, so you can pick a valid one. See
 [LLM provider and privacy](/llm-provider).
@@ -121,9 +125,9 @@ at `Translation stopped.`; your page does not move. See
 Check **Settings → Translation**. A phone below the model's **Memory floor** shows
 the option as **Unavailable on this phone** and names the 6 GB phone the feature
 needs; nothing is downloaded on a device that could not run it. On a phone that
-meets the floor, choose the **Offline translator** only after its model is
-installed — until then, the card offers **Download 1.26 GB** and the row waits for
-it.
+meets the floor, the **Offline translator** segment becomes available only after
+its model is installed — until then, the card offers **Download 1.26 GB** and the
+segment waits for it.
 
 ### Every word is still highlighted
 

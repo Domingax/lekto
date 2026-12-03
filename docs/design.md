@@ -154,7 +154,10 @@ you translate, released when you leave the book"), no privacy or platform aside
 what the screen already shows ("one engine answers at a time"), and no prompt or
 instruction disclosure ("what's sent?"). A setting may state what it costs or needs —
 a size, a download, a memory floor — because that changes the reader's choice; it may
-not explain the mechanism behind it.
+not explain the mechanism behind it. One rationale is allowed, because it explains
+what the reader sees: the offline phrase panel shows the whole sentence it translated
+with the selected part in bold, and may say in one quiet sentence why (§7.3). The raw
+prompt, the request's shape and any privacy narration stay out.
 
 The scale actually used, and nothing else:
 
@@ -510,8 +513,13 @@ same sentence. There is no toast, no dialog and no undo.
 A **phrase** is the word panel's sibling on the same shell: the phrase in the serif with
 the close icon, then the answer in the body size, labelled for what it is — `The sentence,
 translated` when the **Offline translator** answers, `The phrase, translated` when a
-provider does. The panel names the engine by name only — `Offline translator` or the
-provider's — with no "on this device" clause and no prompt disclosure (§3, Copy).
+provider does. The offline engine translates the **Containing sentence**, so its header
+shows that sentence, quoted and in the smaller serif, with the selected part in bold; a
+quiet action below it may explain why in one sentence — a word's meaning depends on its
+context. A sentence that is blank or no longer than the selection keeps the phrase header.
+A provider keeps the phrase and offers no explanation. The panel names the engine by name
+only — `Offline translator` or the provider's — with no "on this device" clause, no raw
+prompt and no request disclosure (§3, Copy).
 **Without an engine**, the sheet says that a phrase needs one while a word has its offline
 dictionary, offers the settings link, the provider when one is configured, and keeps the
 **Translation shortcut**, which needs nothing configured. While the offline model loads,
@@ -605,11 +613,12 @@ gone; the live region speaks the same counts, or that one refusal, once.
 
 An **index**, not a form: a row per area, its name in the title style and its current value under
 it in the muted ink — `Appearance · Sepia`, `App language · French`, `Reading languages · English,
-Spanish`, `Translation · Offline translator` (or `Your provider`, `Offline translator, not
-installed`, or `Not available on this phone`), `LLM provider · Anthropic, configured`,
-`Vault and sync · Synced 2 minutes ago`, `Anki · Both · Lekto::Français` (or `Anki · Both · 2 decks`
-when the library reads in several languages), then `Attribution` and `About · version`. A `chevron-right`
-closes each row, and a hairline parts two rows of one group, never one after the last.
+Spanish`, `Translation · Offline translator` (or `Your provider`, `Set up`, or `Not available on
+this phone`), `Vault and sync · Synced 2 minutes ago`, `Anki · Both · Lekto::Français` (or `Anki ·
+Both · 2 decks` when the library reads in several languages), then `Attribution` and `About ·
+version`. A `chevron-right` closes each row, and a hairline parts two rows of one group, never one
+after the last. **Translation is the single door to both engines**: the provider screen is reached
+from there, so the index carries no separate **LLM provider** row.
 
 The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application*, in the small
 muted style. **Reading** holds what the reader reads with, **Data** what leaves the device, and
@@ -653,25 +662,35 @@ endpoint answered.
   corrupt or incompatible asset says so, and reads differently from one never installed. The
   downloads are never full-width filled buttons, **Reload list** is the header's quiet action, and
   the attribution link sits at the foot in the muted ink.
-- **Translation** — which engine answers, then the **Offline translator**'s model card. The two
-  engine rows are a choosing group: `Offline translator`, its model name and size underneath, and
-  `Your provider`, inert until a provider is configured. The card always names the model
-  and its author, its `size · languages · licence` line, and one of exactly seven states:
-  `Not downloaded` with
-  `Download 1.26 GB`, `Downloading · 43 %` with the bytes written and a progress rule, `Checking
-  the file…` while the download verifies, `Installed` with `Delete`, `Download failed.` with
-  `Try again`, `Not enough space.` naming what is needed and what is free, and `Unavailable on
-  this phone.` naming the 6 GB phone the feature needs. It never says when the model is loaded or
-  released, never mentions a fingerprint, and shows the licence even before the download. The
-  offline row answers only once a model is installed; below the memory floor the card and the row
-  say so — the row's detail reads `This needs a phone with 6 GB of memory.` — and the Settings
-  index reads `Not available on this phone`. An installed card whose catalogue version has moved
-  adds the quiet line `A newer version is available.` and `Download again`, within **Installed**
-  rather than as an eighth state. Deleting asks first, and the dialog promises the provider only
-  when one is configured; with no key it says the model can be downloaded again.
-- **LLM provider** — provider, key, model. The key is masked with a reveal, and the screen says
-  where it is stored: the device's keychain, never the vault. `Connection` tests it and stores it
-  only when the provider answered; a stored key shows masked dots rather than an empty field.
+- **Translation** — a **segmented control** with `Offline translator` and `Your provider`, then the
+  configuration of both engines, always visible so an engine that cannot answer yet can still be
+  set up. A segment is inert until its engine is usable: offline once a model is installed and the
+  phone is above the **Memory floor**, the provider once one is configured (a stored key or a
+  complete keyless provider). The selected segment is the stored engine only while that engine is
+  usable; a stored choice whose engine has gone away leaves both unselected and the panel explains
+  the stored choice. Deleting the model hands the choice to a configured provider; removing the
+  provider hands it to an installed model; when the other engine is unavailable the stored choice
+  stays and nothing is selected. Configuring the missing engine again enables its segment, and a
+  stored choice that matches it is selected again.
+  The offline card always names the model and its author, its `size · languages · licence` line,
+  and one of exactly seven states: `Not downloaded` with `Download 1.26 GB`, `Downloading · 43 %`
+  with the bytes written and a progress rule, `Checking the file…` while the download verifies,
+  `Installed` with `Delete`, `Download failed.` with `Try again`, `Not enough space.` naming what
+  is needed and what is free, and `Unavailable on this phone.` naming the 6 GB phone the feature
+  needs. It never says when the model is loaded or released, never mentions a fingerprint, and
+  shows the licence even before the download. Below the memory floor the card and the segment say
+  so — the segment is disabled and the Settings index reads `Not available on this phone`. An
+  installed card whose catalogue version has moved adds the quiet line `A newer version is
+  available.` and `Download again`, within **Installed** rather than as an eighth state. Deleting
+  asks first, and the dialog promises the provider only when one is configured; with no key it
+  says the model can be downloaded again.
+  The provider section shows the configured provider and model (`Anthropic · claude-3`) or
+  `Configure a provider`, and a quiet `Configure the provider` action that opens the **LLM
+  provider** screen; Back returns to **Translation**.
+- **LLM provider** — provider, key, model, reached from **Translation** rather than from its own
+  index row. The key is masked with a reveal, and the screen says where it is stored: the device's
+  keychain, never the vault. `Connection` tests it and stores it only when the provider answered;
+  a stored key shows masked dots rather than an empty field.
 - **Vault and sync** — export and import; then the server, the user, the application
   password, the last run ("Synced 2 minutes ago.") and the actions. `Connection` tests the
   endpoint, stores the password and turns sync on; `Sync now` runs one. The folder-sync

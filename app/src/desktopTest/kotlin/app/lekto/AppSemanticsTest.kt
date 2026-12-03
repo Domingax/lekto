@@ -169,7 +169,6 @@ import app.lekto.settings.LANGUAGES_LINK_TAG
 import app.lekto.settings.LEKTO_SOURCE_URL
 import app.lekto.settings.MODEL_FIELD_TAG
 import app.lekto.settings.PROVIDER_CONNECT_TAG
-import app.lekto.settings.PROVIDER_LINK_TAG
 import app.lekto.settings.PROVIDER_PICKER_TAG
 import app.lekto.settings.ProviderController
 import app.lekto.settings.SETTINGS_TITLE_TAG
@@ -179,6 +178,8 @@ import app.lekto.settings.SYNC_PASSWORD_FIELD_TAG
 import app.lekto.settings.SYNC_USERNAME_FIELD_TAG
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
+import app.lekto.settings.TRANSLATION_LINK_TAG
+import app.lekto.settings.TRANSLATION_PROVIDER_CONFIGURE_TAG
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
@@ -2716,10 +2717,11 @@ class AppSemanticsTest {
         onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertDoesNotExist()
     }
 
-    /** Reaches the **LLM provider** screen from Settings and its doorway (issue #213). */
+    /** Reaches the **LLM provider** screen through **Translation**, its single door (issue #377). */
     private fun ComposeUiTest.openProvider() {
         tapSection(ShellSection.SETTINGS)
-        onNodeWithTag(PROVIDER_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().performClick()
     }
 
     /** Reaches the **Vault and sync** screen from Settings and its doorway (issue #213). */

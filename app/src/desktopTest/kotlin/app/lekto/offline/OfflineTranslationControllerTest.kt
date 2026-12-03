@@ -223,12 +223,80 @@ class OfflineTranslationControllerTest {
         assertTrue(controller.state.value.providerConfigured)
     }
 
+    @Test
+    fun `removing the provider falls back to an installed offline model`() = runTest {
+        val harness = harness(providerConfigured = true)
+        val controller = controller(harness)
+        controller.install()
+        advanceUntilIdle()
+        controller.choose(TranslationEngine.PROVIDER)
+        advanceUntilIdle()
+
+        harness.providerConfigured = false
+        controller.setProviderConfigured(false)
+        advanceUntilIdle()
+
+        assertEquals(TranslationEngine.OFFLINE, controller.state.value.engine)
+        assertEquals(TranslationEngine.OFFLINE, harness.store.load().engine)
+        assertFalse(controller.state.value.providerConfigured)
+    }
+
+    @Test
+    fun `a stored provider choice falls back when the app starts without one`() = runTest {
+        val harness = harness(providerConfigured = true)
+        val first = controller(harness)
+        first.install()
+        advanceUntilIdle()
+        first.choose(TranslationEngine.PROVIDER)
+        advanceUntilIdle()
+
+        harness.providerConfigured = false
+        val restarted = OfflineTranslationController(
+            services = harness.services,
+            providerConfigured = { harness.providerConfigured },
+            dispatcher = StandardTestDispatcher(testScheduler),
+            scope = this,
+        )
+        restarted.setProviderStatus(TranslationProviderStatus(configured = false))
+        advanceUntilIdle()
+
+        assertEquals(TranslationEngine.OFFLINE, restarted.state.value.engine)
+        assertEquals(TranslationEngine.OFFLINE, harness.store.load().engine)
+    }
+
+    @Test
+    fun `removing the provider keeps its stored choice when no model is installed`() = runTest {
+        val harness = harness(providerConfigured = true)
+        val controller = controller(harness)
+
+        harness.providerConfigured = false
+        controller.setProviderConfigured(false)
+        advanceUntilIdle()
+
+        assertEquals(TranslationEngine.PROVIDER, controller.state.value.engine)
+        assertEquals(TranslationEngine.PROVIDER, harness.store.load().engine)
+        assertFalse(controller.state.value.providerConfigured)
+    }
+
+    @Test
+    fun `removing the provider keeps its stored choice below the memory floor`() = runTest {
+        val harness = harness(providerConfigured = true, totalMemoryBytes = 4_000_000_000L)
+        val controller = controller(harness)
+
+        harness.providerConfigured = false
+        controller.setProviderConfigured(false)
+        advanceUntilIdle()
+
+        assertEquals(TranslationEngine.PROVIDER, controller.state.value.engine)
+        assertEquals(TranslationEngine.PROVIDER, harness.store.load().engine)
+    }
+
     /** The store, the installer and the fake downloader one controller test drives. */
     private class Harness(
         val store: TranslationEngineStore,
         val downloader: FakeOfflineModelDownloader,
         val services: OfflineTranslationServices,
-        val providerConfigured: Boolean,
+        var providerConfigured: Boolean,
     )
 
     private fun harness(

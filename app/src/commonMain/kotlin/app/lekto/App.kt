@@ -141,6 +141,7 @@ import app.lekto.navigation.BackStack
 import app.lekto.navigation.Destination
 import app.lekto.navigation.PlatformBackHandler
 import app.lekto.offline.OfflineTranslationController
+import app.lekto.offline.TranslationProviderStatus
 import app.lekto.offline.TranslationUiState
 import app.lekto.reader.BookImageLoader
 import app.lekto.reader.BookImageStore
@@ -579,12 +580,18 @@ fun App(
     // and the reader's engine choice, read once and observed as state. The
     // provider answer is read through `rememberUpdatedState`, so the controller
     // kept by `remember` sees the latest configuration on a delete fallback.
-    val providerConfiguredNow = rememberUpdatedState(isProviderConfigured(providerState))
+    val providerStatusNow = rememberUpdatedState(
+        TranslationProviderStatus(
+            configured = isProviderConfigured(providerState),
+            label = providerState.selectedProvider?.label,
+            model = providerState.config.model.takeIf { it.isNotBlank() },
+        ),
+    )
     val offlineTranslation = remember(environment.offlineTranslation, environment.dispatcher, scope) {
         environment.offlineTranslation?.let { services ->
             OfflineTranslationController(
                 services = services,
-                providerConfigured = { providerConfiguredNow.value },
+                providerConfigured = { providerStatusNow.value.configured },
                 dispatcher = environment.dispatcher,
                 scope = scope,
             )
@@ -595,10 +602,17 @@ fun App(
         // state, and the published manifest is fetched when its screen opens.
         offlineTranslation?.refresh()
     }
-    LaunchedEffect(offlineTranslation, providerConfiguredNow.value) {
-        offlineTranslation?.setProviderConfigured(providerConfiguredNow.value)
+    LaunchedEffect(offlineTranslation, providerStatusNow.value) {
+        offlineTranslation?.setProviderStatus(providerStatusNow.value)
     }
-    val translationState = offlineTranslation?.state?.collectAsState()?.value ?: TranslationUiState()
+    val translationState = offlineTranslation?.state?.collectAsState()?.value ?: TranslationUiState(
+        // Even where no offline services are wired, the screen still reaches the
+        // provider: its summary and its door must be current (issue #377).
+        loaded = true,
+        providerConfigured = providerStatusNow.value.configured,
+        providerLabel = providerStatusNow.value.label,
+        providerModel = providerStatusNow.value.model,
+    )
     LaunchedEffect(anki) {
         // The choice is read before availability, so the moment the Settings row
         // can be opened its value is the stored one: no flash of the default
@@ -2456,6 +2470,7 @@ private fun PhrasePanel(
             onRetry = onRetry,
         ),
         translation = translation,
+        sentence = phrase.sentence,
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         inColumn = inColumn,

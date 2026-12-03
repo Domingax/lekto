@@ -30,6 +30,7 @@ import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.navigation.ShellSection
 import app.lekto.offline.TranslationUiState
 import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
@@ -50,9 +51,6 @@ internal const val APPEARANCE_LINK_TAG: String = "settings-appearance"
 
 /** The test tag on the way to the **App language** screen, so a UI test can click exactly it. */
 internal const val APP_LANGUAGE_LINK_TAG: String = "settings-app-language"
-
-/** The test tag on the way to the **LLM provider** screen, so a UI test can click exactly it. */
-internal const val PROVIDER_LINK_TAG: String = "settings-provider"
 
 /** The test tag on the way to the **Translation** screen, so a UI test can click exactly it. */
 internal const val TRANSLATION_LINK_TAG: String = "settings-translation"
@@ -151,19 +149,13 @@ private fun ReadingGroup(state: SettingsUiState, actions: SettingsActions) {
     )
 }
 
-/** The **Data** group: what leaves this device, through the provider, through sync or into Anki. */
+/** The **Data** group: what leaves this device, through sync or into Anki. */
 @Composable
 private fun DataGroup(state: SettingsUiState, actions: SettingsActions, now: Instant) {
     val texts = LocalAppTexts.current
     SettingsGroup(
         label = texts[TextKey.SETTINGS_GROUP_DATA],
         rows = listOf(
-            IndexEntry(
-                tag = PROVIDER_LINK_TAG,
-                title = texts[TextKey.SECTION_LLM_PROVIDER],
-                value = providerValue(state.provider),
-                onClick = actions.onOpenProvider,
-            ),
             IndexEntry(
                 tag = VAULT_LINK_TAG,
                 title = texts[TextKey.VAULT_AND_SYNC],
@@ -254,42 +246,30 @@ private fun readingLanguagesValue(state: SettingsUiState): String {
 }
 
 /**
- * The **Translation** row's value (issue #370; spec #367): the engine that will
- * answer and, for the **Offline translator**, whether its model is installed.
- * Below the memory floor the row names the phone's limit instead of a choice the
- * reader cannot make; while the stored choice is still being read it shows no
- * value, so the default never flashes over it.
+ * The **Translation** row's value (issues #370, #377; spec #367): the engine that
+ * can actually answer. A stored choice whose engine is unusable is not reported
+ * as if it were live — the screen keeps it only to explain what is missing — so
+ * the row reads **Set up** instead. Below the memory floor it names the phone's
+ * limit, and while the stored choice is still being read it shows no value, so
+ * the default never flashes over it.
  */
 @Composable
 private fun translationValue(state: TranslationUiState): String? {
+    if (!state.loaded) return null
     val texts = LocalAppTexts.current
     return when {
+        state.engine == TranslationEngine.OFFLINE -> offlineIndexValue(state, texts)
+        state.providerConfigured -> texts[TextKey.YOUR_PROVIDER]
         !state.available -> texts[TextKey.SETTINGS_NOT_AVAILABLE]
-
-        !state.loaded -> null
-
-        state.modelState is OfflineModelState.BelowMemoryFloor -> texts[TextKey.TRANSLATION_INDEX_BELOW_FLOOR]
-
-        state.engine == TranslationEngine.OFFLINE && state.modelState == OfflineModelState.Installed ->
-            texts[TextKey.TRANSLATION_INDEX_OFFLINE]
-
-        state.engine == TranslationEngine.OFFLINE -> texts[TextKey.TRANSLATION_INDEX_OFFLINE_MISSING]
-
-        else -> texts[TextKey.YOUR_PROVIDER]
+        else -> texts[TextKey.TRANSLATION_INDEX_CONFIGURE]
     }
 }
 
-/** The **LLM provider** row's value: the chosen preset, marked when a key is stored. */
-@Composable
-private fun providerValue(state: ProviderUiState): String {
-    val texts = LocalAppTexts.current
-    val chosen = state.selectedProvider
-    return when {
-        !state.available -> texts[TextKey.SETTINGS_NOT_AVAILABLE]
-        chosen == null -> texts[TextKey.CHOOSE_A_PROVIDER]
-        state.hasStoredKey -> texts.message(AppMessage.of(TextKey.PROVIDER_CONFIGURED, chosen.label))
-        else -> chosen.label
-    }
+/** The offline engine's index value: its live state, or the setup line when it cannot answer. */
+private fun offlineIndexValue(state: TranslationUiState, texts: AppTexts): String = when {
+    state.modelState is OfflineModelState.BelowMemoryFloor -> texts[TextKey.TRANSLATION_INDEX_BELOW_FLOOR]
+    state.modelState == OfflineModelState.Installed -> texts[TextKey.TRANSLATION_INDEX_OFFLINE]
+    else -> texts[TextKey.TRANSLATION_INDEX_CONFIGURE]
 }
 
 /** The **Vault and sync** row's value: when it last ran, or the status at rest. */

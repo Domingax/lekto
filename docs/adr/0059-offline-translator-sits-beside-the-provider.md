@@ -74,12 +74,26 @@ book does not pay the load again. The model unloads only when the reader closes 
 book. This is recorded here because the two tickets' wording disagreed, and the
 lifecycle ruling is the one the adapter and its tests now enforce.
 
-**The panel names the engine, and only the engine.** Copy in `docs/design.md` §3
-and §7.3 says what the reader can do, not how the app works: the panel says
-`Offline translator` or the provider's name, never "on this device", and offers no
-"What's sent?" disclosure. The answer's shape still differs honestly — the offline
-engine labels it `The sentence, translated`, a provider `The phrase, translated` —
-because the reader is reading two different things.
+**The reader chooses the engine in one segmented control, and the panel names the
+engine, and only the engine.** **Translation** is the single door to both engines:
+a segmented control selects `Offline translator` or `Your provider`, each segment
+inert until its engine can answer, with both configurations — the model card and
+the provider's summary and door — always visible below it. A stored choice whose
+engine is unusable selects nothing; deleting the model or removing the provider
+hands the choice to the other engine only when that one is usable, and leaves the
+stored choice for the panel to explain otherwise. The provider screen keeps its
+place behind **Translation**; the index carries no separate **LLM provider** row.
+
+Copy in `docs/design.md` §3 and §7.3 says what the reader can do, not how the app
+works: the panel says `Offline translator` or the provider's name, never "on this
+device", and offers no "What's sent?" disclosure or raw prompt. One deliberate
+exception is allowed because it explains what the reader sees: the offline panel
+shows the **Containing sentence** it translated with the selected part in bold, and
+a quiet action may explain in one sentence that a word's meaning depends on its
+context. The answer's shape still differs honestly — the offline engine labels it
+`The sentence, translated`, a provider `The phrase, translated` — because the
+reader is reading two different things, and a provider keeps the phrase header with
+no explanation.
 
 ## Why not the alternatives
 
@@ -96,7 +110,8 @@ worse than one the screen honestly marks unavailable.
 **Words through the model.** The **Dictionary pack** already answers a single word
 offline, faster and with a dictionary's precision; sending a word to a translation
 model would duplicate it and lose the entry. The model translates the
-**containing sentence**; the panel shows the selected phrase above it.
+**containing sentence**; the panel shows that sentence with the selected part in
+bold.
 
 **A second shipped model.** EuroLLM-1.7B was a prototype candidate only. One model
 at launch keeps the card, the floor, the download and the prompt a single tested

@@ -8,7 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -140,10 +141,8 @@ class TranslationSettingsScreenSemanticsTest {
         render(state = state(modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)))
 
         compose.onNodeWithText("Unavailable on this phone.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG)
-            .performScrollTo()
-            .assertTextContains("This needs a phone with 6 GB of memory.", substring = true)
-            .assertIsNotEnabled()
+        compose.onNodeWithText("This needs a phone with 6 GB of memory.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
     }
 
     @Test
@@ -196,6 +195,92 @@ class TranslationSettingsScreenSemanticsTest {
         compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().performClick()
 
         assertEquals(TranslationEngine.OFFLINE, chosen)
+    }
+
+    @Test
+    fun theStoredUsableOfflineChoiceIsTheSelectedSegment() {
+        render(state = state(modelState = OfflineModelState.Installed, engine = TranslationEngine.OFFLINE))
+
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsSelected()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsNotSelected()
+    }
+
+    @Test
+    fun aStoredChoiceThatCannotAnswerLeavesNoSegmentSelected() {
+        render(
+            state = state(
+                modelState = OfflineModelState.NotDownloaded,
+                engine = TranslationEngine.OFFLINE,
+                providerConfigured = true,
+            ),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotSelected().assertIsNotEnabled()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsNotSelected()
+    }
+
+    @Test
+    fun theConfiguredProviderSegmentIsSelectedWhenItIsTheStoredChoice() {
+        render(
+            state = state(
+                modelState = OfflineModelState.Installed,
+                engine = TranslationEngine.PROVIDER,
+                providerConfigured = true,
+            ),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).performScrollTo().assertIsSelected()
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).assertIsNotSelected()
+    }
+
+    @Test
+    fun theProviderSectionNamesTheConfiguredProviderAndItsModel() {
+        render(
+            state = state(
+                modelState = OfflineModelState.Installed,
+                providerLabel = "Anthropic",
+                providerModel = "claude-3",
+            ),
+        )
+
+        compose.onNodeWithText("Anthropic · claude-3").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theUnconfiguredProviderSectionSaysHowToSetOneUp() {
+        render(state = state(modelState = OfflineModelState.Installed, providerConfigured = false))
+
+        compose.onNodeWithText("Configure a provider").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theProviderConfigurationActionOpensTheProviderScreen() {
+        var opened = false
+        render(
+            state = state(modelState = OfflineModelState.Installed),
+            actions = SettingsActions(onOpenProvider = { opened = true }),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun aDeletedModelStillLeavesTheProviderConfigurableAndTheCardVisible() {
+        render(
+            state = state(
+                modelState = OfflineModelState.NotDownloaded,
+                engine = TranslationEngine.PROVIDER,
+                providerConfigured = true,
+            ),
+        )
+
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsSelected()
+        compose.onNodeWithTag(MODEL_CARD_TAG).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_CONFIGURE_TAG).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -335,6 +420,8 @@ class TranslationSettingsScreenSemanticsTest {
         progress: OfflineDownloadProgress? = null,
         model: OfflineModel? = null,
         installedVersion: String? = null,
+        providerLabel: String? = null,
+        providerModel: String? = null,
     ): TranslationUiState = TranslationUiState(
         available = true,
         loaded = true,
@@ -344,5 +431,7 @@ class TranslationSettingsScreenSemanticsTest {
         installedVersion = installedVersion,
         progress = progress,
         providerConfigured = providerConfigured,
+        providerLabel = providerLabel,
+        providerModel = providerModel,
     )
 }

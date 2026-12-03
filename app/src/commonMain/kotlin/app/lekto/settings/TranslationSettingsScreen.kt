@@ -1,12 +1,14 @@
 package app.lekto.settings
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -21,9 +23,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import app.lekto.core.offline.OfflineDownloadProgress
 import app.lekto.core.offline.OfflineModel
 import app.lekto.core.offline.OfflineModelState
@@ -33,12 +39,12 @@ import app.lekto.offline.TranslationUiState
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
+import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ConfirmationDialog
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.SelectablePressable
 import app.lekto.ui.TextAction
-import app.lekto.ui.rowHover
 
 /** The test tag on the way back to Settings, so a UI test can click exactly it. */
 internal const val TRANSLATION_BACK_TAG: String = "translation-back"
@@ -46,9 +52,12 @@ internal const val TRANSLATION_BACK_TAG: String = "translation-back"
 /** The test tag on the screen's title, so a test can tell the screen from the shell's bar. */
 internal const val TRANSLATION_SETTINGS_TITLE_TAG: String = "translation-settings-title"
 
-/** The test tags on the two engine choices. */
+/** The test tags on the two engine segments. */
 internal const val TRANSLATION_OFFLINE_TAG: String = "translation-offline"
 internal const val TRANSLATION_PROVIDER_TAG: String = "translation-provider"
+
+/** The test tag on the provider section's quiet door to the provider screen. */
+internal const val TRANSLATION_PROVIDER_CONFIGURE_TAG: String = "translation-provider-configure"
 
 /** The test tags on the model card and its actions, so a test can pin each of its seven states. */
 internal const val MODEL_CARD_TAG: String = "translation-model-card"
@@ -60,10 +69,11 @@ internal const val MODEL_DELETE_TAG: String = "translation-model-delete"
 internal const val MODEL_UPDATE_TAG: String = "translation-model-update"
 
 /**
- * The **Translation** screen (issue #370; spec #367; docs/design.md §7.5, §7.6):
- * the engine that answers, and the **Offline translator**'s model card. It is an
- * entry inside **Settings**, reached from the index, so the reader chooses an
- * engine where its cost and state are explained.
+ * The **Translation** screen (issues #370, #377; spec #367; docs/design.md §7.5,
+ * §7.6): the segmented engine choice, the **Offline translator**'s model card and
+ * the provider's configuration, both always visible so an engine that cannot
+ * answer yet can still be set up. It is the single door to the provider screen,
+ * which no longer has an index row of its own.
  *
  * The card has exactly seven states and no pause, update or lifecycle sentence.
  * Its copy states only what changes the reader's choice — the model's size,
@@ -111,131 +121,148 @@ fun TranslationSettingsScreen(
     }
 }
 
-/** The screen's content under its header: the engine choices and the model's card. */
+/**
+ * The screen's content under its header (issues #370, #377; spec #367): the
+ * segmented engine choice, then the configuration of **both** engines. A segment
+ * is disabled until its engine can answer, so the reader can still open the
+ * screen and configure the one that is not ready yet. The selected segment is the
+ * stored engine only while that engine is usable; otherwise nothing is selected
+ * and the panel explains what the stored choice is missing.
+ */
 @Composable
 private fun TranslationBody(state: TranslationUiState, actions: SettingsActions, onDelete: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
     ) {
-        if (!state.available) {
+        EngineSegments(state, actions)
+        if (state.available) {
+            ModelCard(
+                state = state,
+                onDownload = actions.onDownloadModel,
+                onRetry = actions.onRetryModelDownload,
+                onDelete = onDelete,
+            )
+        } else {
             Text(
                 LocalAppTexts.current[TextKey.TRANSLATION_UNAVAILABLE],
                 style = MaterialTheme.typography.bodyMedium,
             )
-            return@Column
         }
-        EngineChoices(state, actions)
-        ModelCard(
-            state = state,
-            onDownload = actions.onDownloadModel,
-            onRetry = actions.onRetryModelDownload,
-            onDelete = onDelete,
-        )
+        ProviderSection(state, actions)
     }
 }
 
 /**
- * The two engines, as one choosing group: the **Offline translator** with its
- * model and size underneath, and the reader's provider. The offline row waits for
- * an installed model — selecting an engine that cannot answer would be a promise
- * the screen cannot keep — and the provider row is inert until one is configured.
+ * The two engines as one segmented choice: the **Offline translator** left, the
+ * reader's provider right. Each is inert until its engine is usable, and the
+ * selected one reads as the stored answer only then; an unusable stored choice
+ * leaves both segments unselected.
  */
 @Composable
-private fun EngineChoices(state: TranslationUiState, actions: SettingsActions) {
+private fun EngineSegments(state: TranslationUiState, actions: SettingsActions) {
     val texts = LocalAppTexts.current
-    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
-        FormGroupLabel(texts[TextKey.TRANSLATION_ENGINE])
-        Column(Modifier.selectableGroup()) {
-            EngineEntry(
-                tag = TRANSLATION_OFFLINE_TAG,
-                title = texts[TextKey.OFFLINE_TRANSLATOR],
-                detail = offlineDetail(state),
-                selected = state.engine == TranslationEngine.OFFLINE,
-                enabled = state.modelState == OfflineModelState.Installed,
-                onClick = { actions.onSelectTranslationEngine(TranslationEngine.OFFLINE) },
-            )
-            FormHairline()
-            EngineEntry(
-                tag = TRANSLATION_PROVIDER_TAG,
-                title = texts[TextKey.YOUR_PROVIDER],
-                detail = null,
-                selected = state.engine == TranslationEngine.PROVIDER,
-                enabled = state.providerConfigured,
-                onClick = { actions.onSelectTranslationEngine(TranslationEngine.PROVIDER) },
-            )
-        }
+    val offlineUsable = state.modelState == OfflineModelState.Installed
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(LektoRadii.Control)
+            .border(1.dp, MaterialTheme.colorScheme.outline, LektoRadii.Control)
+            .selectableGroup(),
+    ) {
+        EngineSegment(
+            tag = TRANSLATION_OFFLINE_TAG,
+            title = texts[TextKey.OFFLINE_TRANSLATOR],
+            selected = offlineUsable && state.engine == TranslationEngine.OFFLINE,
+            enabled = offlineUsable,
+            onClick = { actions.onSelectTranslationEngine(TranslationEngine.OFFLINE) },
+        )
+        EngineSegment(
+            tag = TRANSLATION_PROVIDER_TAG,
+            title = texts[TextKey.YOUR_PROVIDER],
+            selected = state.providerConfigured && state.engine == TranslationEngine.PROVIDER,
+            enabled = state.providerConfigured,
+            onClick = { actions.onSelectTranslationEngine(TranslationEngine.PROVIDER) },
+        )
     }
 }
 
-/** The offline row's line: below the floor it names the phone the feature needs, not a model it cannot run. */
+/** One segment: its name centred on the ink when chosen, otherwise quiet paper. */
 @Composable
-private fun offlineDetail(state: TranslationUiState): String {
-    val texts = LocalAppTexts.current
-    return if (state.modelState is OfflineModelState.BelowMemoryFloor) {
-        texts[TextKey.MODEL_BELOW_FLOOR_DETAIL]
-    } else {
-        texts.message(AppMessage.of(TextKey.OFFLINE_ENGINE_DETAIL, state.model.name, state.model.sizeLabel))
-    }
-}
-
-/** One engine: its name, its model or nothing underneath, and the check that marks the chosen one. */
-@Composable
-@Suppress("LongParameterList") // The row's independent pieces; a bundle would hide them.
-private fun EngineEntry(
+@Suppress("LongParameterList", "CognitiveComplexMethod") // The segment's independent facts and its two paints.
+private fun RowScope.EngineSegment(
     tag: String,
     title: String,
-    detail: String?,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    val ink = if (enabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
     SelectablePressable(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .rowHover(hovered && enabled)
-            .testTag(tag),
+        modifier = Modifier.weight(1f).heightIn(min = LektoSpacing.TouchTarget).testTag(tag),
         role = Role.RadioButton,
-        interactionSource = interaction,
+        shape = RectangleShape,
+        onInk = selected,
     ) {
-        EngineEntryContent(title = title, detail = detail, selected = selected, enabled = enabled)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = LektoSpacing.TouchTarget)
+                .background(if (selected) MaterialTheme.colorScheme.onBackground else Color.Transparent)
+                .padding(horizontal = LektoSpacing.BetweenRelatedLines, vertical = LektoSpacing.BetweenRows),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = if (selected) MaterialTheme.colorScheme.background else ink,
+            )
+        }
     }
 }
 
-/** The row's two lines and its check, so the pressable above stays a wrapper. */
+/**
+ * The provider's configuration, always visible under the offline card: its
+ * current name and model, or what is still missing, and the quiet action that
+ * opens the provider screen. The provider screen itself is unchanged; this is
+ * its single door now (issue #377).
+ */
 @Composable
-private fun EngineEntryContent(title: String, detail: String?, selected: Boolean, enabled: Boolean) {
-    Row(
-        Modifier.padding(vertical = LektoSpacing.BetweenRows),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+private fun ProviderSection(state: TranslationUiState, actions: SettingsActions) {
+    val texts = LocalAppTexts.current
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+        FormGroupLabel(texts[TextKey.YOUR_PROVIDER])
+        Text(
+            text = providerSummary(state),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        TextAction(
+            onClick = actions.onOpenProvider,
+            modifier = Modifier.testTag(TRANSLATION_PROVIDER_CONFIGURE_TAG),
+        ) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = if (enabled) {
-                    MaterialTheme.colorScheme.onBackground
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                texts[TextKey.TRANSLATION_CONFIGURE_PROVIDER],
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground,
             )
-            detail?.let { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
-        if (selected) ChoiceCheck()
     }
+}
+
+/** The configured provider's name and model, or the setup line when none can answer. */
+@Composable
+private fun providerSummary(state: TranslationUiState): String {
+    val texts = LocalAppTexts.current
+    if (!state.providerConfigured) return texts[TextKey.TRANSLATION_PROVIDER_NOT_CONFIGURED]
+    return listOfNotNull(state.providerLabel, state.providerModel)
+        .joinToString(" · ")
+        .ifEmpty { texts[TextKey.YOUR_PROVIDER] }
 }
 
 /** The model's card: its identity and licence always, then exactly one of the seven states. */

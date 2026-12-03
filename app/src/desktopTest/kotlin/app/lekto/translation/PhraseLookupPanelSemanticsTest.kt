@@ -43,6 +43,7 @@ import kotlin.test.assertTrue
 @Suppress(
     "TooManyFunctions",
     "LargeClass",
+    "MagicNumber",
 ) // One panel, one test per state; splitting the class hides the surface.
 class PhraseLookupPanelSemanticsTest {
 
@@ -130,6 +131,80 @@ class PhraseLookupPanelSemanticsTest {
         onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
         onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The sentence, translated")
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+    }
+
+    @Test
+    fun theOfflineHeaderShowsTheWholeSentenceItSent() = runComposeUiTest {
+        setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "The lantern glows in the dark.",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille dans le noir."),
+                ),
+            )
+        }
+
+        onNodeWithTag(PHRASE_HEADER_TAG).assertTextEquals("“The lantern glows in the dark.”")
+        onNodeWithText("the lantern glows").assertDoesNotExist()
+    }
+
+    @Test
+    fun theOfflineHeaderExplainsWhyTheWholeSentenceIsShownAndTogglesIt() = runComposeUiTest {
+        setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "The lantern glows in the dark.",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille dans le noir."),
+                ),
+            )
+        }
+
+        onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).performClick()
+
+        onNodeWithText("a word's meaning depends on its context", substring = true).assertIsDisplayed()
+        onNodeWithText("The part you selected is in bold.", substring = true).assertIsDisplayed()
+
+        onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).performClick()
+        onNodeWithText("a word's meaning depends on its context", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theProviderHeaderKeepsThePhraseAndOffersNoExplanation() = runComposeUiTest {
+        setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "The lantern glows in the dark.",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        onNodeWithTag(PHRASE_HEADER_TAG).assertTextEquals("“lantern”")
+        onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aBlankOrIdenticalSentenceKeepsThePhraseHeader() = runComposeUiTest {
+        setContent {
+            Panel(
+                phrase = "lantern",
+                sentence = "lantern",
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne."),
+                ),
+            )
+        }
+
+        onNodeWithTag(PHRASE_HEADER_TAG).assertTextEquals("“lantern”")
+        onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -488,6 +563,7 @@ class PhraseLookupPanelSemanticsTest {
     @Composable
     private fun Panel(
         phrase: String = "the lantern glows",
+        sentence: String? = null,
         shortcut: TranslationShortcut? = translationShortcut(phrase, "en", "fr"),
         translation: PhraseTranslationUiState = PhraseTranslationUiState(),
         onOpenShortcut: (TranslationShortcut) -> Unit = {},
@@ -515,12 +591,28 @@ class PhraseLookupPanelSemanticsTest {
                         onRetry = onRetry,
                     ),
                     translation = translation,
+                    sentence = sentence,
                     onOpenSettings = onOpenSettings,
                     modifier = modifier,
                     inColumn = inColumn,
                 )
             }
         }
+    }
+
+    @Test
+    fun theAnnotatedSentenceBoldsTheSelectedPartAtItsPlace() {
+        val annotated = annotatedSentence("“The lantern glows in the dark.”", "lantern")
+
+        assertEquals("“The lantern glows in the dark.”", annotated.text)
+        assertEquals(5..11, annotated.boldRange)
+    }
+
+    @Test
+    fun aSelectionTheSentenceDoesNotContainHasNoBoldSpan() {
+        val annotated = annotatedSentence("“The lantern glows in the dark.”", "lighthouse")
+
+        assertEquals(null, annotated.boldRange)
     }
 
     private companion object {
