@@ -104,6 +104,28 @@ class CatalogueBookScreenSemanticsTest {
     }
 
     @Test
+    fun anEntryWithoutALicenceKeepsItsSourcePageAction() {
+        val bare = entry.copy(licence = "")
+        compose.setContent { App(environment(InMemoryLibrary(), catalogue = listOf(bare))) }
+        openCatalogue(bare)
+        openPage(bare)
+
+        compose.onNodeWithTag(CATALOGUE_CREDIT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun anEntryWithoutAPageShowsNoSourcePageAction() {
+        val bare = entry.copy(pageUrl = "")
+        compose.setContent { App(environment(InMemoryLibrary(), catalogue = listOf(bare))) }
+        openCatalogue(bare)
+        openPage(bare)
+
+        compose.onNodeWithTag(CATALOGUE_CREDIT_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun downloadImportsTheBookAndTheRowSaysInYourLibrary() {
         val library = InMemoryLibrary()
         val downloader = InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES))
