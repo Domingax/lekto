@@ -56,9 +56,6 @@ internal const val CATALOGUE_COUNT_TAG: String = "catalogue-count"
 /** The test tag on the action that empties the search from the no-match state. */
 internal const val CATALOGUE_CLEAR_SEARCH_TAG: String = "catalogue-clear-search"
 
-/** The test tag on the list's one quiet source-and-licence line. */
-internal const val CATALOGUE_SOURCES_TAG: String = "catalogue-sources"
-
 /** The tag on a language filter chip. */
 internal fun catalogueLanguageTag(language: String): String = "catalogue-language-$language"
 
@@ -81,9 +78,9 @@ data class CatalogueActions(
  * The **Catalogue** (issue #362; docs/design.md §7.9): the title with the count of
  * the books the query and the language chips leave — always shown, including the
  * whole catalogue and a no-match `0 books` — the shared search field, a chip per
- * **Reading language** the asset holds, one row per **Entry** ordered by title,
- * and one quiet line naming the sources and the licences their entries arrive
- * under.
+ * **Reading language** the asset holds, and one row per **Entry** ordered by title.
+ * The sources and their licences are named in **Attribution** and on each book's
+ * page, not here (§7.9).
  *
  * The header, search and chips are fixed; only the rows scroll, so the scroll edge
  * under the chrome is the list's own. The asset ships with the app, so there is no
@@ -119,7 +116,6 @@ fun CatalogueScreen(
                 .weight(1f)
                 .padding(top = LektoSpacing.BetweenRelatedLines),
         )
-        SourceLine(state.sources)
     }
 }
 
@@ -246,28 +242,8 @@ private fun CatalogueBody(
 }
 
 /**
- * The list's one quiet line (issue #362): the sources the shipped entries name,
- * each with the licence its entries arrive under. It is built from
- * [CatalogueSourceFacts], so it states the asset's own facts rather than a
- * written claim, and a source the pipeline adds appears without an app edit.
+ * The one no-match state (docs/design.md §7.9, §8): the query in the reader's own words, and the way out.
  */
-@Composable
-private fun SourceLine(sources: List<CatalogueSourceFacts>) {
-    if (sources.isEmpty()) return
-    val texts = LocalAppTexts.current
-    val facts = sources.joinToString(" · ") { source -> "${source.name} (${source.licence})" }
-    Text(
-        text = texts.message(AppMessage.of(TextKey.CATALOGUE_SOURCES, facts)),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = LektoSpacing.BetweenRelatedLines)
-            .testTag(CATALOGUE_SOURCES_TAG),
-    )
-}
-
-/** The one no-match state (docs/design.md §7.9, §8): the query in the reader's own words, and the way out. */
 @Composable
 private fun NoCatalogueMatch(query: String, onClearSearch: () -> Unit) {
     val texts = LocalAppTexts.current

@@ -7,12 +7,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -286,24 +288,16 @@ class CatalogueScreenSemanticsTest {
         }
 
         onNodeWithText("Standard Ebooks").assertIsDisplayed()
-        onNodeWithText("CC0-1.0").assertIsDisplayed()
+        onNodeWithText("CC0-1.0", substring = true).assertIsDisplayed()
         onNodeWithText("Liber Liber").assertIsDisplayed()
-        onNodeWithText("CC-BY-NC-SA-4.0").assertIsDisplayed()
+        onNodeWithText("CC-BY-NC-SA-4.0", substring = true).assertIsDisplayed()
+        onNodeWithText("https://creativecommons.org/publicdomain/zero/1.0/", substring = true).assertIsDisplayed()
+        onNodeWithText("https://creativecommons.org/licenses/by-nc-sa/4.0/", substring = true).assertIsDisplayed()
+        onAllNodesWithText("https://example.com").assertCountEquals(2)
     }
 
     @Test
-    fun theListNamesTheSourcesAndLicencesTheShippedEntriesCarry() = runComposeUiTest {
-        val controller = CatalogueController(entries, readingLanguages = listOf("en", "fr", "it"))
-        setContent { Catalogue(controller) }
-
-        onNodeWithTag(CATALOGUE_SOURCES_TAG)
-            .assertTextContains("Standard Ebooks (CC0-1.0)", substring = true)
-        onNodeWithTag(CATALOGUE_SOURCES_TAG)
-            .assertTextContains("Liber Liber (CC-BY-NC-SA-4.0)", substring = true)
-    }
-
-    @Test
-    fun aThirdSourceAndAnotherLicenceAppearWithoutAnAppEdit() = runComposeUiTest {
+    fun attributionListsAThirdSourceAndAnotherLicenceWithoutAnAppEdit() = runComposeUiTest {
         val shipped = listOf(
             anEntry(
                 source = "a_new_source",
@@ -321,12 +315,20 @@ class CatalogueScreenSemanticsTest {
                 licence = "CC-BY-NC-SA-4.0",
             ),
         )
-        val controller = CatalogueController(shipped, readingLanguages = listOf("en"))
-        setContent { Catalogue(controller) }
+        setContent {
+            LektoTheme {
+                AttributionScreen(
+                    metadata = null,
+                    catalogue = shipped,
+                    modifier = Modifier.size(width = 360.dp, height = 1200.dp),
+                )
+            }
+        }
 
-        onNodeWithTag(CATALOGUE_SOURCES_TAG).assertTextContains("A new source (CC0-1.0)", substring = true)
-        onNodeWithTag(CATALOGUE_SOURCES_TAG)
-            .assertTextContains("Standard Ebooks (CC-BY-NC-SA-4.0)", substring = true)
+        onNodeWithText("A new source").assertIsDisplayed()
+        onNodeWithText("CC0-1.0", substring = true).assertIsDisplayed()
+        onNodeWithText("Standard Ebooks").assertIsDisplayed()
+        onNodeWithText("CC-BY-NC-SA-4.0", substring = true).assertIsDisplayed()
     }
 }
 

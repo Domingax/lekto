@@ -67,8 +67,6 @@ sealed interface CatalogueEntryState {
  */
 data class CatalogueUiState(
     val listing: CatalogueListing,
-    /** What the shipped asset says about its sources, for the list's one quiet line. */
-    val sources: List<CatalogueSourceFacts> = emptyList(),
     val query: String = "",
     val selectedLanguages: Set<String> = emptySet(),
     val entryStates: Map<CatalogueIdentity, CatalogueEntryState> = emptyMap(),
@@ -137,9 +135,6 @@ class CatalogueController(
 ) {
     /** The languages the asset holds, each once, in the **Languages** surface's name order. */
     val offeredLanguages: List<String> = CatalogueListing.of(entries).offeredLanguages
-
-    /** What the shipped entries say about their sources; a new source appears without an app edit. */
-    private val sources: List<CatalogueSourceFacts> = catalogueSources(entries)
 
     /** The text in the search field. */
     var query by mutableStateOf("")
@@ -311,7 +306,6 @@ class CatalogueController(
         }
         return CatalogueUiState(
             listing = listing,
-            sources = sources,
             query = query,
             selectedLanguages = selectedLanguages,
             entryStates = states,

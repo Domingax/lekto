@@ -148,7 +148,7 @@ private fun CatalogueAttribution(sources: List<CatalogueSourceFacts>) {
     sources.forEach { source ->
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(source.name, style = MaterialTheme.typography.titleSmall)
-            Field(texts[TextKey.FIELD_LICENCE], source.licence)
+            Field(texts[TextKey.FIELD_LICENCE], license(source.licence, source.licenceUrl))
             Field(texts[TextKey.FIELD_SOURCE], source.pageUrl)
         }
     }

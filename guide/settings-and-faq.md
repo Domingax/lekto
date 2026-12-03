@@ -72,8 +72,9 @@ itself.
   that has no books; this row is the way back to it afterwards.
 - **Attribution** — the licences and sources of the data you download, of the
   **Offline translator**'s model, of the public-domain books the **Catalogue**
-  offers, and of the icons the app draws. The model's author, licence and source
-  are named even when the model is not installed.
+  offers — each licence linked to its own terms — and of the icons the app draws.
+  The model's author, licence and source are named even when the model is not
+  installed.
 - **About** — the version of Lekto you are running, the licence it is released
   under, and a link to its source code.
 

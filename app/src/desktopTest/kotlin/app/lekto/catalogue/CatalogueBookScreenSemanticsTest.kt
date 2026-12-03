@@ -2,6 +2,7 @@ package app.lekto.catalogue
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.App
 import app.lekto.InMemoryLibrary
@@ -83,12 +85,74 @@ class CatalogueBookScreenSemanticsTest {
         onNodeWithContentDescription("A diamond, a household and a long night.").assertIsDisplayed()
         onNodeWithText("Text by Wilkie Collins. Public domain edition from Standard Ebooks, under CC0-1.0.")
             .assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertIsDisplayed()
         onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertIsDisplayed()
 
         onNodeWithTag(CATALOGUE_BACK_TAG).performClick()
         awaitRow()
 
         onNodeWithTag(catalogueRowTag(entry)).assertIsFocused()
+    }
+
+    @Test
+    fun theSourcePageActionOpensTheEditionAtItsSource() = runComposeUiTest {
+        var opened: String? = null
+        setContent {
+            App(
+                environment(
+                    InMemoryLibrary(),
+                    catalogue = listOf(entry),
+                    openUrl = { url -> opened = url },
+                ),
+            )
+        }
+        openCatalogue()
+        openPage()
+
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).performClick()
+
+        assertEquals(entry.pageUrl, opened)
+    }
+
+    @Test
+    fun aWideWindowAlsoShowsTheSourcePageAction() = runSkikoComposeUiTest(
+        size = Size(WIDE_WINDOW_WIDTH.value, WIDE_WINDOW_HEIGHT.value),
+    ) {
+        setContent {
+            LektoTheme {
+                CatalogueBookScreen(
+                    entry = entry,
+                    state = CatalogueEntryState.NotDownloaded,
+                    actions = CatalogueBookActions(),
+                    modifier = Modifier.size(width = WIDE_WINDOW_WIDTH, height = WIDE_WINDOW_HEIGHT),
+                )
+            }
+        }
+
+        onNodeWithText("Standard Ebooks").assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun anEntryWithoutALicenceKeepsItsSourcePageAction() = runComposeUiTest {
+        val bare = entry.copy(licence = "")
+        setContent { App(environment(InMemoryLibrary(), catalogue = listOf(bare))) }
+        openCatalogue(bare)
+        openPage(bare)
+
+        onNodeWithTag(CATALOGUE_CREDIT_TAG).assertDoesNotExist()
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun anEntryWithoutAPageShowsNoSourcePageAction() = runComposeUiTest {
+        val bare = entry.copy(pageUrl = "")
+        setContent { App(environment(InMemoryLibrary(), catalogue = listOf(bare))) }
+        openCatalogue(bare)
+        openPage(bare)
+
+        onNodeWithTag(CATALOGUE_CREDIT_TAG).assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -336,6 +400,10 @@ class CatalogueBookScreenSemanticsTest {
         const val HALF_SHARE: Float = 0.5f
     }
 }
+
+/** A window past the shell's 1100 dp breakpoint, so the book page lays out its wide body. */
+private val WIDE_WINDOW_WIDTH = 1200.dp
+private val WIDE_WINDOW_HEIGHT = 900.dp
 
 /** An entry shaped like a source's, with every field the page reads populated. */
 private fun anEntry(): CatalogueEntry = CatalogueEntry(

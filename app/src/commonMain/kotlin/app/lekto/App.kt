@@ -1036,6 +1036,7 @@ private fun AppScreens(
                                 entry = target.entry,
                                 books = libraryState.books,
                                 covers = environment.catalogueCovers,
+                                openUrl = environment.openUrl,
                                 onBack = { stack = stack.back() },
                                 onRead = { book -> stack = stack.push(Destination.Reading(book)) },
                             )
@@ -1675,6 +1676,7 @@ private fun CatalogueBookDestination(
     entry: CatalogueEntry,
     books: List<Book>,
     covers: CatalogueCoverLoader?,
+    openUrl: (String) -> Unit,
     onBack: () -> Unit,
     onRead: (Book) -> Unit,
 ) {
@@ -1689,6 +1691,7 @@ private fun CatalogueBookDestination(
             onDismissFailure = { controller.dismissFailure(entry) },
             onRead = { controller.bookFor(entry, books)?.let(onRead) },
             onBackToCatalogue = onBack,
+            onOpenSourcePage = { openUrl(entry.pageUrl) },
         ),
         covers = covers,
     )
