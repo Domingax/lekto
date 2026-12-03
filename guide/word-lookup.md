@@ -28,6 +28,24 @@ list. See [Reading](/reading#on-a-desktop).
 - The word's **Mastery level**, and the external references at the end of the
   panel's body.
 
+## Translating a phrase
+
+Press and hold a word, then drag to the last word of the phrase and release. The
+same sheet opens in phrase mode: the phrase in the reading serif, the engine that
+answered, and the answer in the body size. The engine is named by name only —
+`Offline translator` or your provider's — and the answer is labelled for what it
+is: `The sentence, translated` when the **Offline translator** answers, `The
+phrase, translated` when your provider does. The offline engine translates the
+sentence that contains the phrase, so a word with several meanings is read in
+context.
+
+The first offline translation says `Loading the model…` while the model gets
+ready; later ones start at once. An answer in progress offers `Cancel`. When the
+offline model is not installed, or the phone is below its 6 GB memory floor, the
+panel says so and offers **Translation** settings, `Use your provider` when one
+is configured, and the **Translation shortcut** below. See
+[LLM provider and privacy](/llm-provider).
+
 ## Setting the level saves the word
 
 The level is the save. Tap one of the five level chips — 0 unknown to 4 known —

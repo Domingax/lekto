@@ -35,6 +35,7 @@ import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.dictionary.translationShortcut
 import app.lekto.core.language.sampleRosterLanguages
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.text.Chapter
 import app.lekto.core.theme.AppTheme
@@ -352,8 +353,8 @@ class TouchTargetSemanticsTest {
                         shortcut = translationShortcut("the lantern glows", "en", "fr"),
                         actions = PhraseLookupActions(onOpenShortcut = {}, onDismiss = {}),
                         translation = PhraseTranslationUiState(
-                            provider = "Example",
-                            context = "the lantern glows",
+                            engine = TranslationEngine.PROVIDER,
+                            providerName = "Example",
                             state = PhraseTranslationState.Done("La lanterne brille."),
                         ),
                     )

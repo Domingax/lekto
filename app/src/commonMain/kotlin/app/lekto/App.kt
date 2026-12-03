@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -87,6 +88,7 @@ import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmSettingsStore
 import app.lekto.core.offline.OfflineModelCatalog
 import app.lekto.core.offline.OfflineModelInstaller
+import app.lekto.core.offline.OfflineTranslator
 import app.lekto.core.offline.TranslationEngineStore
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.reading.ReadingPreferencesStore
@@ -376,11 +378,12 @@ data class LlmServices(
 )
 
 /**
- * The **Offline translator** pieces a platform entry point supplies (issue #370;
- * spec #367): the model's installer over a dedicated app-private root, the
- * app-private engine choice, and the shipped catalogue a manifest can update.
- * There is deliberately no translator yet — #371 wires the engine; this ticket
- * installs, verifies and deletes the file.
+ * The **Offline translator** pieces a platform entry point supplies (issues #370,
+ * #371; spec #367): the model's installer over a dedicated app-private root, the
+ * app-private engine choice, the shipped catalogue a manifest can update, and the
+ * engine-backed translator the phrase panel dispatches to. The translator is
+ * `null` on a platform that ships no engine — desktop at launch — so the panel
+ * stays honest and the provider remains the only engine there.
  */
 data class OfflineTranslationServices(
     val models: OfflineModelInstaller,
@@ -391,6 +394,8 @@ data class OfflineTranslationServices(
      * catalogue still renders and downloads the shipped entry.
      */
     val catalog: OfflineModelCatalog? = null,
+    /** The engine-backed translator; `null` where the platform has no engine. */
+    val translator: OfflineTranslator? = null,
 )
 
 /**
@@ -1272,6 +1277,11 @@ private fun ReaderLoaded(
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { result -> speech = result }
     val wordMastery = mastery?.mastery ?: environment.mastery
     val translation = rememberTranslation(environment, scope, languageSettings)
+    // The offline model is loaded lazily by the first translation and stays
+    // resident while the reader is open; leaving the book unloads it (issue #371).
+    DisposableEffect(environment.offlineTranslation, environment.llm) {
+        onDispose { translation.release() }
+    }
     val chosenLanguage = languageSettings?.translationLanguage
     // The reader's own book is part of the resolution even before the library
     // listing catches up (ticket #350).
@@ -1308,6 +1318,8 @@ private fun ReaderLoaded(
         ),
         translation = translation.state,
         translationLanguage = chosenLanguage,
+        onTranslateCancel = translation::cancel,
+        onUseProvider = translation::useProvider,
         onOpenSettings = onOpenSettings,
         onWordTap = wordTapHandler(dictionary, scope, chosenLanguage) { tap, result ->
             phrase = null
@@ -1511,6 +1523,8 @@ internal class Lookup(
     val vocabulary: VocabularyPanel,
     val translation: PhraseTranslationUiState,
     val translationLanguage: String?,
+    val onTranslateCancel: () -> Unit,
+    val onUseProvider: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onWordTap: (WordTap) -> Unit,
     val onPhraseSelected: (PhraseSelection) -> Unit,
@@ -2306,6 +2320,8 @@ internal fun LookupOverlays(
             openUrl = openUrl,
             translation = lookup.translation,
             onOpenSettings = lookup.onOpenSettings,
+            onCancel = lookup.onTranslateCancel,
+            onUseProvider = lookup.onUseProvider,
             onDismiss = lookup.onDismiss,
             inColumn = inColumn,
             origin = origin,
@@ -2373,6 +2389,8 @@ private fun PhrasePanel(
     openUrl: (String) -> Unit,
     translation: PhraseTranslationUiState,
     onOpenSettings: () -> Unit,
+    onCancel: () -> Unit,
+    onUseProvider: () -> Unit,
     onDismiss: () -> Unit,
     inColumn: Boolean,
     origin: FocusRequester,
@@ -2393,6 +2411,8 @@ private fun PhrasePanel(
         actions = PhraseLookupActions(
             onOpenShortcut = { chosen -> openUrl(chosen.url) },
             onDismiss = onDismiss,
+            onCancel = onCancel,
+            onUseProvider = onUseProvider,
         ),
         translation = translation,
         onOpenSettings = onOpenSettings,

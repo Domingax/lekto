@@ -74,6 +74,10 @@ you; after that your own choice is kept. Deleting the model hands answering back
 to your provider only when one is configured — with no key, the panel says the
 model is missing and offers the ways to get an answer back.
 
+The lookup panel names the engine that answered — `Offline translator` or your
+provider's name — and labels the answer `The sentence, translated` for the
+offline engine and `The phrase, translated` for a provider.
+
 ## When no provider is connected
 
 You do not need a key to look a phrase up. With no provider connected and no

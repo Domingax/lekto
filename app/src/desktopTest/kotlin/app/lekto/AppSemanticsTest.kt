@@ -700,7 +700,7 @@ class AppSemanticsTest {
 
         selectFirstPhrase()
 
-        onNodeWithText("A phrase needs an AI", substring = true).assertIsDisplayed()
+        onNodeWithText("A phrase needs a translator", substring = true).assertIsDisplayed()
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
 
         // The non-blocking prompt lands on settings, leaving the book behind.

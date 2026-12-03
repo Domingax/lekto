@@ -17,19 +17,22 @@ import androidx.compose.ui.unit.dp
 import app.lekto.core.dictionary.DictionarySource
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.dictionary.translationShortcut
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The lookup panel in phrase mode through semantics (issues #87, #89): a selected
- * phrase shows the zero-configuration Translation shortcut and no provider or key
- * is needed; a connected provider's translation streams into the panel and it
- * discloses what leaves the device; without a provider it shows a non-blocking
- * prompt beside the shortcut; and a provider failure is reported inline.
+ * The lookup panel in phrase mode through semantics (issues #87, #89, #371): a
+ * selected phrase shows the zero-configuration Translation shortcut; the chosen
+ * engine's answer streams in, named by name only, with an answer label that
+ * differs for the **Offline translator** and a provider; the offline loading and
+ * missing-model states offer cancel, settings and the configured provider; and
+ * no disclosure of what is sent appears anywhere (docs/design.md §3, §7.3).
  */
 @OptIn(ExperimentalTestApi::class)
+@Suppress("TooManyFunctions") // One panel, one test per state; splitting the class hides the surface.
 class PhraseLookupPanelSemanticsTest {
 
     @Test
@@ -67,51 +70,159 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun withoutAProviderThePanelShowsANonBlockingPromptBesideTheShortcut() = runComposeUiTest {
+    fun withoutAnEngineThePanelShowsThePromptAndSettingsBesideTheShortcut() = runComposeUiTest {
         var openedSettings = false
         setContent { Panel(onOpenSettings = { openedSettings = true }) }
 
-        onNodeWithText("A phrase needs an AI", substring = true).assertIsDisplayed()
-        onNodeWithText("Set up a provider").assertIsDisplayed()
+        onNodeWithText("A phrase needs a translator.").assertIsDisplayed()
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         assertTrue(openedSettings)
 
-        // The unconnected state says what a phrase needs and does not pretend to
-        // have a translation; the shortcut still works with no provider and no key.
+        // The unconfigured state says what a phrase needs and does not pretend to
+        // have a translation; the shortcut still works with no engine and no key.
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
     }
 
     @Test
-    fun aStreamingTranslationShowsTheTextAndDisclosesWhatLeavesTheDevice() = runComposeUiTest {
+    fun withoutAnEngineAConfiguredProviderIsOffered() = runComposeUiTest {
+        var usedProvider = false
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
-                    context = "Containing sentence: The lantern glows softly.",
-                    state = PhraseTranslationState.Streaming("La lanterne"),
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.NoEngine,
+                ),
+                onUseProvider = { usedProvider = true },
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
+
+        assertTrue(usedProvider, "the configured provider is the panel's fallback")
+    }
+
+    @Test
+    fun anOfflineAnswerIsLabelledAsASentenceAndNamesTheOfflineTranslator() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille."),
                 ),
             )
         }
 
-        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne")
-        // The connected state shows a translation, not the no-provider prompt, and
-        // the disclosure is collapsed so the translation stays the focus.
-        onNodeWithText("What's sent?").assertIsDisplayed()
-        onNodeWithText("The lantern glows softly.", substring = true).assertDoesNotExist()
-
-        onNodeWithTag(TRANSLATION_DISCLOSURE_TAG).performClick()
-
-        onNodeWithText("Sends your selection and its sentence to OpenAI.", substring = true).assertIsDisplayed()
-        onNodeWithText("The lantern glows softly.", substring = true).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The sentence, translated")
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
     }
 
     @Test
-    fun aProviderFailureIsReportedInline() = runComposeUiTest {
+    fun aProviderAnswerIsLabelledAsAPhraseAndNamesTheProvider() = runComposeUiTest {
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("OpenAI")
+        onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The phrase, translated")
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+    }
+
+    @Test
+    fun anOfflineTranslationSaysThatTheModelIsLoadingAndCanBeCancelled() = runComposeUiTest {
+        var cancelled = false
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Loading,
+                ),
+                onCancel = { cancelled = true },
+            )
+        }
+
+        onNodeWithText("Loading the model…").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
+
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun aStreamingTranslationCanBeCancelled() = runComposeUiTest {
+        var cancelled = false
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Streaming("La lanterne"),
+                ),
+                onCancel = { cancelled = true },
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne")
+        onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
+
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun aMissingModelOffersSettingsTheProviderAndTheShortcut() = runComposeUiTest {
+        var openedSettings = false
+        var usedProvider = false
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.NoModel,
+                ),
+                onOpenSettings = { openedSettings = true },
+                onUseProvider = { usedProvider = true },
+            )
+        }
+
+        onNodeWithText("The offline translator isn't installed.").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
+        onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+
+        assertTrue(openedSettings)
+        assertTrue(usedProvider)
+    }
+
+    @Test
+    fun aPhoneBelowTheFloorExplainsTheNeedAndKeepsTheShortcut() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.BelowMemoryFloor,
+                ),
+            )
+        }
+
+        onNodeWithText("needs a phone with 6 GB of memory", substring = true).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun aProviderFailureIsReportedInlineWithoutADisclosure() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
                     state = PhraseTranslationState.Failed(AppMessage.core("The provider rejected the API key.")),
                 ),
             )
@@ -119,11 +230,10 @@ class PhraseLookupPanelSemanticsTest {
 
         onNodeWithText("The provider rejected the API key.").assertIsDisplayed()
         // The failure is its own state: no prompt, and the shortcut still stands.
-        onNodeWithText("A phrase needs an AI", substring = true).assertDoesNotExist()
+        onNodeWithText("A phrase needs a translator.").assertDoesNotExist()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
-        // The phrase was still sent, so the disclosure is still reachable.
-        onNodeWithTag(TRANSLATION_DISCLOSURE_TAG).performClick()
-        onNodeWithText("Sends your selection and its sentence to OpenAI.", substring = true).assertIsDisplayed()
+        onNodeWithText("What's sent?", substring = true).assertDoesNotExist()
+        onNodeWithText("on this device", substring = true, ignoreCase = true).assertDoesNotExist()
     }
 
     @Test
@@ -131,7 +241,8 @@ class PhraseLookupPanelSemanticsTest {
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
                     state = PhraseTranslationState.Done(""),
                 ),
             )
@@ -148,7 +259,8 @@ class PhraseLookupPanelSemanticsTest {
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
                     state = PhraseTranslationState.Done(long),
                 ),
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
@@ -166,9 +278,9 @@ class PhraseLookupPanelSemanticsTest {
         )
 
         // The shortcut needs nothing configured, so it stays pinned while the long
-        // translation scrolls to its disclosure.
+        // translation scrolls inside the body.
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_DISCLOSURE_TAG).performScrollTo().assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_RESULT_TAG).performScrollTo().assertIsDisplayed()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
 
         val shortcut = onNodeWithTag(TRANSLATION_SHORTCUT_TAG).getUnclippedBoundsInRoot()
@@ -204,6 +316,8 @@ class PhraseLookupPanelSemanticsTest {
         translation: PhraseTranslationUiState = PhraseTranslationUiState(),
         onOpenShortcut: (TranslationShortcut) -> Unit = {},
         onOpenSettings: () -> Unit = {},
+        onCancel: () -> Unit = {},
+        onUseProvider: () -> Unit = {},
         onDismiss: () -> Unit = {},
         modifier: Modifier = Modifier,
         inColumn: Boolean = false,
@@ -212,7 +326,12 @@ class PhraseLookupPanelSemanticsTest {
             PhraseLookupPanel(
                 phrase = phrase,
                 shortcut = shortcut,
-                actions = PhraseLookupActions(onOpenShortcut = onOpenShortcut, onDismiss = onDismiss),
+                actions = PhraseLookupActions(
+                    onOpenShortcut = onOpenShortcut,
+                    onDismiss = onDismiss,
+                    onCancel = onCancel,
+                    onUseProvider = onUseProvider,
+                ),
                 translation = translation,
                 onOpenSettings = onOpenSettings,
                 modifier = modifier,

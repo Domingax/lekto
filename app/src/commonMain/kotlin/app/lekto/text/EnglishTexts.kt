@@ -151,15 +151,22 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "\u201C{0}\u201D",
-    TextKey.CONNECT_PROVIDER_PROMPT to "A phrase needs an AI to be translated.",
-    TextKey.SET_UP_PROVIDER to "Set up a provider",
+    TextKey.NO_ENGINE_PROMPT to "A phrase needs a translator.",
     TextKey.TRANSLATING to "Translating…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "The provider returned no translation.",
-    TextKey.HIDE_WHAT_IS_SENT to "Hide what's sent",
-    TextKey.WHAT_IS_SENT to "What's sent?",
-    TextKey.SENDS_SELECTION_TO to "Sends your selection and its sentence to {0}.",
-    TextKey.THE_PROVIDER to "the provider",
+    TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "The offline translator returned no translation.",
     TextKey.NO_TRANSLATION_SERVICE to "No translation service is available for this phrase.",
+    TextKey.THE_SENTENCE_TRANSLATED to "The sentence, translated",
+    TextKey.THE_PHRASE_TRANSLATED to "The phrase, translated",
+    TextKey.LOADING_MODEL to "Loading the model…",
+    TextKey.USE_PROVIDER to "Use your provider",
+    TextKey.TRANSLATION_STOPPED to "Translation stopped.",
+    TextKey.OFFLINE_NOT_INSTALLED to "The offline translator isn't installed.",
+    TextKey.OFFLINE_BELOW_FLOOR to "The offline translator needs a phone with 6 GB of memory.",
+    TextKey.OFFLINE_LOAD_FAILED to "The offline translator didn't start.",
+    TextKey.OFFLINE_OUT_OF_MEMORY to "The offline translator ran out of memory.",
+    TextKey.OFFLINE_MODEL_DAMAGED to "The model file is damaged.",
+    TextKey.OFFLINE_UNAVAILABLE to "The offline translator isn't available in this build.",
 
     // Settings.
     TextKey.SECTION_APPEARANCE to "Appearance",

@@ -237,15 +237,26 @@ enum class TextKey {
 
     // Phrase lookup panel.
     QUOTED_PHRASE,
-    CONNECT_PROVIDER_PROMPT,
-    SET_UP_PROVIDER,
+    NO_ENGINE_PROMPT,
     TRANSLATING,
     PROVIDER_RETURNED_NO_TRANSLATION,
-    HIDE_WHAT_IS_SENT,
-    WHAT_IS_SENT,
-    SENDS_SELECTION_TO,
-    THE_PROVIDER,
+    OFFLINE_RETURNED_NO_TRANSLATION,
     NO_TRANSLATION_SERVICE,
+
+    /** The answer's label: a sentence from the **Offline translator**, a phrase from a provider. */
+    THE_SENTENCE_TRANSLATED,
+    THE_PHRASE_TRANSLATED,
+    LOADING_MODEL,
+    USE_PROVIDER,
+
+    // The offline translator's panel states (issue #371; #372 refines their next steps).
+    TRANSLATION_STOPPED,
+    OFFLINE_NOT_INSTALLED,
+    OFFLINE_BELOW_FLOOR,
+    OFFLINE_LOAD_FAILED,
+    OFFLINE_OUT_OF_MEMORY,
+    OFFLINE_MODEL_DAMAGED,
+    OFFLINE_UNAVAILABLE,
 
     // Settings: sections and their controls.
     SECTION_APPEARANCE,

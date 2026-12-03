@@ -9,14 +9,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import app.lekto.core.dictionary.TranslationShortcut
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -41,40 +38,49 @@ internal const val TRANSLATION_SHORTCUT_TAG: String = "lookup-translation-shortc
 /** The test tag on the streamed translation (or its inline failure), so a test can watch it. */
 internal const val TRANSLATION_RESULT_TAG: String = "lookup-translation-result"
 
-/** The test tag on the no-provider prompt's link to settings. */
+/** The test tag on the no-engine prompt's link to settings. */
 internal const val TRANSLATION_SETTINGS_TAG: String = "lookup-translation-settings"
 
-/** The test tag on the control that reveals what is sent to the provider. */
-internal const val TRANSLATION_DISCLOSURE_TAG: String = "lookup-translation-disclosure"
+/** The test tag on the engine's name, so a test can read which engine answered. */
+internal const val TRANSLATION_ENGINE_TAG: String = "lookup-translation-engine"
+
+/** The test tag on the answer's label, which says whether a sentence or a phrase was translated. */
+internal const val TRANSLATION_ANSWER_LABEL_TAG: String = "lookup-translation-answer-label"
+
+/** The test tag on the control that stops an in-flight translation. */
+internal const val TRANSLATION_CANCEL_TAG: String = "lookup-translation-cancel"
+
+/** The test tag on the fallback that answers with the configured provider instead. */
+internal const val TRANSLATION_PROVIDER_TAG: String = "lookup-translation-provider"
 
 /**
- * The phrase panel's actions (issue #87): [onOpenShortcut] hands the service's
- * prefilled page to the platform browser, and [onDismiss] closes the panel.
+ * The phrase panel's actions (issues #87, #371): [onOpenShortcut] hands the
+ * service's prefilled page to the platform browser, [onDismiss] closes the panel,
+ * [onCancel] stops a translation in flight, and [onUseProvider] answers with the
+ * configured **LLM provider** when the **Offline translator** cannot.
  */
-data class PhraseLookupActions(val onOpenShortcut: (TranslationShortcut) -> Unit, val onDismiss: () -> Unit)
+data class PhraseLookupActions(
+    val onOpenShortcut: (TranslationShortcut) -> Unit,
+    val onDismiss: () -> Unit,
+    val onCancel: () -> Unit = {},
+    val onUseProvider: () -> Unit = {},
+)
 
 /**
- * The lookup panel in **phrase mode** (issues #87, #89, #211): it opens on the
- * phrase the reader selected, streams a translation from the connected **LLM
- * provider** into the panel, and always offers the zero-configuration
- * **Translation shortcut** — the service's prefilled page, handed to the platform
- * browser.
+ * The lookup panel in **phrase mode** (issues #87, #89, #211, #371): it opens on
+ * the phrase the reader selected, streams a translation from the engine the
+ * reader chose — the **Offline translator** or the connected **LLM provider** —
+ * and always offers the zero-configuration **Translation shortcut**.
  *
  * It is the word panel's sibling on the same sheet shell (docs/design.md §7.3):
- * the phrase in the serif with the close icon, then the answer in the body size.
+ * the phrase in the serif with the close icon, then the answer in the body size,
+ * labelled for what it is — `The sentence, translated` when the offline engine
+ * answers, `The phrase, translated` when a provider does. The panel names the
+ * engine by name only, never "on this device" and never what is sent (§3, Copy).
  * The sheet is capped at [app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION] of the
  * screen and its body scrolls, so a long phrase or a long translation never
- * pushes the shortcut past the edge.
- *
- * The panel is honest about the two working modes: the provider branch keeps the
- * translation the focus and discloses exactly what leaves the device
- * ([PhraseTranslationUiState.context]) behind a control the reader can open, and
- * without a provider it shows a non-blocking prompt beside the shortcut, never a
- * dead action. A provider failure is rendered inline, so reading is never
- * interrupted (ADR-0022). The sheet swallows taps that land on it, so only a tap
- * truly outside it — which its [app.lekto.ui.DismissScrim] handles — dismisses it;
- * a tap on the reader behind it then never reaches a word. Like a Dictionary
- * shortcut, Lekto never embeds or scrapes the service.
+ * pushes the shortcut past the edge. A failure is an inline sentence, so reading
+ * is never interrupted (ADR-0022).
  */
 @Suppress("LongParameterList") // The panel's inputs are independent; a bundle would only hide them.
 @Composable
@@ -118,7 +124,7 @@ fun PhraseLookupPanel(
                     .padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.BetweenRows),
                 verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
             ) {
-                TranslationSection(translation, onOpenSettings)
+                TranslationSection(translation, actions, onOpenSettings)
             }
         }
         ShortcutSection(shortcut, actions)
@@ -143,44 +149,151 @@ private fun PhraseHeader(phrase: String, onDismiss: () -> Unit) {
     }
 }
 
-/** The provider branch of the panel: a streamed translation, its inline failure, or the no-provider prompt. */
+/** The panel's one answer branch: the engine's name, its answer, or its next step. */
 @Composable
-private fun TranslationSection(translation: PhraseTranslationUiState, onOpenSettings: () -> Unit) {
+private fun TranslationSection(
+    translation: PhraseTranslationUiState,
+    actions: PhraseLookupActions,
+    onOpenSettings: () -> Unit,
+) {
     when (val state = translation.state) {
-        PhraseTranslationState.NoProvider -> NoProviderPrompt(onOpenSettings)
+        PhraseTranslationState.NoEngine -> NoEnginePrompt(translation, actions, onOpenSettings)
+
+        PhraseTranslationState.NoModel -> UnavailablePrompt(
+            translation = translation,
+            actions = actions,
+            onOpenSettings = onOpenSettings,
+            message = TextKey.OFFLINE_NOT_INSTALLED,
+        )
+
+        PhraseTranslationState.BelowMemoryFloor -> UnavailablePrompt(
+            translation = translation,
+            actions = actions,
+            onOpenSettings = onOpenSettings,
+            message = TextKey.OFFLINE_BELOW_FLOOR,
+        )
+
+        PhraseTranslationState.Loading -> {
+            EngineLine(translation)
+            LoadingResult(actions.onCancel)
+        }
 
         is PhraseTranslationState.Streaming -> {
+            EngineLine(translation)
+            AnswerLabel(translation.engine)
             StreamingResult(state.text)
-            TranslationDisclosure(translation)
+            CancelAction(actions.onCancel)
         }
 
         is PhraseTranslationState.Done -> {
-            DoneResult(state.text)
-            TranslationDisclosure(translation)
+            EngineLine(translation)
+            AnswerLabel(translation.engine)
+            DoneResult(state.text, translation.engine)
         }
 
         is PhraseTranslationState.Failed -> {
+            EngineLine(translation)
             FailureResult(state.message)
-            // The phrase was still sent, so keep the disclosure reachable.
-            TranslationDisclosure(translation)
         }
     }
 }
 
-/** The non-blocking prompt shown with no usable provider, with a link to settings beside the shortcut. */
+/** The engine that answered, named by name only (docs/design.md §3, §7.3). */
 @Composable
-private fun NoProviderPrompt(onOpenSettings: () -> Unit) {
+private fun EngineLine(translation: PhraseTranslationUiState) {
+    val engine = translation.engine ?: return
     val texts = LocalAppTexts.current
+    val name = when (engine) {
+        TranslationEngine.OFFLINE -> texts[TextKey.OFFLINE_TRANSLATOR]
+        TranslationEngine.PROVIDER -> translation.providerName ?: texts[TextKey.YOUR_PROVIDER]
+    }
     Text(
-        texts[TextKey.CONNECT_PROVIDER_PROMPT],
+        name,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag(TRANSLATION_ENGINE_TAG),
+    )
+}
+
+/** The answer is a sentence in the offline case and a phrase in the provider case. */
+@Composable
+private fun AnswerLabel(engine: TranslationEngine?) {
+    val key = when (engine) {
+        TranslationEngine.OFFLINE -> TextKey.THE_SENTENCE_TRANSLATED
+        TranslationEngine.PROVIDER -> TextKey.THE_PHRASE_TRANSLATED
+        null -> return
+    }
+    Text(
+        LocalAppTexts.current[key],
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag(TRANSLATION_ANSWER_LABEL_TAG),
+    )
+}
+
+/**
+ * The non-blocking prompt shown when neither engine can answer: a link to
+ * settings, the provider when one is configured, and the pinned shortcut.
+ */
+@Composable
+private fun NoEnginePrompt(
+    translation: PhraseTranslationUiState,
+    actions: PhraseLookupActions,
+    onOpenSettings: () -> Unit,
+) {
+    Text(
+        LocalAppTexts.current[TextKey.NO_ENGINE_PROMPT],
         style = MaterialTheme.typography.bodyLarge,
     )
+    SettingsAction(onOpenSettings)
+    ProviderAction(translation, actions)
+}
+
+/** The offline engine cannot answer; the reader can open settings or fall back to a configured provider. */
+@Composable
+private fun UnavailablePrompt(
+    translation: PhraseTranslationUiState,
+    actions: PhraseLookupActions,
+    onOpenSettings: () -> Unit,
+    message: TextKey,
+) {
+    EngineLine(translation)
+    Text(
+        LocalAppTexts.current[message],
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    SettingsAction(onOpenSettings)
+    ProviderAction(translation, actions)
+}
+
+/** A quiet link to where the engine choice and the model live. */
+@Composable
+private fun SettingsAction(onOpenSettings: () -> Unit) {
     TextAction(
         onClick = onOpenSettings,
         modifier = Modifier.testTag(TRANSLATION_SETTINGS_TAG),
     ) {
-        Text(texts[TextKey.SET_UP_PROVIDER])
+        Text(LocalAppTexts.current[TextKey.SECTION_TRANSLATION])
     }
+}
+
+/** The answer the configured provider can give instead, or nothing when none is configured. */
+@Composable
+private fun ProviderAction(translation: PhraseTranslationUiState, actions: PhraseLookupActions) {
+    if (translation.providerName == null) return
+    TextAction(
+        onClick = actions.onUseProvider,
+        modifier = Modifier.testTag(TRANSLATION_PROVIDER_TAG),
+    ) {
+        Text(LocalAppTexts.current[TextKey.USE_PROVIDER])
+    }
+}
+
+/** The model is loading for this translation, and the reader can stop waiting. */
+@Composable
+private fun LoadingResult(onCancel: () -> Unit) {
+    Text(LocalAppTexts.current[TextKey.LOADING_MODEL], style = MaterialTheme.typography.bodyLarge)
+    CancelAction(onCancel)
 }
 
 /** The in-progress translation, or a placeholder until the first delta arrives. */
@@ -193,14 +306,19 @@ private fun StreamingResult(text: String) {
     }
 }
 
-/** The finished translation, or an honest message when the provider streamed an empty answer. */
+/** The finished translation, or an honest message when the engine streamed an empty answer. */
 @Composable
-private fun DoneResult(text: String) {
-    if (text.isBlank()) {
-        TranslationResult(LocalAppTexts.current[TextKey.PROVIDER_RETURNED_NO_TRANSLATION])
-    } else {
+private fun DoneResult(text: String, engine: TranslationEngine?) {
+    if (text.isNotBlank()) {
         TranslationResult(text)
+        return
     }
+    val emptyAnswer = when (engine) {
+        TranslationEngine.OFFLINE -> TextKey.OFFLINE_RETURNED_NO_TRANSLATION
+        TranslationEngine.PROVIDER -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
+        null -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
+    }
+    TranslationResult(LocalAppTexts.current[emptyAnswer])
 }
 
 /** The inline failure, tagged so a test can read it apart from the phrase title. */
@@ -214,34 +332,14 @@ private fun FailureResult(message: AppMessage) {
     )
 }
 
-/**
- * The disclosure of what leaves the device, collapsed to a single control so the
- * translation stays the panel's focus: on demand it names the provider and shows
- * the exact text sent (issue #89). It resets to collapsed for a new selection.
- */
+/** Stops the stream while the engine is still producing an answer. */
 @Composable
-private fun TranslationDisclosure(translation: PhraseTranslationUiState) {
-    val texts = LocalAppTexts.current
-    var expanded by remember(translation.context) { mutableStateOf(false) }
+private fun CancelAction(onCancel: () -> Unit) {
     TextAction(
-        onClick = { expanded = !expanded },
-        modifier = Modifier.testTag(TRANSLATION_DISCLOSURE_TAG),
+        onClick = onCancel,
+        modifier = Modifier.testTag(TRANSLATION_CANCEL_TAG),
     ) {
-        Text(texts[if (expanded) TextKey.HIDE_WHAT_IS_SENT else TextKey.WHAT_IS_SENT])
-    }
-    if (expanded) {
-        Text(
-            texts.message(
-                AppMessage.of(
-                    TextKey.SENDS_SELECTION_TO,
-                    translation.provider ?: texts[TextKey.THE_PROVIDER],
-                ),
-            ),
-            style = MaterialTheme.typography.labelMedium,
-        )
-        if (translation.context.isNotBlank()) {
-            Text(translation.context, style = MaterialTheme.typography.bodySmall)
-        }
+        Text(LocalAppTexts.current[TextKey.CANCEL])
     }
 }
 

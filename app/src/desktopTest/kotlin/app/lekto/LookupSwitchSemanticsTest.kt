@@ -104,6 +104,8 @@ class LookupSwitchSemanticsTest {
         vocabulary = VocabularyPanel(entry = null, onSave = {}),
         translation = PhraseTranslationUiState(),
         translationLanguage = "fr",
+        onTranslateCancel = {},
+        onUseProvider = {},
         onOpenSettings = {},
         onWordTap = {},
         onPhraseSelected = {},

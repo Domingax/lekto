@@ -152,15 +152,22 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "« {0} »",
-    TextKey.CONNECT_PROVIDER_PROMPT to "Une phrase a besoin d'une IA pour être traduite.",
-    TextKey.SET_UP_PROVIDER to "Configurer un fournisseur",
+    TextKey.NO_ENGINE_PROMPT to "Une phrase a besoin d'un traducteur.",
     TextKey.TRANSLATING to "Traduction…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "Le fournisseur n'a renvoyé aucune traduction.",
-    TextKey.HIDE_WHAT_IS_SENT to "Masquer ce qui est envoyé",
-    TextKey.WHAT_IS_SENT to "Qu'est-ce qui est envoyé ?",
-    TextKey.SENDS_SELECTION_TO to "Envoie votre sélection et sa phrase à {0}.",
-    TextKey.THE_PROVIDER to "le fournisseur",
+    TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "Le traducteur hors ligne n'a renvoyé aucune traduction.",
     TextKey.NO_TRANSLATION_SERVICE to "Aucun service de traduction n'est disponible pour cette phrase.",
+    TextKey.THE_SENTENCE_TRANSLATED to "La phrase, traduite",
+    TextKey.THE_PHRASE_TRANSLATED to "L'expression, traduite",
+    TextKey.LOADING_MODEL to "Chargement du modèle…",
+    TextKey.USE_PROVIDER to "Utiliser votre fournisseur",
+    TextKey.TRANSLATION_STOPPED to "Traduction arrêtée.",
+    TextKey.OFFLINE_NOT_INSTALLED to "Le traducteur hors ligne n'est pas installé.",
+    TextKey.OFFLINE_BELOW_FLOOR to "Le traducteur hors ligne nécessite un téléphone avec 6 Go de mémoire.",
+    TextKey.OFFLINE_LOAD_FAILED to "Le traducteur hors ligne n'a pas démarré.",
+    TextKey.OFFLINE_OUT_OF_MEMORY to "Le traducteur hors ligne a manqué de mémoire.",
+    TextKey.OFFLINE_MODEL_DAMAGED to "Le fichier du modèle est endommagé.",
+    TextKey.OFFLINE_UNAVAILABLE to "Le traducteur hors ligne n'est pas disponible dans cette version.",
 
     // Settings.
     TextKey.SECTION_APPEARANCE to "Apparence",

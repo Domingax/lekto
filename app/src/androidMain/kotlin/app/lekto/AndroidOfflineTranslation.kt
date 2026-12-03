@@ -9,33 +9,47 @@ import app.lekto.core.offline.OfflineModelCatalog
 import app.lekto.core.offline.OfflineModelInstaller
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.JvmVaultFileSystem
+import app.lekto.integrations.offlinetranslation.offlineTranslator
 import app.lekto.offline.ModelRelease
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 /**
- * The Android wiring of the **Offline translator**'s install surface (issue #370;
- * spec #367): the model lives under its own `models/` root in `Context.filesDir`,
- * outside the **Vault** and outside the shared `derived/` root, so neither an
- * export, a sync payload nor a derived-asset clear can reach a gigabyte of
- * weights. The engine choice is one JSON document in the same `settings/` root
- * the app's other device-local settings use.
+ * The Android wiring of the **Offline translator** (issues #370, #371; spec #367):
+ * the model lives under its own `models/` root in `Context.filesDir`, outside the
+ * **Vault** and outside the shared `derived/` root, so neither an export, a sync
+ * payload nor a derived-asset clear can reach a gigabyte of weights. The engine
+ * choice is one JSON document in the same `settings/` root the app's other
+ * device-local settings use, and the translator loads the installed file lazily.
  *
  * The memory floor is read from the platform's total-memory report, not from the
  * marketing number on the box: a 6 GB phone reports about 5.5 GB, and a literal
  * six-gigabyte comparison would exclude it.
  */
-fun androidOfflineTranslation(context: Context): OfflineTranslationServices {
-    val models = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "models")))
-    val catalog = AndroidOfflineModelCatalog(models)
+@Suppress("InjectDispatcher") // The composition root is where a real dispatcher belongs; tests inject their own.
+fun androidOfflineTranslation(
+    context: Context,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): OfflineTranslationServices {
+    val modelStore = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "models")))
+    val catalog = AndroidOfflineModelCatalog(modelStore)
+    val totalMemory = totalMemoryBytes(context)
+    val installer = OfflineModelInstaller(
+        models = modelStore,
+        downloader = JvmOfflineModelDownloader(),
+        model = { catalog.current() },
+        totalMemoryBytes = totalMemory,
+    )
     return OfflineTranslationServices(
-        models = OfflineModelInstaller(
-            models = models,
-            downloader = JvmOfflineModelDownloader(),
-            model = { catalog.current() },
-            totalMemoryBytes = totalMemoryBytes(context),
-        ),
+        models = installer,
         engineSettings = JsonTranslationEngineStore(JvmVaultFileSystem(File(context.filesDir, "settings"))),
         catalog = catalog,
+        translator = offlineTranslator(
+            modelPath = { installer.installedPath() },
+            totalMemoryBytes = totalMemory,
+            dispatcher = dispatcher,
+        ),
     )
 }
 

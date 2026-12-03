@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.lekto.core.dictionary.DictionarySource
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.dictionary.translationShortcut
+import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,14 +29,14 @@ import org.robolectric.annotation.Config
 
 /**
  * The phrase-mode lookup panel on a **simulated Android runtime** (issues #87,
- * #89): the same-named twin of `app/desktopTest`'s
+ * #89, #371): the same-named twin of `app/desktopTest`'s
  * `PhraseLookupPanelSemanticsTest`, so the parity rule (issue #73) sees the two
- * lanes together. It proves the zero-configuration Translation shortcut, the
- * streamed translation with its disclosure, the non-blocking no-provider prompt
- * and the inline failure under Robolectric, on the runtime that ultimately
- * renders the panel.
+ * lanes together. It proves the shortcut, both engines' named answers and answer
+ * labels, the offline loading and missing-model states, cancellation, and the
+ * absence of any "what's sent" disclosure under Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
+@Suppress("TooManyFunctions") // One panel, one test per state; splitting the class hides the surface.
 // `android-compileSdk`; Robolectric 4.16 supports API 36. The qualifiers give the
 // sheet a phone-sized window (360 × 800 dp), so its 60 % cap leaves room for the
 // prompt and the shortcut, and the test reads them where a reader would.
@@ -80,63 +81,167 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun `without a provider the panel shows a non-blocking prompt beside the shortcut`() {
+    fun `without an engine the panel shows the prompt and settings beside the shortcut`() {
         var openedSettings = false
         compose.setContent { Panel(onOpenSettings = { openedSettings = true }) }
 
-        compose.onNodeWithText("A phrase needs an AI", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Set up a provider").assertIsDisplayed()
+        compose.onNodeWithText("A phrase needs a translator.").assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         assertTrue(openedSettings)
 
-        // The unconnected state says what a phrase needs and does not pretend to
-        // have a translation; the shortcut still works with no provider and no key.
         compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
     }
 
     @Test
-    fun `a streaming translation shows the text and discloses what leaves the device`() {
+    fun `without an engine a configured provider is offered`() {
+        var usedProvider = false
         compose.setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
-                    context = "Containing sentence: The lantern glows softly.",
-                    state = PhraseTranslationState.Streaming("La lanterne"),
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.NoEngine,
+                ),
+                onUseProvider = { usedProvider = true },
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
+
+        assertTrue(usedProvider)
+    }
+
+    @Test
+    fun `an offline answer is labelled as a sentence and names the offline translator`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille."),
                 ),
             )
         }
 
-        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne")
-        // The connected state shows a translation, not the no-provider prompt, and
-        // the disclosure is collapsed so the translation stays the focus.
-        compose.onNodeWithText("What's sent?").assertIsDisplayed()
-        compose.onNodeWithText("The lantern glows softly.", substring = true).assertDoesNotExist()
-
-        compose.onNodeWithTag(TRANSLATION_DISCLOSURE_TAG).performClick()
-
-        compose.onNodeWithText("Sends your selection and its sentence to OpenAI.", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("The lantern glows softly.", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The sentence, translated")
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
     }
 
     @Test
-    fun `a provider failure is reported inline`() {
+    fun `a provider answer is labelled as a phrase and names the provider`() {
         compose.setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("OpenAI")
+        compose.onNodeWithTag(TRANSLATION_ANSWER_LABEL_TAG).assertTextEquals("The phrase, translated")
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+    }
+
+    @Test
+    fun `an offline translation says that the model is loading and can be cancelled`() {
+        var cancelled = false
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Loading,
+                ),
+                onCancel = { cancelled = true },
+            )
+        }
+
+        compose.onNodeWithText("Loading the model…").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
+
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun `a streaming translation can be cancelled`() {
+        var cancelled = false
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Streaming("La lanterne"),
+                ),
+                onCancel = { cancelled = true },
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne")
+        compose.onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
+
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun `a missing model offers settings the provider and the shortcut`() {
+        var openedSettings = false
+        var usedProvider = false
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.NoModel,
+                ),
+                onOpenSettings = { openedSettings = true },
+                onUseProvider = { usedProvider = true },
+            )
+        }
+
+        compose.onNodeWithText("The offline translator isn't installed.").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
+        compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+
+        assertTrue(openedSettings)
+        assertTrue(usedProvider)
+    }
+
+    @Test
+    fun `a phone below the floor explains the need and keeps the shortcut`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.BelowMemoryFloor,
+                ),
+            )
+        }
+
+        compose.onNodeWithText("needs a phone with 6 GB of memory", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a provider failure is reported inline without a disclosure`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
                     state = PhraseTranslationState.Failed(AppMessage.core("The provider rejected the API key.")),
                 ),
             )
         }
 
         compose.onNodeWithText("The provider rejected the API key.").assertIsDisplayed()
-        // The failure is its own state: no prompt, and the shortcut still stands.
-        compose.onNodeWithText("A phrase needs an AI", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("A phrase needs a translator.").assertDoesNotExist()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
-        // The phrase was still sent, so the disclosure is still reachable.
-        compose.onNodeWithTag(TRANSLATION_DISCLOSURE_TAG).performClick()
-        compose.onNodeWithText("Sends your selection and its sentence to OpenAI.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("What's sent?", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("on this device", substring = true, ignoreCase = true).assertDoesNotExist()
     }
 
     @Test
@@ -144,7 +249,8 @@ class PhraseLookupPanelSemanticsTest {
         compose.setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
                     state = PhraseTranslationState.Done(""),
                 ),
             )
@@ -161,7 +267,8 @@ class PhraseLookupPanelSemanticsTest {
         compose.setContent {
             Panel(
                 translation = PhraseTranslationUiState(
-                    provider = "OpenAI",
+                    engine = TranslationEngine.PROVIDER,
+                    providerName = "OpenAI",
                     state = PhraseTranslationState.Done(long),
                 ),
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
@@ -178,10 +285,8 @@ class PhraseLookupPanelSemanticsTest {
             1f,
         )
 
-        // The shortcut needs nothing configured, so it stays pinned while the long
-        // translation scrolls to its disclosure.
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_DISCLOSURE_TAG).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
 
         val shortcut = compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).getUnclippedBoundsInRoot()
@@ -199,6 +304,8 @@ class PhraseLookupPanelSemanticsTest {
         translation: PhraseTranslationUiState = PhraseTranslationUiState(),
         onOpenShortcut: (TranslationShortcut) -> Unit = {},
         onOpenSettings: () -> Unit = {},
+        onCancel: () -> Unit = {},
+        onUseProvider: () -> Unit = {},
         onDismiss: () -> Unit = {},
         modifier: Modifier = Modifier,
     ) {
@@ -206,7 +313,12 @@ class PhraseLookupPanelSemanticsTest {
             PhraseLookupPanel(
                 phrase = phrase,
                 shortcut = shortcut,
-                actions = PhraseLookupActions(onOpenShortcut = onOpenShortcut, onDismiss = onDismiss),
+                actions = PhraseLookupActions(
+                    onOpenShortcut = onOpenShortcut,
+                    onDismiss = onDismiss,
+                    onCancel = onCancel,
+                    onUseProvider = onUseProvider,
+                ),
                 translation = translation,
                 onOpenSettings = onOpenSettings,
                 modifier = modifier,
