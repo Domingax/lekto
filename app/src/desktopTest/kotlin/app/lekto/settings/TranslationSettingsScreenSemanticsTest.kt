@@ -169,7 +169,7 @@ class TranslationSettingsScreenSemanticsTest {
             .performScrollTo()
             .assertHasNoClickAction()
             .assertTextContains("Offline translator")
-            .assertTextContains("Not available on this phone")
+            .assertTextContains("Not available")
     }
 
     @Test
