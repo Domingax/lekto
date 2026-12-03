@@ -100,7 +100,7 @@ class OfflineModelInstaller(
     fun status(): OfflineModelState {
         val current = model()
         if (isBelowMemoryFloor()) {
-            return OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES)
+            return OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)
         }
         return if (isComplete(current)) OfflineModelState.Installed else OfflineModelState.NotDownloaded
     }
@@ -114,18 +114,33 @@ class OfflineModelInstaller(
     fun install(onProgress: (OfflineDownloadProgress) -> Unit = {}): OfflineModelState {
         val current = model()
         if (isBelowMemoryFloor()) {
-            return OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES)
+            return OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)
         }
         val result = downloadSafely(current, onProgress)
         return when (result) {
             OfflineDownloadResult.Installed ->
-                if (isComplete(current)) OfflineModelState.Installed else OfflineModelState.Failed
+                if (isComplete(current)) {
+                    recordVersion(current)
+                    OfflineModelState.Installed
+                } else {
+                    OfflineModelState.Failed
+                }
 
             is OfflineDownloadResult.NoSpace -> OfflineModelState.NoSpace(result.freeBytes)
 
             OfflineDownloadResult.Failed -> OfflineModelState.Failed
         }
     }
+
+    /**
+     * The version of the weights currently installed, or `null` when none is installed
+     * or the install predates the marker. The marker sits beside the weights under the
+     * model's own root, so it is replaced with them and removed with them.
+     */
+    fun installedVersion(): String? = models.get("${model().id}/$VERSION_FILE")
+        ?.decodeToString()
+        ?.trim()
+        ?.takeIf { version -> version.isNotEmpty() }
 
     /**
      * Removes the installed file and any partial download, reclaiming the space.
@@ -136,6 +151,7 @@ class OfflineModelInstaller(
         val current = model()
         models.remove(pathOf(current))
         models.remove(partPathOf(current))
+        models.remove("${current.id}/$VERSION_FILE")
         OfflineModelState.NotDownloaded
     } catch (_: Exception) {
         status()
@@ -163,14 +179,24 @@ class OfflineModelInstaller(
 
     private fun isBelowMemoryFloor(): Boolean {
         val reported = totalMemoryBytes ?: return false
-        return reported < OFFLINE_MODEL_MEMORY_FLOOR_BYTES
+        return reported < OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
     }
 
     private fun isComplete(current: OfflineModel): Boolean = models.size(pathOf(current)) == current.sizeBytes
+
+    /** A version marker that cannot be written must not turn a verified install into a failure. */
+    private fun recordVersion(current: OfflineModel) {
+        runCatching { models.put("${current.id}/$VERSION_FILE", current.version.encodeToByteArray()) }
+    }
 
     /** The model's path under its dedicated root; safe segments, one directory below it. */
     private fun pathOf(current: OfflineModel): String = "${current.id}/${current.fileName}"
 
     /** The sibling a partial download lives at, so a resume never touches the installed file. */
     private fun partPathOf(current: OfflineModel): String = "${current.id}/${current.fileName}.part"
+
+    private companion object {
+        /** Beside the weights, so a re-download replaces it and a delete removes it. */
+        const val VERSION_FILE = "installed-version.txt"
+    }
 }

@@ -9,20 +9,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
+import app.lekto.ui.LocalAnnouncer
 import app.lekto.ui.LocalSheetDismiss
 import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
@@ -111,6 +111,14 @@ fun PhraseLookupPanel(
     origin: FocusRequester? = null,
     onClosed: () -> Unit = {},
 ) {
+    // The completed answer speaks through the app's one live region, once, when it
+    // lands — never per token and never as a second region inside the panel.
+    val announcer = LocalAnnouncer.current
+    val texts = LocalAppTexts.current
+    LaunchedEffect(translation.engine, translation.state) {
+        val done = translation.state as? PhraseTranslationState.Done ?: return@LaunchedEffect
+        announcer?.announce(answerText(done.text, translation.engine, texts))
+    }
     Sheet(
         open = open,
         onDismiss = actions.onDismiss,
@@ -314,19 +322,14 @@ private fun Prompt(
         EngineLine(translation)
         TranslationResult(LocalAppTexts.current[message])
     }
-    SettingsAction(onOpenSettings)
-    ProviderAction(translation, actions)
-}
-
-/** A quiet link to where the engine choice and the model live. */
-@Composable
-private fun SettingsAction(onOpenSettings: () -> Unit) {
+    // A quiet link to where the engine choice and the model live.
     TextAction(
         onClick = onOpenSettings,
         modifier = Modifier.testTag(TRANSLATION_SETTINGS_TAG),
     ) {
         Text(LocalAppTexts.current[TextKey.SECTION_TRANSLATION])
     }
+    ProviderAction(translation, actions)
 }
 
 /**
@@ -378,7 +381,7 @@ private fun StreamingResult(text: String) {
         Text(LocalAppTexts.current[TextKey.TRANSLATING], style = MaterialTheme.typography.bodyLarge)
     } else {
         // The answer changes on every token; a screen reader must not read it
-        // piecemeal. DoneResult carries the one announcement of the full answer.
+        // piecemeal. The panel announces the full answer once it lands.
         Text(
             text,
             style = MaterialTheme.typography.bodyLarge,
@@ -387,19 +390,20 @@ private fun StreamingResult(text: String) {
     }
 }
 
-/** The finished translation, announced once as a polite live region. */
+/** The finished translation, or the honest line a blank answer leaves. */
 @Composable
 private fun DoneResult(text: String, engine: TranslationEngine?) {
-    if (text.isNotBlank()) {
-        TranslationResult(text, liveRegion = true)
-        return
-    }
-    val emptyAnswer = when (engine) {
+    TranslationResult(answerText(text, engine, LocalAppTexts.current))
+}
+
+/** The words the completed answer shows and the one live region speaks. */
+private fun answerText(text: String, engine: TranslationEngine?, texts: AppTexts): String {
+    if (text.isNotBlank()) return text
+    val key = when (engine) {
         TranslationEngine.OFFLINE -> TextKey.OFFLINE_RETURNED_NO_TRANSLATION
-        TranslationEngine.PROVIDER -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
-        null -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
+        TranslationEngine.PROVIDER, null -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
     }
-    TranslationResult(LocalAppTexts.current[emptyAnswer], liveRegion = true)
+    return texts[key]
 }
 
 /** Stops the stream while the engine is still producing an answer. */
@@ -413,24 +417,14 @@ private fun CancelAction(onCancel: () -> Unit) {
     }
 }
 
-/**
- * The translation text, tagged so a test can read it apart from the phrase title.
- * The completed answer is a single polite live region, so a screen reader hears
- * it once when it lands — never token by token (issue #372).
- */
+/** The translation text, tagged so a test can read it apart from the phrase title. */
 @Composable
-private fun TranslationResult(text: String, liveRegion: Boolean = false, error: Boolean = false) {
+private fun TranslationResult(text: String, error: Boolean = false) {
     Text(
         text,
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.bodyLarge,
-        modifier = if (liveRegion) {
-            Modifier
-                .testTag(TRANSLATION_RESULT_TAG)
-                .semantics { this.liveRegion = LiveRegionMode.Polite }
-        } else {
-            Modifier.testTag(TRANSLATION_RESULT_TAG)
-        },
+        modifier = Modifier.testTag(TRANSLATION_RESULT_TAG),
     )
 }
 

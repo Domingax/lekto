@@ -6,6 +6,7 @@ import app.lekto.core.offline.OfflineModel
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.OfflineModels
 import app.lekto.core.offline.TranslationEngine
+import app.lekto.core.offline.TranslationEngineSettings
 import app.lekto.core.offline.afterModelInstalled
 import app.lekto.core.offline.afterModelRemoved
 import app.lekto.core.offline.withChoice
@@ -33,10 +34,18 @@ data class TranslationUiState(
     val engine: TranslationEngine = TranslationEngine.PROVIDER,
     val model: OfflineModel = OfflineModels.SHIPPED,
     val modelState: OfflineModelState = OfflineModelState.NotDownloaded,
+    /** The catalogue version that produced the installed weights, or `null` before a marked install. */
+    val installedVersion: String? = null,
     val progress: OfflineDownloadProgress? = null,
     /** Whether a provider is configured, so deleting the model can hand answering back to it. */
     val providerConfigured: Boolean = false,
-)
+) {
+
+    /** A model installed from an older catalogue entry than the one now published. */
+    val updateAvailable: Boolean
+        get() = modelState == OfflineModelState.Installed &&
+            installedVersion != null && installedVersion != model.version
+}
 
 /**
  * The **Offline translator**'s settings state holder (issue #370): it reads the
@@ -66,24 +75,27 @@ class OfflineTranslationController(
     /** Set while an install or a removal runs, so a second tap cannot start a second one. */
     private var working: Boolean = false
 
-    /** Reads the stored choice and the installed file's state, off the UI thread. */
-    fun refresh() {
+    /**
+     * Reads the stored choice and the installed file's state, off the UI thread.
+     * [reloadManifest] also fetches the published catalogue, which the **Translation**
+     * screen does when it opens; the app's launch read stays a cheap status check.
+     */
+    fun refresh(reloadManifest: Boolean = false) {
         val wired = services ?: return
-        scope.launch {
-            val settings = withContext(dispatcher) { wired.engineSettings.load() }
-            val modelState = withContext(dispatcher) { wired.models.status() }
-            _state.update { current ->
-                current.copy(
-                    available = true,
-                    loaded = true,
-                    engine = settings.engine,
-                    model = wired.models.currentModel,
-                    modelState = if (working) current.modelState else modelState,
-                    progress = if (working) current.progress else null,
-                    providerConfigured = providerConfigured(),
-                )
-            }
+        scope.launch { refreshFrom(wired, reloadManifest) }
+    }
+
+    private suspend fun refreshFrom(wired: OfflineTranslationServices, reloadManifest: Boolean) {
+        if (reloadManifest) withContext(dispatcher) { wired.catalog?.reload() }
+        val snapshot = withContext(dispatcher) {
+            RefreshSnapshot(
+                settings = wired.engineSettings.load(),
+                model = wired.models.currentModel,
+                modelState = wired.models.status(),
+                installedVersion = wired.models.installedVersion(),
+            )
         }
+        _state.update { current -> current.refreshed(snapshot, working, providerConfigured()) }
     }
 
     /** Downloads and installs the model, reporting progress and the outcome as the card's state. */
@@ -149,6 +161,7 @@ class OfflineTranslationController(
                     current.copy(
                         engine = settings.engine,
                         modelState = removed,
+                        installedVersion = null,
                         progress = null,
                         providerConfigured = providerConfigured(),
                     )
@@ -176,17 +189,43 @@ class OfflineTranslationController(
         } else {
             _state.value.engine
         }
+        val installedVersion = withContext(dispatcher) { wired.models.installedVersion() }
         _state.update { current ->
             current.copy(
                 engine = engine,
                 model = wired.models.currentModel,
                 modelState = result,
+                installedVersion = installedVersion,
                 progress = null,
                 providerConfigured = providerConfigured(),
             )
         }
     }
 }
+
+/** What one read of the stored choice and the installed file found. */
+private data class RefreshSnapshot(
+    val settings: TranslationEngineSettings,
+    val model: OfflineModel,
+    val modelState: OfflineModelState,
+    val installedVersion: String?,
+)
+
+/** Applies a snapshot without overwriting a download or a delete that is in flight. */
+private fun TranslationUiState.refreshed(
+    snapshot: RefreshSnapshot,
+    working: Boolean,
+    providerConfigured: Boolean,
+): TranslationUiState = copy(
+    available = true,
+    loaded = true,
+    engine = snapshot.settings.engine,
+    model = snapshot.model,
+    modelState = if (working) modelState else snapshot.modelState,
+    installedVersion = if (working) installedVersion else snapshot.installedVersion,
+    progress = if (working) progress else null,
+    providerConfigured = providerConfigured,
+)
 
 /** Maps a downloader's progress to the card's state: the file arrives, then it is checked. */
 private fun TranslationUiState.report(progress: OfflineDownloadProgress): TranslationUiState = when (progress) {

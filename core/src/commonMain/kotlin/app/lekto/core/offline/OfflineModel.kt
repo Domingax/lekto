@@ -30,8 +30,8 @@ data class OfflineModel(
     val version: String,
 ) {
 
-    /** The model's file name is safe to put in an app-private path, so the card never needs a second id. */
-    val isUsable: Boolean
+    /** Whether this entry carries every field the installer needs to download and verify it. */
+    val isWellFormed: Boolean
         get() = id.isNotBlank() && name.isNotBlank() && fileName.isNotBlank() &&
             sizeBytes > 0 && url.isNotBlank() && sha256.isNotBlank()
 }
@@ -69,11 +69,3 @@ object OfflineModels {
     /** The entry the card renders before a manifest is fetched. */
     val SHIPPED: OfflineModel = HY_MT3_1_8B
 }
-
-/**
- * The memory floor the model needs on the device (spec #367): the measured
- * 5.4 GiB a 6 GB phone reports, not a literal six gigabytes, because a Pixel 6a
- * reports 5.5 GB and must be accepted. The card names it as the 6 GB phone the
- * reader knows; the number itself is only compared with the platform's report.
- */
-const val OFFLINE_MODEL_MEMORY_FLOOR_BYTES: Long = 5_368_709_120L

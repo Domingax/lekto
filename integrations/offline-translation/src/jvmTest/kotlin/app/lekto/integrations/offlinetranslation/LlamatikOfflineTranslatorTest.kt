@@ -5,6 +5,7 @@ import app.lekto.core.offline.OfflineAvailability
 import app.lekto.core.offline.OfflineFailure
 import app.lekto.core.offline.OfflineTranslationEvent
 import app.lekto.core.offline.offlineTranslationPrompt
+import app.lekto.testkit.OfflineTranslatorContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.toList
@@ -120,7 +121,7 @@ class LlamatikOfflineTranslatorTest {
     }
 
     @Test
-    fun `cancelling the collection calls the engine's cancel`() = runBlocking {
+    fun `cancellation stops generation, keeps the model loaded and release unloads it`() = runBlocking {
         val engine = FakeEngine(deltas = listOf("Elle"), block = true)
         val translator = translator(engine, existingFile())
 
@@ -130,7 +131,12 @@ class LlamatikOfflineTranslatorTest {
         assertTrue(engine.awaitStarted(), "generation must start before the test cancels")
         collection.cancelAndJoin()
 
-        assertEquals(1, engine.cancels, "cancelling the flow must stop the engine")
+        assertEquals(1, engine.cancels, "cancelling the stream must stop generation")
+        assertEquals(0, engine.unloads, "cancellation must keep the model resident until the reader closes")
+
+        translator.release()
+
+        assertEquals(1, engine.unloads, "leaving the reader unloads the model")
     }
 
     @Test
@@ -144,6 +150,21 @@ class LlamatikOfflineTranslatorTest {
 
         assertEquals(1, engine.loads)
         assertEquals(1, engine.unloads, "the second release must not unload again")
+    }
+
+    @Test
+    fun `the adapter satisfies the shared port contract`() = runBlocking {
+        val contract = OfflineTranslatorContract {
+            LlamatikOfflineTranslator(
+                engine = FakeEngine(deltas = listOf("Elle")),
+                modelPath = { existingFile() },
+                totalMemoryBytes = null,
+                dispatcher = Dispatchers.Default,
+            )
+        }
+
+        contract.cases().forEach { case -> case.body() }
+        contract.translationCases().forEach { case -> case.body() }
     }
 
     @Test

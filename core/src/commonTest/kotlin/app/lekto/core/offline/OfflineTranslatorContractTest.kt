@@ -1,6 +1,7 @@
 package app.lekto.core.offline
 
 import app.lekto.testkit.FakeOfflineTranslator
+import app.lekto.testkit.FakeOfflineTranslatorContract
 import app.lekto.testkit.OfflineTranslatorContract
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.string.shouldEndWith
@@ -15,7 +16,7 @@ import io.kotest.matchers.string.shouldStartWith
 class OfflineTranslatorContractTest :
     FunSpec({
 
-        val contract = OfflineTranslatorContract { FakeOfflineTranslator() }
+        val contract = FakeOfflineTranslatorContract { FakeOfflineTranslator() }
 
         contract.cases().forEach { case ->
             test(case.name) { case.body() }
@@ -23,6 +24,18 @@ class OfflineTranslatorContractTest :
 
         contract.translationCases().forEach { case ->
             test(case.name) { case.body() }
+        }
+
+        // The port's own promises, driven through the interface the real adapter
+        // also implements.
+        val port = OfflineTranslatorContract { FakeOfflineTranslator() }
+
+        port.cases().forEach { case ->
+            test("the port: ${case.name}") { case.body() }
+        }
+
+        port.translationCases().forEach { case ->
+            test("the port: ${case.name}") { case.body() }
         }
 
         test("the prompt wraps the containing sentence, never a phrase") {

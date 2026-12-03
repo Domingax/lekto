@@ -69,6 +69,11 @@ The model needs a phone with 6 GB of memory. Below that floor the card reads
 run there. Word lookup is untouched: a single word still comes from the
 **Dictionary pack**.
 
+The offline translator ships on Android first. On the desktop, **Settings →
+Translation** still shows the two engines, but the offline row reads **Not
+available** and no model can be downloaded; use your **LLM provider** or the
+translation shortcut there. See [Lekto on the desktop](/desktop).
+
 Installing the model for the first time selects the **Offline translator** for
 you; after that your own choice is kept. Deleting the model hands answering back
 to your provider only when one is configured — with no key, the panel says the

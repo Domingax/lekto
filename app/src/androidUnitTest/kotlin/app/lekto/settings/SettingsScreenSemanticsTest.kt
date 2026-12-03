@@ -20,7 +20,7 @@ import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
-import app.lekto.core.offline.OFFLINE_MODEL_MEMORY_FLOOR_BYTES
+import app.lekto.core.offline.OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.sync.SyncSettings
@@ -239,7 +239,7 @@ class SettingsScreenSemanticsTest {
                 available = true,
                 loaded = true,
                 engine = TranslationEngine.OFFLINE,
-                modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES),
+                modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES),
             ),
         )
 

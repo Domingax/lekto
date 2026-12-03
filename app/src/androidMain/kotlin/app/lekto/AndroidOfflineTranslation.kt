@@ -1,6 +1,5 @@
 package app.lekto
 
-import android.app.ActivityManager
 import android.content.Context
 import app.lekto.core.language.JvmManifestDownloader
 import app.lekto.core.offline.JsonOfflineRunMarker
@@ -67,11 +66,3 @@ class AndroidOfflineModelCatalog(models: DerivedAssetStore) :
         downloader = JvmManifestDownloader(),
         url = ModelRelease.URL,
     )
-
-/** The device's total memory in bytes, as the platform reports it, or `null` when it cannot be read. */
-private fun totalMemoryBytes(context: Context): Long? {
-    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return null
-    val info = ActivityManager.MemoryInfo()
-    manager.getMemoryInfo(info)
-    return info.totalMem.takeIf { total -> total > 0 }
-}

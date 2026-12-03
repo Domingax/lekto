@@ -8,14 +8,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
-import app.lekto.core.offline.OFFLINE_MODEL_MEMORY_FLOOR_BYTES
+import app.lekto.core.offline.OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
 import app.lekto.core.offline.OfflineDownloadProgress
+import app.lekto.core.offline.OfflineModel
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.OfflineModels
 import app.lekto.core.offline.TranslationEngine
@@ -135,11 +137,45 @@ class TranslationSettingsScreenSemanticsTest {
 
     @Test
     fun belowTheFloorTheCardNamesThePhoneAndDisablesTheOfflineRow() {
-        render(state = state(modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES)))
+        render(state = state(modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)))
 
         compose.onNodeWithText("Unavailable on this phone.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("This needs a phone with 6 GB of memory.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_TAG)
+            .performScrollTo()
+            .assertTextContains("This needs a phone with 6 GB of memory.", substring = true)
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun anInstalledOlderVersionOffersTheUpdateAndTheDownloadAgainAction() {
+        var downloaded = false
+        render(
+            state = state(
+                model = OfflineModels.SHIPPED.copy(version = NEW_VERSION),
+                modelState = OfflineModelState.Installed,
+                installedVersion = OLD_VERSION,
+            ),
+            actions = SettingsActions(onDownloadModel = { downloaded = true }),
+        )
+
+        compose.onNodeWithText("A newer version is available.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(MODEL_UPDATE_TAG).performScrollTo().performClick()
+
+        assertTrue(downloaded)
+    }
+
+    @Test
+    fun aModelInstalledFromTheCurrentVersionShowsNoUpdateNote() {
+        render(
+            state = state(
+                model = OfflineModels.SHIPPED.copy(version = NEW_VERSION),
+                modelState = OfflineModelState.Installed,
+                installedVersion = NEW_VERSION,
+            ),
+        )
+
+        compose.onNodeWithText("A newer version is available.").assertDoesNotExist()
+        compose.onNodeWithTag(MODEL_UPDATE_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -286,20 +322,26 @@ class TranslationSettingsScreenSemanticsTest {
     private companion object {
         /** A partial download that lands on 40 % of the shipped model, so the copy is exact. */
         const val DOWNLOADED_BYTES: Long = 540_000_000
+        const val OLD_VERSION: String = "hy-mt3-1.8b-q4_k_m-1"
+        const val NEW_VERSION: String = "hy-mt3-1.8b-q4_k_m-2"
     }
 
     /** A state with the shipped model, so the card's copy is the one the reader sees. */
+    @Suppress("LongParameterList") // One test helper mirroring the screen's state and actions.
     private fun state(
         modelState: OfflineModelState,
         engine: TranslationEngine = TranslationEngine.PROVIDER,
         providerConfigured: Boolean = true,
         progress: OfflineDownloadProgress? = null,
+        model: OfflineModel? = null,
+        installedVersion: String? = null,
     ): TranslationUiState = TranslationUiState(
         available = true,
         loaded = true,
         engine = engine,
-        model = OfflineModels.SHIPPED,
+        model = model ?: OfflineModels.SHIPPED,
         modelState = modelState,
+        installedVersion = installedVersion,
         progress = progress,
         providerConfigured = providerConfigured,
     )

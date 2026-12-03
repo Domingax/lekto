@@ -58,6 +58,7 @@ kotlin {
             api(project(":core"))
         }
         getByName("jvmTest").dependencies {
+            implementation(project(":testkit"))
             implementation(kotlin("test"))
             implementation(libs.junit.jupiter)
         }

@@ -1,7 +1,6 @@
 package app.lekto.offline
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.os.Bundle
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -14,6 +13,7 @@ import app.lekto.core.offline.OfflineAvailability
 import app.lekto.core.offline.OfflineTranslationEvent
 import app.lekto.core.offline.OfflineTranslator
 import app.lekto.integrations.offlinetranslation.offlineTranslator
+import app.lekto.totalMemoryBytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -103,7 +103,7 @@ class OfflineTranslatorDebugActivity : Activity() {
         translator?.release()
         val modelPath = path.text.toString().trim()
         val language = TARGET_LANGUAGE
-        val totalMemoryBytes = totalMemoryBytes()
+        val totalMemoryBytes = totalMemoryBytes(this)
         val translator = offlineTranslator(
             modelPath = { modelPath },
             totalMemoryBytes = totalMemoryBytes,
@@ -152,13 +152,6 @@ class OfflineTranslatorDebugActivity : Activity() {
         OfflineAvailability.NotInstalled -> "No model file at that path."
         is OfflineAvailability.BelowMemoryFloor -> "This device is below the memory floor."
         is OfflineAvailability.Unusable -> "Unusable: ${availability.reason}."
-    }
-
-    private fun totalMemoryBytes(): Long {
-        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        val info = ActivityManager.MemoryInfo()
-        manager.getMemoryInfo(info)
-        return info.totalMem
     }
 
     private fun defaultModelPath(): String = File(getExternalFilesDir(null) ?: filesDir, MODEL_FILE_NAME).absolutePath

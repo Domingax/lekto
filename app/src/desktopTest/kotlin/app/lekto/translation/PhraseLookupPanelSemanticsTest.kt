@@ -3,8 +3,8 @@ package app.lekto.translation
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,6 +23,8 @@ import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.dictionary.translationShortcut
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
+import app.lekto.ui.Announcer
+import app.lekto.ui.LocalAnnouncer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -83,7 +85,9 @@ class PhraseLookupPanelSemanticsTest {
         var openedSettings = false
         setContent { Panel(onOpenSettings = { openedSettings = true }) }
 
-        onNodeWithText("A phrase needs a translator.").assertIsDisplayed()
+        onNodeWithText(
+            "A phrase needs a translator. A word is looked up in your offline dictionary.",
+        ).assertIsDisplayed()
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         assertTrue(openedSettings)
 
@@ -167,6 +171,7 @@ class PhraseLookupPanelSemanticsTest {
     @Test
     fun aStreamingTranslationCanBeCancelled() = runComposeUiTest {
         var cancelled = false
+        val announcer = Announcer()
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
@@ -174,6 +179,7 @@ class PhraseLookupPanelSemanticsTest {
                     state = PhraseTranslationState.Streaming("La lanterne"),
                 ),
                 onCancel = { cancelled = true },
+                announcer = announcer,
             )
         }
 
@@ -183,29 +189,31 @@ class PhraseLookupPanelSemanticsTest {
         onNodeWithText("La lanterne").assertDoesNotExist()
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
             .assertCountEquals(0)
+        assertEquals("", announcer.message, "a streaming answer is not announced")
         onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
 
         assertTrue(cancelled)
     }
 
     @Test
-    fun theCompletedAnswerIsAnnouncedOnceAsAPoliteLiveRegion() = runComposeUiTest {
+    fun theCompletedAnswerIsAnnouncedOnceThroughTheOneLiveRegion() = runComposeUiTest {
+        val announcer = Announcer()
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
                     engine = TranslationEngine.OFFLINE,
                     state = PhraseTranslationState.Done("La lanterne brille."),
                 ),
+                announcer = announcer,
             )
         }
+        waitForIdle()
 
-        val regions = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-        regions.assertCountEquals(1)
-        assertEquals(
-            LiveRegionMode.Polite,
-            regions.fetchSemanticsNodes().single().config[SemanticsProperties.LiveRegion],
-        )
+        assertEquals("La lanterne brille.", announcer.message)
+        assertEquals(1, announcer.count, "the answer is spoken once, not per token")
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .assertCountEquals(0)
     }
 
     @Test
@@ -398,7 +406,7 @@ class PhraseLookupPanelSemanticsTest {
 
         onNodeWithText("The provider rejected the API key.").assertIsDisplayed()
         // The failure is its own state: no prompt, and the shortcut still stands.
-        onNodeWithText("A phrase needs a translator.").assertDoesNotExist()
+        onNodeWithText("A phrase needs a translator", substring = true).assertDoesNotExist()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
         onNodeWithText("What's sent?", substring = true).assertDoesNotExist()
         onNodeWithText("on this device", substring = true, ignoreCase = true).assertDoesNotExist()
@@ -491,24 +499,27 @@ class PhraseLookupPanelSemanticsTest {
         onDismiss: () -> Unit = {},
         modifier: Modifier = Modifier,
         inColumn: Boolean = false,
+        announcer: Announcer? = null,
     ) {
-        MaterialTheme {
-            PhraseLookupPanel(
-                phrase = phrase,
-                shortcut = shortcut,
-                actions = PhraseLookupActions(
-                    onOpenShortcut = onOpenShortcut,
-                    onDismiss = onDismiss,
-                    onCancel = onCancel,
-                    onUseProvider = onUseProvider,
-                    onDownloadModel = onDownloadModel,
-                    onRetry = onRetry,
-                ),
-                translation = translation,
-                onOpenSettings = onOpenSettings,
-                modifier = modifier,
-                inColumn = inColumn,
-            )
+        CompositionLocalProvider(LocalAnnouncer provides announcer) {
+            MaterialTheme {
+                PhraseLookupPanel(
+                    phrase = phrase,
+                    shortcut = shortcut,
+                    actions = PhraseLookupActions(
+                        onOpenShortcut = onOpenShortcut,
+                        onDismiss = onDismiss,
+                        onCancel = onCancel,
+                        onUseProvider = onUseProvider,
+                        onDownloadModel = onDownloadModel,
+                        onRetry = onRetry,
+                    ),
+                    translation = translation,
+                    onOpenSettings = onOpenSettings,
+                    modifier = modifier,
+                    inColumn = inColumn,
+                )
+            }
         }
     }
 

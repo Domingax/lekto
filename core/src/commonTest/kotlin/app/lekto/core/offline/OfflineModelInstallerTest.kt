@@ -76,7 +76,39 @@ class OfflineModelInstallerTest :
             assertFalse(export.contains(TEST_MODEL.id), "the export cannot name the model")
             assertFalse(export.contains(TEST_MODEL.fileName), "the export cannot carry the model")
             vault.files.listFiles().shouldBeEmpty()
-            files.listFiles() shouldBe listOf(TEST_PATH)
+            files.listFiles() shouldBe listOf(TEST_PATH, TEST_VERSION_PATH)
+        }
+
+        test("a successful install records the catalogue version beside the weights") {
+            val (modelInstaller, _, derived) = installer()
+
+            modelInstaller.install() shouldBe OfflineModelState.Installed
+
+            derived.get(TEST_VERSION_PATH)?.decodeToString() shouldBe TEST_MODEL.version
+            modelInstaller.installedVersion() shouldBe TEST_MODEL.version
+        }
+
+        test("a newer catalogue entry reports the older installed version until the model is installed again") {
+            var offered = TEST_MODEL
+            val derived = DerivedAssetStore(InMemoryVaultFileSystem())
+            val downloader = FakeOfflineModelDownloader(
+                derived = derived,
+                installedBytes = ByteArray(TEST_MODEL.sizeBytes.toInt()),
+            )
+            val modelInstaller = OfflineModelInstaller(
+                models = derived,
+                downloader = downloader,
+                model = { offered },
+            )
+
+            modelInstaller.install() shouldBe OfflineModelState.Installed
+            offered = TEST_MODEL.copy(version = "hy-mt3-1.8b-q4_k_m-2")
+
+            modelInstaller.status() shouldBe OfflineModelState.Installed
+            modelInstaller.installedVersion() shouldBe TEST_MODEL.version
+
+            modelInstaller.install() shouldBe OfflineModelState.Installed
+            modelInstaller.installedVersion() shouldBe offered.version
         }
 
         test("a failed transfer leaves no installed model and keeps the partial to resume") {
@@ -124,14 +156,14 @@ class OfflineModelInstallerTest :
             val (modelInstaller, downloader, _) = installer(totalMemoryBytes = 4_000_000_000L)
 
             modelInstaller.status() shouldBe
-                OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES)
+                OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)
             modelInstaller.install() shouldBe
-                OfflineModelState.BelowMemoryFloor(OFFLINE_MODEL_MEMORY_FLOOR_BYTES)
+                OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)
             downloader.calls shouldBe 0
         }
 
         test("a phone at the memory floor is offered the download") {
-            val (modelInstaller, _, _) = installer(totalMemoryBytes = OFFLINE_MODEL_MEMORY_FLOOR_BYTES)
+            val (modelInstaller, _, _) = installer(totalMemoryBytes = OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES)
 
             modelInstaller.status() shouldBe OfflineModelState.NotDownloaded
         }
@@ -184,5 +216,6 @@ class OfflineModelInstallerTest :
         /** A model scaled down to a few bytes, so the lifecycle is proved without 1.26 GB in CI. */
         val TEST_MODEL: OfflineModel = OfflineModels.SHIPPED.copy(sizeBytes = 8, sizeLabel = "8 B")
         const val TEST_PATH = "hy-mt3-1.8b/Hy-MT3-1.8B-Q4_K_M.gguf"
+        const val TEST_VERSION_PATH = "hy-mt3-1.8b/installed-version.txt"
     }
 }

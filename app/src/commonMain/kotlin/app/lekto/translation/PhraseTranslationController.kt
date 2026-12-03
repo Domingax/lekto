@@ -129,6 +129,7 @@ class PhraseTranslationController(
     private val translator: OfflineTranslator? = null,
     private val installer: OfflineModelInstall? = null,
     private val runMarker: OfflineRunMarker? = null,
+    private val onEngineChanged: () -> Unit = {},
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val scope: CoroutineScope,
 ) {
@@ -156,7 +157,9 @@ class PhraseTranslationController(
      * reason instead of the app reloading the same model in a loop.
      */
     fun readerOpened() {
-        uncleanLastRun = safeMarker { marker -> marker.isUnclean() } == true
+        scope.launch {
+            uncleanLastRun = withContext(dispatcher) { safeMarker { marker -> marker.isUnclean() } } == true
+        }
     }
 
     /**
@@ -169,9 +172,13 @@ class PhraseTranslationController(
         val request = Request(selection, sentence, targetLanguage)
         lastRequest = request
         val run = begin()
-        when (engineSettings?.load()?.engine ?: TranslationEngine.PROVIDER) {
-            TranslationEngine.PROVIDER -> translateWithProvider(run, request)
-            TranslationEngine.OFFLINE -> translateOffline(run, request)
+        job = scope.launch {
+            val engine = withContext(dispatcher) { engineSettings?.load()?.engine ?: TranslationEngine.PROVIDER }
+            if (!isCurrent(run)) return@launch
+            when (engine) {
+                TranslationEngine.PROVIDER -> translateWithProvider(run, request)
+                TranslationEngine.OFFLINE -> translateOffline(run, request)
+            }
         }
     }
 
@@ -220,6 +227,7 @@ class PhraseTranslationController(
             // adapter is asked to load the replacement.
             translator?.release()
             recordInstall()
+            onEngineChanged()
             // The retry is a new run; do not cancel the coroutine that just finished
             // the download by handing its own job to begin().
             job = null
@@ -233,8 +241,11 @@ class PhraseTranslationController(
      */
     fun useProvider() {
         val store = engineSettings ?: return
-        store.save(store.load().withChoice(TranslationEngine.PROVIDER))
-        lastRequest?.let { request -> translate(request.selection, request.sentence, request.targetLanguage) }
+        scope.launch {
+            withContext(dispatcher) { store.save(store.load().withChoice(TranslationEngine.PROVIDER)) }
+            onEngineChanged()
+            lastRequest?.let { request -> translate(request.selection, request.sentence, request.targetLanguage) }
+        }
     }
 
     /** Stops the stream — the panel closed — without releasing the loaded model. */
@@ -262,8 +273,9 @@ class PhraseTranslationController(
         return token
     }
 
-    private fun translateWithProvider(run: Int, request: Request) {
-        val setup = providerSetup()
+    private suspend fun translateWithProvider(run: Int, request: Request) {
+        val setup = withContext(dispatcher) { providerSetup() }
+        if (!isCurrent(run)) return
         if (setup == null) {
             _state.value = PhraseTranslationUiState(state = PhraseTranslationState.NoEngine)
             return
@@ -283,19 +295,27 @@ class PhraseTranslationController(
         }
     }
 
-    private fun translateOffline(run: Int, request: Request) {
+    private suspend fun translateOffline(run: Int, request: Request) {
         val offline = translator
         if (offline == null) {
             _state.value = PhraseTranslationUiState(state = PhraseTranslationState.NoEngine)
             return
         }
-        val fallback = providerSetup()?.config?.provider?.label
+        val fallback = withContext(dispatcher) { providerSetup()?.config?.provider?.label }
+        if (!isCurrent(run)) return
         if (uncleanLastRun) {
             uncleanLastRun = false
             failed(fallback, OfflineFailure.OutOfMemory)
-            return
+        } else {
+            answerOffline(run, offline, request, fallback)
         }
-        when (val availability = offline.availability()) {
+    }
+
+    /** Asks the port whether it can answer, off the caller's thread, then takes its own branch. */
+    private suspend fun answerOffline(run: Int, offline: OfflineTranslator, request: Request, fallback: String?) {
+        val availability = withContext(dispatcher) { offline.availability() }
+        if (!isCurrent(run)) return
+        when (availability) {
             OfflineAvailability.Ready -> startOffline(run, offline, request, fallback)
             OfflineAvailability.NotInstalled -> unavailable(PhraseTranslationState.NoModel, fallback)
             is OfflineAvailability.BelowMemoryFloor -> unavailable(PhraseTranslationState.BelowMemoryFloor, fallback)
@@ -413,11 +433,13 @@ class PhraseTranslationController(
     }
 
     /** A model that was installed successfully once turns the offline choice on, as #370 settled. */
-    private fun recordInstall() {
+    private suspend fun recordInstall() {
         val store = engineSettings ?: return
-        val stored = store.load()
-        val next = stored.afterModelInstalled()
-        if (next != stored) store.save(next)
+        withContext(dispatcher) {
+            val stored = store.load()
+            val next = stored.afterModelInstalled()
+            if (next != stored) store.save(next)
+        }
     }
 
     /** The run marker is a convenience, never a way to fail a translation: a disk error is ignored. */

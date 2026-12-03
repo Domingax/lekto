@@ -591,10 +591,8 @@ fun App(
         }
     }
     LaunchedEffect(environment.offlineTranslation, offlineTranslation) {
-        val services = environment.offlineTranslation ?: return@LaunchedEffect
-        // The shipped entry renders at once; a published manifest only moves the
-        // pinned URL and fingerprint, and a refused or absent one leaves it alone.
-        withContext(environment.dispatcher) { services.catalog?.reload() }
+        // The launch read is the cheap one: the index row needs the installed
+        // state, and the published manifest is fetched when its screen opens.
         offlineTranslation?.refresh()
     }
     LaunchedEffect(offlineTranslation, providerConfiguredNow.value) {
@@ -757,6 +755,18 @@ fun App(
     }
 }
 
+/**
+ * Opening **Translation** re-reads the choice and the installed file, and is the one
+ * place that fetches the published catalogue: the card is current even after the
+ * reader changed the engine or re-downloaded in the panel.
+ */
+@Composable
+private fun RefreshTranslationOnOpen(destination: Destination, translation: OfflineTranslationController?) {
+    LaunchedEffect(translation, destination) {
+        if (destination == Destination.TranslationSettings) translation?.refresh(reloadManifest = true)
+    }
+}
+
 /** The app's destinations, so [App] stays a wiring function and each screen is small. */
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod") // The destinations' inputs and their `when`.
 @Composable
@@ -786,6 +796,7 @@ private fun AppScreens(
     // recomposition and not a history kept somewhere else.
     var stack by remember { mutableStateOf(BackStack.Root) }
     val destination = stack.current
+    RefreshTranslationOnOpen(destination, settings.translation)
     // The app's one live region and its words (issue #339): a screen change is
     // spoken by the hosts, and the changes a screen causes — a level write, a
     // theme, a finished book — speak here, where the write is wired.
@@ -916,7 +927,7 @@ private fun AppScreens(
                                     (state.status as? DifficultyState.Ready)?.metadata
                                 },
                                 catalogue = environment.catalogue,
-                                model = environment.offlineTranslation?.models?.currentModel,
+                                model = settings.state.translation.model,
                                 onBack = { stack = stack.back() },
                             )
 
@@ -1046,6 +1057,7 @@ private fun AppScreens(
                     anki,
                     ankiState,
                     ankiLibrary,
+                    onTranslationChanged = { settings.translation?.refresh() },
                     onBack = { stack = stack.back() },
                     onOpenSettings = { stack = stack.replace(Destination.Settings) },
                     onMarkFinished = {
@@ -1198,6 +1210,7 @@ private fun ReaderDestination(
     anki: AnkiController?,
     ankiState: AnkiUiState,
     ankiLibrary: AnkiLibrary,
+    onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -1232,6 +1245,7 @@ private fun ReaderDestination(
             anki = anki,
             ankiState = ankiState,
             ankiLibrary = ankiLibrary,
+            onTranslationChanged = onTranslationChanged,
             onBack = onBack,
             onOpenSettings = onOpenSettings,
             onMarkFinished = onMarkFinished,
@@ -1257,6 +1271,7 @@ private fun ReaderLoaded(
     anki: AnkiController?,
     ankiState: AnkiUiState,
     ankiLibrary: AnkiLibrary,
+    onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -1284,7 +1299,12 @@ private fun ReaderLoaded(
     val texts = LocalAppTexts.current
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { result -> speech = result }
     val wordMastery = mastery?.mastery ?: environment.mastery
-    val translation = rememberTranslation(environment, scope, languageSettings)
+    val translation = rememberTranslation(
+        environment,
+        scope,
+        languageSettings,
+        onEngineChanged = onTranslationChanged,
+    )
     // A model run the process did not finish is reported now, once, rather than
     // reloaded blindly on the next answer (issue #372).
     LaunchedEffect(environment.offlineTranslation, environment.llm) { translation.readerOpened() }

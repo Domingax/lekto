@@ -3,6 +3,7 @@ package app.lekto.translation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import app.lekto.AppEnvironment
 import app.lekto.language.LanguageSettingsController
 import app.lekto.reader.PhraseSelection
@@ -21,7 +22,9 @@ internal fun rememberTranslation(
     environment: AppEnvironment,
     scope: CoroutineScope,
     languageSettings: LanguageSettingsController?,
+    onEngineChanged: () -> Unit = {},
 ): Translation {
+    val changed = rememberUpdatedState(onEngineChanged)
     val controller = remember(
         environment.llm,
         environment.secrets,
@@ -40,6 +43,7 @@ internal fun rememberTranslation(
                 translator = offline?.translator,
                 installer = offline?.let { services -> OfflineModelInstall { services.models.install() } },
                 runMarker = offline?.runMarker,
+                onEngineChanged = { changed.value() },
                 dispatcher = environment.dispatcher,
                 scope = scope,
             )

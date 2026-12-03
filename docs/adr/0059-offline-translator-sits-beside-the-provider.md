@@ -46,8 +46,33 @@ download.
 x86-64 and macOS arm64, while the desktop lane also promises macOS Intel and Linux
 arm64. Shipping desktop now would mean a platform whose translation silently does
 not work, so desktop is deferred until the runtime covers those targets. The
-desktop build wires no offline services at all, so the **Translation** row and its
-screen are absent there rather than promising a feature that cannot run.
+desktop build wires no offline services and no engine, but the **Translation** row
+and its screen are still shown: the row reads `Not available` and the screen says
+the feature is unavailable in that build, rather than hiding a setting the reader
+may have seen on a phone (docs/design.md §7.5).
+
+**The downloader is raw HTTP, not the pack downloader.** `JvmPackDownloader` is
+built for the language manifests and derived packs: it asks for gzip, starts a
+fresh transfer every time, and reports only success or failure. The model needs the
+opposite — a 1.26 GB raw body, a resume from the bytes already on disk, a disk
+pre-flight that can answer `NoSpace` before the request, and byte progress the
+card can show. `JvmOfflineModelDownloader` follows the same wire rules but adds
+those four things, and leaves the pack path untouched.
+
+**A version marker makes a re-download visible.** A successful install writes the
+catalogue `version` beside the weights (`installed-version.txt`). When the
+published entry later carries a different version, the installed card adds one
+quiet line, `A newer version is available.`, and a `Download again` action; it stays
+the same seven-state card, because an update is a note within **Installed**, not a
+new lifecycle. Installing the new bytes replaces the marker in the same step.
+
+**Cancellation stops generation; it does not unload the model.** Issue #369's early
+draft released the model when a stream was cancelled; the reader's lifecycle from
+#371 supersedes it. Cancelling or dismissing the panel stops the engine's
+generation but keeps the loaded model resident, so the next phrase in the same
+book does not pay the load again. The model unloads only when the reader closes the
+book. This is recorded here because the two tickets' wording disagreed, and the
+lifecycle ruling is the one the adapter and its tests now enforce.
 
 **The panel names the engine, and only the engine.** Copy in `docs/design.md` §3
 and §7.3 says what the reader can do, not how the app works: the panel says

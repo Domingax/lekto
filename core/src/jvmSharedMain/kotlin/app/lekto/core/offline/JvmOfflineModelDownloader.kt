@@ -118,9 +118,16 @@ class JvmOfflineModelDownloader : OfflineModelDownloader {
         return OfflineDownloadResult.Installed
     }
 
-    /** Drops a partial whose bytes can never be installed, so a later attempt starts clean. */
+    /**
+     * Drops a partial whose bytes can never be installed, so a later attempt starts
+     * clean. A filesystem that refuses the delete leaves the refused bytes in place;
+     * the next attempt verifies and refuses them again, and either way nothing is
+     * installed.
+     */
     private fun refuse(part: File): OfflineDownloadResult {
-        part.delete()
+        if (part.exists() && !part.delete()) {
+            return OfflineDownloadResult.Failed
+        }
         return OfflineDownloadResult.Failed
     }
 

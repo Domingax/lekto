@@ -715,6 +715,8 @@ class AppSemanticsTest {
         compose.selectFirstPhrase()
 
         compose.onNodeWithText("A phrase needs a translator", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("A word is looked up in your offline dictionary.", substring = true)
+            .assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
 
         // The non-blocking prompt lands on settings, leaving the book behind.

@@ -35,6 +35,8 @@ import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.dictionary.translationShortcut
 import app.lekto.core.language.sampleRosterLanguages
+import app.lekto.core.offline.OfflineModelState
+import app.lekto.core.offline.OfflineModels
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.text.Chapter
@@ -54,6 +56,7 @@ import app.lekto.library.LibraryScreen
 import app.lekto.library.LibraryUiState
 import app.lekto.library.libraryResumeBlockTag
 import app.lekto.library.libraryRowTag
+import app.lekto.offline.TranslationUiState
 import app.lekto.reader.ChapterSheet
 import app.lekto.reader.EndOfBookPanel
 import app.lekto.reader.ReaderActions
@@ -70,6 +73,7 @@ import app.lekto.settings.ProviderUiState
 import app.lekto.settings.SettingsScreen
 import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationSettingsScreen
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
@@ -405,6 +409,38 @@ class TouchTargetSemanticsTest {
     }
 
     @Test
+    fun theTranslationScreenClearsTheFloor() = runComposeUiTest {
+        setContent {
+            Phone(tall = true) {
+                LektoTheme {
+                    TranslationSettingsScreen(
+                        state = translationState(OfflineModelState.Installed),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        assertEveryTouchTargetClearsTheFloor("Translation")
+    }
+
+    @Test
+    fun theTranslationScreensRetryClearsTheFloor() = runComposeUiTest {
+        setContent {
+            Phone(tall = true) {
+                LektoTheme {
+                    TranslationSettingsScreen(
+                        state = translationState(OfflineModelState.Failed),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        assertEveryTouchTargetClearsTheFloor("Translation, a failed download")
+    }
+
+    @Test
     fun theProviderSettingsScreenClearsTheFloor() = runComposeUiTest {
         setContent {
             Phone(tall = true) {
@@ -586,6 +622,16 @@ class TouchTargetSemanticsTest {
             )
         }
     }
+
+    /** The Translation screen's card in [modelState], with an authored update so its quiet action is walked too. */
+    private fun translationState(modelState: OfflineModelState): TranslationUiState = TranslationUiState(
+        available = true,
+        loaded = true,
+        model = OfflineModels.SHIPPED.copy(version = "hy-mt3-1.8b-q4_k_m-2"),
+        modelState = modelState,
+        installedVersion = "hy-mt3-1.8b-q4_k_m-1",
+        providerConfigured = true,
+    )
 
     @Composable
     private fun Guide(stage: GuideStage) {

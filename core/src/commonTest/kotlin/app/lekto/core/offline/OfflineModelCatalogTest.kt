@@ -79,15 +79,22 @@ class OfflineModelCatalogTest :
             catalog.current() shouldBe cached
         }
 
+        test("a manifest fetched after the entry was read replaces the cached parse") {
+            val derived = DerivedAssetStore(InMemoryVaultFileSystem())
+            val refreshed = OfflineModels.SHIPPED.copy(url = "https://example.test/refreshed.gguf")
+            val catalog = catalog(downloader = { manifest(refreshed) }, derived = derived)
+
+            catalog.current() shouldBe OfflineModels.SHIPPED
+
+            catalog.reload() shouldBe refreshed
+            catalog.current() shouldBe refreshed
+        }
+
         test("a manifest without the shipped model's entry changes nothing") {
             val other = OfflineModels.SHIPPED.copy(id = "another-model")
             val catalog = catalog(downloader = { manifest(other) })
 
             catalog.reload() shouldBe OfflineModels.SHIPPED
-        }
-
-        test("the installer's memory floor is the engine's floor, so the two cannot drift") {
-            OFFLINE_MODEL_MEMORY_FLOOR_BYTES shouldBe OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
         }
 
         test("the shipped entry carries the pinned facts the card and download rely on") {

@@ -514,9 +514,12 @@ provider does. The panel names the engine by name only — `Offline translator` 
 provider's — with no "on this device" clause and no prompt disclosure (§3, Copy).
 **Without an engine**, the sheet says that a phrase needs one while a word has its offline
 dictionary, offers the settings link, the provider when one is configured, and keeps the
-**Translation shortcut**, which needs nothing configured. The body scrolls under the
-sheet's cap, so a long phrase or a long translation never clips or pushes the shortcut past
-the edge. A failure is a sentence in the panel; the reading session is never interrupted.
+**Translation shortcut**, which needs nothing configured. While the offline model loads,
+the panel says `Loading the model…` and offers `Cancel`; a cancelled answer leaves
+`Translation stopped.` with the engine named and no half-answer, and the next selection
+starts cleanly. The body scrolls under the sheet's cap, so a long phrase or a long
+translation never clips or pushes the shortcut past the edge. A failure is a sentence in
+the panel; the reading session is never interrupted.
 
 There are **no dictionary tabs**. The app has one offline dictionary and four external references
 that leave the app; presenting them as tabs would promise a symmetry that does not exist.
@@ -602,9 +605,10 @@ gone; the live region speaks the same counts, or that one refusal, once.
 
 An **index**, not a form: a row per area, its name in the title style and its current value under
 it in the muted ink — `Appearance · Sepia`, `App language · French`, `Reading languages · English,
-Spanish`, `LLM provider · Anthropic, configured`, `Vault and sync · Synced 2 minutes ago`,
-`Anki · Both · Lekto::Français` (or `Anki · Both · 2 decks` when the library reads in several
-languages), then `Attribution` and `About · version`. A `chevron-right`
+Spanish`, `Translation · Offline translator` (or `Your provider`, `Offline translator, not
+installed`, or `Not available on this phone`), `LLM provider · Anthropic, configured`,
+`Vault and sync · Synced 2 minutes ago`, `Anki · Both · Lekto::Français` (or `Anki · Both · 2 decks`
+when the library reads in several languages), then `Attribution` and `About · version`. A `chevron-right`
 closes each row, and a hairline parts two rows of one group, never one after the last.
 
 The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application*, in the small
@@ -660,9 +664,11 @@ endpoint answered.
   this phone.` naming the 6 GB phone the feature needs. It never says when the model is loaded or
   released, never mentions a fingerprint, and shows the licence even before the download. The
   offline row answers only once a model is installed; below the memory floor the card and the row
-  say so, and the Settings index reads `Not available on this phone`. Deleting asks first, and the
-  dialog promises the provider only when one is configured; with no key it says the model can be
-  downloaded again.
+  say so — the row's detail reads `This needs a phone with 6 GB of memory.` — and the Settings
+  index reads `Not available on this phone`. An installed card whose catalogue version has moved
+  adds the quiet line `A newer version is available.` and `Download again`, within **Installed**
+  rather than as an eighth state. Deleting asks first, and the dialog promises the provider only
+  when one is configured; with no key it says the model can be downloaded again.
 - **LLM provider** — provider, key, model. The key is masked with a reveal, and the screen says
   where it is stored: the device's keychain, never the vault. `Connection` tests it and stores it
   only when the provider answered; a stored key shows masked dots rather than an empty field.

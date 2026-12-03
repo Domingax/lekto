@@ -29,13 +29,29 @@ open class OfflineModelCatalog(
     private val json: Json = Json,
 ) {
 
+    /** The parsed entry the cache held when it was first read, or `null` before that read. */
+    private var cached: OfflineModel? = null
+
+    /** Whether [cached] reflects the cache on disk, so a composition never re-parses 1.26 GB's metadata. */
+    private var cacheRead: Boolean = false
+
     /** The entry to render and download: the cached manifest's, or the shipped one. */
-    fun current(): OfflineModel = derived.get(PATH)?.let(::read) ?: shipped
+    fun current(): OfflineModel {
+        if (!cacheRead) {
+            cached = derived.get(PATH)?.let(::read) ?: shipped
+            cacheRead = true
+        }
+        return cached ?: shipped
+    }
 
     /** Fetches the published manifest, caches it only when understood, and reports the entry in force. */
     fun reload(): OfflineModel {
         val refreshed = runCatching { downloader.download(url) }.getOrNull()?.let { bytes ->
-            read(bytes)?.also { derived.put(PATH, bytes) }
+            read(bytes)?.also { model ->
+                derived.put(PATH, bytes)
+                cached = model
+                cacheRead = true
+            }
         }
         return refreshed ?: current()
     }
@@ -44,7 +60,7 @@ open class OfflineModelCatalog(
     private fun read(bytes: ByteArray): OfflineModel? = runCatching {
         val manifest = json.decodeFromString<ModelManifest>(bytes.decodeToString())
         if (manifest.formatVersion != FORMAT_VERSION) return null
-        manifest.models.firstOrNull { model -> model.id == shipped.id }?.takeIf { model -> model.isUsable }
+        manifest.models.firstOrNull { model -> model.id == shipped.id }?.takeIf { model -> model.isWellFormed }
     }.getOrNull()
 
     companion object {

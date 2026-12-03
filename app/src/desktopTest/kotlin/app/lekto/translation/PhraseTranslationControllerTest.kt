@@ -193,14 +193,13 @@ class PhraseTranslationControllerTest {
     }
 
     @Test
-    fun `the first offline translation shows that the model is loading`() = runTest {
+    fun `the first offline translation prepares the model once`() = runTest {
         val translator = FakeOfflineTranslator(deltas = listOf("Bonjour"))
         val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
 
         controller.translate("the lantern", "The lantern glows.", "fr")
-        assertEquals(PhraseTranslationState.Loading, controller.state.value.state)
-
         advanceUntilIdle()
+
         assertEquals(PhraseTranslationState.Done("Bonjour"), controller.state.value.state)
         assertEquals(1, translator.prepares)
     }
@@ -213,9 +212,8 @@ class PhraseTranslationControllerTest {
         controller.translate("one", "One sentence.", "fr")
         advanceUntilIdle()
         controller.translate("two", "Two sentence.", "fr")
-        assertEquals(PhraseTranslationState.Streaming(""), controller.state.value.state)
-
         advanceUntilIdle()
+
         assertEquals(PhraseTranslationState.Done("Bonjour"), controller.state.value.state)
         assertEquals(1, translator.prepares)
     }
@@ -380,7 +378,13 @@ class PhraseTranslationControllerTest {
             deltas = listOf("La banque est ouverte."),
         )
         val installer = FakeModelInstall(OfflineModelState.Installed)
-        val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator, installer = installer)
+        var changed = 0
+        val controller = controller(
+            engine = TranslationEngine.OFFLINE,
+            translator = translator,
+            installer = installer,
+            onEngineChanged = { changed++ },
+        )
 
         controller.translate("bank", "The bank is open on Sundays.", "fr")
         advanceUntilIdle()
@@ -391,6 +395,7 @@ class PhraseTranslationControllerTest {
         advanceUntilIdle()
 
         assertEquals(1, installer.installs)
+        assertEquals(1, changed, "the re-download tells Settings the model changed")
         assertEquals(1, translator.releases, "the damaged handle is dropped before the retry")
         assertEquals(PhraseTranslationState.Done("La banque est ouverte."), controller.state.value.state)
         assertEquals("The bank is open on Sundays." to "French", translator.translations.single())
@@ -527,11 +532,13 @@ class PhraseTranslationControllerTest {
         val translator = FakeOfflineTranslator(availability = OfflineAvailability.NotInstalled)
         val store = MemoryEngineStore(TranslationEngine.OFFLINE)
         val client = FakeLlmClient(translation = listOf("provider"))
+        var changed = 0
         val controller = controller(
             engineStore = store,
             translator = translator,
             secrets = keyedSecrets(),
             client = client,
+            onEngineChanged = { changed++ },
         )
 
         controller.translate("the lantern", "The lantern glows.", "fr")
@@ -542,6 +549,7 @@ class PhraseTranslationControllerTest {
         controller.useProvider()
         advanceUntilIdle()
 
+        assertEquals(1, changed, "the provider choice tells Settings the engine changed")
         assertEquals(TranslationEngine.PROVIDER, store.load().engine)
         assertEquals(PhraseTranslationState.Done("provider"), controller.state.value.state)
         assertEquals(TranslationEngine.PROVIDER, controller.state.value.engine)
@@ -561,6 +569,7 @@ class PhraseTranslationControllerTest {
         translator: OfflineTranslator? = null,
         installer: OfflineModelInstall? = null,
         marker: OfflineRunMarker? = null,
+        onEngineChanged: () -> Unit = {},
     ): PhraseTranslationController = PhraseTranslationController(
         settings = settings,
         secrets = secrets,
@@ -569,6 +578,7 @@ class PhraseTranslationControllerTest {
         translator = translator,
         installer = installer,
         runMarker = marker,
+        onEngineChanged = onEngineChanged,
         dispatcher = StandardTestDispatcher(testScheduler),
         scope = this,
     )

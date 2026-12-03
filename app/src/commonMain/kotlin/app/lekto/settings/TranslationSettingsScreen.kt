@@ -57,6 +57,7 @@ internal const val MODEL_PROGRESS_TAG: String = "translation-model-progress"
 internal const val MODEL_DOWNLOAD_TAG: String = "translation-model-download"
 internal const val MODEL_RETRY_TAG: String = "translation-model-retry"
 internal const val MODEL_DELETE_TAG: String = "translation-model-delete"
+internal const val MODEL_UPDATE_TAG: String = "translation-model-update"
 
 /**
  * The **Translation** screen (issue #370; spec #367; docs/design.md §7.5, §7.6):
@@ -149,9 +150,7 @@ private fun EngineChoices(state: TranslationUiState, actions: SettingsActions) {
             EngineEntry(
                 tag = TRANSLATION_OFFLINE_TAG,
                 title = texts[TextKey.OFFLINE_TRANSLATOR],
-                detail = texts.message(
-                    AppMessage.of(TextKey.OFFLINE_ENGINE_DETAIL, state.model.name, state.model.sizeLabel),
-                ),
+                detail = offlineDetail(state),
                 selected = state.engine == TranslationEngine.OFFLINE,
                 enabled = state.modelState == OfflineModelState.Installed,
                 onClick = { actions.onSelectTranslationEngine(TranslationEngine.OFFLINE) },
@@ -169,10 +168,20 @@ private fun EngineChoices(state: TranslationUiState, actions: SettingsActions) {
     }
 }
 
+/** The offline row's line: below the floor it names the phone the feature needs, not a model it cannot run. */
+@Composable
+private fun offlineDetail(state: TranslationUiState): String {
+    val texts = LocalAppTexts.current
+    return if (state.modelState is OfflineModelState.BelowMemoryFloor) {
+        texts[TextKey.MODEL_BELOW_FLOOR_DETAIL]
+    } else {
+        texts.message(AppMessage.of(TextKey.OFFLINE_ENGINE_DETAIL, state.model.name, state.model.sizeLabel))
+    }
+}
+
 /** One engine: its name, its model or nothing underneath, and the check that marks the chosen one. */
 @Composable
-// One row's independent pieces; a bundle would hide them.
-@Suppress("LongMethod", "CognitiveComplexMethod", "LongParameterList")
+@Suppress("LongParameterList") // The row's independent pieces; a bundle would hide them.
 private fun EngineEntry(
     tag: String,
     title: String,
@@ -194,32 +203,38 @@ private fun EngineEntry(
         role = Role.RadioButton,
         interactionSource = interaction,
     ) {
-        Row(
-            Modifier.padding(vertical = LektoSpacing.BetweenRows),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+        EngineEntryContent(title = title, detail = detail, selected = selected, enabled = enabled)
+    }
+}
+
+/** The row's two lines and its check, so the pressable above stays a wrapper. */
+@Composable
+private fun EngineEntryContent(title: String, detail: String?, selected: Boolean, enabled: Boolean) {
+    Row(
+        Modifier.padding(vertical = LektoSpacing.BetweenRows),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onBackground
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            detail?.let { line ->
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (enabled) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    text = line,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                detail?.let { line ->
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
-            if (selected) ChoiceCheck()
         }
+        if (selected) ChoiceCheck()
     }
 }
 
@@ -286,14 +301,34 @@ private fun ModelStateBlock(
             label = texts[TextKey.TRY_AGAIN],
         )
 
-        OfflineModelState.Installed -> IrreversibleAction(
-            text = texts[TextKey.DELETE],
-            onClick = onDelete,
-            modifier = Modifier.testTag(MODEL_DELETE_TAG),
-        )
+        OfflineModelState.Installed -> InstalledActions(state, onDownload, onDelete)
 
+        // Defensive: an installed file can be refused later by a changed memory report or floor.
         is OfflineModelState.BelowMemoryFloor -> Unit
     }
+}
+
+/** The installed card's quiet update note and download, then the red delete. */
+@Composable
+private fun InstalledActions(state: TranslationUiState, onDownload: () -> Unit, onDelete: () -> Unit) {
+    val texts = LocalAppTexts.current
+    if (state.updateAvailable) {
+        Text(
+            text = texts[TextKey.MODEL_UPDATE_AVAILABLE],
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DownloadAction(
+            tag = MODEL_UPDATE_TAG,
+            onClick = onDownload,
+            label = texts[TextKey.DOWNLOAD_AGAIN],
+        )
+    }
+    IrreversibleAction(
+        text = texts[TextKey.DELETE],
+        onClick = onDelete,
+        modifier = Modifier.testTag(MODEL_DELETE_TAG),
+    )
 }
 
 /** The state's one line, in the reader's language. */

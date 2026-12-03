@@ -3,6 +3,7 @@ package app.lekto.offline
 import app.lekto.OfflineTranslationServices
 import app.lekto.core.offline.JsonTranslationEngineStore
 import app.lekto.core.offline.OfflineDownloadResult
+import app.lekto.core.offline.OfflineModel
 import app.lekto.core.offline.OfflineModelInstaller
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.OfflineModels
@@ -191,6 +192,28 @@ class OfflineTranslationControllerTest {
     }
 
     @Test
+    fun `an older installed model reports an update until it is downloaded again`() = runTest {
+        var offered = model
+        val harness = harness(model = { offered })
+        val controller = controller(harness)
+
+        controller.install()
+        advanceUntilIdle()
+        assertFalse(controller.state.value.updateAvailable)
+
+        offered = model.copy(version = "hy-mt3-1.8b-q4_k_m-2")
+        controller.refresh()
+        advanceUntilIdle()
+        assertTrue(controller.state.value.updateAvailable)
+
+        controller.install()
+        advanceUntilIdle()
+
+        assertFalse(controller.state.value.updateAvailable)
+        assertEquals(offered.version, controller.state.value.installedVersion)
+    }
+
+    @Test
     fun `the app can report a provider that was configured after composition`() = runTest {
         val harness = harness()
         val controller = controller(harness)
@@ -208,15 +231,19 @@ class OfflineTranslationControllerTest {
         val providerConfigured: Boolean,
     )
 
-    private fun harness(providerConfigured: Boolean = false, totalMemoryBytes: Long? = null): Harness {
+    private fun harness(
+        providerConfigured: Boolean = false,
+        totalMemoryBytes: Long? = null,
+        model: () -> OfflineModel = { this.model },
+    ): Harness {
         val derived = DerivedAssetStore(InMemoryVaultFileSystem())
-        val downloader = FakeOfflineModelDownloader(derived, installedBytes = ByteArray(model.sizeBytes.toInt()))
+        val downloader = FakeOfflineModelDownloader(derived, installedBytes = ByteArray(this.model.sizeBytes.toInt()))
         val store = JsonTranslationEngineStore(InMemoryVaultFileSystem())
         val services = OfflineTranslationServices(
             models = OfflineModelInstaller(
                 models = derived,
                 downloader = downloader,
-                model = { model },
+                model = model,
                 totalMemoryBytes = totalMemoryBytes,
             ),
             engineSettings = store,

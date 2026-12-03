@@ -151,7 +151,8 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "\u201C{0}\u201D",
-    TextKey.NO_ENGINE_PROMPT to "A phrase needs a translator.",
+    TextKey.NO_ENGINE_PROMPT to
+        "A phrase needs a translator. A word is looked up in your offline dictionary.",
     TextKey.TRANSLATING to "Translating…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "The provider returned no translation.",
     TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "The offline translator returned no translation.",
@@ -189,6 +190,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.MODEL_DOWNLOAD_PROGRESS_DETAIL to "{0} of {1}",
     TextKey.MODEL_CHECKING to "Checking the file…",
     TextKey.MODEL_INSTALLED to "Installed",
+    TextKey.MODEL_UPDATE_AVAILABLE to "A newer version is available.",
     TextKey.MODEL_DOWNLOAD_FAILED to "Download failed.",
     TextKey.MODEL_DOWNLOAD_FAILED_DETAIL to "The download was interrupted or damaged. Try again.",
     TextKey.MODEL_NO_SPACE to "Not enough space.",

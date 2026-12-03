@@ -7,6 +7,9 @@ package app.lekto.text
  */
 internal val FrenchTexts: AppTexts by lazy { AppTexts(FrenchTable, FrenchLanguageNames, EnglishTable) }
 
+/** The one French word for "try again", shared by the catalogue, settings and guide actions. */
+private const val TRY_AGAIN_TEXT: String = "Réessayer"
+
 private val FrenchTable: Map<TextKey, String> = mapOf(
     // Navigation and controls.
     TextKey.LIBRARY to "Bibliothèque",
@@ -88,7 +91,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_READ to "Lire",
     TextKey.CATALOGUE_BACK_TO_CATALOGUE to "Retour au catalogue",
     TextKey.CATALOGUE_DOWNLOAD_FAILED to "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",
-    TextKey.RETRY to "Réessayer",
+    TextKey.RETRY to TRY_AGAIN_TEXT,
     TextKey.CATALOGUE_CREDIT_AUTHOR to "Texte de {0}.",
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Édition du domaine public de {0}, sous {1}.",
     TextKey.CATALOGUE_CREDIT_LICENSED to "Édition de {0}, sous {1}.",
@@ -152,7 +155,8 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "« {0} »",
-    TextKey.NO_ENGINE_PROMPT to "Une phrase a besoin d'un traducteur.",
+    TextKey.NO_ENGINE_PROMPT to
+        "Une phrase a besoin d'un traducteur. Un mot se consulte dans votre dictionnaire hors ligne.",
     TextKey.TRANSLATING to "Traduction…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "Le fournisseur n'a renvoyé aucune traduction.",
     TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "Le traducteur hors ligne n'a renvoyé aucune traduction.",
@@ -190,6 +194,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.MODEL_DOWNLOAD_PROGRESS_DETAIL to "{0} sur {1}",
     TextKey.MODEL_CHECKING to "Vérification du fichier…",
     TextKey.MODEL_INSTALLED to "Installé",
+    TextKey.MODEL_UPDATE_AVAILABLE to "Une nouvelle version est disponible.",
     TextKey.MODEL_DOWNLOAD_FAILED to "Échec du téléchargement.",
     TextKey.MODEL_DOWNLOAD_FAILED_DETAIL to
         "Le téléchargement a été interrompu ou endommagé. Réessayez.",
@@ -203,7 +208,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
         "Votre fournisseur répondra jusqu'à ce que vous le téléchargiez à nouveau.",
     TextKey.MODEL_DELETE_MESSAGE_NO_PROVIDER to
         "Téléchargez-le à nouveau quand vous voudrez traduire hors ligne.",
-    TextKey.TRY_AGAIN to "Réessayer",
+    TextKey.TRY_AGAIN to TRY_AGAIN_TEXT,
     TextKey.SETTINGS_GROUP_READING to "Lecture",
     TextKey.SETTINGS_GROUP_DATA to "Données",
     TextKey.SETTINGS_GROUP_APPLICATION to "Application",
@@ -508,7 +513,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.GUIDE_DOWNLOAD_REFUSED to
         "Cette version ne comprend pas les données de langue publiées. Mettez l'application à jour.",
     TextKey.GUIDE_DOWNLOAD_LANGUAGE_NOT_OFFERED to "Cette langue n'est pas encore publiée.",
-    TextKey.GUIDE_DOWNLOAD_RETRY to "Réessayer",
+    TextKey.GUIDE_DOWNLOAD_RETRY to TRY_AGAIN_TEXT,
     TextKey.GUIDE_DOWNLOAD_RESUME to "Reprendre",
     TextKey.GUIDE_LEVEL_NOT_SET to "Votre niveau de lecture n'est pas encore défini. Réglages ▸ Langues.",
     TextKey.GUIDE_BAND_A1 to "Débutant",

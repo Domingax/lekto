@@ -18,6 +18,11 @@ The dictionary pack is a separate **CC BY-SA 4.0** artifact and is never
 committed here. The shipped **Sample catalogue** carries a small attributed
 excerpt of it, not the pack (ADR-0049).
 
+The **Offline translator**'s model weights are downloaded at runtime, never resolved
+by Gradle, so they sit outside this licence gate; their pinned address, digest and
+Apache-2.0 attribution are recorded in
+[ADR-0059](adr/0059-offline-translator-sits-beside-the-provider.md).
+
 ## Vulnerability alerts
 
 Vulnerability alerts are enabled once per repository with
