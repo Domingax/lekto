@@ -93,7 +93,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Édition du domaine public de {0}, sous {1}.",
     TextKey.CATALOGUE_CREDIT_LICENSED to "Édition de {0}, sous {1}.",
     TextKey.CATALOGUE_DOWNLOAD_PROGRESS to "Progression du téléchargement de {0}",
-    TextKey.CATALOGUE_SOURCES to "Sources : {0}",
+    TextKey.CATALOGUE_SOURCE_PAGE to "Ouvrir la page source",
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "Aucun mot enregistré",

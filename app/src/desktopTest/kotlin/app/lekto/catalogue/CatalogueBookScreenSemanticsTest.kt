@@ -83,12 +83,33 @@ class CatalogueBookScreenSemanticsTest {
         onNodeWithContentDescription("A diamond, a household and a long night.").assertIsDisplayed()
         onNodeWithText("Text by Wilkie Collins. Public domain edition from Standard Ebooks, under CC0-1.0.")
             .assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertIsDisplayed()
         onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertIsDisplayed()
 
         onNodeWithTag(CATALOGUE_BACK_TAG).performClick()
         awaitRow()
 
         onNodeWithTag(catalogueRowTag(entry)).assertIsFocused()
+    }
+
+    @Test
+    fun theSourcePageActionOpensTheEditionAtItsSource() = runComposeUiTest {
+        var opened: String? = null
+        setContent {
+            App(
+                environment(
+                    InMemoryLibrary(),
+                    catalogue = listOf(entry),
+                    openUrl = { url -> opened = url },
+                ),
+            )
+        }
+        openCatalogue()
+        openPage()
+
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).performClick()
+
+        assertEquals(entry.pageUrl, opened)
     }
 
     @Test

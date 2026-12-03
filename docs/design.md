@@ -724,10 +724,11 @@ while it loads, offline, or after any failure the plate is the face, so a row is
 pushed screen: `Catalogue` as the back control, the plate or the source's cover on its rule at
 104 dp (180 dp on a wide window) with the title, the **Author** and the language banded beside it
 on a phone, then the synopsis in the reading serif at a 46-character measure with a drop cap, then
-the facts as a short list — `Source` and `Licence` — and a credit line built from the licence
-itself. The synopsis is the source's, never the app's: an **Entry** whose source supplies none
-shows no synopsis, and the page closes the gap on its own. The synopsis follows the metadata band
-closely — 16 dp, not a between-blocks gap — because the two read as one statement of the book.
+the facts as a short list — `Source` and `Licence` — a credit line built from the licence itself,
+and an `Open source page` action that opens the edition where it came from. The synopsis is the
+source's, never the app's: an **Entry** whose source supplies none shows no synopsis, and the page
+closes the gap on its own. The synopsis follows the metadata band closely — 16 dp, not a
+between-blocks gap — because the two read as one statement of the book.
 
 At its foot a fixed action bar holds **one state at a time**, on one centred axis: a filled
 `Download` with no sentence beneath it; while it runs, `Downloading` with a tabular percentage over
@@ -757,10 +758,12 @@ offers; an offered language with no entry is not a chip. They open on the reader
 languages, and when none of those is offered every chip is selected, so the shelf shows what it
 has instead of explaining what it does not.
 
-A quiet line at the foot of the list names the sources and the licences their entries arrive
-under, taken from the shipped entries themselves — `Standard Ebooks (CC0-1.0) · Liber Liber
-(CC-BY-NC-SA-4.0)`. It is a fact about the asset, never a sentence about the product, and a source
-or a licence the pipeline adds appears without an app change.
+The sources and the licences their entries arrive under are not stated on this list:
+**Attribution** names each source, the licence its entries arrive under and that licence's own
+deed, and the source's site; a book's fourth cover carries its own `Source` and `Licence`, a
+credit line built from that licence, and an `Open source page` action that opens the edition
+where it came from. Each is derived from the shipped entries, so a source or a licence the
+pipeline adds appears without an app change.
 
 **States**: a query with no match names it back and offers `Clear search`; a failed download is a
 block inside the action bar, never a screen. There is no empty catalogue — the asset ships with

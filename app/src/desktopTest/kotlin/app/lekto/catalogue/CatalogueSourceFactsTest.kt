@@ -3,6 +3,7 @@ package app.lekto.catalogue
 import app.lekto.core.catalogue.CatalogueEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * The source facts the app derives from the shipped **Entries** (issue #362;
@@ -22,11 +23,18 @@ class CatalogueSourceFactsTest {
 
         assertEquals(
             listOf(
-                CatalogueSourceFacts("liber_liber", "Liber Liber", "CC-BY-NC-SA-4.0", "https://liber_liber.example"),
+                CatalogueSourceFacts(
+                    "liber_liber",
+                    "Liber Liber",
+                    "CC-BY-NC-SA-4.0",
+                    "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+                    "https://liber_liber.example",
+                ),
                 CatalogueSourceFacts(
                     "standard_ebooks",
                     "Standard Ebooks",
                     "CC0-1.0",
+                    "https://creativecommons.org/publicdomain/zero/1.0/",
                     "https://standard_ebooks.example",
                 ),
             ),
@@ -62,6 +70,19 @@ class CatalogueSourceFactsTest {
     fun `a known source keeps the name the app writes for it`() {
         assertEquals("Standard Ebooks", catalogueSourceName("standard_ebooks"))
         assertEquals("Liber Liber", catalogueSourceName("liber_liber"))
+    }
+
+    @Test
+    fun `a shipped licence points at its deed and an unknown one names no address`() {
+        assertEquals(
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            catalogueLicenceUrl("CC0-1.0"),
+        )
+        assertEquals(
+            "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+            catalogueLicenceUrl("CC-BY-NC-SA-4.0"),
+        )
+        assertNull(catalogueLicenceUrl("CC-BY-4.0"))
     }
 }
 
