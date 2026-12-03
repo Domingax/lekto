@@ -2,6 +2,7 @@ package app.lekto.catalogue
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.App
 import app.lekto.InMemoryLibrary
@@ -110,6 +112,23 @@ class CatalogueBookScreenSemanticsTest {
         onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).performClick()
 
         assertEquals(entry.pageUrl, opened)
+    }
+
+    @Test
+    fun aWideWindowAlsoShowsTheSourcePageAction() = runSkikoComposeUiTest(size = Size(1200f, 900f)) {
+        setContent {
+            LektoTheme {
+                CatalogueBookScreen(
+                    entry = entry,
+                    state = CatalogueEntryState.NotDownloaded,
+                    actions = CatalogueBookActions(),
+                    modifier = Modifier.size(width = 1200.dp, height = 900.dp),
+                )
+            }
+        }
+
+        onNodeWithText("Standard Ebooks").assertIsDisplayed()
+        onNodeWithTag(CATALOGUE_SOURCE_PAGE_TAG).assertIsDisplayed()
     }
 
     @Test
