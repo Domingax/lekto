@@ -69,6 +69,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Hy-MT3-1.8B — Apache-2.0
+
+The **Offline translator** can run **Hy-MT3-1.8B**, a translation model by
+**Tencent Hunyuan** licensed under [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+Its weights are not bundled with Lekto: the reader downloads them at runtime from
+the pinned file named on [the model card](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF),
+and the app names the model, its author and its licence on the model card and on
+the attribution screen. The licence text is the Apache License, Version 2.0, at
+<https://www.apache.org/licenses/LICENSE-2.0>.
+
+## Llamatik — MIT
+
+The Android build reaches the model through
+[Llamatik](https://github.com/llamatik/Llamatik) (`com.llamatik:core-android`),
+an MIT-licensed Kotlin binding over [llama.cpp](https://github.com/ggml-org/llama.cpp),
+also MIT-licensed. The binding is a Gradle dependency, so the dependency licence
+check records it; the model weights above are downloaded and are not.
+
 ## Generator
 
 The Kotlin files were converted from SVG by [Valkyrie](https://github.com/ComposeGears/Valkyrie)

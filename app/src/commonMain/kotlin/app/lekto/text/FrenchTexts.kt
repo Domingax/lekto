@@ -332,10 +332,14 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
         "La lettre de l'icône est le tracé d'un glyphe de Noto Serif (SIL OFL 1.1) : " +
         "Copyright 2022 The Noto Project Authors ; la police elle-même n'est pas embarquée dans " +
         "Lekto. Les notices complètes sont dans THIRD-PARTY-NOTICES.md, à la racine du projet.",
+    TextKey.ATTRIBUTION_MODEL_GRANT to
+        "La traduction hors ligne utilise un modèle que vous téléchargez à l'installation ; il " +
+        "n'est pas intégré à Lekto. Son auteur, sa licence et sa source sont nommés ci-dessous.",
     TextKey.FIELD_SOURCE to "Source",
     TextKey.FIELD_DATA to "Données",
     TextKey.FIELD_LICENCE to "Licence",
     TextKey.FIELD_MODIFICATIONS to "Modifications",
+    TextKey.FIELD_AUTHOR to "Auteur",
 
     // Messages.
     TextKey.MESSAGE_IMPORT_FAILED to "L'importation a échoué.",

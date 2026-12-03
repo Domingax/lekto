@@ -74,6 +74,11 @@ you; after that your own choice is kept. Deleting the model hands answering back
 to your provider only when one is configured — with no key, the panel says the
 model is missing and offers the ways to get an answer back.
 
+The model card names the model's author and its licence before you download
+anything, and the **Attribution** screen in Settings lists the model, its licence
+and its source whether or not it is installed. The weights belong to their author
+and are downloaded when you install the model, not bundled with Lekto.
+
 The lookup panel names the engine that answered — `Offline translator` or your
 provider's name — and labels the answer `The sentence, translated` for the
 offline engine and `The phrase, translated` for a provider.
