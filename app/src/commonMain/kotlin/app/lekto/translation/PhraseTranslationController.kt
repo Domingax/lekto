@@ -9,10 +9,13 @@ import app.lekto.core.llm.LlmTranslationRequest
 import app.lekto.core.llm.translationPrompt
 import app.lekto.core.offline.OfflineAvailability
 import app.lekto.core.offline.OfflineFailure
+import app.lekto.core.offline.OfflineModelState
+import app.lekto.core.offline.OfflineRunMarker
 import app.lekto.core.offline.OfflineTranslationEvent
 import app.lekto.core.offline.OfflineTranslator
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.offline.TranslationEngineStore
+import app.lekto.core.offline.afterModelInstalled
 import app.lekto.core.offline.withChoice
 import app.lekto.core.secret.SecretResult
 import app.lekto.core.secret.SecretStore
@@ -31,11 +34,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * What the phrase panel is doing for the selected phrase (issues #89, #371): no
- * engine is wired or usable [NoEngine], the **Offline translator** has no model
+ * What the phrase panel is doing for the selected phrase (issues #89, #371, #372):
+ * no engine is wired or usable [NoEngine], the **Offline translator** has no model
  * [NoModel] or cannot run on this phone [BelowMemoryFloor], a translation is
- * loading [Loading] or [Streaming], it finished [Done], or it failed inline
- * [Failed] without interrupting the reading session.
+ * loading [Loading], streaming [Streaming], being repaired [Redownloading], it
+ * finished [Done], it stopped at the reader's request [Stopped], or the offline
+ * model reported a failure with its own next step ([Corrupt], [LoadFailed],
+ * [OutOfMemory]). [Failed] is the provider's and the engine-unavailable case;
+ * no failure is an exception and none interrupts the reading session.
  */
 sealed interface PhraseTranslationState {
 
@@ -57,6 +63,21 @@ sealed interface PhraseTranslationState {
     /** The engine finished; [text] is the complete translation. */
     data class Done(val text: String) : PhraseTranslationState
 
+    /** The reader stopped the translation; the panel rests with no stale half-answer. */
+    data object Stopped : PhraseTranslationState
+
+    /** The installed model file cannot be used; downloading it again is the next step. */
+    data object Corrupt : PhraseTranslationState
+
+    /** The engine produced no answer; the reader can try the phrase again. */
+    data object LoadFailed : PhraseTranslationState
+
+    /** The model did not fit in memory, now or on the last run; retrying is the next step. */
+    data object OutOfMemory : PhraseTranslationState
+
+    /** A new copy of the model is downloading before the phrase is retried. */
+    data object Redownloading : PhraseTranslationState
+
     /** The engine or the network failed; [message] is honest and safe to show inline. */
     data class Failed(val message: AppMessage) : PhraseTranslationState
 }
@@ -74,11 +95,25 @@ data class PhraseTranslationUiState(
 )
 
 /**
- * The phrase-translation state holder (issues #89, #371; ADR-0022): it reads the
- * reader's chosen engine and asks exactly one engine to answer — the **Offline
- * translator** from its model file, or the **LLM provider** from its
+ * Replaces the installed model file when the panel says it is damaged (issue
+ * #372). It blocks, so the controller runs it on its own dispatcher; a result the
+ * panel has no next step for keeps the damaged state rather than claiming a fix.
+ */
+fun interface OfflineModelInstall {
+    fun install(): OfflineModelState
+}
+
+/**
+ * The phrase-translation state holder (issues #89, #371, #372; ADR-0022): it
+ * reads the reader's chosen engine and asks exactly one engine to answer — the
+ * **Offline translator** from its model file, or the **LLM provider** from its
  * configuration and **API key**. It cancels the stream when the panel closes and
  * releases the offline model only when the reader leaves the book.
+ *
+ * Every offline failure is a first-class panel state with its own next step, and
+ * the run marker records a load that never finished, so a model the system kills
+ * under memory pressure is reported on the next reader open rather than retried
+ * blindly.
  *
  * The [dispatcher] is injected because the transport and the engine load block and
  * a hard-coded one cannot be driven by virtual time (docs/development.md,
@@ -92,6 +127,8 @@ class PhraseTranslationController(
     private val client: LlmClient? = null,
     private val engineSettings: TranslationEngineStore? = null,
     private val translator: OfflineTranslator? = null,
+    private val installer: OfflineModelInstall? = null,
+    private val runMarker: OfflineRunMarker? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val scope: CoroutineScope,
 ) {
@@ -110,6 +147,18 @@ class PhraseTranslationController(
     /** The last request, so the panel's "use your provider" fallback can retry the same phrase. */
     private var lastRequest: Request? = null
 
+    /** A previous run left the marker set, so the first offline answer must report the memory state. */
+    private var uncleanLastRun: Boolean = false
+
+    /**
+     * Marks the session boundary: a run that never finished is reported by the
+     * next offline answer as the memory state, once, so the reader sees the
+     * reason instead of the app reloading the same model in a loop.
+     */
+    fun readerOpened() {
+        uncleanLastRun = runMarker?.isUnclean() == true
+    }
+
     /**
      * Starts streaming a translation of [selection] in the context of [sentence],
      * cancelling any previous stream. The engine stored for this reader answers:
@@ -126,15 +175,55 @@ class PhraseTranslationController(
         }
     }
 
-    /** Stops the stream and leaves an honest resting state, with no stale half-answer. */
+    /** Stops the stream and leaves a neutral resting state, with no stale half-answer. */
     fun cancel() {
         begin()
+        runMarker?.clear()
         _state.update { current ->
             if (current.state.isInFlight()) {
-                current.copy(state = PhraseTranslationState.Failed(AppMessage.of(TextKey.TRANSLATION_STOPPED)))
+                current.copy(state = PhraseTranslationState.Stopped)
             } else {
                 current
             }
+        }
+    }
+
+    /** Retries the phrase the panel last showed, so a failed load has a way forward. */
+    fun retry() {
+        lastRequest?.let { request -> translate(request.selection, request.sentence, request.targetLanguage) }
+    }
+
+    /**
+     * Downloads the model again, replacing a damaged file, then retries the same
+     * phrase once the new file is installed. A failed download keeps the damaged
+     * state and its next step rather than pretending the model was repaired.
+     */
+    fun redownload() {
+        val install = installer ?: return
+        val request = lastRequest
+        val fallback = providerSetup()?.config?.provider?.label
+        val run = begin()
+        _state.value = PhraseTranslationUiState(
+            engine = TranslationEngine.OFFLINE,
+            providerName = fallback,
+            state = PhraseTranslationState.Redownloading,
+        )
+        job = scope.launch {
+            val installed = withContext(dispatcher) { install.install() } == OfflineModelState.Installed
+            if (!isCurrent(run)) return@launch
+            if (!installed || request == null) {
+                failed(fallback, OfflineFailure.Corrupt)
+                return@launch
+            }
+            modelLoaded = false
+            // Drop any handle the engine still holds on the damaged file before the
+            // adapter is asked to load the replacement.
+            translator?.release()
+            recordInstall()
+            // The retry is a new run; do not cancel the coroutine that just finished
+            // the download by handing its own job to begin().
+            job = null
+            translate(request.selection, request.sentence, request.targetLanguage)
         }
     }
 
@@ -151,6 +240,7 @@ class PhraseTranslationController(
     /** Stops the stream — the panel closed — without releasing the loaded model. */
     fun dismiss() {
         begin()
+        runMarker?.clear()
         _state.value = PhraseTranslationUiState()
     }
 
@@ -159,6 +249,8 @@ class PhraseTranslationController(
         begin()
         translator?.release()
         modelLoaded = false
+        uncleanLastRun = false
+        runMarker?.clear()
         _state.value = PhraseTranslationUiState()
     }
 
@@ -198,6 +290,11 @@ class PhraseTranslationController(
             return
         }
         val fallback = providerSetup()?.config?.provider?.label
+        if (uncleanLastRun) {
+            uncleanLastRun = false
+            failed(fallback, OfflineFailure.OutOfMemory)
+            return
+        }
         when (val availability = offline.availability()) {
             OfflineAvailability.Ready -> startOffline(run, offline, request, fallback)
             OfflineAvailability.NotInstalled -> unavailable(PhraseTranslationState.NoModel, fallback)
@@ -217,6 +314,9 @@ class PhraseTranslationController(
         val sentence = request.sentence?.takeIf { it.isNotBlank() } ?: request.selection
         val language = request.targetLanguage?.takeIf { it.isNotBlank() }?.let(::readingLanguageName).orEmpty()
         val offlineRun = OfflineRun(sentence, language, fallback)
+        // From here until the run ends, a process death leaves the marker set so the
+        // next reader open can say what happened instead of loading again blindly.
+        runMarker?.markUnclean()
         job = scope.launch {
             val prepared = if (modelLoaded) {
                 OfflineAvailability.Ready
@@ -234,7 +334,9 @@ class PhraseTranslationController(
                     fallback,
                 )
 
-                is OfflineAvailability.Unusable -> failed(fallback, prepared.reason)
+                // `prepare` only runs once a file exists and the floor is met, so a
+                // load failure here is the installed file's own failure (#372).
+                is OfflineAvailability.Unusable -> failed(fallback, prepared.reason.onInstalledFile())
             }
         }
     }
@@ -270,7 +372,7 @@ class PhraseTranslationController(
         when (event) {
             is OfflineTranslationEvent.Delta -> append(event.text)
 
-            OfflineTranslationEvent.Completed -> Unit
+            OfflineTranslationEvent.Completed -> runMarker?.clear()
 
             is OfflineTranslationEvent.Failed -> {
                 if (event.reason != OfflineFailure.Missing) modelLoaded = false
@@ -287,6 +389,7 @@ class PhraseTranslationController(
     }
 
     private fun complete() {
+        runMarker?.clear()
         _state.update { current ->
             val streaming = current.state as? PhraseTranslationState.Streaming ?: return@update current
             current.copy(state = PhraseTranslationState.Done(streaming.text))
@@ -294,6 +397,7 @@ class PhraseTranslationController(
     }
 
     private fun unavailable(state: PhraseTranslationState, providerName: String?) {
+        runMarker?.clear()
         _state.value = PhraseTranslationUiState(
             engine = TranslationEngine.OFFLINE,
             providerName = providerName,
@@ -302,15 +406,20 @@ class PhraseTranslationController(
     }
 
     private fun failed(providerName: String?, reason: OfflineFailure) {
-        if (reason == OfflineFailure.Missing) {
-            unavailable(PhraseTranslationState.NoModel, providerName)
-            return
-        }
+        runMarker?.clear()
         _state.value = PhraseTranslationUiState(
             engine = TranslationEngine.OFFLINE,
             providerName = providerName,
-            state = PhraseTranslationState.Failed(failureMessage(reason)),
+            state = offlineFailureState(reason),
         )
+    }
+
+    /** A model that was installed successfully once turns the offline choice on, as #370 settled. */
+    private fun recordInstall() {
+        val store = engineSettings ?: return
+        val stored = store.load()
+        val next = stored.afterModelInstalled()
+        if (next != stored) store.save(next)
     }
 
     private fun providerSetup(): ProviderSetup? {
@@ -339,12 +448,20 @@ class PhraseTranslationController(
 private fun PhraseTranslationState.isInFlight(): Boolean =
     this is PhraseTranslationState.Loading || this is PhraseTranslationState.Streaming
 
-/** The panel's honest copy for an offline failure; #372 refines each state's next step. */
-private fun failureMessage(reason: OfflineFailure): AppMessage = when (reason) {
-    OfflineFailure.Missing -> AppMessage.of(TextKey.OFFLINE_NOT_INSTALLED)
-    OfflineFailure.LoadFailed -> AppMessage.of(TextKey.OFFLINE_LOAD_FAILED)
-    OfflineFailure.OutOfMemory -> AppMessage.of(TextKey.OFFLINE_OUT_OF_MEMORY)
-    OfflineFailure.Corrupt -> AppMessage.of(TextKey.OFFLINE_MODEL_DAMAGED)
-    OfflineFailure.Cancelled -> AppMessage.of(TextKey.TRANSLATION_STOPPED)
-    OfflineFailure.EngineUnavailable -> AppMessage.of(TextKey.OFFLINE_UNAVAILABLE)
+/** The panel's honest state for an offline failure, each with its own next step (#372). */
+private fun offlineFailureState(reason: OfflineFailure): PhraseTranslationState = when (reason) {
+    OfflineFailure.Missing -> PhraseTranslationState.NoModel
+    OfflineFailure.LoadFailed -> PhraseTranslationState.LoadFailed
+    OfflineFailure.OutOfMemory -> PhraseTranslationState.OutOfMemory
+    OfflineFailure.Corrupt -> PhraseTranslationState.Corrupt
+    OfflineFailure.Cancelled -> PhraseTranslationState.Stopped
+    OfflineFailure.EngineUnavailable -> PhraseTranslationState.Failed(AppMessage.of(TextKey.OFFLINE_UNAVAILABLE))
 }
+
+/**
+ * A failure reported while a file is installed and the phone clears the floor.
+ * The engine could not use the file it has, which is the damaged-model case; the
+ * other reasons keep their own next step.
+ */
+private fun OfflineFailure.onInstalledFile(): OfflineFailure =
+    if (this == OfflineFailure.LoadFailed) OfflineFailure.Corrupt else this

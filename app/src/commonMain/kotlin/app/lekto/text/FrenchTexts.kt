@@ -167,6 +167,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.OFFLINE_LOAD_FAILED to "Le traducteur hors ligne n'a pas démarré.",
     TextKey.OFFLINE_OUT_OF_MEMORY to "Le traducteur hors ligne a manqué de mémoire.",
     TextKey.OFFLINE_MODEL_DAMAGED to "Le fichier du modèle est endommagé.",
+    TextKey.OFFLINE_MODEL_DOWNLOADING to "Téléchargement du modèle…",
     TextKey.OFFLINE_UNAVAILABLE to "Le traducteur hors ligne n'est pas disponible dans cette version.",
 
     // Settings.

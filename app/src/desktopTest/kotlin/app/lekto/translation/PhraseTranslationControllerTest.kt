@@ -9,6 +9,8 @@ import app.lekto.core.llm.LlmTranslationEvent
 import app.lekto.core.llm.LlmTranslationRequest
 import app.lekto.core.offline.OfflineAvailability
 import app.lekto.core.offline.OfflineFailure
+import app.lekto.core.offline.OfflineModelState
+import app.lekto.core.offline.OfflineRunMarker
 import app.lekto.core.offline.OfflineTranslator
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.offline.TranslationEngineSettings
@@ -19,7 +21,6 @@ import app.lekto.testkit.FakeOfflineTranslator
 import app.lekto.testkit.InMemoryLlmSettingsStore
 import app.lekto.testkit.InMemorySecretStore
 import app.lekto.text.AppMessage
-import app.lekto.text.TextKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,7 +42,10 @@ import kotlin.test.assertTrue
  * the asynchronous work and no model file is ever needed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-@Suppress("TooManyFunctions") // One state holder, one test per behaviour; splitting the class hides it.
+@Suppress(
+    "TooManyFunctions",
+    "LargeClass",
+) // One state holder, one test per behaviour; splitting the class hides it.
 class PhraseTranslationControllerTest {
 
     private val connected = LlmProviderConfig(LlmProvider.ANTHROPIC, "claude-3")
@@ -291,7 +295,7 @@ class PhraseTranslationControllerTest {
     }
 
     @Test
-    fun `cancelling an offline stream stops it and leaves no half-answer`() = runTest {
+    fun `cancelling an offline stream stops it and leaves a neutral stopped state`() = runTest {
         val translator = FakeOfflineTranslator(deltas = listOf("La lanterne"))
         translator.gate = CompletableDeferred()
         val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
@@ -304,14 +308,23 @@ class PhraseTranslationControllerTest {
         advanceUntilIdle()
 
         assertEquals(1, translator.cancelled)
-        assertEquals(
-            PhraseTranslationState.Failed(AppMessage.of(TextKey.TRANSLATION_STOPPED)),
-            controller.state.value.state,
-        )
+        assertEquals(PhraseTranslationState.Stopped, controller.state.value.state)
+        assertEquals(TranslationEngine.OFFLINE, controller.state.value.engine)
     }
 
     @Test
-    fun `an offline load failure is reported inline`() = runTest {
+    fun `an engine-reported cancellation leaves the neutral stopped state`() = runTest {
+        val translator = FakeOfflineTranslator(failure = OfflineFailure.Cancelled)
+        val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.Stopped, controller.state.value.state)
+    }
+
+    @Test
+    fun `a load that fails on an installed file is reported as a damaged model`() = runTest {
         val translator = FakeOfflineTranslator(
             preparation = OfflineAvailability.Unusable(OfflineFailure.LoadFailed),
         )
@@ -320,25 +333,168 @@ class PhraseTranslationControllerTest {
         controller.translate("the lantern", "The lantern glows.", "fr")
         advanceUntilIdle()
 
-        assertEquals(
-            PhraseTranslationState.Failed(AppMessage.of(TextKey.OFFLINE_LOAD_FAILED)),
-            controller.state.value.state,
-        )
+        assertEquals(PhraseTranslationState.Corrupt, controller.state.value.state)
         assertTrue(translator.translations.isEmpty())
     }
 
     @Test
-    fun `an offline stream failure is reported inline`() = runTest {
+    fun `a model the engine reports as corrupt is a damaged model`() = runTest {
+        val translator = FakeOfflineTranslator(
+            availability = OfflineAvailability.Unusable(OfflineFailure.Corrupt),
+        )
+        val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.Corrupt, controller.state.value.state)
+        assertEquals(0, translator.prepares)
+    }
+
+    @Test
+    fun `a streamed load failure has its own state`() = runTest {
+        val translator = FakeOfflineTranslator(deltas = listOf("La"), failure = OfflineFailure.LoadFailed)
+        val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.LoadFailed, controller.state.value.state)
+    }
+
+    @Test
+    fun `a streamed out-of-memory failure has its own state`() = runTest {
         val translator = FakeOfflineTranslator(deltas = listOf("La"), failure = OfflineFailure.OutOfMemory)
         val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
 
         controller.translate("the lantern", "The lantern glows.", "fr")
         advanceUntilIdle()
 
-        assertEquals(
-            PhraseTranslationState.Failed(AppMessage.of(TextKey.OFFLINE_OUT_OF_MEMORY)),
-            controller.state.value.state,
+        assertEquals(PhraseTranslationState.OutOfMemory, controller.state.value.state)
+    }
+
+    @Test
+    fun `a damaged model downloads again and retries the same phrase once installed`() = runTest {
+        val translator = FakeOfflineTranslator(
+            preparation = OfflineAvailability.Unusable(OfflineFailure.LoadFailed),
+            deltas = listOf("La banque est ouverte."),
         )
+        val installer = FakeModelInstall(OfflineModelState.Installed)
+        val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator, installer = installer)
+
+        controller.translate("bank", "The bank is open on Sundays.", "fr")
+        advanceUntilIdle()
+        assertEquals(PhraseTranslationState.Corrupt, controller.state.value.state)
+
+        translator.preparation = OfflineAvailability.Ready
+        controller.redownload()
+        advanceUntilIdle()
+
+        assertEquals(1, installer.installs)
+        assertEquals(1, translator.releases, "the damaged handle is dropped before the retry")
+        assertEquals(PhraseTranslationState.Done("La banque est ouverte."), controller.state.value.state)
+        assertEquals("The bank is open on Sundays." to "French", translator.translations.single())
+    }
+
+    @Test
+    fun `a re-download that fails keeps the damaged model state`() = runTest {
+        val translator = FakeOfflineTranslator(
+            preparation = OfflineAvailability.Unusable(OfflineFailure.Corrupt),
+        )
+        val controller = controller(
+            engine = TranslationEngine.OFFLINE,
+            translator = translator,
+            installer = FakeModelInstall(OfflineModelState.Failed),
+        )
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+        controller.redownload()
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.Corrupt, controller.state.value.state)
+    }
+
+    @Test
+    fun `a reader can retry the phrase after a failed load`() = runTest {
+        val translator = FakeOfflineTranslator(
+            preparation = OfflineAvailability.Unusable(OfflineFailure.LoadFailed),
+        )
+        val controller = controller(engine = TranslationEngine.OFFLINE, translator = translator)
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+        assertEquals(PhraseTranslationState.Corrupt, controller.state.value.state)
+
+        translator.preparation = OfflineAvailability.Ready
+        translator.deltas = listOf("La lanterne brille.")
+        controller.retry()
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.Done("La lanterne brille."), controller.state.value.state)
+    }
+
+    @Test
+    fun `an unclean last run is reported on the next reader open without loading the model`() = runTest {
+        val marker = MemoryRunMarker(unclean = true)
+        val translator = FakeOfflineTranslator(deltas = listOf("Bonjour"))
+        val controller = controller(
+            engine = TranslationEngine.OFFLINE,
+            translator = translator,
+            marker = marker,
+        )
+
+        controller.readerOpened()
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.OutOfMemory, controller.state.value.state)
+        assertEquals(0, translator.prepares)
+        assertTrue(!marker.unclean, "the reported run is consumed, not repeated")
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.Done("Bonjour"), controller.state.value.state)
+        assertEquals(1, translator.prepares, "the next attempt may try the load again")
+    }
+
+    @Test
+    fun `a clean run leaves no unclean marker behind`() = runTest {
+        val marker = MemoryRunMarker()
+        val translator = FakeOfflineTranslator(deltas = listOf("Bonjour"))
+        val controller = controller(
+            engine = TranslationEngine.OFFLINE,
+            translator = translator,
+            marker = marker,
+        )
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+
+        assertEquals(PhraseTranslationState.Done("Bonjour"), controller.state.value.state)
+        assertTrue(!marker.unclean, "a completed run is clean")
+    }
+
+    @Test
+    fun `leaving the reader clears the unclean marker`() = runTest {
+        val marker = MemoryRunMarker()
+        val translator = FakeOfflineTranslator(deltas = listOf("Bonjour"))
+        translator.gate = CompletableDeferred()
+        val controller = controller(
+            engine = TranslationEngine.OFFLINE,
+            translator = translator,
+            marker = marker,
+        )
+
+        controller.translate("the lantern", "The lantern glows.", "fr")
+        advanceUntilIdle()
+        assertTrue(marker.unclean, "the run is in flight")
+
+        controller.release()
+        advanceUntilIdle()
+
+        assertTrue(!marker.unclean)
     }
 
     @Test
@@ -403,12 +559,16 @@ class PhraseTranslationControllerTest {
         engine: TranslationEngine = TranslationEngine.PROVIDER,
         engineStore: TranslationEngineStore = MemoryEngineStore(engine),
         translator: OfflineTranslator? = null,
+        installer: OfflineModelInstall? = null,
+        marker: OfflineRunMarker? = null,
     ): PhraseTranslationController = PhraseTranslationController(
         settings = settings,
         secrets = secrets,
         client = client,
         engineSettings = engineStore,
         translator = translator,
+        installer = installer,
+        runMarker = marker,
         dispatcher = StandardTestDispatcher(testScheduler),
         scope = this,
     )
@@ -422,5 +582,29 @@ class PhraseTranslationControllerTest {
         override fun save(settings: TranslationEngineSettings) {
             this.settings = settings
         }
+    }
+
+    /** An installer that reports the scripted outcome without downloading anything. */
+    private class FakeModelInstall(private val outcome: OfflineModelState) : OfflineModelInstall {
+        var installs: Int = 0
+            private set
+
+        override fun install(): OfflineModelState {
+            installs++
+            return outcome
+        }
+    }
+
+    /** The unclean-run flag in memory, so the controller's session boundary is testable without a file. */
+    private class MemoryRunMarker(var unclean: Boolean = false) : OfflineRunMarker {
+        override fun markUnclean() {
+            unclean = true
+        }
+
+        override fun clear() {
+            unclean = false
+        }
+
+        override fun isUnclean(): Boolean = unclean
     }
 }

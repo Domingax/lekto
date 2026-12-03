@@ -12,6 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
@@ -53,17 +57,27 @@ internal const val TRANSLATION_CANCEL_TAG: String = "lookup-translation-cancel"
 /** The test tag on the fallback that answers with the configured provider instead. */
 internal const val TRANSLATION_PROVIDER_TAG: String = "lookup-translation-provider"
 
+/** The test tag on the action that replaces a damaged model. */
+internal const val TRANSLATION_DOWNLOAD_TAG: String = "lookup-translation-download"
+
+/** The test tag on the action that asks the engine for the same phrase again. */
+internal const val TRANSLATION_RETRY_TAG: String = "lookup-translation-retry"
+
 /**
- * The phrase panel's actions (issues #87, #371): [onOpenShortcut] hands the
+ * The phrase panel's actions (issues #87, #371, #372): [onOpenShortcut] hands the
  * service's prefilled page to the platform browser, [onDismiss] closes the panel,
- * [onCancel] stops a translation in flight, and [onUseProvider] answers with the
- * configured **LLM provider** when the **Offline translator** cannot.
+ * [onCancel] stops a translation in flight, [onUseProvider] answers with the
+ * configured **LLM provider** when the **Offline translator** cannot,
+ * [onDownloadModel] replaces a damaged model, and [onRetry] asks the engine for
+ * the same phrase again.
  */
 data class PhraseLookupActions(
     val onOpenShortcut: (TranslationShortcut) -> Unit,
     val onDismiss: () -> Unit,
     val onCancel: () -> Unit = {},
     val onUseProvider: () -> Unit = {},
+    val onDownloadModel: () -> Unit = {},
+    val onRetry: () -> Unit = {},
 )
 
 /**
@@ -79,8 +93,9 @@ data class PhraseLookupActions(
  * engine by name only, never "on this device" and never what is sent (§3, Copy).
  * The sheet is capped at [app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION] of the
  * screen and its body scrolls, so a long phrase or a long translation never
- * pushes the shortcut past the edge. A failure is an inline sentence, so reading
- * is never interrupted (ADR-0022).
+ * pushes the shortcut past the edge. A failure is an inline sentence that names
+ * the engine and offers its own next step — install, download again, retry, or
+ * the configured provider — so reading is never interrupted (ADR-0022, #372).
  */
 @Suppress("LongParameterList") // The panel's inputs are independent; a bundle would only hide them.
 @Composable
@@ -157,25 +172,26 @@ private fun TranslationSection(
     onOpenSettings: () -> Unit,
 ) {
     when (val state = translation.state) {
-        PhraseTranslationState.NoEngine -> NoEnginePrompt(translation, actions, onOpenSettings)
+        PhraseTranslationState.NoEngine -> Prompt(translation, actions, onOpenSettings, message = null)
 
-        PhraseTranslationState.NoModel -> UnavailablePrompt(
-            translation = translation,
-            actions = actions,
-            onOpenSettings = onOpenSettings,
+        PhraseTranslationState.NoModel -> Prompt(
+            translation,
+            actions,
+            onOpenSettings,
             message = TextKey.OFFLINE_NOT_INSTALLED,
         )
 
-        PhraseTranslationState.BelowMemoryFloor -> UnavailablePrompt(
-            translation = translation,
-            actions = actions,
-            onOpenSettings = onOpenSettings,
+        PhraseTranslationState.BelowMemoryFloor -> Prompt(
+            translation,
+            actions,
+            onOpenSettings,
             message = TextKey.OFFLINE_BELOW_FLOOR,
         )
 
         PhraseTranslationState.Loading -> {
             EngineLine(translation)
-            LoadingResult(actions.onCancel)
+            TranslationResult(LocalAppTexts.current[TextKey.LOADING_MODEL])
+            CancelAction(actions.onCancel)
         }
 
         is PhraseTranslationState.Streaming -> {
@@ -191,10 +207,55 @@ private fun TranslationSection(
             DoneResult(state.text, translation.engine)
         }
 
+        else -> RestingSection(state, translation, actions)
+    }
+}
+
+/** Every state that rests without an answer: stopped, a failed model, a sentence from the engine. */
+@Composable
+private fun RestingSection(
+    state: PhraseTranslationState,
+    translation: PhraseTranslationUiState,
+    actions: PhraseLookupActions,
+) {
+    when (state) {
+        PhraseTranslationState.Stopped -> {
+            EngineLine(translation)
+            TranslationResult(LocalAppTexts.current[TextKey.TRANSLATION_STOPPED])
+        }
+
+        PhraseTranslationState.Corrupt -> OfflineFailurePrompt(
+            translation = translation,
+            actions = actions,
+            message = TextKey.OFFLINE_MODEL_DAMAGED,
+            nextStep = { NextStepAction(TRANSLATION_DOWNLOAD_TAG, TextKey.DOWNLOAD_AGAIN, actions.onDownloadModel) },
+        )
+
+        PhraseTranslationState.LoadFailed -> OfflineFailurePrompt(
+            translation = translation,
+            actions = actions,
+            message = TextKey.OFFLINE_LOAD_FAILED,
+            nextStep = { NextStepAction(TRANSLATION_RETRY_TAG, TextKey.TRY_AGAIN, actions.onRetry) },
+        )
+
+        PhraseTranslationState.OutOfMemory -> OfflineFailurePrompt(
+            translation = translation,
+            actions = actions,
+            message = TextKey.OFFLINE_OUT_OF_MEMORY,
+            nextStep = { NextStepAction(TRANSLATION_RETRY_TAG, TextKey.TRY_AGAIN, actions.onRetry) },
+        )
+
+        PhraseTranslationState.Redownloading -> {
+            EngineLine(translation)
+            TranslationResult(LocalAppTexts.current[TextKey.OFFLINE_MODEL_DOWNLOADING])
+        }
+
         is PhraseTranslationState.Failed -> {
             EngineLine(translation)
-            FailureResult(state.message)
+            TranslationResult(LocalAppTexts.current.message(state.message), error = true)
         }
+
+        else -> Unit
     }
 }
 
@@ -232,36 +293,27 @@ private fun AnswerLabel(engine: TranslationEngine?) {
 }
 
 /**
- * The non-blocking prompt shown when neither engine can answer: a link to
- * settings, the provider when one is configured, and the pinned shortcut.
+ * The non-blocking prompt shown when an engine cannot answer (issue #89, #371):
+ * [message] states the offline case, a link to settings, the provider when one
+ * is configured, and the pinned shortcut. With no message, neither engine is
+ * wired at all.
  */
 @Composable
-private fun NoEnginePrompt(
+private fun Prompt(
     translation: PhraseTranslationUiState,
     actions: PhraseLookupActions,
     onOpenSettings: () -> Unit,
+    message: TextKey?,
 ) {
-    Text(
-        LocalAppTexts.current[TextKey.NO_ENGINE_PROMPT],
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    SettingsAction(onOpenSettings)
-    ProviderAction(translation, actions)
-}
-
-/** The offline engine cannot answer; the reader can open settings or fall back to a configured provider. */
-@Composable
-private fun UnavailablePrompt(
-    translation: PhraseTranslationUiState,
-    actions: PhraseLookupActions,
-    onOpenSettings: () -> Unit,
-    message: TextKey,
-) {
-    EngineLine(translation)
-    Text(
-        LocalAppTexts.current[message],
-        style = MaterialTheme.typography.bodyLarge,
-    )
+    if (message == null) {
+        Text(
+            LocalAppTexts.current[TextKey.NO_ENGINE_PROMPT],
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    } else {
+        EngineLine(translation)
+        TranslationResult(LocalAppTexts.current[message])
+    }
     SettingsAction(onOpenSettings)
     ProviderAction(translation, actions)
 }
@@ -277,6 +329,36 @@ private fun SettingsAction(onOpenSettings: () -> Unit) {
     }
 }
 
+/**
+ * The offline engine failed with a reason of its own (issue #372): the sentence
+ * says what happened, [nextStep] is the action that changes it, and the
+ * configured provider is offered only when one exists, with the shortcut still
+ * pinned below.
+ */
+@Composable
+private fun OfflineFailurePrompt(
+    translation: PhraseTranslationUiState,
+    actions: PhraseLookupActions,
+    message: TextKey,
+    nextStep: @Composable () -> Unit,
+) {
+    EngineLine(translation)
+    TranslationResult(LocalAppTexts.current[message], error = true)
+    nextStep()
+    ProviderAction(translation, actions)
+}
+
+/** The one quiet action a failure offers: replace a damaged model, or try the phrase again. */
+@Composable
+private fun NextStepAction(tag: String, label: TextKey, onClick: () -> Unit) {
+    TextAction(
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+    ) {
+        Text(LocalAppTexts.current[label])
+    }
+}
+
 /** The answer the configured provider can give instead, or nothing when none is configured. */
 @Composable
 private fun ProviderAction(translation: PhraseTranslationUiState, actions: PhraseLookupActions) {
@@ -289,28 +371,27 @@ private fun ProviderAction(translation: PhraseTranslationUiState, actions: Phras
     }
 }
 
-/** The model is loading for this translation, and the reader can stop waiting. */
-@Composable
-private fun LoadingResult(onCancel: () -> Unit) {
-    Text(LocalAppTexts.current[TextKey.LOADING_MODEL], style = MaterialTheme.typography.bodyLarge)
-    CancelAction(onCancel)
-}
-
-/** The in-progress translation, or a placeholder until the first delta arrives. */
+/** The in-progress translation, hidden from a screen reader until it is complete. */
 @Composable
 private fun StreamingResult(text: String) {
     if (text.isEmpty()) {
         Text(LocalAppTexts.current[TextKey.TRANSLATING], style = MaterialTheme.typography.bodyLarge)
     } else {
-        TranslationResult(text)
+        // The answer changes on every token; a screen reader must not read it
+        // piecemeal. DoneResult carries the one announcement of the full answer.
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag(TRANSLATION_RESULT_TAG).clearAndSetSemantics { },
+        )
     }
 }
 
-/** The finished translation, or an honest message when the engine streamed an empty answer. */
+/** The finished translation, announced once as a polite live region. */
 @Composable
 private fun DoneResult(text: String, engine: TranslationEngine?) {
     if (text.isNotBlank()) {
-        TranslationResult(text)
+        TranslationResult(text, liveRegion = true)
         return
     }
     val emptyAnswer = when (engine) {
@@ -318,18 +399,7 @@ private fun DoneResult(text: String, engine: TranslationEngine?) {
         TranslationEngine.PROVIDER -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
         null -> TextKey.PROVIDER_RETURNED_NO_TRANSLATION
     }
-    TranslationResult(LocalAppTexts.current[emptyAnswer])
-}
-
-/** The inline failure, tagged so a test can read it apart from the phrase title. */
-@Composable
-private fun FailureResult(message: AppMessage) {
-    Text(
-        LocalAppTexts.current.message(message),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.testTag(TRANSLATION_RESULT_TAG),
-    )
+    TranslationResult(LocalAppTexts.current[emptyAnswer], liveRegion = true)
 }
 
 /** Stops the stream while the engine is still producing an answer. */
@@ -343,13 +413,24 @@ private fun CancelAction(onCancel: () -> Unit) {
     }
 }
 
-/** The streamed translation text, tagged so a test can read it apart from the phrase title. */
+/**
+ * The translation text, tagged so a test can read it apart from the phrase title.
+ * The completed answer is a single polite live region, so a screen reader hears
+ * it once when it lands — never token by token (issue #372).
+ */
 @Composable
-private fun TranslationResult(text: String) {
+private fun TranslationResult(text: String, liveRegion: Boolean = false, error: Boolean = false) {
     Text(
         text,
+        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.testTag(TRANSLATION_RESULT_TAG),
+        modifier = if (liveRegion) {
+            Modifier
+                .testTag(TRANSLATION_RESULT_TAG)
+                .semantics { this.liveRegion = LiveRegionMode.Polite }
+        } else {
+            Modifier.testTag(TRANSLATION_RESULT_TAG)
+        },
     )
 }
 

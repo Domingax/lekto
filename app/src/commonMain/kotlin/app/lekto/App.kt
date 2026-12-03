@@ -88,6 +88,7 @@ import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmSettingsStore
 import app.lekto.core.offline.OfflineModelCatalog
 import app.lekto.core.offline.OfflineModelInstaller
+import app.lekto.core.offline.OfflineRunMarker
 import app.lekto.core.offline.OfflineTranslator
 import app.lekto.core.offline.TranslationEngineStore
 import app.lekto.core.reading.ReadingPreferences
@@ -396,6 +397,12 @@ data class OfflineTranslationServices(
     val catalog: OfflineModelCatalog? = null,
     /** The engine-backed translator; `null` where the platform has no engine. */
     val translator: OfflineTranslator? = null,
+    /**
+     * The flag that records a model run the process did not finish (issue #372),
+     * so the next reader open reports the memory state instead of retrying
+     * blindly. `null` leaves the session unable to remember it.
+     */
+    val runMarker: OfflineRunMarker? = null,
 )
 
 /**
@@ -1277,6 +1284,9 @@ private fun ReaderLoaded(
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { result -> speech = result }
     val wordMastery = mastery?.mastery ?: environment.mastery
     val translation = rememberTranslation(environment, scope, languageSettings)
+    // A model run the process did not finish is reported now, once, rather than
+    // reloaded blindly on the next answer (issue #372).
+    LaunchedEffect(environment.offlineTranslation, environment.llm) { translation.readerOpened() }
     // The offline model is loaded lazily by the first translation and stays
     // resident while the reader is open; leaving the book unloads it (issue #371).
     DisposableEffect(environment.offlineTranslation, environment.llm) {
@@ -1319,6 +1329,8 @@ private fun ReaderLoaded(
         translation = translation.state,
         translationLanguage = chosenLanguage,
         onTranslateCancel = translation::cancel,
+        onTranslateRetry = translation::retry,
+        onDownloadModel = translation::redownload,
         onUseProvider = translation::useProvider,
         onOpenSettings = onOpenSettings,
         onWordTap = wordTapHandler(dictionary, scope, chosenLanguage) { tap, result ->
@@ -1524,6 +1536,8 @@ internal class Lookup(
     val translation: PhraseTranslationUiState,
     val translationLanguage: String?,
     val onTranslateCancel: () -> Unit,
+    val onTranslateRetry: () -> Unit = {},
+    val onDownloadModel: () -> Unit = {},
     val onUseProvider: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onWordTap: (WordTap) -> Unit,
@@ -2321,6 +2335,8 @@ internal fun LookupOverlays(
             translation = lookup.translation,
             onOpenSettings = lookup.onOpenSettings,
             onCancel = lookup.onTranslateCancel,
+            onRetry = lookup.onTranslateRetry,
+            onDownloadModel = lookup.onDownloadModel,
             onUseProvider = lookup.onUseProvider,
             onDismiss = lookup.onDismiss,
             inColumn = inColumn,
@@ -2390,6 +2406,8 @@ private fun PhrasePanel(
     translation: PhraseTranslationUiState,
     onOpenSettings: () -> Unit,
     onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDownloadModel: () -> Unit,
     onUseProvider: () -> Unit,
     onDismiss: () -> Unit,
     inColumn: Boolean,
@@ -2413,6 +2431,8 @@ private fun PhrasePanel(
             onDismiss = onDismiss,
             onCancel = onCancel,
             onUseProvider = onUseProvider,
+            onDownloadModel = onDownloadModel,
+            onRetry = onRetry,
         ),
         translation = translation,
         onOpenSettings = onOpenSettings,

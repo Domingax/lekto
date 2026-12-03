@@ -166,6 +166,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.OFFLINE_LOAD_FAILED to "The offline translator didn't start.",
     TextKey.OFFLINE_OUT_OF_MEMORY to "The offline translator ran out of memory.",
     TextKey.OFFLINE_MODEL_DAMAGED to "The model file is damaged.",
+    TextKey.OFFLINE_MODEL_DOWNLOADING to "Downloading the model…",
     TextKey.OFFLINE_UNAVAILABLE to "The offline translator isn't available in this build.",
 
     // Settings.

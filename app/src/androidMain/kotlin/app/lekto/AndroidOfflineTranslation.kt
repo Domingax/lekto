@@ -3,6 +3,7 @@ package app.lekto
 import android.app.ActivityManager
 import android.content.Context
 import app.lekto.core.language.JvmManifestDownloader
+import app.lekto.core.offline.JsonOfflineRunMarker
 import app.lekto.core.offline.JsonTranslationEngineStore
 import app.lekto.core.offline.JvmOfflineModelDownloader
 import app.lekto.core.offline.OfflineModelCatalog
@@ -41,15 +42,17 @@ fun androidOfflineTranslation(
         model = { catalog.current() },
         totalMemoryBytes = totalMemory,
     )
+    val settings = JvmVaultFileSystem(File(context.filesDir, "settings"))
     return OfflineTranslationServices(
         models = installer,
-        engineSettings = JsonTranslationEngineStore(JvmVaultFileSystem(File(context.filesDir, "settings"))),
+        engineSettings = JsonTranslationEngineStore(settings),
         catalog = catalog,
         translator = offlineTranslator(
             modelPath = { installer.installedPath() },
             totalMemoryBytes = totalMemory,
             dispatcher = dispatcher,
         ),
+        runMarker = JsonOfflineRunMarker(settings),
     )
 }
 

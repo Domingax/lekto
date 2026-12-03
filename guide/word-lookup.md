@@ -40,10 +40,21 @@ sentence that contains the phrase, so a word with several meanings is read in
 context.
 
 The first offline translation says `Loading the model…` while the model gets
-ready; later ones start at once. An answer in progress offers `Cancel`. When the
-offline model is not installed, or the phone is below its 6 GB memory floor, the
-panel says so and offers **Translation** settings, `Use your provider` when one
-is configured, and the **Translation shortcut** below. See
+ready; later ones start at once. An answer in progress offers `Cancel`, and
+stopping it leaves the panel at `Translation stopped.` rather than half an
+answer.
+
+A failure never closes the panel or moves your page. If the model is not
+installed, the panel says so and offers **Translation** settings, `Use your
+provider` when one is configured, and the **Translation shortcut** below. A
+damaged model says `The model file is damaged.` and offers `Download again`
+first: the new copy replaces the file and the phrase is translated once it is
+installed. A model that did not start, or that ran out of memory, says so and
+offers `Try again`; both failures also offer `Use your provider` when one is
+configured. If the system ended the model under memory pressure, the next time
+you open the book the panel reports that it ran out of memory and offers
+`Try again`, so you are never left guessing. A phone below the 6 GB memory floor
+is told so before anything is downloaded. See
 [LLM provider and privacy](/llm-provider).
 
 ## Setting the level saves the word

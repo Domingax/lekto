@@ -100,6 +100,20 @@ needs and how much is free, and it stops before starting a download that cannot
 fit. If it reports **Not enough space.**, free some room and try again. See
 [LLM provider and privacy](/llm-provider).
 
+### The offline translator won't start or ran out of memory
+
+A phrase answered by the **Offline translator** never traps you: the panel states
+what happened and offers the next step. `The model file is damaged.` means the
+installed file cannot be used — choose `Download again`, which replaces it and
+translates the phrase once the new copy is installed. `The offline translator
+didn't start.` and `The offline translator ran out of memory.` offer `Try again`,
+and every one of these failures offers `Use your provider` when you have one
+configured. If the system ended the model under memory pressure, the next time you
+open a book the panel reports that it ran out of memory, so the app does not keep
+reloading it blindly. Choosing `Cancel` while an answer streams leaves the panel
+at `Translation stopped.`; your page does not move. See
+[Word lookup](/word-lookup).
+
 ### Why can't I choose the offline translator?
 
 Check **Settings → Translation**. A phone below the model's **Memory floor** shows

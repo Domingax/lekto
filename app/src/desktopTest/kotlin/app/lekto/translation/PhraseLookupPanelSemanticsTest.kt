@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -24,15 +28,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The lookup panel in phrase mode through semantics (issues #87, #89, #371): a
- * selected phrase shows the zero-configuration Translation shortcut; the chosen
- * engine's answer streams in, named by name only, with an answer label that
- * differs for the **Offline translator** and a provider; the offline loading and
- * missing-model states offer cancel, settings and the configured provider; and
- * no disclosure of what is sent appears anywhere (docs/design.md §3, §7.3).
+ * The lookup panel in phrase mode through semantics (issues #87, #89, #371,
+ * #372): a selected phrase shows the zero-configuration Translation shortcut;
+ * the chosen engine's answer streams in, named by name only, with an answer
+ * label that differs for the **Offline translator** and a provider; every
+ * offline failure is an inline sentence with its own next step — install,
+ * download again, retry, or the configured provider; cancellation rests
+ * neutrally; and a screen reader hears the completed answer once, never token by
+ * token (docs/design.md §3, §7.3).
  */
 @OptIn(ExperimentalTestApi::class)
-@Suppress("TooManyFunctions") // One panel, one test per state; splitting the class hides the surface.
+@Suppress(
+    "TooManyFunctions",
+    "LargeClass",
+) // One panel, one test per state; splitting the class hides the surface.
 class PhraseLookupPanelSemanticsTest {
 
     @Test
@@ -168,10 +177,35 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne")
+        // The in-progress text draws, but it is not a live region and carries no
+        // answer semantics: a screen reader must not hear the stream token by token.
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertExists()
+        onNodeWithText("La lanterne").assertDoesNotExist()
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .assertCountEquals(0)
         onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
 
         assertTrue(cancelled)
+    }
+
+    @Test
+    fun theCompletedAnswerIsAnnouncedOnceAsAPoliteLiveRegion() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        val regions = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        regions.assertCountEquals(1)
+        assertEquals(
+            LiveRegionMode.Polite,
+            regions.fetchSemanticsNodes().single().config[SemanticsProperties.LiveRegion],
+        )
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
     }
 
     @Test
@@ -198,6 +232,140 @@ class PhraseLookupPanelSemanticsTest {
 
         assertTrue(openedSettings)
         assertTrue(usedProvider)
+    }
+
+    @Test
+    fun aCorruptModelOffersDownloadAgainFirstAndTheShortcut() = runComposeUiTest {
+        var downloaded = false
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Corrupt,
+                ),
+                onDownloadModel = { downloaded = true },
+            )
+        }
+
+        onNodeWithText("The model file is damaged.").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        // Download again is the corrupt state's primary action: no link to settings.
+        onNodeWithTag(TRANSLATION_SETTINGS_TAG).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).performClick()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+
+        assertTrue(downloaded)
+    }
+
+    @Test
+    fun aCorruptModelOffersTheConfiguredProviderAsTheSecondWayOut() = runComposeUiTest {
+        var usedProvider = false
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Corrupt,
+                ),
+                onUseProvider = { usedProvider = true },
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
+
+        assertTrue(usedProvider)
+    }
+
+    @Test
+    fun aFailedLoadSaysWhatHappenedAndOffersRetry() = runComposeUiTest {
+        var retried = false
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.LoadFailed,
+                ),
+                onRetry = { retried = true },
+            )
+        }
+
+        onNodeWithText("The offline translator didn't start.").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_RETRY_TAG).performClick()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+        onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+
+        assertTrue(retried)
+    }
+
+    @Test
+    fun anOutOfMemoryFailureSaysWhatHappenedAndOffersTheProviderWhenConfigured() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.OutOfMemory,
+                ),
+            )
+        }
+
+        onNodeWithText("The offline translator ran out of memory.").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_RETRY_TAG).assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun theLoadAndMemoryFailuresHideTheProviderWhenNoneIsConfigured() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.LoadFailed,
+                ),
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aCancelledTranslationRestsNeutrallyWithTheEngineNamedAndNoHalfAnswer() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Stopped,
+                ),
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithText("Translation stopped.").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("Translation stopped.")
+        onNodeWithTag(TRANSLATION_CANCEL_TAG).assertDoesNotExist()
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .assertCountEquals(0)
+        onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun aRedownloadingModelNamesTheEngineAndSaysWhatItIsDoing() = runComposeUiTest {
+        setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Redownloading,
+                ),
+            )
+        }
+
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithText("Downloading the model…").assertIsDisplayed()
+        onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -318,6 +486,8 @@ class PhraseLookupPanelSemanticsTest {
         onOpenSettings: () -> Unit = {},
         onCancel: () -> Unit = {},
         onUseProvider: () -> Unit = {},
+        onDownloadModel: () -> Unit = {},
+        onRetry: () -> Unit = {},
         onDismiss: () -> Unit = {},
         modifier: Modifier = Modifier,
         inColumn: Boolean = false,
@@ -331,6 +501,8 @@ class PhraseLookupPanelSemanticsTest {
                     onDismiss = onDismiss,
                     onCancel = onCancel,
                     onUseProvider = onUseProvider,
+                    onDownloadModel = onDownloadModel,
+                    onRetry = onRetry,
                 ),
                 translation = translation,
                 onOpenSettings = onOpenSettings,

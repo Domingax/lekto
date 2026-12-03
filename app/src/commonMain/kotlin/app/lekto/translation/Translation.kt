@@ -38,6 +38,8 @@ internal fun rememberTranslation(
                 client = llm?.client,
                 engineSettings = offline?.engineSettings,
                 translator = offline?.translator,
+                installer = offline?.let { services -> OfflineModelInstall { services.models.install() } },
+                runMarker = offline?.runMarker,
                 dispatcher = environment.dispatcher,
                 scope = scope,
             )
@@ -70,9 +72,24 @@ internal class Translation(
         controller?.dismiss()
     }
 
-    /** Stops the stream and leaves an honest resting state. */
+    /** Stops the stream and leaves a neutral resting state. */
     fun cancel() {
         controller?.cancel()
+    }
+
+    /** Retries the phrase the panel last showed. */
+    fun retry() {
+        controller?.retry()
+    }
+
+    /** Downloads the damaged model again and retries the last phrase once it is installed. */
+    fun redownload() {
+        controller?.redownload()
+    }
+
+    /** Marks the reader opening, so a run that never finished is reported once. */
+    fun readerOpened() {
+        controller?.readerOpened()
     }
 
     /** Switches to the configured provider and retries the last phrase. */

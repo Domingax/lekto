@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -29,14 +33,15 @@ import org.robolectric.annotation.Config
 
 /**
  * The phrase-mode lookup panel on a **simulated Android runtime** (issues #87,
- * #89, #371): the same-named twin of `app/desktopTest`'s
+ * #89, #371, #372): the same-named twin of `app/desktopTest`'s
  * `PhraseLookupPanelSemanticsTest`, so the parity rule (issue #73) sees the two
  * lanes together. It proves the shortcut, both engines' named answers and answer
- * labels, the offline loading and missing-model states, cancellation, and the
- * absence of any "what's sent" disclosure under Robolectric.
+ * labels, every offline failure with its own next step, cancellation that rests
+ * neutrally, the completed answer announced once rather than token by token, and
+ * the absence of any "what's sent" disclosure under Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
-@Suppress("TooManyFunctions") // One panel, one test per state; splitting the class hides the surface.
+@Suppress("TooManyFunctions", "LargeClass") // One panel, one test per state; splitting the class hides the surface.
 // `android-compileSdk`; Robolectric 4.16 supports API 36. The qualifiers give the
 // sheet a phone-sized window (360 × 800 dp), so its 60 % cap leaves room for the
 // prompt and the shortcut, and the test reads them where a reader would.
@@ -177,10 +182,33 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne")
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertExists()
+        compose.onNodeWithText("La lanterne").assertDoesNotExist()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .assertCountEquals(0)
         compose.onNodeWithTag(TRANSLATION_CANCEL_TAG).performClick()
 
         assertTrue(cancelled)
+    }
+
+    @Test
+    fun `the completed answer is announced once as a polite live region`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Done("La lanterne brille."),
+                ),
+            )
+        }
+
+        val regions = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        regions.assertCountEquals(1)
+        assertEquals(
+            LiveRegionMode.Polite,
+            regions.fetchSemanticsNodes().single().config[SemanticsProperties.LiveRegion],
+        )
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
     }
 
     @Test
@@ -207,6 +235,139 @@ class PhraseLookupPanelSemanticsTest {
 
         assertTrue(openedSettings)
         assertTrue(usedProvider)
+    }
+
+    @Test
+    fun `a corrupt model offers download again first and the shortcut`() {
+        var downloaded = false
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Corrupt,
+                ),
+                onDownloadModel = { downloaded = true },
+            )
+        }
+
+        compose.onNodeWithText("The model file is damaged.").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).performClick()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+
+        assertTrue(downloaded)
+    }
+
+    @Test
+    fun `a corrupt model offers the configured provider as the second way out`() {
+        var usedProvider = false
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.Corrupt,
+                ),
+                onUseProvider = { usedProvider = true },
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
+
+        assertTrue(usedProvider)
+    }
+
+    @Test
+    fun `a failed load says what happened and offers retry`() {
+        var retried = false
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.LoadFailed,
+                ),
+                onRetry = { retried = true },
+            )
+        }
+
+        compose.onNodeWithText("The offline translator didn't start.").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_RETRY_TAG).performClick()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+
+        assertTrue(retried)
+    }
+
+    @Test
+    fun `an out-of-memory failure says what happened and offers the provider when configured`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    providerName = "OpenAI",
+                    state = PhraseTranslationState.OutOfMemory,
+                ),
+            )
+        }
+
+        compose.onNodeWithText("The offline translator ran out of memory.").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_RETRY_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the load and memory failures hide the provider when none is configured`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.LoadFailed,
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a cancelled translation rests neutrally with the engine named and no half answer`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Stopped,
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithText("Translation stopped.").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("Translation stopped.")
+        compose.onNodeWithTag(TRANSLATION_CANCEL_TAG).assertDoesNotExist()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .assertCountEquals(0)
+        compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a redownloading model names the engine and says what it is doing`() {
+        compose.setContent {
+            Panel(
+                translation = PhraseTranslationUiState(
+                    engine = TranslationEngine.OFFLINE,
+                    state = PhraseTranslationState.Redownloading,
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithText("Downloading the model…").assertIsDisplayed()
+        compose.onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -306,6 +467,8 @@ class PhraseLookupPanelSemanticsTest {
         onOpenSettings: () -> Unit = {},
         onCancel: () -> Unit = {},
         onUseProvider: () -> Unit = {},
+        onDownloadModel: () -> Unit = {},
+        onRetry: () -> Unit = {},
         onDismiss: () -> Unit = {},
         modifier: Modifier = Modifier,
     ) {
@@ -318,6 +481,8 @@ class PhraseLookupPanelSemanticsTest {
                     onDismiss = onDismiss,
                     onCancel = onCancel,
                     onUseProvider = onUseProvider,
+                    onDownloadModel = onDownloadModel,
+                    onRetry = onRetry,
                 ),
                 translation = translation,
                 onOpenSettings = onOpenSettings,

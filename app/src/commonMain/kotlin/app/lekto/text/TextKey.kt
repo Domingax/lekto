@@ -256,6 +256,7 @@ enum class TextKey {
     OFFLINE_LOAD_FAILED,
     OFFLINE_OUT_OF_MEMORY,
     OFFLINE_MODEL_DAMAGED,
+    OFFLINE_MODEL_DOWNLOADING,
     OFFLINE_UNAVAILABLE,
 
     // Settings: sections and their controls.
