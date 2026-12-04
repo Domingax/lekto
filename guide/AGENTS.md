@@ -54,6 +54,7 @@ behaviour updates the page(s) named below in the same pull request, the way
 | Saving, searching, filtering or deleting vocabulary | `vocabulary.md` |
 | Pronunciation and its unavailable-language message | `pronunciation.md` |
 | The LLM provider, API key or Translation shortcut | `llm-provider.md` |
+| The **Offline translator**, its model download, engine choice or offline answers | `llm-provider.md`, `word-lookup.md`, `settings-and-faq.md` |
 | The Vault, export/import or syncing to a WebDAV server | `vault-and-sync.md` |
 | Settings, attribution or a common failure | `settings-and-faq.md` |
 | Motion, press feedback or reduced motion | `settings-and-faq.md`, `reading.md` |

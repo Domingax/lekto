@@ -58,6 +58,30 @@ one writes `app-release-unsigned.apk` beside it. R8 is off in this build: the
 release APK is not minified or shrunk. A minified build needs its own tests before
 it can ship.
 
+### The offline translator engine
+
+The offline translator adds `com.llamatik:core-android:2.5.2` (MIT), declared only by
+`integrations/offline-translation` and only under its `androidMain`, so the
+desktop build never resolves the AAR. Its AAR metadata declares
+`minCompileSdk=37` while the project pins `compileSdk=36`.
+`android.suppressUnsupportedCompileSdk=37,37.0` silences AGP's unsupported-SDK
+warning but does **not** waive the AAR metadata check, so `gradle.properties`
+also sets `android.experimental.disableCompileSdkChecks=true`. That keeps every
+module on platform 36, which CI installs. The risk is explicit: if the engine
+ever calls an API that only exists in 37, the check will have hidden it — raise
+`compileSdk` and install that platform in CI before shipping such a version.
+
+The AAR carries native libraries for four ABIs (`arm64-v8a`, `armeabi-v7a`,
+`x86_64`, `x86`) and is about 86 MB, so the debug APK grows to roughly 237 MB
+with no ABI filters. The build adds none; trimming the APK with splits or ABI
+filters is a packaging decision recorded for later.
+
+The debug entry (`OfflineTranslatorDebugActivity`) lives in the debug-only Android
+source set (`app/src/androidDebug/kotlin`) and is declared only in
+`app/src/debug/AndroidManifest.xml`, with `android:exported="false"`. Neither the
+class nor the manifest entry is part of a release build, so the shipped floor has
+no path to it.
+
 ## Desktop
 
 ```sh

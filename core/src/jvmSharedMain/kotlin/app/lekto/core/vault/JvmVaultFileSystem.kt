@@ -74,6 +74,16 @@ class JvmVaultFileSystem(root: File) : VaultFileSystem {
         synchronized(treeLock) { Files.deleteIfExists(resolve(path)) }
     }
 
+    override fun size(path: String): Long? {
+        val file = resolve(path)
+        if (!Files.isRegularFile(file)) return null
+        return try {
+            Files.size(file)
+        } catch (_: NoSuchFileException) {
+            null
+        }
+    }
+
     override fun listFiles(): List<String> = synchronized(treeLock) {
         if (!Files.isDirectory(rootPath)) {
             emptyList()

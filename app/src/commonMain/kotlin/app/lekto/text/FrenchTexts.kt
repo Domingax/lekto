@@ -7,6 +7,9 @@ package app.lekto.text
  */
 internal val FrenchTexts: AppTexts by lazy { AppTexts(FrenchTable, FrenchLanguageNames, EnglishTable) }
 
+/** The one French word for "try again", shared by the catalogue, settings and guide actions. */
+private const val TRY_AGAIN_TEXT: String = "Réessayer"
+
 private val FrenchTable: Map<TextKey, String> = mapOf(
     // Navigation and controls.
     TextKey.LIBRARY to "Bibliothèque",
@@ -88,7 +91,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_READ to "Lire",
     TextKey.CATALOGUE_BACK_TO_CATALOGUE to "Retour au catalogue",
     TextKey.CATALOGUE_DOWNLOAD_FAILED to "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",
-    TextKey.RETRY to "Réessayer",
+    TextKey.RETRY to TRY_AGAIN_TEXT,
     TextKey.CATALOGUE_CREDIT_AUTHOR to "Texte de {0}.",
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Édition du domaine public de {0}, sous {1}.",
     TextKey.CATALOGUE_CREDIT_LICENSED to "Édition de {0}, sous {1}.",
@@ -152,15 +155,26 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "« {0} »",
-    TextKey.CONNECT_PROVIDER_PROMPT to "Une phrase a besoin d'une IA pour être traduite.",
-    TextKey.SET_UP_PROVIDER to "Configurer un fournisseur",
+    TextKey.NO_ENGINE_PROMPT to
+        "Une phrase a besoin d'un traducteur. Un mot se consulte dans votre dictionnaire hors ligne.",
     TextKey.TRANSLATING to "Traduction…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "Le fournisseur n'a renvoyé aucune traduction.",
-    TextKey.HIDE_WHAT_IS_SENT to "Masquer ce qui est envoyé",
-    TextKey.WHAT_IS_SENT to "Qu'est-ce qui est envoyé ?",
-    TextKey.SENDS_SELECTION_TO to "Envoie votre sélection et sa phrase à {0}.",
-    TextKey.THE_PROVIDER to "le fournisseur",
+    TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "Le traducteur hors ligne n'a renvoyé aucune traduction.",
     TextKey.NO_TRANSLATION_SERVICE to "Aucun service de traduction n'est disponible pour cette phrase.",
+    TextKey.LOADING_MODEL to "Chargement du modèle…",
+    TextKey.USE_PROVIDER to "Utiliser votre fournisseur",
+    TextKey.WHY_THE_WHOLE_SENTENCE to "Pourquoi la phrase entière ?",
+    TextKey.WHOLE_SENTENCE_EXPLANATION to
+        "Le traducteur hors ligne traduit toute la phrase, car le sens d'un mot dépend de son contexte. " +
+        "La partie sélectionnée est en gras.",
+    TextKey.TRANSLATION_STOPPED to "Traduction arrêtée.",
+    TextKey.OFFLINE_NOT_INSTALLED to "Le traducteur hors ligne n'est pas installé.",
+    TextKey.OFFLINE_BELOW_FLOOR to "Le traducteur hors ligne nécessite un téléphone avec 6 Go de mémoire.",
+    TextKey.OFFLINE_LOAD_FAILED to "Le traducteur hors ligne n'a pas démarré.",
+    TextKey.OFFLINE_OUT_OF_MEMORY to "Le traducteur hors ligne a manqué de mémoire.",
+    TextKey.OFFLINE_MODEL_DAMAGED to "Le fichier du modèle est endommagé.",
+    TextKey.OFFLINE_MODEL_DOWNLOADING to "Téléchargement du modèle…",
+    TextKey.OFFLINE_UNAVAILABLE to "Le traducteur hors ligne n'est pas disponible dans cette version.",
 
     // Settings.
     TextKey.SECTION_APPEARANCE to "Apparence",
@@ -168,6 +182,43 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.SECTION_LANGUAGES to "Langues",
     TextKey.SECTION_SYNC to "Synchronisation",
     TextKey.SECTION_LLM_PROVIDER to "Fournisseur LLM",
+    TextKey.SECTION_TRANSLATION to "Traduction",
+    TextKey.SECTION_TRANSLATION_MODEL to "Modèle hors ligne",
+    TextKey.TRANSLATION_ENGINE_GROUP to "Moteur",
+    TextKey.TRANSLATION_CONFIGURATION_GROUP to "Configuration",
+    TextKey.TRANSLATION_UNAVAILABLE to "La traduction hors ligne n'est pas disponible dans cette version.",
+    TextKey.OFFLINE_TRANSLATOR to "Traducteur hors ligne",
+    TextKey.YOUR_PROVIDER to "Votre fournisseur",
+    TextKey.TRANSLATION_INDEX_OFFLINE to "Traducteur hors ligne",
+    TextKey.TRANSLATION_INDEX_BELOW_FLOOR to "Indisponible sur ce téléphone",
+    TextKey.TRANSLATION_INDEX_CONFIGURE to "À configurer",
+    TextKey.TRANSLATION_PROVIDER_NOT_CONFIGURED to "Configurer un fournisseur",
+    TextKey.TRANSLATION_CONFIGURE_PROVIDER to "Configurer le fournisseur",
+    TextKey.TRANSLATION_MODEL_STATUS_DOWNLOADING to "Téléchargement…",
+    TextKey.TRANSLATION_MODEL_STATUS_CHECKING to "Vérification…",
+    TextKey.TRANSLATION_MODEL_STATUS_FAILED to "Échec",
+    TextKey.TRANSLATION_MODEL_STATUS_NO_SPACE to "Espace insuffisant",
+    TextKey.TRANSLATION_MODEL_STATUS_UPDATE to "Mise à jour disponible",
+    TextKey.MODEL_NOT_DOWNLOADED to "Non téléchargé",
+    TextKey.MODEL_DOWNLOADING_PERCENT to "Téléchargement · {0} %",
+    TextKey.MODEL_DOWNLOAD_PROGRESS_DETAIL to "{0} sur {1}",
+    TextKey.MODEL_CHECKING to "Vérification du fichier…",
+    TextKey.MODEL_INSTALLED to "Installé",
+    TextKey.MODEL_UPDATE_AVAILABLE to "Une nouvelle version est disponible.",
+    TextKey.MODEL_DOWNLOAD_FAILED to "Échec du téléchargement.",
+    TextKey.MODEL_DOWNLOAD_FAILED_DETAIL to
+        "Le téléchargement a été interrompu ou endommagé. Réessayez.",
+    TextKey.MODEL_NO_SPACE to "Espace insuffisant.",
+    TextKey.MODEL_NO_SPACE_DETAIL to "Il faut {0}. {1} libres.",
+    TextKey.MODEL_BELOW_FLOOR to "Indisponible sur ce téléphone.",
+    TextKey.MODEL_BELOW_FLOOR_DETAIL to "Il faut un téléphone avec 6 Go de mémoire.",
+    TextKey.MODEL_LANGUAGES to "{0} langues",
+    TextKey.MODEL_DELETE_TITLE to "Supprimer le traducteur hors ligne ?",
+    TextKey.MODEL_DELETE_MESSAGE_PROVIDER to
+        "Votre fournisseur répondra jusqu'à ce que vous le téléchargiez à nouveau.",
+    TextKey.MODEL_DELETE_MESSAGE_NO_PROVIDER to
+        "Téléchargez-le à nouveau quand vous voudrez traduire hors ligne.",
+    TextKey.TRY_AGAIN to TRY_AGAIN_TEXT,
     TextKey.SETTINGS_GROUP_READING to "Lecture",
     TextKey.SETTINGS_GROUP_DATA to "Données",
     TextKey.SETTINGS_GROUP_APPLICATION to "Application",
@@ -296,10 +347,14 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
         "La lettre de l'icône est le tracé d'un glyphe de Noto Serif (SIL OFL 1.1) : " +
         "Copyright 2022 The Noto Project Authors ; la police elle-même n'est pas embarquée dans " +
         "Lekto. Les notices complètes sont dans THIRD-PARTY-NOTICES.md, à la racine du projet.",
+    TextKey.ATTRIBUTION_MODEL_GRANT to
+        "La traduction hors ligne utilise un modèle que vous téléchargez à l'installation ; il " +
+        "n'est pas intégré à Lekto. Son auteur, sa licence et sa source sont nommés ci-dessous.",
     TextKey.FIELD_SOURCE to "Source",
     TextKey.FIELD_DATA to "Données",
     TextKey.FIELD_LICENCE to "Licence",
     TextKey.FIELD_MODIFICATIONS to "Modifications",
+    TextKey.FIELD_AUTHOR to "Auteur",
 
     // Messages.
     TextKey.MESSAGE_IMPORT_FAILED to "L'importation a échoué.",
@@ -468,7 +523,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.GUIDE_DOWNLOAD_REFUSED to
         "Cette version ne comprend pas les données de langue publiées. Mettez l'application à jour.",
     TextKey.GUIDE_DOWNLOAD_LANGUAGE_NOT_OFFERED to "Cette langue n'est pas encore publiée.",
-    TextKey.GUIDE_DOWNLOAD_RETRY to "Réessayer",
+    TextKey.GUIDE_DOWNLOAD_RETRY to TRY_AGAIN_TEXT,
     TextKey.GUIDE_DOWNLOAD_RESUME to "Reprendre",
     TextKey.GUIDE_LEVEL_NOT_SET to "Votre niveau de lecture n'est pas encore défini. Réglages ▸ Langues.",
     TextKey.GUIDE_BAND_A1 to "Débutant",

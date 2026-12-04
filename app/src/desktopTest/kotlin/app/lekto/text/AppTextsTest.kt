@@ -138,6 +138,18 @@ class AppTextsTest {
         assertTrue("GUIDE_TAP_FOOTNOTE" !in names, "the sheet's receipt states the save")
     }
 
+    /**
+     * The phrase panel's answer label added nothing between the engine line and
+     * the answer, so issue #377 removed it and its keys (docs/design.md §7.3).
+     */
+    @Test
+    fun `the phrase answer carries no label key`() {
+        val names = TextKey.entries.map { it.name }
+
+        assertTrue("THE_SENTENCE_TRANSLATED" !in names, "the answer reads after the engine line, with no label")
+        assertTrue("THE_PHRASE_TRANSLATED" !in names, "the answer reads after the engine line, with no label")
+    }
+
     @Test
     fun `the two tables differ, so a language is a real choice`() {
         assertNotEquals(appTextsFor("en")[TextKey.LIBRARY], appTextsFor("fr")[TextKey.LIBRARY])

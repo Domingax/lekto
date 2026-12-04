@@ -28,6 +28,35 @@ list. See [Reading](/reading#on-a-desktop).
 - The word's **Mastery level**, and the external references at the end of the
   panel's body.
 
+## Translating a phrase
+
+Press and hold a word, then drag to the last word of the phrase and release. The
+same sheet opens in phrase mode: the phrase in the reading serif, the engine that
+answered, and the answer in the body size. The engine is named by name only —
+`Offline translator` or your provider's — and the answer follows it directly. The
+offline engine translates the sentence that contains the phrase, so it shows that
+whole sentence in the header in a smaller serif, with only the part you selected
+in bold; a quiet **Why the whole sentence?** action explains that a word's meaning
+depends on its context. Your provider keeps the phrase in the header.
+
+The first offline translation says `Loading the model…` while the model gets
+ready; later ones start at once. An answer in progress offers `Cancel`, and
+stopping it leaves the panel at `Translation stopped.` rather than half an
+answer.
+
+A failure never closes the panel or moves your page. If the model is not
+installed, the panel says so and offers **Translation** settings, `Use your
+provider` when one is configured, and the **Translation shortcut** below. A
+damaged model says `The model file is damaged.` and offers `Download again`
+first: the new copy replaces the file and the phrase is translated once it is
+installed. A model that did not start, or that ran out of memory, says so and
+offers `Try again`; both failures also offer `Use your provider` when one is
+configured. If the system ended the model under memory pressure, the next time
+you open the book the panel reports that it ran out of memory and offers
+`Try again`, so you are never left guessing. A phone below the 6 GB memory floor
+is told so before anything is downloaded. See
+[LLM provider and privacy](/llm-provider).
+
 ## Setting the level saves the word
 
 The level is the save. Tap one of the five level chips — 0 unknown to 4 known —

@@ -79,6 +79,8 @@ class AnkiSettingsStoreTest {
 
         override fun listFiles(): List<String> = files.listFiles()
 
+        override fun size(path: String): Long? = files.size(path)
+
         override fun storedPath(path: String): String = files.storedPath(path)
     }
 }

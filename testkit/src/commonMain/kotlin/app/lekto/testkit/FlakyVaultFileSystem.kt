@@ -27,6 +27,8 @@ class FlakyVaultFileSystem(private val delegate: VaultFileSystem = InMemoryVault
 
     override fun listFiles(): List<String> = delegate.listFiles()
 
+    override fun size(path: String): Long? = delegate.size(path)
+
     override fun storedPath(path: String): String = delegate.storedPath(path)
 }
 

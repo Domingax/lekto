@@ -24,6 +24,20 @@ itself.
   separate choice, the **Translation language**.
 - **Reading languages** — the languages your books are in, most-read first. The row
   names them; the **Languages** screen is one tap away.
+- **Translation** — the one place where you choose and configure how a phrase is
+  translated. A segmented control offers the **Offline translator** and **Your
+  provider**; each is available once its engine can answer — the offline one when
+  its model is installed, your provider when one is configured. Below it, two
+  configuration rows open each engine's own screen: **Offline translator** carries
+  the model's status and opens the **Offline model** screen, and **Your provider**
+  carries the provider's name and model and opens the **LLM provider** screen. Both
+  rows stay available so you can set up the engine you are not using yet. The model
+  screen shows the model's name, its author, its size and language coverage, and
+  its licence before anything is downloaded. The model is a 1.26 GB download that
+  reports its progress, keeps a partial download so a dropped connection resumes,
+  checks the file before it is used, and can be deleted to reclaim the space. A
+  phone below the model's memory floor shows the option as **Unavailable on this
+  phone**. See [LLM provider and privacy](/llm-provider).
 - **Languages** — the languages Lekto offers for reading, ordered by the ones you
   have most books in. Choose the **Translation language** you want translations in —
   only the languages Lekto publishes an offline dictionary for are offered, and your
@@ -48,16 +62,19 @@ itself.
   **Context**), and the read-only target deck per reading language and `Lekto`
   note type. It is visible on every device but inert when AnkiDroid is absent or
   its API is off. See [Anki](/anki).
-- **LLM provider** — a screen of its own, reached from Settings. Choose a provider,
-  enter an API key, load and pick a model, and test the connection. See
+- **LLM provider** — a screen of its own, reached from **Translation** by the
+  **Your provider** row. Choose a provider, enter an API key, load and pick a
+  model, and test the connection. See
   [LLM provider and privacy](/llm-provider).
 - **Guide** — replays the first-launch guide from its first screen, including the
   language question; the answer replaces the sample your device holds, so the
   shelf follows the demonstration. The guide itself opens only once, on a device
   that has no books; this row is the way back to it afterwards.
 - **Attribution** — the licences and sources of the data you download, of the
-  public-domain books the **Catalogue** offers, each licence linked to its own
-  terms, and of the icons the app draws.
+  **Offline translator**'s model, of the public-domain books the **Catalogue**
+  offers — each licence linked to its own terms — and of the icons the app draws.
+  The model's author, licence and source are named even when the model is not
+  installed.
 - **About** — the version of Lekto you are running, the licence it is released
   under, and a link to its source code.
 
@@ -77,11 +94,44 @@ See [Pronunciation](/pronunciation).
 
 ### My provider rejects the key
 
-Press **Connection** on the **LLM provider** screen (Settings → LLM provider) to
-see the failure. Check that the key is correct, that the provider is the one the
+Press **Connection** on the **LLM provider** screen (Settings → Translation →
+Your provider) to see the failure. Check that the key is correct, that the provider is the one the
 key belongs to, and that the model is available to it — **Load models** lists what
 the provider offers, so you can pick a valid one. See
 [LLM provider and privacy](/llm-provider).
+
+### The offline translator download failed
+
+A failed model download says it was interrupted or damaged, and **Try again**
+resumes from the bytes already on your device. Check that you are online and that
+the phone has room for the rest of the file: the model screen says how much space
+the model needs and how much is free, and it stops before starting a download that
+cannot fit. If it reports **Not enough space.**, free some room and try again. See
+[LLM provider and privacy](/llm-provider).
+
+### The offline translator won't start or ran out of memory
+
+A phrase answered by the **Offline translator** never traps you: the panel states
+what happened and offers the next step. `The model file is damaged.` means the
+installed file cannot be used — choose `Download again`, which replaces it and
+translates the phrase once the new copy is installed. `The offline translator
+didn't start.` and `The offline translator ran out of memory.` offer `Try again`,
+and every one of these failures offers `Use your provider` when you have one
+configured. If the system ended the model under memory pressure, the next time you
+open a book the panel reports that it ran out of memory, so the app does not keep
+reloading it blindly. Choosing `Cancel` while an answer streams leaves the panel
+at `Translation stopped.`; your page does not move. See
+[Word lookup](/word-lookup).
+
+### Why can't I choose the offline translator?
+
+Check **Settings → Translation**. A phone below the model's **Memory floor** shows
+the option as **Unavailable on this phone** and names the 6 GB phone the feature
+needs; nothing is downloaded on a device that could not run it. On a phone that
+meets the floor, the **Offline translator** segment becomes available only after
+its model is installed — until then, the **Offline translator** row says
+**Not downloaded**, the model screen offers **Download 1.26 GB**, and the segment
+waits for it.
 
 ### Every word is still highlighted
 

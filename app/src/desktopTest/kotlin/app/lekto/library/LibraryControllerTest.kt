@@ -577,6 +577,8 @@ private class FailingVaultFileSystem : VaultFileSystem {
 
     override fun listFiles(): List<String> = emptyList()
 
+    override fun size(path: String): Long? = null
+
     override fun storedPath(path: String): String = path
 }
 

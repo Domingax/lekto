@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The offline translator's debug entry (ticket #369): a developer screen for a
+     hand-placed model file. It is declared in the debug manifest only, is not
+     exported, and never reaches the shipped UI. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".offline.OfflineTranslatorDebugActivity"
+            android:exported="false" />
+    </application>
+</manifest>

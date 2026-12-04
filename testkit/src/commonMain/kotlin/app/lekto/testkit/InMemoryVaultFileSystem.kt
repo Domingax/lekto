@@ -36,6 +36,8 @@ class InMemoryVaultFileSystem : VaultFileSystem {
 
     override fun listFiles(): List<String> = files.load().keys.sorted()
 
+    override fun size(path: String): Long? = files.load()[path]?.size?.toLong()
+
     override fun storedPath(path: String): String = path
 
     /** Applies [change] to the current snapshot, retrying when another writer landed first. */

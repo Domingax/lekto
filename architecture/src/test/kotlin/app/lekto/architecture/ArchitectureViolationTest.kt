@@ -84,6 +84,36 @@ class ArchitectureViolationTest :
             rules(test) shouldNotContain Rules.MODULE_DEPENDENCY
         }
 
+        test("only the offline translator may declare the engine coordinate") {
+            val repository = repository(
+                buildFiles = mapOf(
+                    Modules.CORE to """dependencies { implementation("com.llamatik:core-android:2.5.2") }""",
+                    Modules.OFFLINE_TRANSLATION to """dependencies { implementation(libs.llamatik.core.android) }""",
+                ),
+            )
+
+            val violation = EngineIsolationRules.check(repository).single()
+
+            violation.rule shouldBe Rules.ENGINE_ISOLATION
+            violation.subject shouldBe Modules.CORE
+        }
+
+        test("the version-catalog alias is caught outside the offline translator") {
+            val repository = repository(
+                buildFiles = mapOf(Modules.APP to """implementation(libs.llamatik.core.android)"""),
+            )
+
+            rules(repository) shouldContain Rules.ENGINE_ISOLATION
+        }
+
+        test("a comment naming the engine is not a dependency") {
+            val repository = repository(
+                buildFiles = mapOf(Modules.CORE to "// never add com.llamatik here\n"),
+            )
+
+            rules(repository) shouldNotContain Rules.ENGINE_ISOLATION
+        }
+
         test("the domain may not import the application") {
             val repository = repository(sources = listOf(domainSource("app.lekto.App")))
 
@@ -478,10 +508,12 @@ private fun repository(
     dependencies: Map<String, List<DeclaredDependency>> = emptyMap(),
     sources: List<KotlinSource> = emptyList(),
     extraModules: List<Module> = emptyList(),
+    buildFiles: Map<String, String> = emptyMap(),
 ): Repository = Repository(
     modules = LektoArchitecture.policies.map { policy -> Module(policy.path, dependencies[policy.path].orEmpty()) } +
         extraModules,
     sources = sources,
+    buildFiles = buildFiles,
 )
 
 private fun dependency(path: String, testScoped: Boolean = false): DeclaredDependency =

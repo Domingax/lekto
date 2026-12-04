@@ -17,6 +17,7 @@ import app.lekto.catalogue.catalogueSources
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.PackMetadata
 import app.lekto.core.difficulty.DifficultyMetadata
+import app.lekto.core.offline.OfflineModel
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
@@ -52,6 +53,7 @@ fun AttributionScreen(
     metadata: PackMetadata?,
     difficulty: DifficultyMetadata? = null,
     catalogue: List<CatalogueEntry> = emptyList(),
+    model: OfflineModel? = null,
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -73,6 +75,7 @@ fun AttributionScreen(
             DictionaryAttribution(metadata)
             DifficultyAttribution(difficulty)
             CatalogueAttribution(catalogueSources(catalogue))
+            ModelAttribution(model)
             IconAttribution()
         }
     }
@@ -148,6 +151,29 @@ private fun CatalogueAttribution(sources: List<CatalogueSourceFacts>) {
             Field(texts[TextKey.FIELD_LICENCE], license(source.licence, source.licenceUrl))
             Field(texts[TextKey.FIELD_SOURCE], source.pageUrl)
         }
+    }
+}
+
+/**
+ * The **Offline translator** model's block (issue #373; spec #367): the model's
+ * author, licence and source, shown from the shipped catalogue whether or not the
+ * weights have been downloaded. Apache-2.0 requires the notice to travel with the
+ * work, so the block never waits behind an install; it is absent only where the
+ * platform ships no offline translator.
+ */
+@Composable
+private fun ModelAttribution(model: OfflineModel?) {
+    if (model == null) return
+    val texts = LocalAppTexts.current
+    Text(
+        texts[TextKey.ATTRIBUTION_MODEL_GRANT],
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(model.name, style = MaterialTheme.typography.titleSmall)
+        Field(texts[TextKey.FIELD_AUTHOR], model.author)
+        Field(texts[TextKey.FIELD_LICENCE], license(model.license, model.licenseUrl))
+        Field(texts[TextKey.FIELD_SOURCE], model.sourceUrl)
     }
 }
 

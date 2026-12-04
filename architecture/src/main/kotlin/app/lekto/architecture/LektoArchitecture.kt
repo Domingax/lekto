@@ -29,6 +29,7 @@ object Rules {
     const val HAND_CURSOR = "hand-cursor"
     const val PRESS_ANSWER = "press-answer"
     const val DEPENDABOT_WATCH = "dependabot-watch"
+    const val ENGINE_ISOLATION = "engine-isolation"
 }
 
 /**
@@ -40,6 +41,7 @@ object Modules {
     const val TESTKIT = ":testkit"
     const val WEBDAV = ":integrations:webdav"
     const val ANKI = ":integrations:anki"
+    const val OFFLINE_TRANSLATION = ":integrations:offline-translation"
     const val APP = ":app"
     const val DICTIONARIES = ":tools:dictionaries"
     const val CATALOGUE = ":tools:catalogue"
@@ -97,10 +99,17 @@ object LektoArchitecture {
             testDependencies = setOf(Modules.TESTKIT),
         ),
         ModulePolicy(
+            path = Modules.OFFLINE_TRANSLATION,
+            kind = ModuleKind.INTEGRATION,
+            packageRoot = "app.lekto.integrations.offlinetranslation",
+            mainDependencies = setOf(Modules.CORE),
+            testDependencies = setOf(Modules.TESTKIT),
+        ),
+        ModulePolicy(
             path = Modules.APP,
             kind = ModuleKind.APPLICATION,
             packageRoot = "app.lekto",
-            mainDependencies = setOf(Modules.CORE, Modules.WEBDAV, Modules.ANKI),
+            mainDependencies = setOf(Modules.CORE, Modules.WEBDAV, Modules.ANKI, Modules.OFFLINE_TRANSLATION),
             testDependencies = setOf(Modules.TESTKIT),
         ),
         ModulePolicy(
@@ -144,6 +153,7 @@ object LektoArchitecture {
         addAll(UiTestParityRules.check(repository))
         addAll(HandCursorRules.check(repository))
         addAll(PressAnswerRules.check(repository))
+        addAll(EngineIsolationRules.check(repository))
     }
 
     private fun checkModulePolicies(repository: Repository): List<Violation> {

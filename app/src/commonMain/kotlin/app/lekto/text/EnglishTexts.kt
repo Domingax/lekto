@@ -151,15 +151,26 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "\u201C{0}\u201D",
-    TextKey.CONNECT_PROVIDER_PROMPT to "A phrase needs an AI to be translated.",
-    TextKey.SET_UP_PROVIDER to "Set up a provider",
+    TextKey.NO_ENGINE_PROMPT to
+        "A phrase needs a translator. A word is looked up in your offline dictionary.",
     TextKey.TRANSLATING to "Translating…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "The provider returned no translation.",
-    TextKey.HIDE_WHAT_IS_SENT to "Hide what's sent",
-    TextKey.WHAT_IS_SENT to "What's sent?",
-    TextKey.SENDS_SELECTION_TO to "Sends your selection and its sentence to {0}.",
-    TextKey.THE_PROVIDER to "the provider",
+    TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "The offline translator returned no translation.",
     TextKey.NO_TRANSLATION_SERVICE to "No translation service is available for this phrase.",
+    TextKey.LOADING_MODEL to "Loading the model…",
+    TextKey.USE_PROVIDER to "Use your provider",
+    TextKey.WHY_THE_WHOLE_SENTENCE to "Why the whole sentence?",
+    TextKey.WHOLE_SENTENCE_EXPLANATION to
+        "The offline translator translates the whole sentence because a word's meaning depends on its " +
+        "context. The part you selected is in bold.",
+    TextKey.TRANSLATION_STOPPED to "Translation stopped.",
+    TextKey.OFFLINE_NOT_INSTALLED to "The offline translator isn't installed.",
+    TextKey.OFFLINE_BELOW_FLOOR to "The offline translator needs a phone with 6 GB of memory.",
+    TextKey.OFFLINE_LOAD_FAILED to "The offline translator didn't start.",
+    TextKey.OFFLINE_OUT_OF_MEMORY to "The offline translator ran out of memory.",
+    TextKey.OFFLINE_MODEL_DAMAGED to "The model file is damaged.",
+    TextKey.OFFLINE_MODEL_DOWNLOADING to "Downloading the model…",
+    TextKey.OFFLINE_UNAVAILABLE to "The offline translator isn't available in this build.",
 
     // Settings.
     TextKey.SECTION_APPEARANCE to "Appearance",
@@ -167,6 +178,42 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.SECTION_LANGUAGES to "Languages",
     TextKey.SECTION_SYNC to "Sync",
     TextKey.SECTION_LLM_PROVIDER to "LLM provider",
+    TextKey.SECTION_TRANSLATION to "Translation",
+    TextKey.SECTION_TRANSLATION_MODEL to "Offline model",
+    TextKey.TRANSLATION_ENGINE_GROUP to "Engine",
+    TextKey.TRANSLATION_CONFIGURATION_GROUP to "Configuration",
+    TextKey.TRANSLATION_UNAVAILABLE to "Offline translation isn't available in this build.",
+    TextKey.OFFLINE_TRANSLATOR to "Offline translator",
+    TextKey.YOUR_PROVIDER to "Your provider",
+    TextKey.TRANSLATION_INDEX_OFFLINE to "Offline translator",
+    TextKey.TRANSLATION_INDEX_BELOW_FLOOR to "Not available on this phone",
+    TextKey.TRANSLATION_INDEX_CONFIGURE to "Set up",
+    TextKey.TRANSLATION_PROVIDER_NOT_CONFIGURED to "Configure a provider",
+    TextKey.TRANSLATION_CONFIGURE_PROVIDER to "Configure the provider",
+    TextKey.TRANSLATION_MODEL_STATUS_DOWNLOADING to "Downloading…",
+    TextKey.TRANSLATION_MODEL_STATUS_CHECKING to "Checking…",
+    TextKey.TRANSLATION_MODEL_STATUS_FAILED to "Failed",
+    TextKey.TRANSLATION_MODEL_STATUS_NO_SPACE to "Not enough space",
+    TextKey.TRANSLATION_MODEL_STATUS_UPDATE to "Update available",
+    TextKey.MODEL_NOT_DOWNLOADED to "Not downloaded",
+    TextKey.MODEL_DOWNLOADING_PERCENT to "Downloading · {0} %",
+    TextKey.MODEL_DOWNLOAD_PROGRESS_DETAIL to "{0} of {1}",
+    TextKey.MODEL_CHECKING to "Checking the file…",
+    TextKey.MODEL_INSTALLED to "Installed",
+    TextKey.MODEL_UPDATE_AVAILABLE to "A newer version is available.",
+    TextKey.MODEL_DOWNLOAD_FAILED to "Download failed.",
+    TextKey.MODEL_DOWNLOAD_FAILED_DETAIL to "The download was interrupted or damaged. Try again.",
+    TextKey.MODEL_NO_SPACE to "Not enough space.",
+    TextKey.MODEL_NO_SPACE_DETAIL to "This needs {0}. {1} is free.",
+    TextKey.MODEL_BELOW_FLOOR to "Unavailable on this phone.",
+    TextKey.MODEL_BELOW_FLOOR_DETAIL to "This needs a phone with 6 GB of memory.",
+    TextKey.MODEL_LANGUAGES to "{0} languages",
+    TextKey.MODEL_DELETE_TITLE to "Delete the offline translator?",
+    TextKey.MODEL_DELETE_MESSAGE_PROVIDER to
+        "Your provider will answer until you download it again.",
+    TextKey.MODEL_DELETE_MESSAGE_NO_PROVIDER to
+        "Download it again whenever you want offline translation.",
+    TextKey.TRY_AGAIN to "Try again",
     TextKey.SETTINGS_GROUP_READING to "Reading",
     TextKey.SETTINGS_GROUP_DATA to "Data",
     TextKey.SETTINGS_GROUP_APPLICATION to "Application",
@@ -289,10 +336,14 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
         "The launcher mark's letter is the outline of a Noto Serif glyph (SIL OFL 1.1): " +
         "Copyright 2022 The Noto Project Authors; the font itself is not bundled with Lekto. " +
         "The full notices are in the project's THIRD-PARTY-NOTICES.md.",
+    TextKey.ATTRIBUTION_MODEL_GRANT to
+        "Offline translation uses a model you download when you install it; it is not bundled " +
+        "with Lekto. Its author, licence and source are named below.",
     TextKey.FIELD_SOURCE to "Source",
     TextKey.FIELD_DATA to "Data",
     TextKey.FIELD_LICENCE to "Licence",
     TextKey.FIELD_MODIFICATIONS to "Modifications",
+    TextKey.FIELD_AUTHOR to "Author",
 
     // Messages.
     TextKey.MESSAGE_IMPORT_FAILED to "The import failed.",

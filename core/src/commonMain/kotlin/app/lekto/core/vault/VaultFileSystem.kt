@@ -35,6 +35,14 @@ interface VaultFileSystem {
     fun listFiles(): List<String>
 
     /**
+     * The stored length of [path], or `null` when nothing lives there. A large
+     * asset — a downloaded model, say — is measured without reading its bytes
+     * (ADR-0017), so a settings screen can tell a complete file from a partial
+     * one without putting a gigabyte on the heap.
+     */
+    fun size(path: String): Long?
+
+    /**
      * An opaque, platform-specific path for [path] under this store's root, so a
      * large derived asset can be opened in place rather than materialised as
      * bytes (ADR-0017). `commonMain` treats the value as opaque and only hands

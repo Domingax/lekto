@@ -35,11 +35,18 @@ map are in [`guide/AGENTS.md`](guide/AGENTS.md). Decisions are in
 [`docs/adr/`](docs/adr/), investigations in [`docs/research/`](docs/research/),
 and the domain vocabulary in [`CONTEXT.md`](CONTEXT.md).
 
-## Language-model providers (BYOK)
+## Phrase translation
 
-Phrase translation is bring-your-own-key: Lekto calls the provider directly from the
-device with your own API key, and there is no Lekto server in between (ADR-0002,
-ADR-0022). Connect one provider in settings, load the models it offers and choose one
+A phrase can be translated by one of two engines (ADR-0059). The **Offline
+translator** downloads Hy-MT3-1.8B once and answers on the phone with no account,
+key or network; it ships on Android first. The other engine is your own **LLM
+provider**, called directly from the device with your API key, with no Lekto server
+in between (ADR-0002, ADR-0022). Read the guide
+([`guide/llm-provider.md`](guide/llm-provider.md)) for both paths and
+[`docs/adr/0059-offline-translator-sits-beside-the-provider.md`](docs/adr/0059-offline-translator-sits-beside-the-provider.md)
+for why they sit beside each other.
+
+To use a provider, connect one in settings, load the models it offers and choose one
 (or type a name where a provider has no list). Any service that speaks
 the OpenAI chat-completions API works through the **Custom** preset.
 

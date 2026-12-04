@@ -99,6 +99,19 @@ val ReadingSnippet = TextStyle(
 )
 
 /**
+ * The **lookup panel**'s sentence for a phrase (issue #377; docs/design.md §3,
+ * §7.3): the reading serif at a size that lets the whole sentence sit in the
+ * header without shouting, in the normal weight so the selected part is the only
+ * bold span.
+ */
+val PanelSentence = TextStyle(
+    fontFamily = FontFamily.Serif,
+    fontWeight = FontWeight.Normal,
+    fontSize = 17.sp,
+    lineHeight = 23.sp,
+)
+
+/**
  * The **Resume block**'s chapter and percentage (issue #288): the author's sans,
  * one step smaller, so the two facts read as one caption.
  */

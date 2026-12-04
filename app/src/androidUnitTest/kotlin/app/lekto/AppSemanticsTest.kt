@@ -167,8 +167,8 @@ import app.lekto.settings.LANGUAGES_LINK_TAG
 import app.lekto.settings.LEKTO_SOURCE_URL
 import app.lekto.settings.MODEL_FIELD_TAG
 import app.lekto.settings.PROVIDER_CONNECT_TAG
-import app.lekto.settings.PROVIDER_LINK_TAG
 import app.lekto.settings.PROVIDER_PICKER_TAG
+import app.lekto.settings.PROVIDER_SETTINGS_TITLE_TAG
 import app.lekto.settings.ProviderController
 import app.lekto.settings.SETTINGS_TITLE_TAG
 import app.lekto.settings.SYNC_CONNECT_TAG
@@ -177,6 +177,9 @@ import app.lekto.settings.SYNC_PASSWORD_FIELD_TAG
 import app.lekto.settings.SYNC_USERNAME_FIELD_TAG
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
+import app.lekto.settings.TRANSLATION_LINK_TAG
+import app.lekto.settings.TRANSLATION_OFFLINE_ROW_TAG
+import app.lekto.settings.TRANSLATION_PROVIDER_ROW_TAG
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
@@ -714,7 +717,9 @@ class AppSemanticsTest {
 
         compose.selectFirstPhrase()
 
-        compose.onNodeWithText("A phrase needs an AI", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("A phrase needs a translator", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("A word is looked up in your offline dictionary.", substring = true)
+            .assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
 
         // The non-blocking prompt lands on settings, leaving the book behind.
@@ -793,6 +798,20 @@ class AppSemanticsTest {
 
         compose.onNodeWithTag(LANGUAGES_ATTRIBUTION_TAG).performClick()
         compose.onNodeWithText("Wiktionary contributors").assertIsDisplayed()
+    }
+
+    @Test
+    fun translationOffersBothConfigurationRowsAndOpensTheProvider() {
+        compose.setContent { App(environment(InMemoryLibrary())) }
+
+        compose.tapSection(ShellSection.SETTINGS)
+        compose.onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
+
+        // This test wires no offline services, so its row is a printed row with
+        // no press; the provider row still opens the provider screen.
+        compose.onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).performScrollTo().assertHasNoClickAction()
+        compose.onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(PROVIDER_SETTINGS_TITLE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -2651,7 +2670,8 @@ class AppSemanticsTest {
     /** Reaches the **LLM provider** screen from Settings and its doorway (issue #213). */
     private fun ComposeTestRule.openProvider() {
         tapSection(ShellSection.SETTINGS)
-        onNodeWithTag(PROVIDER_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).performScrollTo().performClick()
     }
 
     /** Reaches the **Vault and sync** screen from Settings and its doorway (issue #213). */

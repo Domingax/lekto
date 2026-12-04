@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -85,6 +86,11 @@ import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.llm.LlmClient
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmSettingsStore
+import app.lekto.core.offline.OfflineModelCatalog
+import app.lekto.core.offline.OfflineModelInstaller
+import app.lekto.core.offline.OfflineRunMarker
+import app.lekto.core.offline.OfflineTranslator
+import app.lekto.core.offline.TranslationEngineStore
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.reading.ReadingPreferencesStore
 import app.lekto.core.readinglevel.ReaderLevels
@@ -134,6 +140,9 @@ import app.lekto.navigation.AppShell
 import app.lekto.navigation.BackStack
 import app.lekto.navigation.Destination
 import app.lekto.navigation.PlatformBackHandler
+import app.lekto.offline.OfflineTranslationController
+import app.lekto.offline.TranslationProviderStatus
+import app.lekto.offline.TranslationUiState
 import app.lekto.reader.BookImageLoader
 import app.lekto.reader.BookImageStore
 import app.lekto.reader.MasteryController
@@ -166,6 +175,8 @@ import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationModelScreen
+import app.lekto.settings.TranslationSettingsScreen
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.VaultTransferController
@@ -321,6 +332,13 @@ data class AppEnvironment(
     val vaultTransfer: VaultTransfer? = null,
     val secrets: SecretStore? = null,
     val llm: LlmServices? = null,
+    /**
+     * The **Offline translator**'s install surface (issue #370; spec #367): the
+     * model's lifecycle and the reader's engine choice, both app-private. `null`
+     * where the platform does not ship the model — desktop at launch — so the
+     * screen stays reachable and says the feature is unavailable.
+     */
+    val offlineTranslation: OfflineTranslationServices? = null,
     val sync: SyncServices? = null,
     /**
      * The outbound Anki bridge (issue #344; ticket #350): `null` where the
@@ -360,6 +378,33 @@ data class LlmServices(
      * endpoint the client cannot call.
      */
     val providers: List<LlmProvider> = LlmProvider.entries,
+)
+
+/**
+ * The **Offline translator** pieces a platform entry point supplies (issues #370,
+ * #371; spec #367): the model's installer over a dedicated app-private root, the
+ * app-private engine choice, the shipped catalogue a manifest can update, and the
+ * engine-backed translator the phrase panel dispatches to. The translator is
+ * `null` on a platform that ships no engine — desktop at launch — so the panel
+ * stays honest and the provider remains the only engine there.
+ */
+data class OfflineTranslationServices(
+    val models: OfflineModelInstaller,
+    val engineSettings: TranslationEngineStore,
+    /**
+     * The model catalogue the card reads and a fetched `models.json` updates. It
+     * is optional so a platform can wire the installer alone; a build with no
+     * catalogue still renders and downloads the shipped entry.
+     */
+    val catalog: OfflineModelCatalog? = null,
+    /** The engine-backed translator; `null` where the platform has no engine. */
+    val translator: OfflineTranslator? = null,
+    /**
+     * The flag that records a model run the process did not finish (issue #372),
+     * so the next reader open reports the memory state instead of retrying
+     * blindly. `null` leaves the session unable to remember it.
+     */
+    val runMarker: OfflineRunMarker? = null,
 )
 
 /**
@@ -532,6 +577,43 @@ fun App(
         environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher, environment.ankiSettings) }
     }
     val ankiState = anki?.state?.collectAsState()?.value ?: AnkiUiState()
+    // The **Offline translator** install surface (issue #370): the model's state
+    // and the reader's engine choice, read once and observed as state. The
+    // provider answer is read through `rememberUpdatedState`, so the controller
+    // kept by `remember` sees the latest configuration on a delete fallback.
+    val providerStatusNow = rememberUpdatedState(
+        TranslationProviderStatus(
+            configured = isProviderConfigured(providerState),
+            label = providerState.selectedProvider?.label,
+            model = providerState.config.model.takeIf { it.isNotBlank() },
+        ),
+    )
+    val offlineTranslation = remember(environment.offlineTranslation, environment.dispatcher, scope) {
+        environment.offlineTranslation?.let { services ->
+            OfflineTranslationController(
+                services = services,
+                providerConfigured = { providerStatusNow.value.configured },
+                dispatcher = environment.dispatcher,
+                scope = scope,
+            )
+        }
+    }
+    LaunchedEffect(environment.offlineTranslation, offlineTranslation) {
+        // The launch read is the cheap one: the index row needs the installed
+        // state, and the published manifest is fetched when its screen opens.
+        offlineTranslation?.refresh()
+    }
+    LaunchedEffect(offlineTranslation, providerStatusNow.value) {
+        offlineTranslation?.setProviderStatus(providerStatusNow.value)
+    }
+    val translationState = offlineTranslation?.state?.collectAsState()?.value ?: TranslationUiState(
+        // Even where no offline services are wired, the screen still reaches the
+        // provider: its summary and its door must be current (issue #377).
+        loaded = true,
+        providerConfigured = providerStatusNow.value.configured,
+        providerLabel = providerStatusNow.value.label,
+        providerModel = providerStatusNow.value.model,
+    )
     LaunchedEffect(anki) {
         // The choice is read before availability, so the moment the Settings row
         // can be opened its value is the stored one: no flash of the default
@@ -613,11 +695,13 @@ fun App(
         mastery = mastery,
         vaultTransfer = vaultTransfer,
         provider = provider,
+        translation = offlineTranslation,
         sync = sync,
         languageSettings = languageSettings,
         state = SettingsUiState(
             vault = vaultState,
             provider = providerState,
+            translation = translationState,
             sync = syncState,
             appLanguage = languageSettings?.appLanguage ?: AppLanguages.ENGLISH,
             appTheme = appTheme?.theme ?: AppTheme.DEFAULT,
@@ -686,6 +770,21 @@ fun App(
     }
 }
 
+/**
+ * Opening **Translation** or its **Offline model** screen re-reads the choice and
+ * the installed file, and is the one place that fetches the published catalogue:
+ * the row's status and the card are current even after the reader changed the
+ * engine, downloaded, or re-downloaded in the panel.
+ */
+@Composable
+private fun RefreshTranslationOnOpen(destination: Destination, translation: OfflineTranslationController?) {
+    LaunchedEffect(translation, destination) {
+        if (destination == Destination.TranslationSettings || destination == Destination.TranslationModel) {
+            translation?.refresh(reloadManifest = true)
+        }
+    }
+}
+
 /** The app's destinations, so [App] stays a wiring function and each screen is small. */
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod") // The destinations' inputs and their `when`.
 @Composable
@@ -715,6 +814,7 @@ private fun AppScreens(
     // recomposition and not a history kept somewhere else.
     var stack by remember { mutableStateOf(BackStack.Root) }
     val destination = stack.current
+    RefreshTranslationOnOpen(destination, settings.translation)
     // The app's one live region and its words (issue #339): a screen change is
     // spoken by the hosts, and the changes a screen causes — a level write, a
     // theme, a finished book — speak here, where the write is wired.
@@ -801,6 +901,12 @@ private fun AppScreens(
                     onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
                     onOpenLanguages = { stack = stack.push(Destination.Languages) },
                     onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
+                    onOpenTranslation = { stack = stack.push(Destination.TranslationSettings) },
+                    onOpenTranslationModel = { stack = stack.push(Destination.TranslationModel) },
+                    onSelectTranslationEngine = { engine -> settings.translation?.choose(engine) },
+                    onDownloadModel = { settings.translation?.install() },
+                    onRetryModelDownload = { settings.translation?.install() },
+                    onDeleteModel = { settings.translation?.remove() },
                     onOpenVault = { stack = stack.push(Destination.VaultSettings) },
                     onOpenAttribution = { stack = stack.push(Destination.Attribution) },
                     onOpenAbout = { stack = stack.push(Destination.About) },
@@ -840,6 +946,7 @@ private fun AppScreens(
                                     (state.status as? DifficultyState.Ready)?.metadata
                                 },
                                 catalogue = environment.catalogue,
+                                model = settings.state.translation.model,
                                 onBack = { stack = stack.back() },
                             )
 
@@ -866,6 +973,18 @@ private fun AppScreens(
 
                             Destination.ProviderSettings -> ProviderSettingsScreen(
                                 state = settings.state.provider,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.TranslationSettings -> TranslationSettingsScreen(
+                                state = settings.state.translation,
+                                actions = settingsActions,
+                                onBack = { stack = stack.back() },
+                            )
+
+                            Destination.TranslationModel -> TranslationModelScreen(
+                                state = settings.state.translation,
                                 actions = settingsActions,
                                 onBack = { stack = stack.back() },
                             )
@@ -964,6 +1083,7 @@ private fun AppScreens(
                     anki,
                     ankiState,
                     ankiLibrary,
+                    onTranslationChanged = { settings.translation?.refresh() },
                     onBack = { stack = stack.back() },
                     onOpenSettings = { stack = stack.replace(Destination.Settings) },
                     onMarkFinished = {
@@ -1116,6 +1236,7 @@ private fun ReaderDestination(
     anki: AnkiController?,
     ankiState: AnkiUiState,
     ankiLibrary: AnkiLibrary,
+    onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -1150,6 +1271,7 @@ private fun ReaderDestination(
             anki = anki,
             ankiState = ankiState,
             ankiLibrary = ankiLibrary,
+            onTranslationChanged = onTranslationChanged,
             onBack = onBack,
             onOpenSettings = onOpenSettings,
             onMarkFinished = onMarkFinished,
@@ -1175,6 +1297,7 @@ private fun ReaderLoaded(
     anki: AnkiController?,
     ankiState: AnkiUiState,
     ankiLibrary: AnkiLibrary,
+    onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -1202,7 +1325,20 @@ private fun ReaderLoaded(
     val texts = LocalAppTexts.current
     val speak = speakHandler(environment.pronouncer, scope, environment.dispatcher) { result -> speech = result }
     val wordMastery = mastery?.mastery ?: environment.mastery
-    val translation = rememberTranslation(environment, scope, languageSettings)
+    val translation = rememberTranslation(
+        environment,
+        scope,
+        languageSettings,
+        onEngineChanged = onTranslationChanged,
+    )
+    // A model run the process did not finish is reported now, once, rather than
+    // reloaded blindly on the next answer (issue #372).
+    LaunchedEffect(environment.offlineTranslation, environment.llm) { translation.readerOpened() }
+    // The offline model is loaded lazily by the first translation and stays
+    // resident while the reader is open; leaving the book unloads it (issue #371).
+    DisposableEffect(environment.offlineTranslation, environment.llm) {
+        onDispose { translation.release() }
+    }
     val chosenLanguage = languageSettings?.translationLanguage
     // The reader's own book is part of the resolution even before the library
     // listing catches up (ticket #350).
@@ -1239,6 +1375,10 @@ private fun ReaderLoaded(
         ),
         translation = translation.state,
         translationLanguage = chosenLanguage,
+        onTranslateCancel = translation::cancel,
+        onTranslateRetry = translation::retry,
+        onDownloadModel = translation::redownload,
+        onUseProvider = translation::useProvider,
         onOpenSettings = onOpenSettings,
         onWordTap = wordTapHandler(dictionary, scope, chosenLanguage) { tap, result ->
             phrase = null
@@ -1442,6 +1582,10 @@ internal class Lookup(
     val vocabulary: VocabularyPanel,
     val translation: PhraseTranslationUiState,
     val translationLanguage: String?,
+    val onTranslateCancel: () -> Unit,
+    val onTranslateRetry: () -> Unit = {},
+    val onDownloadModel: () -> Unit = {},
+    val onUseProvider: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onWordTap: (WordTap) -> Unit,
     val onPhraseSelected: (PhraseSelection) -> Unit,
@@ -1461,10 +1605,15 @@ private class Settings(
     val mastery: MasteryController?,
     val vaultTransfer: VaultTransferController?,
     val provider: ProviderController?,
+    val translation: OfflineTranslationController?,
     val sync: SyncController?,
     val languageSettings: LanguageSettingsController?,
     val state: SettingsUiState,
 )
+
+/** Whether the reader has a usable provider: a stored key, or a complete keyless one such as Ollama. */
+private fun isProviderConfigured(state: ProviderUiState): Boolean =
+    state.hasStoredKey || (state.selectedProvider?.requiresKey == false && state.config.isComplete)
 
 /** The library destination wrapped so its navigation bundle stays out of [AppScreens]. */
 @Suppress("LongParameterList") // The composition's inputs; a bundle is [LibraryNavigation] already.
@@ -2234,6 +2383,10 @@ internal fun LookupOverlays(
             openUrl = openUrl,
             translation = lookup.translation,
             onOpenSettings = lookup.onOpenSettings,
+            onCancel = lookup.onTranslateCancel,
+            onRetry = lookup.onTranslateRetry,
+            onDownloadModel = lookup.onDownloadModel,
+            onUseProvider = lookup.onUseProvider,
             onDismiss = lookup.onDismiss,
             inColumn = inColumn,
             origin = origin,
@@ -2301,6 +2454,10 @@ private fun PhrasePanel(
     openUrl: (String) -> Unit,
     translation: PhraseTranslationUiState,
     onOpenSettings: () -> Unit,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDownloadModel: () -> Unit,
+    onUseProvider: () -> Unit,
     onDismiss: () -> Unit,
     inColumn: Boolean,
     origin: FocusRequester,
@@ -2321,8 +2478,13 @@ private fun PhrasePanel(
         actions = PhraseLookupActions(
             onOpenShortcut = { chosen -> openUrl(chosen.url) },
             onDismiss = onDismiss,
+            onCancel = onCancel,
+            onUseProvider = onUseProvider,
+            onDownloadModel = onDownloadModel,
+            onRetry = onRetry,
         ),
         translation = translation,
+        sentence = phrase.sentence,
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         inColumn = inColumn,
