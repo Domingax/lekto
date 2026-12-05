@@ -365,6 +365,7 @@ Every change lands with a test at the level its surface demands.
 | -------------- | ----- | ----- |
 | A domain invariant — merge, identity, tokenisation, serialise/parse | property test over generated data | `core/commonTest` |
 | A seam — `SyncTarget`, `VaultStore`, a provider adapter | contract suite + in-memory fake | `testkit/commonMain` |
+| A store that delegates wholly to a tested seam | binding test over its default and one round-trip | the store's test source set |
 | A driver under `integrations/` | the tests its seam demands — a contract suite, a containerised run or the Android host lane | `integrations/<name>/jvmTest`, `integrations/<name>/androidHostTest` |
 | A parser — EPUB, TXT, PDF | golden over a generated corpus, plus one awkward real fixture | `jvmTest` |
 | UI behaviour in `app` | Compose UI-semantics test on desktop and the same-named Android host twin | `app/desktopTest`, `app/androidUnitTest` |
@@ -374,6 +375,11 @@ Every change lands with a test at the level its surface demands.
 | A bug | regression test at the seam where it occurs | wherever that seam lives |
 | The dictionary-pack transform | canonical golden + built-twice byte hash | `tools/dictionaries/src/test` |
 | A generated, committed asset (icons) | contract test over the generated output | `app/desktopTest` |
+
+A seam that only delegates to another tested seam — an app-private store over
+`JsonDocument` — does not repeat that seam's contract. One binding test proves its
+path, serializer and default, and the underlying seam is tested once over both
+filesystems (ADR-0061).
 
 ## Naming and placement
 
