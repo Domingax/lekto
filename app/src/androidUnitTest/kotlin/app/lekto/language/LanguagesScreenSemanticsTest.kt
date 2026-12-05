@@ -7,11 +7,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import app.lekto.core.CefrLevel
 import app.lekto.core.dictionary.DictionaryPackState
@@ -26,6 +29,7 @@ import app.lekto.testkit.testOfferedDictionary
 import app.lekto.testkit.testOfferedLanguage
 import app.lekto.testkit.testPackMetadata
 import app.lekto.text.AppMessage
+import app.lekto.ui.SNACKBAR_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -85,6 +89,21 @@ class LanguagesScreenSemanticsTest {
         compose.onNodeWithTag(LANGUAGES_RELOAD_TAG).performClick()
 
         assertTrue(reloaded)
+    }
+
+    @Test
+    fun theReloadActionIsCentredWithTheTitle() {
+        render(LanguagesUiState(languages = listOf(testOfferedLanguage("en"))))
+
+        val title = compose.onNodeWithTag(LANGUAGES_TITLE_TAG).getBoundsInRoot()
+        val reload = compose.onNodeWithTag(LANGUAGES_RELOAD_TAG).getBoundsInRoot()
+
+        val titleCentre = (title.top.value + title.bottom.value) / 2f
+        val reloadCentre = (reload.top.value + reload.bottom.value) / 2f
+        assertTrue(
+            "the reload action must share the title's centre line: $reload against $title",
+            titleCentre - reloadCentre in -2f..2f,
+        )
     }
 
     @Test
@@ -340,8 +359,8 @@ class LanguagesScreenSemanticsTest {
             onDismissDifficultyError = { language -> dismissed = language },
         )
 
-        compose.onNodeWithText("The download failed.").assertIsDisplayed()
-        compose.onNodeWithTag(languageDifficultyDismissTag("en")).performClick()
+        compose.onNodeWithText("English · The download failed.").assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
 
         assertEquals("en", dismissed)
     }
@@ -460,8 +479,8 @@ class LanguagesScreenSemanticsTest {
             onDismissDictionaryError = { artifact -> dismissed = artifact },
         )
 
-        compose.onNodeWithText("The dictionary download failed.").assertIsDisplayed()
-        compose.onNodeWithTag(languageDictionaryDismissTag(DICTIONARY)).performScrollTo().performClick()
+        compose.onNodeWithText("English → French · The dictionary download failed.").assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
 
         assertEquals(DICTIONARY, dismissed)
     }

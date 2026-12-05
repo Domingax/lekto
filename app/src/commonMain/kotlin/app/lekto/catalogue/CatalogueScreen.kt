@@ -37,9 +37,9 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LanguageHues
 import app.lekto.theme.LektoSpacing
+import app.lekto.ui.OutlinedAction
 import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
-import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
 import app.lekto.ui.sectionTitle
 import app.lekto.ui.touchClient
@@ -252,7 +252,12 @@ private fun NoCatalogueMatch(query: String, onClearSearch: () -> Unit) {
             text = texts.message(AppMessage.of(TextKey.NO_BOOKS_MATCH_QUERY, query.trim())),
             style = MaterialTheme.typography.bodyLarge,
         )
-        TextAction(onClick = onClearSearch, modifier = Modifier.testTag(CATALOGUE_CLEAR_SEARCH_TAG)) {
+        OutlinedAction(
+            onClick = onClearSearch,
+            modifier = Modifier
+                .padding(top = LektoSpacing.BetweenRelatedLines)
+                .testTag(CATALOGUE_CLEAR_SEARCH_TAG),
+        ) {
             Text(texts[TextKey.CLEAR_SEARCH])
         }
     }

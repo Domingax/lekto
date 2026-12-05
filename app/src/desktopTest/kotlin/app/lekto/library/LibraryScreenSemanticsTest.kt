@@ -39,6 +39,7 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
 import app.lekto.ui.CONFIRM_DIALOG_CANCEL_TAG
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
+import app.lekto.ui.SNACKBAR_CLOSE_TAG
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -53,9 +54,9 @@ private val WIDE_SHELF_WIDTH = 1052.dp
 
 /**
  * The library screen's behaviour through semantics (issue #15): the empty state,
- * the book list and its open tap, the inline import progress, the inline failure
- * with a way to dismiss it, and the delete action behind its confirmation (issue
- * #131).
+ * the book list and its open tap, the inline import progress, the failure
+ * snackbar with a way to dismiss it, and the delete action behind its
+ * confirmation (issue #131; ADR-0059).
  */
 @OptIn(ExperimentalTestApi::class)
 @Suppress("LargeClass", "TooManyFunctions") // One test per behaviour; the list is the screen's.
@@ -143,7 +144,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithText("Could not read 'broken.epub'.", substring = true).assertIsDisplayed()
-        onNodeWithText("Dismiss").performClick()
+        onNodeWithTag(SNACKBAR_CLOSE_TAG).performClick()
 
         kotlin.test.assertTrue(dismissed)
     }

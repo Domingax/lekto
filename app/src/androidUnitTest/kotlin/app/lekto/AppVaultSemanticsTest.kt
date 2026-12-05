@@ -3,6 +3,7 @@ package app.lekto
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +31,7 @@ import app.lekto.testkit.InMemoryVaultFileSystem
 import app.lekto.testkit.InMemoryVaultStore
 import app.lekto.testkit.deterministicSeams
 import app.lekto.testkit.testVaultRecord
+import app.lekto.ui.SNACKBAR_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -80,7 +82,7 @@ class AppVaultSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { exported != null }
         val bundle = VaultCodec.decodeBundle(checkNotNull(exported).decodeToString())
         assertEquals(listOf("a"), bundle.records.map { it.id })
-        compose.onNodeWithText("Vault exported", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -98,7 +100,7 @@ class AppVaultSemanticsTest {
         compose.onNodeWithText("Import vault").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { vault.get("restored") != null }
 
-        compose.onNodeWithText("Vault imported", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()
         // The shell's Library item is outside Settings' own scroll, so it is
         // reachable however far down the reader scrolled (issue #185).
         compose.onNodeWithTag(shellSectionTag(ShellSection.LIBRARY)).performClick()

@@ -123,7 +123,8 @@ reaches the 24 % ceiling. These are the measurements that justify the shares.
   the night paper. It is the same exception, carried one step further — the hue still stands for
   the book's language and the code still carries the fact.
 - **Red** — `#B3261E` on Light and Sepia, lightened to `#F2B8B5` on Dark, and only for
-  irreversible actions (delete an entry, disconnect a server, remove a key) and for failures. It
+  irreversible actions (delete an entry, disconnect a server, remove a key) and for failure text
+  the app names in place. A snackbar carries its failure on the inverse surface instead (§8). Red
   never appears as decoration, and never as a warning about something reversible: that is what
   muted ink and clear words are for.
 
@@ -256,8 +257,8 @@ Four sections:
   ink under the current item, sliding to it over 320 ms; the icon lifts by 1 dp and scales to 1.04
   as it becomes current. The desktop rail keeps its selected ink rather than a pill, and both shapes
   answer a press with the same wash (§8).
-- **Import is not a section.** It is the Library's action, written as a word beside the title, and
-  as a filled button in the empty state. A tab that opens a file picker is not a place. The
+- **Import is not a section.** It is the Library's action, an outlined button beside the title, and
+  a filled button in the empty state. A tab that opens a file picker is not a place. The
   **Catalogue** is a section for the opposite reason: it holds books of its own, the reader
   browses and searches them, and it keeps its own view state — a place, where Import is an action
   (ADR-0057).
@@ -290,7 +291,7 @@ Each screen below is one row of what it shows, and one note on what it must not 
 
 ### 7.1 Library
 
-`Library` (serif) · `Import` (word) · `Search` · filter chips · cards · bottom navigation.
+`Library` (serif) · `Import` (outlined button) · `Search` · filter chips · cards · bottom navigation.
 
 A card is a **plate** (56 × 76) — the book's **Cover** when it has one, its language vignette
 otherwise — the title, a line of `Author · 28 %`, a **3 dp progress rule** and a trailing
@@ -394,14 +395,15 @@ hides stays hidden by a query that matches it, and `Show all books` clears both 
 
 **States**: the shelf has one card per vault book and, while it exists, the **Sample book** above
 them. A vault with no book but a sample says what to do in one sentence and leads with the sample
-card; `Import` stays the header's word, because there is a shelf to add to, so the action is not
-repeated. A shelf with no card at all is the empty state: it says what to do and carries its one
-filled action. A materialisation that failed leaves that empty state under one line saying what
+card; `Import` stays the header's outlined button, because there is a shelf to add to, so the action
+is not repeated. A shelf with no card at all is the empty state: it says what to do and carries its
+one filled action. A materialisation that failed leaves that empty state under one line saying what
 could not be written, never a card pointing at files that are not there. A Library whose filter
 matches nothing says why — "All your books are finished." with `Show all books`, or "No books in
 this state." with the same action — and a search with no match names the query back and offers to
-clear it or show all books. Loading shows **skeleton cards**, never the empty message; a failed
-import is a bordered block in the list, with a way to dismiss it.
+clear it or show all books. Those ways out are outlined buttons, not bare words. Loading shows
+**skeleton cards**, never the empty message; a failed import is a snackbar at the foot of the
+screen, with a dismissal and no inline block (§8, ADR-0059).
 
 ### 7.2 Reader
 
@@ -660,8 +662,9 @@ endpoint answered.
   the row: the planche's summary must not lose the feature, and it fits one screen's width. It reads
   `Level`, the current band and a chevron, and opens the six bands and **Not set**. A
   corrupt or incompatible asset says so, and reads differently from one never installed. The
-  downloads are never full-width filled buttons, **Reload list** is the header's quiet action, and
-  the attribution link sits at the foot in the muted ink.
+  downloads are never full-width filled buttons, **Reload list** is the header's outlined button,
+  and a failed download is a snackbar at the foot of the screen, named with its language or pair
+  (§8, ADR-0059). The attribution link sits at the foot in the muted ink.
 - **Translation** — a **segmented control** under the small `Engine` label, with `Offline
   translator` and `Your provider`, then two index rows under the `Configuration` label —
   `Offline translator` and `Your provider` — in the main Settings index's own row style. The
@@ -784,7 +787,8 @@ At its foot a fixed action bar holds **one state at a time**, on one centred axi
 a 3 dp rule and `Cancel` — until the body is whole, when the import follows and `Cancel` is gone,
 so no control is offered where it can no longer change the outcome; once the **Library** holds the
 **Book**, a filled `Read` that opens it, with `Back to the catalogue` beneath it; and after a
-failure, a bordered block in the red with a sentence, `Retry` filled and `Dismiss` underlined.
+failure, a snackbar at the foot of the action bar with one sentence, `Retry` as its action and the
+  platform's dismissal (§8, ADR-0059).
 Nothing on the page is a product promise — no tagline, no "lands in your vault", no "reading opens
 elsewhere". A book's page tells the book.
 
@@ -833,8 +837,18 @@ each behind its own fourth cover.
 | No books in this state | "No books in this state." and a way to show all books |
 | No search results | the query named back, with `Clear search` and `Show all books` |
 | Offline dictionary | a sentence inside the lookup panel |
-| Failure | a block where the action was, with a way to dismiss it |
+| Transient success | a snackbar at the foot of the screen, auto-dismissed |
+| Failure | a snackbar at the foot of the screen, with its action and a dismissal |
 | Deleting anything | a confirmation, because there is no undo |
+
+**Snackbars.** A transient result that has no persistent line of its own is one snackbar at a time:
+two lines at most, the inverse surface, and never a `Fermer` text action (ADR-0059). A success
+leaves after four seconds; a failure, and any snackbar carrying an action, stays until the reader
+takes the action or dismisses it. On touch the dismissal is the swipe, with the same action exposed
+to a screen reader; a pointer gets the close icon, because it cannot swipe. A failure whose way out
+is elsewhere — the **Languages** fetch, whose recovery is **Reload list** — stays inline rather than
+becoming a snackbar. The two "No toast" receipts above stay as they are: a saved word's colour and
+the end panel already say what happened, so a snackbar would repeat them.
 
 **Touch answers.** Every press gets the same three answers, and they are the interaction layer's
 whole vocabulary:
@@ -910,7 +924,9 @@ has no standard setting, so it stays on the full motion unless the platform expo
 
 **Announcements.** Screen changes, level writes, theme changes, page turns and a finished book
 each write one short sentence to a polite live region. The message carries a counter, so the same
-words twice still re-announce. There is no visual duplicate and no toast.
+words twice still re-announce. There is no visual duplicate: a receipt that already exists on
+screen stays where it is, and a transient result with no such receipt is the snackbar of §8
+(ADR-0059), not a second copy of the announcement.
 
 **The scroll edge.** Headers carry no permanent divider. Once the visible scroller moves past
 2 px, a 1 px rule fades in under the bar and fades out at the top again; it is re-read on every
@@ -958,8 +974,9 @@ the page behind it.
   (durations and curves) and `FeedbackInk` (the press, hover and selected washes per paper), and
   the composable every screen is wrapped in.
 - The interaction layer — `app/src/commonMain/kotlin/app/lekto/ui/`: `Pressable.kt` (the one press
-  primitive), `FilledAction.kt` (the filled counterpart of `TextAction`), `Haptics.kt` (the
-  platform tick), `Sheet.kt` (the panel host), `ScreenHost.kt` (the screen host),
+  primitive), `FilledAction.kt` (the filled and outlined actions, and the icon size a button label
+  uses), `Snackbar.kt` (the transient message and its frame), `Haptics.kt` (the platform tick),
+  `Sheet.kt` (the panel host), `ScreenHost.kt` (the screen host),
   `ScreenMotion.kt` (the push, pop and cross-over transforms the shell and the guide share),
   `FocusReturn.kt` (the focus contract), `Announcements.kt` (the live region), `ScrollEdge.kt` (the 1 dp rule),
   `RowHover.kt` (the pointer's measured band), `TextAction.kt` (the row's quiet action),
@@ -1005,14 +1022,14 @@ the page behind it.
   makes a missing one fail `./gradlew check` (§8). The reader's page is text, not a clickable
   surface, so it keeps the text cursor its `SelectionContainer` asks for.
 - The sub-screen header — `app/src/commonMain/kotlin/app/lekto/ui/ScreenHeader.kt`: the `arrow-left`
-  and serif title every screen one tap below a section shares, with the quiet action a screen adds
-  at its edge (the **Languages** surface's **Reload list**) (§7.5, §7.6). Its controls take
-  `BarInset` (4 dp) while the screen's text keeps `ScreenEdge`, so a screen pads its content and
-  never its header.
+  and serif title every screen one tap below a section shares, with the action a screen adds at its
+  edge (the **Languages** surface's **Reload list**, an outlined button) (§7.5, §7.6). Its controls
+  take `BarInset` (4 dp) while the screen's text keeps `ScreenEdge`, so a screen pads its content
+  and never its header.
 - The row's quiet action — `app/src/commonMain/kotlin/app/lekto/ui/TextAction.kt`: a text action with
-  the 48 dp target, the hand and the row's or card's hover wash, used where the identity wants a
-  control without a filled button (§7.5, §8). The **Languages** surface's downloads, **Reload
-  list** and **Reader level** picker are its callers.
+  the 48 dp target, the hand and the row's or card's hover wash, used for a link or a row-local
+  action (§7.5, §8). The **Languages** surface's downloads and **Reader level** picker are its
+  callers; a standalone action is an `OutlinedAction` instead.
 - The list row's delete — `app/src/commonMain/kotlin/app/lekto/ui/RowDelete.kt`: `DeletingRow` is
   the one gesture the Library's cards and the Vocabulary list's rows share (§7.1, §7.4) — a
   trailing swipe on touch, a trash in the row's or card's wash on hover with a pointer, the slot

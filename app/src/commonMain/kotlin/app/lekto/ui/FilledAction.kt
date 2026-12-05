@@ -22,6 +22,9 @@ import app.lekto.theme.LektoSpacing
 private val ActionPaddingHorizontal = 20.dp
 private val ActionPaddingVertical = 10.dp
 
+/** The size an icon takes inside a control label, so a button's icon and its word share one line. */
+internal val ACTION_ICON_SIZE = 18.dp
+
 /** The container a disabled action paints, matching Material's own disabled tonal share. */
 private const val DISABLED_CONTAINER_ALPHA = 0.12f
 

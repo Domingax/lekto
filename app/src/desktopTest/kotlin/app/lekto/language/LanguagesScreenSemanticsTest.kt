@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,6 +74,21 @@ class LanguagesScreenSemanticsTest {
         onNodeWithTag(LANGUAGES_RELOAD_TAG).performClick()
 
         assertTrue(reloaded)
+    }
+
+    @Test
+    fun theReloadActionIsCentredWithTheTitle() = runComposeUiTest {
+        render(LanguagesUiState(languages = listOf(testOfferedLanguage("en"))))
+
+        val title = onNodeWithTag(LANGUAGES_TITLE_TAG).getBoundsInRoot()
+        val reload = onNodeWithTag(LANGUAGES_RELOAD_TAG).getBoundsInRoot()
+
+        val titleCentre = (title.top.value + title.bottom.value) / 2f
+        val reloadCentre = (reload.top.value + reload.bottom.value) / 2f
+        assertTrue(
+            titleCentre - reloadCentre in -2f..2f,
+            "the reload action must share the title's centre line: $reload against $title",
+        )
     }
 
     @Test
@@ -328,7 +344,7 @@ class LanguagesScreenSemanticsTest {
             onDismissDifficultyError = { language -> dismissed = language },
         )
 
-        onNodeWithText("The download failed.").assertIsDisplayed()
+        onNodeWithText("English · The download failed.").assertIsDisplayed()
         onNodeWithTag(languageDifficultyDismissTag("en")).performClick()
 
         assertEquals("en", dismissed)
@@ -448,7 +464,7 @@ class LanguagesScreenSemanticsTest {
             onDismissDictionaryError = { artifact -> dismissed = artifact },
         )
 
-        onNodeWithText("The dictionary download failed.").assertIsDisplayed()
+        onNodeWithText("English → French · The dictionary download failed.").assertIsDisplayed()
         onNodeWithTag(languageDictionaryDismissTag(DICTIONARY)).performClick()
 
         assertEquals(DICTIONARY, dismissed)

@@ -213,7 +213,7 @@ class CatalogueBookScreenSemanticsTest {
     }
 
     @Test
-    fun aFailedDownloadShowsItsBlockOnThePageAndItsMarkOnTheRow() = runComposeUiTest {
+    fun aFailedDownloadShowsItsSnackbarOnThePageAndItsMarkOnTheRow() = runComposeUiTest {
         val library = InMemoryLibrary()
         val downloader = InMemoryBookDownloader(BookDownloadResponse.Status(404))
         setContent { App(environment(library, catalogue = listOf(entry), bookDownloader = downloader)) }
@@ -222,7 +222,7 @@ class CatalogueBookScreenSemanticsTest {
 
         onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
         awaitTag(CATALOGUE_FAILURE_TAG)
-        onNodeWithText("Download failed. Check the connection and try again.").assertIsDisplayed()
+        onNodeWithText("Download failed.").assertIsDisplayed()
         onNodeWithTag(CATALOGUE_RETRY_TAG).assertIsDisplayed()
         onNodeWithTag(CATALOGUE_DISMISS_TAG).assertIsDisplayed()
         onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertDoesNotExist()

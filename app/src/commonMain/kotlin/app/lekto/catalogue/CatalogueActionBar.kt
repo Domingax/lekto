@@ -1,6 +1,5 @@
 package app.lekto.catalogue
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,10 +19,10 @@ import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
-import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.FilledAction
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.Snackbar
 import app.lekto.ui.TextAction
 
 /** The test tag on the page's filled `Download`. */
@@ -35,10 +34,10 @@ internal const val CATALOGUE_CANCEL_TAG: String = "catalogue-cancel"
 /** The test tag on a failed transfer's `Retry`. */
 internal const val CATALOGUE_RETRY_TAG: String = "catalogue-retry"
 
-/** The test tag on a failed transfer's `Dismiss`. */
+/** The test tag on a failed transfer's close icon (pointer clients only). */
 internal const val CATALOGUE_DISMISS_TAG: String = "catalogue-dismiss"
 
-/** The test tag on the failure block itself, so a test can prove it is there. */
+/** The test tag on the failure snackbar itself, so a test can prove it is there. */
 internal const val CATALOGUE_FAILURE_TAG: String = "catalogue-failure"
 
 /** The test tag on the done state's `Read`. */
@@ -50,12 +49,8 @@ internal const val CATALOGUE_BACK_TO_CATALOGUE_TAG: String = "catalogue-back-to-
 /** The filled action's floor on the page: it reads as the page's one action, not a chip. */
 private val DOWNLOAD_MIN_WIDTH = 176.dp
 
-/** The action bar's one max width, shared by the tracking and the failure block (docs/design.md §7.9). */
+/** The action bar's one max width, shared by the tracking and the failure snackbar (docs/design.md §7.9). */
 private val ACTION_WIDTH = 340.dp
-
-/** The failure block's padding: its sentence keeps air from the red border. */
-private val FAILURE_PADDING_HORIZONTAL = 14.dp
-private val FAILURE_PADDING_VERTICAL = 16.dp
 
 /**
  * The book page's fixed action bar (issue #363; docs/design.md §7.9): exactly one
@@ -65,8 +60,8 @@ private val FAILURE_PADDING_VERTICAL = 16.dp
  * shows `Downloading` and the tabular whole percentage over a 3 dp determinate
  * rule and `Cancel`; once the body is whole the entry is completing and `Cancel`
  * is gone. A book in the **Library** shows a filled `Read` that opens it, then
- * `Back to the catalogue`. A failure is a red-bordered block with one honest
- * sentence, `Retry` filled and `Dismiss` underlined.
+ * `Back to the catalogue`. A failure is a snackbar with one honest sentence and
+ * `Retry` as its action.
  *
  * `Cancel` and `Download` can never coexist: the bar is one `when` over the one
  * controller state the row behind reads too, and a state where `Cancel` is shown
@@ -174,39 +169,22 @@ private fun ReadState(actions: CatalogueBookActions) {
     }
 }
 
-/** The failed state: one sentence in a red-bordered block, `Retry` filled and `Dismiss` underlined. */
+/** The failed state: a snackbar that keeps the retry at the action and the message at the failure. */
 @Composable
 private fun FailedState(actions: CatalogueBookActions) {
     val texts = LocalAppTexts.current
-    Column(
+    Snackbar(
+        message = texts[TextKey.CATALOGUE_DOWNLOAD_FAILED],
+        actionLabel = texts[TextKey.RETRY],
+        onAction = actions.onRetry,
+        onDismiss = actions.onDismissFailure,
+        tag = CATALOGUE_FAILURE_TAG,
+        actionTag = CATALOGUE_RETRY_TAG,
+        closeTag = CATALOGUE_DISMISS_TAG,
         modifier = Modifier
             .widthIn(max = ACTION_WIDTH)
-            .fillMaxWidth()
-            .testTag(CATALOGUE_FAILURE_TAG)
-            .border(1.dp, MaterialTheme.colorScheme.error, LektoRadii.Control)
-            .padding(horizontal = FAILURE_PADDING_HORIZONTAL, vertical = FAILURE_PADDING_VERTICAL),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-    ) {
-        Text(
-            text = texts[TextKey.CATALOGUE_DOWNLOAD_FAILED],
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilledAction(onClick = actions.onRetry, modifier = Modifier.testTag(CATALOGUE_RETRY_TAG)) {
-                Text(texts[TextKey.RETRY])
-            }
-            UnderlinedAction(
-                text = texts[TextKey.DISMISS],
-                onClick = actions.onDismissFailure,
-                modifier = Modifier.testTag(CATALOGUE_DISMISS_TAG),
-            )
-        }
-    }
+            .fillMaxWidth(),
+    )
 }
 
 /** A quiet action in the identity's underlined look, still a 48 dp target. */

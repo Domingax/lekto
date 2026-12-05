@@ -84,11 +84,6 @@ internal fun DifficultyControl(offered: OfferedLanguage, difficulty: DifficultyU
             )
         },
     )
-    state.error?.let { message ->
-        ArtifactError(texts.message(message), languageDifficultyDismissTag(offered.language)) {
-            actions.onDismissDifficultyError(offered.language)
-        }
-    }
 }
 
 /**
@@ -151,11 +146,6 @@ private fun DictionaryControl(
             )
         },
     )
-    current.error?.let { message ->
-        ArtifactError(texts.message(message), languageDictionaryDismissTag(dictionary.artifact.name)) {
-            actions.onDismissDictionaryError(dictionary.artifact.name)
-        }
-    }
 }
 
 /**
@@ -225,15 +215,4 @@ private fun downloadLabel(texts: AppTexts, installing: Boolean, reinstall: Boole
     reinstall -> texts[TextKey.DOWNLOAD_AGAIN]
     sizeBytes != null -> texts.message(AppMessage.of(TextKey.DOWNLOAD_SIZE, artifactSizeText(texts, sizeBytes)))
     else -> texts[TextKey.DOWNLOAD]
-}
-
-/** One artifact's inline download failure, with its own dismiss. */
-@Composable
-private fun ArtifactError(message: String, tag: String, onDismiss: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
-        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        TextAction(onClick = onDismiss, modifier = Modifier.testTag(tag)) {
-            Text(LocalAppTexts.current[TextKey.DISMISS], style = MaterialTheme.typography.bodySmall)
-        }
-    }
 }

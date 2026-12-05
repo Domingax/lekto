@@ -37,5 +37,12 @@ and tapping the current section does the same. `docs/design.md` §5, §6, §8 an
 §7.9 specify the section. The icon (`app/.../ui/icons/BookPlus.kt`), the screens
 (`app/.../catalogue/`) and the `tools/catalogue` module are in the tree, and
 `LektoArchitecture` declares the module's policy, so the section, its icon and
-the pipeline that fills it ship together. Import stays the Library's word: the
+the pipeline that fills it ship together. Import stays the Library's action: the
 Catalogue is a place, a file picker is not.
+
+## Update — ADR-0059
+
+The decision above is untouched; only its affordance moved. Import is now an
+outlined button beside the title rather than a word, and a dismissible message is
+a snackbar rather than an inline block. ADR-0059 records the action, link and
+snackbar vocabulary that made that change.

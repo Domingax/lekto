@@ -1,0 +1,119 @@
+package app.lekto.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import app.lekto.text.LocalAppTexts
+import app.lekto.text.appTextsFor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The snackbar on a simulated Android runtime: the touch client's answer is the
+ * swipe, with no visible close, and the same action, duration and announcement
+ * as the desktop twin (docs/design.md §8; ADR-0059).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SnackbarSemanticsTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theActionIsAButtonAndCallsBack() {
+        var acted = false
+        compose.setContent { Host(actionLabel = "Retry", onAction = { acted = true }) }
+
+        compose.onNodeWithTag(SNACKBAR_ACTION_TAG).assertIsDisplayed().performClick()
+
+        assertTrue(acted)
+    }
+
+    @Test
+    fun theTouchClientSwipesTheSnackbarAway() {
+        var dismissed = false
+        compose.setContent { Host(onDismiss = { dismissed = true }) }
+
+        compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
+
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun aSuccessLeavesAfterItsDuration() {
+        var shown by mutableStateOf(true)
+        var dismissed = false
+        compose.setContent {
+            Host(
+                shown = shown,
+                autoDismissMillis = 1L,
+                onDismiss = {
+                    dismissed = true
+                    shown = false
+                },
+            )
+        }
+
+        compose.waitUntil(timeoutMillis = 2_000L) { dismissed }
+
+        compose.onNodeWithTag(SNACKBAR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailureWithoutADurationStays() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { Host() }
+
+        compose.mainClock.advanceTimeBy(10_000L)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun theMessageIsAnnouncedThroughTheOneLiveRegion() {
+        val announcer = Announcer()
+        compose.setContent {
+            CompositionLocalProvider(LocalAnnouncer provides announcer) {
+                Host()
+            }
+        }
+
+        assertEquals("Download failed.", announcer.message)
+    }
+
+    @Composable
+    private fun Host(
+        shown: Boolean = true,
+        actionLabel: String? = null,
+        autoDismissMillis: Long? = null,
+        onAction: () -> Unit = {},
+        onDismiss: () -> Unit = {},
+    ) {
+        if (!shown) return
+        CompositionLocalProvider(LocalAppTexts provides appTextsFor("en")) {
+            Snackbar(
+                message = "Download failed.",
+                onDismiss = onDismiss,
+                actionLabel = actionLabel,
+                onAction = onAction,
+                autoDismissMillis = autoDismissMillis,
+            )
+        }
+    }
+}

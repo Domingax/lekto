@@ -87,7 +87,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_PERCENT to "{0} %",
     TextKey.CATALOGUE_READ to "Read",
     TextKey.CATALOGUE_BACK_TO_CATALOGUE to "Back to the catalogue",
-    TextKey.CATALOGUE_DOWNLOAD_FAILED to "Download failed. Check the connection and try again.",
+    TextKey.CATALOGUE_DOWNLOAD_FAILED to "Download failed.",
     TextKey.RETRY to "Retry",
     TextKey.CATALOGUE_CREDIT_AUTHOR to "Text by {0}.",
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Public domain edition from {0}, under {1}.",

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.DropdownMenu
@@ -36,13 +37,17 @@ import app.lekto.core.text.baseLanguage
 import app.lekto.dictionary.DictionaryUiState
 import app.lekto.difficulty.DifficultyUiState
 import app.lekto.settings.FormRow
+import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.MenuAction
+import app.lekto.ui.OutlinedAction
+import app.lekto.ui.SNACKBAR_MAX_WIDTH
 import app.lekto.ui.ScreenHeader
+import app.lekto.ui.Snackbar
 import app.lekto.ui.TextAction
 import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.icons.ChevronRight
@@ -141,49 +146,105 @@ fun LanguagesScreen(
     modifier: Modifier = Modifier,
 ) {
     val texts = LocalAppTexts.current
-    Column(
-        modifier.fillMaxSize()
-            .padding(vertical = LektoSpacing.InsidePanel),
-    ) {
-        ScreenHeader(
-            title = texts[TextKey.LANGUAGES],
-            backTag = LANGUAGES_BACK_TAG,
-            titleTag = LANGUAGES_TITLE_TAG,
-            onBack = actions.onBack,
-            trailing = { ReloadAction(onReload = actions.onReload, reloading = state.reloading) },
-        )
-        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = LektoSpacing.ScreenEdge)) {
-            if (state.reloading) Reloading()
-            state.error?.let { message -> Error(texts.message(message)) }
+    val failure = artifactFailure(state.languages, difficulty, dictionaries, texts, actions)
+    Box(modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize()
+                .padding(vertical = LektoSpacing.InsidePanel),
+        ) {
+            ScreenHeader(
+                title = texts[TextKey.LANGUAGES],
+                backTag = LANGUAGES_BACK_TAG,
+                titleTag = LANGUAGES_TITLE_TAG,
+                onBack = actions.onBack,
+                trailing = { ReloadAction(onReload = actions.onReload, reloading = state.reloading) },
+            )
+            Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = LektoSpacing.ScreenEdge)) {
+                if (state.reloading) Reloading()
+                state.error?.let { message -> Error(texts.message(message)) }
 
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = LektoSpacing.ScreenEdge)) {
-                if (state.languages.isEmpty()) {
-                    item { EmptyState(available = state.available) }
-                } else {
-                    if (translationLanguages.isNotEmpty()) {
-                        item { TranslationLanguageField(translationLanguage, translationLanguages, actions) }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = LektoSpacing.ScreenEdge)) {
+                    if (state.languages.isEmpty()) {
+                        item { EmptyState(available = state.available) }
+                    } else {
+                        if (translationLanguages.isNotEmpty()) {
+                            item { TranslationLanguageField(translationLanguage, translationLanguages, actions) }
+                        }
+                        item { LanguagesSection(afterTranslationLanguage = translationLanguages.isNotEmpty()) }
+                        itemsIndexed(state.languages, key = { _, offered -> offered.language }) { index, offered ->
+                            // The level and the table are keyed by the language's base tag,
+                            // as the ordering and naming already reduce the offered tag
+                            // (CONTEXT.md, "Reading language"); a dictionary is keyed by the
+                            // pair's manifest artifact name.
+                            LanguageRow(
+                                offered = offered,
+                                level = levels[baseLanguage(offered.language)],
+                                available = state.available,
+                                difficulty = difficulty[baseLanguage(offered.language)],
+                                dictionaries = dictionaries,
+                                actions = actions,
+                                last = index == state.languages.lastIndex,
+                            )
+                        }
                     }
-                    item { LanguagesSection(afterTranslationLanguage = translationLanguages.isNotEmpty()) }
-                    itemsIndexed(state.languages, key = { _, offered -> offered.language }) { index, offered ->
-                        // The level and the table are keyed by the language's base tag,
-                        // as the ordering and naming already reduce the offered tag
-                        // (CONTEXT.md, "Reading language"); a dictionary is keyed by the
-                        // pair's manifest artifact name.
-                        LanguageRow(
-                            offered = offered,
-                            level = levels[baseLanguage(offered.language)],
-                            available = state.available,
-                            difficulty = difficulty[baseLanguage(offered.language)],
-                            dictionaries = dictionaries,
-                            actions = actions,
-                            last = index == state.languages.lastIndex,
-                        )
-                    }
+                    item { AttributionLink(actions.onOpenAttribution) }
                 }
-                item { AttributionLink(actions.onOpenAttribution) }
             }
         }
+        failure?.let { failure ->
+            Snackbar(
+                message = failure.message,
+                onDismiss = failure.onDismiss,
+                closeTag = failure.tag,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = LektoSpacing.ScreenEdge)
+                    .padding(bottom = LektoSpacing.InsidePanel)
+                    .widthIn(max = SNACKBAR_MAX_WIDTH),
+            )
+        }
     }
+}
+
+/** One artifact's failure, ready for the screen's one snackbar. */
+private class ArtifactFailure(val message: String, val tag: String, val onDismiss: () -> Unit)
+
+/**
+ * The first artifact failure the surface has to show, the difficulty table
+ * before a dictionary, each named with the language or pair it belongs to. The
+ * row used to carry its own error line; the snackbar is now the one place a
+ * download failure is reported (docs/design.md §7.6, §8; ADR-0059), and the
+ * label is what keeps its context.
+ */
+private fun artifactFailure(
+    languages: List<OfferedLanguage>,
+    difficulty: Map<String, DifficultyUiState>,
+    dictionaries: Map<String, DictionaryUiState>,
+    texts: AppTexts,
+    actions: LanguagesActions,
+): ArtifactFailure? {
+    difficulty.entries.firstOrNull { (_, state) -> state.error != null }?.let { (language, state) ->
+        val message = texts.message(checkNotNull(state.error))
+        return ArtifactFailure(
+            message = "${texts.languageName(language)} · $message",
+            tag = languageDifficultyDismissTag(language),
+            onDismiss = { actions.onDismissDifficultyError(language) },
+        )
+    }
+    dictionaries.entries.firstOrNull { (_, state) -> state.error != null }?.let { (artifact, state) ->
+        val message = texts.message(checkNotNull(state.error))
+        val pair = languages.firstNotNullOfOrNull { offered ->
+            offered.dictionaries.firstOrNull { dictionary -> dictionary.artifact.name == artifact }
+                ?.let { texts.languageName(offered.language) to texts.languageName(it.translationLanguage) }
+        }
+        val label = pair?.let { (reading, translation) -> "$reading → $translation" } ?: artifact
+        return ArtifactFailure(
+            message = "$label · $message",
+            tag = languageDictionaryDismissTag(artifact),
+            onDismiss = { actions.onDismissDictionaryError(artifact) },
+        )
+    }
+    return null
 }
 
 /**
@@ -213,26 +274,19 @@ private fun LanguagesSection(afterTranslationLanguage: Boolean) {
 }
 
 /**
- * **Reload list**, the header's quiet action (issue #146): always visible so the
- * reader can refetch at any time, and muted while a fetch is in flight.
+ * **Reload list**, the header's outlined action (issue #146; docs/design.md §7.6,
+ * §8): always visible so the reader can refetch at any time, and disabled while
+ * a fetch is in flight.
  */
 @Composable
 private fun ReloadAction(onReload: () -> Unit, reloading: Boolean) {
     val texts = LocalAppTexts.current
-    TextAction(
+    OutlinedAction(
         onClick = onReload,
         enabled = !reloading,
         modifier = Modifier.testTag(LANGUAGES_RELOAD_TAG),
     ) {
-        Text(
-            text = texts[TextKey.RELOAD_LIST],
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (reloading) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onBackground
-            },
-        )
+        Text(texts[TextKey.RELOAD_LIST], style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -27,10 +27,10 @@ book.
    parsed text, and lists the **Book** in your Library.
 
 Import is an occasional action, so it does not block the app. It shows its
-progress while it works, and if it fails it reports the reason inline with a way
-to dismiss it; the Library stays usable either way. A failed import leaves
-nothing behind in the Vault — no partial book and no orphaned original — so you
-can simply try again.
+progress while it works, and if it fails it says why in a snackbar at the foot of
+the Library; dismiss it with a swipe, or with its close on a computer. The
+Library stays usable either way. A failed import leaves nothing behind in the
+Vault — no partial book and no orphaned original — so you can simply try again.
 
 ## What Lekto keeps
 

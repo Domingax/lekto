@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -310,7 +311,7 @@ private fun CreditBlock(entry: CatalogueEntry, onOpenSourcePage: () -> Unit) {
             onClick = onOpenSourcePage,
             modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines).testTag(CATALOGUE_SOURCE_PAGE_TAG),
         ) {
-            Text(texts[TextKey.CATALOGUE_SOURCE_PAGE])
+            Text(texts[TextKey.CATALOGUE_SOURCE_PAGE], textDecoration = TextDecoration.Underline)
         }
     }
 }

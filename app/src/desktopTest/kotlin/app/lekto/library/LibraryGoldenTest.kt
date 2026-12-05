@@ -47,11 +47,14 @@ import app.lekto.theme.Light
 import app.lekto.theme.Sepia
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.theme.contentColorOn
+import app.lekto.ui.ACTION_ICON_SIZE
 import app.lekto.ui.ChipFrame
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.OutlinedAction
 import app.lekto.ui.SEARCH_ICON_SIZE
 import app.lekto.ui.cardHover
 import app.lekto.ui.icons.ChevronRight
+import app.lekto.ui.icons.Import
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Search
 import io.github.takahirom.roborazzi.captureRoboImage
@@ -162,7 +165,7 @@ private val HOVER_HEIGHT = 160.dp
 private val TITLE_BAR = LineBar(height = 16.dp, share = 0.6f)
 private val LINE_BAR = LineBar(height = 12.dp, share = 0.35f)
 private val SCREEN_TITLE_BAR = LineBar(height = 24.dp, share = 0.4f)
-private val IMPORT_WORD_BAR = LineBar(height = 14.dp, share = 0.18f)
+private val IMPORT_WORD_WIDTH = 56.dp
 private val SECTION_HEADING_BAR = LineBar(height = 20.dp, share = 0.3f)
 private val SEARCH_PLACEHOLDER_BAR = LineBar(height = 12.dp, share = 0.35f)
 
@@ -217,7 +220,7 @@ private fun LazyGridScope.fullWidthItem(key: String, content: @Composable () -> 
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
-/** The screen title and the Import word, as bars. */
+/** The screen title and the outlined Import button, as bars and the real vector icon. */
 @Composable
 private fun ShelfHeader() {
     val theme = MaterialTheme.colorScheme
@@ -227,7 +230,19 @@ private fun ShelfHeader() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Line(theme.onBackground, SCREEN_TITLE_BAR)
-        Line(theme.onBackground, IMPORT_WORD_BAR)
+        OutlinedAction(onClick = {}) {
+            Icon(
+                imageVector = LektoIcons.Import,
+                contentDescription = null,
+                modifier = Modifier.size(ACTION_ICON_SIZE),
+            )
+            Box(
+                Modifier
+                    .width(IMPORT_WORD_WIDTH)
+                    .height(14.dp)
+                    .background(theme.primary, LektoRadii.Control),
+            )
+        }
     }
 }
 

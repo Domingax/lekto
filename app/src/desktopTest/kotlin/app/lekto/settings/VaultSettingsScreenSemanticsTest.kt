@@ -21,6 +21,7 @@ import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
+import app.lekto.ui.SNACKBAR_CLOSE_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -58,7 +59,7 @@ class VaultSettingsScreenSemanticsTest {
             actions = SettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
         )
 
-        onNodeWithText("Vault exported.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Vault exported.").assertIsDisplayed()
         onNodeWithText("Export vault").performScrollTo().performClick()
         onNodeWithText("Import vault").performScrollTo().performClick()
 
@@ -85,8 +86,8 @@ class VaultSettingsScreenSemanticsTest {
             actions = SettingsActions(onDismissVaultMessage = { dismissed = true }),
         )
 
-        onNodeWithText("That file isn't a Lekto vault.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Dismiss").performScrollTo().performClick()
+        onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()
+        onNodeWithTag(SNACKBAR_CLOSE_TAG).performClick()
 
         assertTrue(dismissed)
     }

@@ -14,12 +14,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import app.lekto.core.sync.SyncSettings
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
+import app.lekto.ui.SNACKBAR_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,7 +68,7 @@ class VaultSettingsScreenSemanticsTest {
             actions = SettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
         )
 
-        compose.onNodeWithText("Vault exported.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Vault exported.").assertIsDisplayed()
         compose.onNodeWithText("Export vault").performScrollTo().performClick()
         compose.onNodeWithText("Import vault").performScrollTo().performClick()
 
@@ -92,8 +95,8 @@ class VaultSettingsScreenSemanticsTest {
             actions = SettingsActions(onDismissVaultMessage = { dismissed = true }),
         )
 
-        compose.onNodeWithText("That file isn't a Lekto vault.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Dismiss").performScrollTo().performClick()
+        compose.onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
 
         assertTrue(dismissed)
     }

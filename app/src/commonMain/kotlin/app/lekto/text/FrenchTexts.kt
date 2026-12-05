@@ -90,7 +90,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CATALOGUE_PERCENT to "{0} %",
     TextKey.CATALOGUE_READ to "Lire",
     TextKey.CATALOGUE_BACK_TO_CATALOGUE to "Retour au catalogue",
-    TextKey.CATALOGUE_DOWNLOAD_FAILED to "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",
+    TextKey.CATALOGUE_DOWNLOAD_FAILED to "Le téléchargement a échoué.",
     TextKey.RETRY to TRY_AGAIN_TEXT,
     TextKey.CATALOGUE_CREDIT_AUTHOR to "Texte de {0}.",
     TextKey.CATALOGUE_CREDIT_PUBLIC_DOMAIN to "Édition du domaine public de {0}, sous {1}.",

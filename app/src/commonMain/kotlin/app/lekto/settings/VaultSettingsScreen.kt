@@ -1,12 +1,15 @@
 package app.lekto.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -31,7 +35,10 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.FilledAction
 import app.lekto.ui.OutlinedAction
 import app.lekto.ui.Pressable
+import app.lekto.ui.SNACKBAR_AUTO_DISMISS_MILLIS
+import app.lekto.ui.SNACKBAR_MAX_WIDTH
 import app.lekto.ui.ScreenHeader
+import app.lekto.ui.Snackbar
 import app.lekto.ui.TextAction
 import app.lekto.ui.icons.Info
 import app.lekto.ui.icons.LektoIcons
@@ -79,45 +86,64 @@ fun VaultSettingsScreen(
     now: Instant = Clock.System.now(),
 ) {
     val texts = LocalAppTexts.current
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(vertical = LektoSpacing.InsidePanel),
-        verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
-    ) {
-        ScreenHeader(
-            title = texts[TextKey.VAULT_AND_SYNC],
-            backTag = VAULT_BACK_TAG,
-            titleTag = VAULT_SETTINGS_TITLE_TAG,
-            onBack = onBack,
-        )
+    Box(modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(vertical = LektoSpacing.InsidePanel),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
         ) {
-            Text(
-                texts[TextKey.VAULT_SECTION_DESCRIPTION],
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
+            ScreenHeader(
+                title = texts[TextKey.VAULT_AND_SYNC],
+                backTag = VAULT_BACK_TAG,
+                titleTag = VAULT_SETTINGS_TITLE_TAG,
+                onBack = onBack,
             )
-            VaultTransfer(vault, actions)
-            SyncForm(sync, actions, now)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
+                verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
+            ) {
+                Text(
+                    texts[TextKey.VAULT_SECTION_DESCRIPTION],
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                VaultTransfer(vault, actions)
+                SyncForm(sync, actions, now)
+            }
+        }
+        val failure = vault.error
+        val success = vault.message
+        when {
+            failure != null -> Snackbar(
+                message = texts.message(failure),
+                onDismiss = actions.onDismissVaultMessage,
+                modifier = snackbarModifier(),
+            )
+
+            success != null -> Snackbar(
+                message = texts.message(success),
+                onDismiss = actions.onDismissVaultMessage,
+                autoDismissMillis = SNACKBAR_AUTO_DISMISS_MILLIS,
+                modifier = snackbarModifier(),
+            )
         }
     }
 }
 
-/** The vault's export and import, with the last outcome inline. */
+/** A vault snackbar's place: the foot of the screen, above the shell's navigation. */
+private fun BoxScope.snackbarModifier(): Modifier = Modifier
+    .align(Alignment.BottomCenter)
+    .padding(horizontal = LektoSpacing.ScreenEdge)
+    .padding(bottom = LektoSpacing.InsidePanel)
+    .widthIn(max = SNACKBAR_MAX_WIDTH)
+
+/** The vault's export and import; the last outcome is the screen's snackbar. */
 @Composable
 private fun VaultTransfer(state: VaultUiState, actions: SettingsActions) {
     val texts = LocalAppTexts.current
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows)) {
         if (!state.available) {
             Text(texts[TextKey.VAULT_UNAVAILABLE], style = MaterialTheme.typography.bodyMedium)
-        }
-        state.message?.let { message ->
-            VaultMessage(texts.message(message), isError = false, onDismiss = actions.onDismissVaultMessage)
-        }
-        state.error?.let { message ->
-            VaultMessage(texts.message(message), isError = true, onDismiss = actions.onDismissVaultMessage)
         }
         if (state.transferring) LinearProgressIndicator(Modifier.fillMaxWidth())
 
@@ -323,18 +349,3 @@ private const val MINUTES_PER_DAY = MINUTES_PER_HOUR * 24
 @Composable
 private fun syncColor(result: SyncResult): Color =
     if (result is SyncResult.Failure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-
-/** A vault outcome or failure, in the error colour only for a failure, with a way to dismiss it. */
-@Composable
-private fun VaultMessage(message: String, isError: Boolean, onDismiss: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
-        Text(
-            message,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        TextAction(onClick = onDismiss) {
-            Text(LocalAppTexts.current[TextKey.DISMISS])
-        }
-    }
-}

@@ -40,6 +40,7 @@ import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.ui.CONFIRM_DIALOG_CANCEL_TAG
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
+import app.lekto.ui.SNACKBAR_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -154,7 +155,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithText("Could not read 'broken.epub'.", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Dismiss").performClick()
+        compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
 
         assertTrue(dismissed)
     }
