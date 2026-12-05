@@ -34,9 +34,11 @@ data class SampleBookRow(val book: Book, val progress: BookProgress, val state: 
  * and the finished declaration are kept beside the sample, never in the vault:
  * removing the sample loses nothing the reader authored.
  *
- * A write that fails throws to the caller, which reports it and leaves the shelf
- * in its empty state; the sample is written atomically, so a failure leaves no
- * row pointing at missing files.
+ * A write that fails throws to the caller. A failed materialisation is reported
+ * as the shelf's one line and leaves it empty; a failed reading-fact write is
+ * swallowed by the reader's own writers, which lose one position or declaration
+ * rather than bring the reader down (issue #387). The sample is written
+ * atomically, so a failure leaves no row pointing at missing files.
  *
  * @param catalogue the **Sample catalogue** this build ships; a language it does
  *   not carry materialises nothing.
