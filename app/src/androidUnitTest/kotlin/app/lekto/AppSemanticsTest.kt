@@ -3164,6 +3164,8 @@ internal class InMemoryLibrary(private val chapters: Boolean = false) : BookLibr
 
     @Synchronized override fun cover(bookId: String): ByteArray? = null
 
+    @Synchronized override fun imagePath(bookId: String, name: String): String? = null
+
     @Synchronized override fun snippet(bookId: String): String? = snippets[bookId]
 
     @Synchronized override fun delete(id: String) {

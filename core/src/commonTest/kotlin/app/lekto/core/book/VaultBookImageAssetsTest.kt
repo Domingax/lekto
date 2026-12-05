@@ -53,7 +53,7 @@ class VaultBookImageAssetsTest :
 
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            DerivedAssetStore(files).get("book-images/${book.id}/abc.png") shouldBe picture
+            DerivedAssetStore(files).get("books/${book.id}/images/abc.png") shouldBe picture
             vault.all().map { record -> record.kind } shouldBe listOf(BookRecord.KIND)
         }
 
@@ -64,7 +64,7 @@ class VaultBookImageAssetsTest :
 
             library.delete(book.id)
 
-            DerivedAssetStore(files).get("book-images/${book.id}/abc.png") shouldBe null
+            DerivedAssetStore(files).get("books/${book.id}/images/abc.png") shouldBe null
         }
 
         test("a wiped cache re-derives the images from the original") {
@@ -75,7 +75,7 @@ class VaultBookImageAssetsTest :
 
             library.open(book.id)
 
-            DerivedAssetStore(files).get("book-images/${book.id}/abc.png") shouldBe picture
+            DerivedAssetStore(files).get("books/${book.id}/images/abc.png") shouldBe picture
         }
 
         test("a derived image path cannot escape the store") {

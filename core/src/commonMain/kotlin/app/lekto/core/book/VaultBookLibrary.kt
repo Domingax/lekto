@@ -3,7 +3,6 @@ package app.lekto.core.book
 import app.lekto.core.Seams
 import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.sync.TombstoneStore
-import app.lekto.core.text.BookAsset
 import app.lekto.core.text.BookTextParser
 import app.lekto.core.text.ParsedBook
 import app.lekto.core.text.StructuredText
@@ -21,12 +20,11 @@ import kotlin.time.Instant
  *
  * A book is a vault record of kind [BookRecord.KIND] plus its original bytes as
  * that record's attachment (ADR-0016). The parser turns the original into
- * [StructuredText], which is cached in the derived store — device-local and
- * never exported (ADR-0005). The same store holds the book's images, its cover
- * and the chapter starts a shelf reads, all re-derived with the text when a
- * cache is wiped, and its **Resume snippet**, rewritten on the next position
- * save. Opening a book reads the cache, or re-parses and re-caches when the
- * cache is missing, so a wiped cache is not data loss.
+ * [StructuredText], which [BookDerivedAssets] stores with the book's images, its
+ * cover, the chapter starts a shelf reads and its **Resume snippet** — all
+ * device-local, never exported (ADR-0005). Opening a book reads the set, or
+ * re-parses and re-writes it when the cache is missing, so a wiped cache is not
+ * data loss.
  *
  * The composition root supplies the [parsers] and the installation's stable
  * [deviceId] (ADR-0003); the domain reads neither a platform nor a global.
@@ -44,16 +42,14 @@ import kotlin.time.Instant
 @Suppress("LongParameterList", "TooManyFunctions") // Seams, and one function per BookLibrary operation, not a grab bag.
 class VaultBookLibrary(
     private val vault: VaultStore,
-    private val derived: DerivedAssetStore,
+    derived: DerivedAssetStore,
     private val parsers: Map<BookFormat, BookTextParser>,
     private val tombstones: TombstoneStore,
     private val seams: Seams,
     private val deviceId: DeviceId,
 ) : BookLibrary {
 
-    private val cache = BookTextCache(derived)
-    private val covers = BookCoverCache(derived)
-    private val snippets = BookSnippetCache(derived)
+    private val assets = BookDerivedAssets(derived)
 
     override fun books(): List<Book> = booksIn(vault.all())
 
@@ -65,10 +61,10 @@ class VaultBookLibrary(
         val positions = positionsIn(records)
         val finished = finishedIn(records).keys
         val progress = positions.mapValues { (bookId, position) ->
-            BookProgress.forPosition(position, cache.lengthOf(bookId))
+            BookProgress.forPosition(position, assets.lengthOf(bookId))
         }
         val chapters = positions.mapNotNull { (bookId, position) ->
-            cache.chaptersOf(bookId)?.chapterTitleAt(position.offset)?.let { title -> bookId to title }
+            assets.chaptersOf(bookId)?.chapterTitleAt(position.offset)?.let { title -> bookId to title }
         }.toMap()
         val books = booksIn(records)
         val states = books.associate { book ->
@@ -117,19 +113,21 @@ class VaultBookLibrary(
 
     override fun open(id: String): ReadingSession? {
         val book = vault.get(id)?.let { record -> runCatching { BookRecord.bookOf(record) }.getOrNull() }
-        val text = book?.let { cache.textOf(it.id) ?: reparse(it) }
+        val text = book?.let { assets.textOf(it.id) ?: reparse(it) }
         return if (book != null && text != null) {
             // A book cached before the chapter index existed gains one here, so a
             // shelf can name the chapter as soon as the book has been opened once
             // (issue #260).
-            cache.ensureChapters(book.id, text)
+            assets.ensureChapters(book.id, text)
             ReadingSession(book, text, position(book.id), finished(book.id))
         } else {
             null
         }
     }
 
-    override fun cover(bookId: String): ByteArray? = covers.coverOf(bookId) ?: deriveCover(bookId)
+    override fun cover(bookId: String): ByteArray? = assets.coverOf(bookId) ?: deriveCover(bookId)
+
+    override fun imagePath(bookId: String, name: String): String? = assets.imagePath(bookId, name)
 
     /**
      * Re-derives a cover this device has never stored — a book that arrived by
@@ -144,13 +142,13 @@ class VaultBookLibrary(
         val cover = original?.let { bytes ->
             parser?.let { textParser -> runCatching { textParser.cover(bytes) }.getOrNull() }
         }
-        return cover?.also { bytes -> storeCover(bookId, bytes) }
+        return cover?.also { bytes -> assets.putCover(bookId, bytes) }
     }
 
     override fun position(bookId: String): ReadingPosition? = vault.get(ReadingPositionRecord.idOf(bookId))
         ?.let { record -> runCatching { ReadingPositionRecord.positionOf(record) }.getOrNull() }
 
-    override fun snippet(bookId: String): String? = snippets.snippetOf(bookId)
+    override fun snippet(bookId: String): String? = assets.snippetOf(bookId)
 
     override fun finished(bookId: String): FinishedBook? = vault.get(FinishedBookRecord.idOf(bookId))
         ?.let { record -> runCatching { FinishedBookRecord.finishedOf(record) }.getOrNull() }
@@ -162,8 +160,7 @@ class VaultBookLibrary(
         // with no text — a legacy caller — removes the old line: nothing can be
         // derived for the new offset, and a stale one would be worse than none.
         runCatching {
-            val snippet = blocks.paragraphAt(position.offset)?.text
-            if (snippet == null) snippets.remove(position.bookId) else snippets.put(position.bookId, snippet)
+            assets.putSnippet(position.bookId, blocks.paragraphAt(position.offset)?.text)
         }
     }
 
@@ -196,11 +193,11 @@ class VaultBookLibrary(
     override fun measure(bookId: String): ReadingProgress? {
         /** The cached text's length, or the original's when the cache is gone. */
         fun renderedLength(book: Book): Int? =
-            cache.textOf(book.id)?.renderedLength() ?: reparse(book)?.renderedLength()
+            assets.textOf(book.id)?.renderedLength() ?: reparse(book)?.renderedLength()
 
         /** The entry when it survives, a repaired one otherwise; `null` when it cannot be stored. */
         fun cachedLength(book: Book): Int? = runCatching {
-            cache.lengthOf(book.id) ?: renderedLength(book)?.also { length -> cache.putLength(book.id, length) }
+            assets.lengthOf(book.id) ?: renderedLength(book)?.also { length -> assets.putLength(book.id, length) }
         }.getOrNull()
 
         val book = vault.get(bookId)?.let { record -> runCatching { BookRecord.bookOf(record) }.getOrNull() }
@@ -210,10 +207,9 @@ class VaultBookLibrary(
     }
 
     /**
-     * Removes the book's original, cached text, images, cover, **Resume
-     * snippet**, reading position and finished declaration, then the book record
-     * itself, leaving a tombstone for the book and for each fact (issue #131;
-     * ADR-0015, ADR-0038).
+     * Removes the book's original, its whole derived set, its reading position
+     * and its finished declaration, then the book record itself, leaving a
+     * tombstone for the book and for each fact (issue #131; ADR-0015, ADR-0038).
      *
      * Each tombstone is written **before** the record it marks is removed, so a
      * failure leaves the book fully listed and a replayed delete completes it:
@@ -226,10 +222,7 @@ class VaultBookLibrary(
     override fun delete(id: String) {
         if (vault.get(id) == null) return
         val now = seams.clock.now()
-        cache.remove(id)
-        covers.remove(id)
-        snippets.remove(id)
-        derived.removeUnder(imagesOf(id))
+        assets.remove(id)
         removeWithTombstone(ReadingPositionRecord.idOf(id), now)
         removeWithTombstone(FinishedBookRecord.idOf(id), now)
         tombstones.put(Tombstone(id = id, updatedAt = now, deviceId = deviceId))
@@ -243,23 +236,19 @@ class VaultBookLibrary(
         vault.remove(recordId)
     }
 
-    /** Writes the record, its original attachment, its images, its cover and the parsed-text cache. */
+    /** Writes the record, its original attachment and the parsed derived set. */
     @Suppress("TooGenericExceptionCaught") // Any storage failure must become an ImportException.
     private fun store(book: Book, bytes: ByteArray, parsed: ParsedBook) {
         // A failure part-way must leave the vault unchanged.
         fun rollback() {
             runCatching { vault.removeAttachment(book.id) }
             runCatching { vault.remove(book.id) }
-            runCatching { derived.removeUnder(imagesOf(book.id)) }
-            runCatching { covers.remove(book.id) }
-            runCatching { cache.remove(book.id) }
+            runCatching { assets.remove(book.id) }
         }
         try {
             vault.put(BookRecord.of(book, seams.clock.now(), deviceId))
             vault.putAttachment(book.id, bytes)
-            writeImages(book.id, parsed.assets)
-            storeCover(book.id, parsed.cover)
-            cache.put(book.id, parsed.text)
+            assets.putParsed(book.id, parsed)
         } catch (failure: RuntimeException) {
             rollback()
             throw ImportException("Could not save '${book.title}'.", failure)
@@ -267,36 +256,13 @@ class VaultBookLibrary(
     }
 
     /**
-     * Writes or removes the cover, best-effort: a cover is decoration beside the
-     * text, so a storage failure loses the art and never fails the import
-     * (issue #259). The write is atomic, so a failure leaves no partial file.
-     */
-    private fun storeCover(bookId: String, cover: ByteArray?) {
-        runCatching { cover?.let { bytes -> covers.put(bookId, bytes) } ?: covers.remove(bookId) }
-    }
-
-    /** Writes the images a parse extracted, beside the text they belong to. */
-    private fun writeImages(bookId: String, assets: List<BookAsset>) {
-        assets.forEach { asset -> derived.put(imagesOf(bookId) + asset.name, asset.bytes) }
-    }
-
-    /** Where a book's images live in the derived store: one directory per book, never in the **Vault**. */
-    private fun imagesOf(bookId: String): String = "book-images/$bookId/"
-
-    /**
-     * Re-parses [book]'s stored original and re-caches it, or `null` when it
-     * cannot be read. Its images and its cover are re-derived with its text, so
-     * a wiped cache restores all three.
+     * Re-parses [book]'s stored original and re-writes its derived set, or
+     * `null` when it cannot be read. Its images and its cover are re-derived
+     * with its text, so a wiped cache restores all three.
      */
     private fun reparse(book: Book): StructuredText? = vault.getAttachment(book.id)
         ?.let { bytes -> runCatching { parse(book.format, book.fileName, bytes) }.getOrNull() }
-        ?.also { parsed ->
-            runCatching {
-                writeImages(book.id, parsed.assets)
-                storeCover(book.id, parsed.cover)
-                cache.put(book.id, parsed.text)
-            }
-        }
+        ?.also { parsed -> runCatching { assets.putParsed(book.id, parsed) } }
         ?.text
 
     /** Parses [bytes], wrapping any parser failure in a user-facing [ImportException]. */

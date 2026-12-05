@@ -275,9 +275,9 @@ class VaultBookLibraryTest :
 
             library.open(book.id)?.text shouldBe epubText
             derived.paths() shouldContainExactly listOf(
-                "book-text/${book.id}.chapters",
-                "book-text/${book.id}.json",
-                "book-text/${book.id}.length",
+                "books/${book.id}/chapters.json",
+                "books/${book.id}/length",
+                "books/${book.id}/text.json",
             )
         }
 
@@ -288,10 +288,13 @@ class VaultBookLibraryTest :
             val stale = StructuredText(title = "Stale", language = null, blocks = emptyList())
             val json = VaultCodec.json.encodeToString(StructuredText.serializer(), stale)
             val previous = BookTextCache.FORMAT_VERSION - 1
-            derived.put("book-text/${book.id}.json", """{"formatVersion":$previous,"text":$json}""".encodeToByteArray())
+            derived.put(
+                "books/${book.id}/text.json",
+                """{"formatVersion":$previous,"text":$json}""".encodeToByteArray(),
+            )
 
             library.open(book.id)?.text shouldBe epubText
-            derived.get("book-text/${book.id}.json")?.decodeToString()
+            derived.get("books/${book.id}/text.json")?.decodeToString()
                 ?.contains("\"formatVersion\": ${BookTextCache.FORMAT_VERSION}") shouldBe true
         }
 
@@ -300,12 +303,20 @@ class VaultBookLibraryTest :
             val library = newLibrary(derived = derived)
             val book = library.import("Lantern.epub", byteArrayOf(1))
 
-            derived.get("book-text/${book.id}.length")?.decodeToString()?.toInt() shouldBe
+            derived.get("books/${book.id}/length")?.decodeToString()?.toInt() shouldBe
                 epubText.renderedLength()
 
             library.delete(book.id)
 
             derived.paths() shouldBe emptyList()
+        }
+
+        test("an image path is the book's derived path, or null for an id a path cannot carry") {
+            val library = newLibrary()
+            val book = library.import("Lantern.epub", byteArrayOf(1))
+
+            library.imagePath(book.id, "one.png") shouldBe "books/${book.id}/images/one.png"
+            library.imagePath("sample:en", "one.png") shouldBe null
         }
 
         test("the listing reports a positioned book's progress without decoding its text") {
@@ -325,12 +336,12 @@ class VaultBookLibraryTest :
             val library = newLibrary(derived = derived)
             val book = library.import("Lantern.epub", byteArrayOf(1))
             library.savePosition(ReadingPosition(book.id, offset = 6))
-            derived.remove("book-text/${book.id}.length")
+            derived.remove("books/${book.id}/length")
 
             library.listing().progressOf(book) shouldBe BookProgress.Unmeasured
 
             library.measure(book.id) shouldBe ReadingProgress(offset = 6, length = epubText.renderedLength())
-            derived.get("book-text/${book.id}.length")?.decodeToString()?.toInt() shouldBe epubText.renderedLength()
+            derived.get("books/${book.id}/length")?.decodeToString()?.toInt() shouldBe epubText.renderedLength()
             library.listing().progressOf(book) shouldBe BookProgress.Measured(
                 ReadingProgress(offset = 6, length = epubText.renderedLength()).percent,
             )

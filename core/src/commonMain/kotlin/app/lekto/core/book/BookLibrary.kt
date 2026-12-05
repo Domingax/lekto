@@ -52,10 +52,10 @@ interface BookLibrary {
 
     /**
      * Removes the book with [id] from the vault — its record, its original
-     * attachment, its cached parsed text, its **Resume snippet**, its reading
-     * position and its finished declaration — and leaves a **Tombstone** for the
-     * book, for its position and for its declaration (ADR-0015, ADR-0038), so none
-     * resurrects on the next sync. An unknown [id] is a no-op (issue #131).
+     * attachment, its **Derived assets**, its reading position and its finished
+     * declaration — and leaves a **Tombstone** for the book, for its position and
+     * for its declaration (ADR-0015, ADR-0038), so none resurrects on the next
+     * sync. An unknown [id] is a no-op (issue #131).
      *
      * The steps are ordered so a failure never leaves a half-deleted book
      * visible: the derived cache goes first, the reading position next, and the
@@ -80,6 +80,16 @@ interface BookLibrary {
      * nothing here ever entered the **Vault**.
      */
     fun cover(bookId: String): ByteArray?
+
+    /**
+     * The app-private platform path of [name]'s image for [bookId], or `null`
+     * when the id or the name cannot form a safe derived path (issue #389). The
+     * picture is a **Derived asset** opened in place rather than read into memory
+     * (ADR-0017); `null` means unaddressable, not missing, so a safe path is
+     * returned even before the image exists. The value is opaque to the domain;
+     * the platform decodes it.
+     */
+    fun imagePath(bookId: String, name: String): String?
 
     /** Where the user left off in the book with [bookId], or `null` when unread. */
     fun position(bookId: String): ReadingPosition?

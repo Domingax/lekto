@@ -51,7 +51,7 @@ class ResumeSnippetLibraryTest :
             library.savePosition(ReadingPosition(book.id, secondParagraphOffset(paragraphs)), paragraphs)
 
             library.snippet(book.id) shouldBe "The boats came home."
-            derived.get("book-snippet/${book.id}.txt")?.decodeToString() shouldBe "The boats came home."
+            derived.get("books/${book.id}/snippet.txt")?.decodeToString() shouldBe "The boats came home."
         }
 
         test("the next save replaces the snippet") {
@@ -74,7 +74,7 @@ class ResumeSnippetLibraryTest :
             library.savePosition(ReadingPosition(book.id, blocks.renderedLength() + 1), blocks)
 
             library.snippet(book.id) shouldBe null
-            derived.get("book-snippet/${book.id}.txt") shouldBe null
+            derived.get("books/${book.id}/snippet.txt") shouldBe null
         }
 
         test("a legacy save without text removes the snippet") {

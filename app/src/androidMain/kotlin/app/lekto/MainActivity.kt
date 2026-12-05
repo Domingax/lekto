@@ -159,7 +159,7 @@ private fun LektoApp(
             languageSettings = languageSettings,
             systemLanguage = systemLanguage,
             readingPreferences = readingPreferences,
-            bookImages = androidBookImages(context),
+            bookImages = androidBookImages(library),
             appTheme = appTheme,
             pickFile = {
                 // Arm the picker before launching, then park the import until

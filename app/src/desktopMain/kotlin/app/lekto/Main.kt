@@ -95,7 +95,7 @@ fun main() {
                     languageSettings = languageSettings,
                     systemLanguage = systemLanguage,
                     readingPreferences = readingPreferences,
-                    bookImages = desktopBookImages(),
+                    bookImages = desktopBookImages(library),
                     appTheme = appTheme,
                     pickFile = {
                         withContext(dialogDispatcher()) {

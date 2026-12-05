@@ -69,11 +69,11 @@ class JvmBookLibraryTest :
             val library = libraryOver(root, derived)
 
             val book = library.import("pictures.epub", EpubFixtures.figures())
-            val images = derived.paths().filter { path -> path.startsWith("book-images/${book.id}/") }
+            val images = derived.paths().filter { path -> path.startsWith("books/${book.id}/images/") }
 
             images.size shouldBe 1
             library.delete(book.id)
-            derived.paths().none { path -> path.startsWith("book-images/${book.id}/") } shouldBe true
+            derived.paths().none { path -> path.startsWith("books/${book.id}/images/") } shouldBe true
         }
 
         test("a real EPUB's cover lands in the derived store, beside the text") {
@@ -82,7 +82,7 @@ class JvmBookLibraryTest :
             val library = libraryOver(root, derived)
 
             val book = library.import("covered.epub", EpubFixtures.coverImage())
-            val cover = File(root.parentFile, "${root.name}-derived/book-cover/${book.id}")
+            val cover = File(root.parentFile, "${root.name}-derived/books/${book.id}/cover")
 
             cover.isFile shouldBe true
             cover.readBytes().contentEquals(EpubFixtures.coverImageBytes()) shouldBe true
@@ -125,11 +125,11 @@ class JvmBookLibraryTest :
             val root = newRoot()
             val library = libraryOver(root)
             val book = library.import("awkward.epub", EpubFixtures.awkward())
-            val lengthFile = File(root.parentFile, "${root.name}-derived/book-text/${book.id}.length")
+            val lengthFile = File(root.parentFile, "${root.name}-derived/books/${book.id}/length")
 
             lengthFile.isFile shouldBe true
             lengthFile.readText().toInt() shouldBe library.open(book.id)?.text?.renderedLength()
-            root.resolve("book-text/${book.id}.length").exists() shouldBe false
+            root.resolve("books/${book.id}/length").exists() shouldBe false
 
             library.delete(book.id)
 
@@ -175,7 +175,7 @@ class JvmBookLibraryTest :
             root.resolve("_attachments/${book.id}").isFile shouldBe false
             root.resolve("progress/${ReadingPositionRecord.idOf(book.id)}.json").isFile shouldBe false
             root.resolve("progress/${FinishedBookRecord.idOf(book.id)}.json").isFile shouldBe false
-            File(root.parentFile, "${root.name}-derived/book-text/${book.id}.json").isFile shouldBe false
+            File(root.parentFile, "${root.name}-derived/books/${book.id}/text.json").isFile shouldBe false
             library.books() shouldBe emptyList()
             tombstones.get(book.id) shouldNotBe null
             tombstones.get(ReadingPositionRecord.idOf(book.id)) shouldNotBe null

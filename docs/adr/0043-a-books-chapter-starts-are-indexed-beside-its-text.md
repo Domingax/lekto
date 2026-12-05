@@ -4,6 +4,12 @@ status: accepted
 
 # A book's chapter starts are indexed beside its parsed text
 
+> The derived path named below moved to `books/<bookId>/chapters.json` when a
+> book's derived assets became one module
+> ([BookDerivedPaths](../../core/src/commonMain/kotlin/app/lekto/core/book/BookDerivedPaths.kt),
+> #389). The decision — the chapter starts are a small index beside the text,
+> versioned with it — is unchanged.
+
 The Library can now name the **Chapter** a **Reading position** sits in
 (issue #260). The chapter list lives inside the parsed `StructuredText` that
 ADR-0037 caches, so the data is already on the device. But finding the chapter

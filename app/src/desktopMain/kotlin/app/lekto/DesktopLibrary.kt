@@ -75,12 +75,11 @@ fun desktopVocabulary(root: File = desktopVaultRoot()): Vocabulary = VaultVocabu
 )
 
 /**
- * The desktop reader's pictures, decoded from the derived assets beside the vault
- * (ADR-0005, ADR-0017). The store is the same directory [desktopBookLibrary]
- * writes to, even though each builds its own view of it.
+ * The desktop reader's pictures, opened in place from the paths the library owns
+ * (ADR-0005, ADR-0017). The library is the one owner of a book's derived set, so
+ * the app never repeats a storage path.
  */
-fun desktopBookImages(root: File = desktopVaultRoot()): BookImageStore =
-    DerivedBookImages(DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))))
+fun desktopBookImages(library: BookLibrary): BookImageStore = DerivedBookImages(library)
 
 private fun desktopParsers(): Map<BookFormat, BookTextParser> = mapOf(
     BookFormat.EPUB to EpubParser(),
