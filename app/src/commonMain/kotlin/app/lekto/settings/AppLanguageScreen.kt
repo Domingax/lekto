@@ -56,11 +56,7 @@ data class AppLanguageActions(val onSelect: (String) -> Unit = {}, val onBack: (
  * is a screen away rather than a control on the list (docs/design.md §7.5).
  */
 @Composable
-fun AppLanguageScreen(
-    current: String,
-    actions: AppLanguageActions = AppLanguageActions(),
-    modifier: Modifier = Modifier,
-) {
+fun AppLanguageScreen(current: String, actions: AppLanguageActions, modifier: Modifier = Modifier) {
     val texts = LocalAppTexts.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())

@@ -61,6 +61,24 @@ internal const val GUIDE_LINK_TAG: String = "settings-guide"
 internal const val SETTINGS_TITLE_TAG: String = "settings-title"
 
 /**
+ * The actions the settings index raises: the nine ways into the surfaces below
+ * it (issues #213, #214). The index carries no control of its own, and no back
+ * action — the shell's bar and the back stack replace it (issue #185). Each
+ * surface below owns its own type, so this bundle never widens again (issue #391).
+ */
+data class SettingsActions(
+    val onOpenAppearance: () -> Unit = {},
+    val onOpenAppLanguage: () -> Unit = {},
+    val onOpenLanguages: () -> Unit = {},
+    val onOpenGuide: () -> Unit = {},
+    val onOpenTranslation: () -> Unit = {},
+    val onOpenVault: () -> Unit = {},
+    val onOpenAttribution: () -> Unit = {},
+    val onOpenAbout: () -> Unit = {},
+    val onOpenAnki: () -> Unit = {},
+)
+
+/**
  * The settings screen as the index `docs/design.md` §7.5 asks for (issue #214):
  * a row per area, its current value under it, grouped in the sentence-case labels
  * **Reading**, **Data** and **Application**.
@@ -78,7 +96,7 @@ internal const val SETTINGS_TITLE_TAG: String = "settings-title"
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
-    actions: SettingsActions = SettingsActions(),
+    actions: SettingsActions,
     modifier: Modifier = Modifier,
     now: Instant = Clock.System.now(),
 ) {

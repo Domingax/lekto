@@ -165,6 +165,7 @@ import app.lekto.settings.AppearanceScreen
 import app.lekto.settings.AttributionScreen
 import app.lekto.settings.LEKTO_SOURCE_URL
 import app.lekto.settings.ProviderController
+import app.lekto.settings.ProviderSettingsActions
 import app.lekto.settings.ProviderSettingsScreen
 import app.lekto.settings.ProviderUiState
 import app.lekto.settings.SettingsActions
@@ -173,8 +174,11 @@ import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationModelActions
 import app.lekto.settings.TranslationModelScreen
+import app.lekto.settings.TranslationSettingsActions
 import app.lekto.settings.TranslationSettingsScreen
+import app.lekto.settings.VaultSettingsActions
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.VaultTransferController
@@ -695,7 +699,6 @@ fun App(
     val readingLanguages = readingLanguagesOf(state.books)
     val settings = Settings(
         dictionary = environment.dictionary,
-        mastery = mastery,
         vaultTransfer = vaultTransfer,
         provider = provider,
         translation = offlineTranslation,
@@ -903,44 +906,10 @@ private fun AppScreens(
                 // taken once so the index and the vault screen cannot disagree
                 // within a frame.
                 val now = settings.sync?.now ?: Clock.System.now()
-                // Every settings entry shares one action bundle: the same
-                // controllers, and the same ways into the screens below Settings
-                // (issue #213). The screens keep only the secret a field is typing;
-                // every persisted value comes from these actions.
-                val settingsActions = SettingsActions(
-                    onOpenAppearance = { stack = stack.push(Destination.Appearance) },
-                    onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
-                    onOpenLanguages = { stack = stack.push(Destination.Languages) },
-                    onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
-                    onOpenTranslation = { stack = stack.push(Destination.TranslationSettings) },
-                    onOpenTranslationModel = { stack = stack.push(Destination.TranslationModel) },
-                    onSelectTranslationEngine = { engine -> settings.translation?.choose(engine) },
-                    onDownloadModel = { settings.translation?.install() },
-                    onRetryModelDownload = { settings.translation?.install() },
-                    onDeleteModel = { settings.translation?.remove() },
-                    onOpenVault = { stack = stack.push(Destination.VaultSettings) },
-                    onOpenAttribution = { stack = stack.push(Destination.Attribution) },
-                    onOpenAbout = { stack = stack.push(Destination.About) },
-                    onOpenAnki = { stack = stack.push(Destination.AnkiSettings) },
-                    onSelectAnkiCards = { cards -> scope.launch { anki?.chooseCards(cards) } },
-                    onOpenGuide = onOpenGuide,
-                    onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
-                    onSelectAppLanguage = { code -> settings.languageSettings?.chooseAppLanguage(code) },
-                    onExportVault = { settings.vaultTransfer?.export() },
-                    onImportVault = { settings.vaultTransfer?.import(controller::refresh) },
-                    onDismissVaultMessage = { settings.vaultTransfer?.dismiss() },
-                    onSelectProvider = { provider -> settings.provider?.selectProvider(provider) },
-                    onModelChange = { model -> settings.provider?.setModel(model) },
-                    onBaseUrlChange = { baseUrl -> settings.provider?.setBaseUrl(baseUrl) },
-                    onLoadModels = { apiKey -> settings.provider?.loadModels(apiKey) },
-                    onConnectProvider = { apiKey -> settings.provider?.connect(apiKey) },
-                    onRemoveProviderKey = { settings.provider?.removeKey() },
-                    onSyncHostChange = { host -> settings.sync?.setServerUrl(host) },
-                    onSyncUsernameChange = { username -> settings.sync?.setUsername(username) },
-                    onConnectSync = { password -> settings.sync?.connect(password) },
-                    onSyncNow = { settings.sync?.syncNow() },
-                    onDisconnectSync = { settings.sync?.disconnect() },
-                )
+                // Each screen below owns its action type, so the composition builds
+                // only what the shown screen can raise (issue #391). A screen keeps
+                // only the secret a field is typing; every persisted value comes
+                // from these actions.
                 AppShell(
                     current = shellSection,
                     onSelect = { section -> stack = stack.select(section) },
@@ -958,55 +927,88 @@ private fun AppScreens(
 
                             Destination.Settings -> SettingsScreen(
                                 state = settings.state,
-                                actions = settingsActions,
+                                actions = SettingsActions(
+                                    onOpenAppearance = { stack = stack.push(Destination.Appearance) },
+                                    onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
+                                    onOpenLanguages = { stack = stack.push(Destination.Languages) },
+                                    onOpenGuide = onOpenGuide,
+                                    onOpenTranslation = { stack = stack.push(Destination.TranslationSettings) },
+                                    onOpenVault = { stack = stack.push(Destination.VaultSettings) },
+                                    onOpenAttribution = { stack = stack.push(Destination.Attribution) },
+                                    onOpenAbout = { stack = stack.push(Destination.About) },
+                                    onOpenAnki = { stack = stack.push(Destination.AnkiSettings) },
+                                ),
                                 now = now,
                             )
 
                             Destination.AppLanguage -> AppLanguageScreen(
                                 current = settings.state.appLanguage,
                                 actions = AppLanguageActions(
-                                    onSelect = settingsActions.onSelectAppLanguage,
+                                    onSelect = { code -> settings.languageSettings?.chooseAppLanguage(code) },
                                     onBack = { stack = stack.back() },
                                 ),
                             )
 
                             Destination.About -> AboutScreen(
                                 actions = AboutActions(
-                                    onOpenSource = settingsActions.onOpenSource,
+                                    onOpenSource = { environment.openUrl(LEKTO_SOURCE_URL) },
                                     onBack = { stack = stack.back() },
                                 ),
                             )
 
                             Destination.ProviderSettings -> ProviderSettingsScreen(
                                 state = settings.state.provider,
-                                actions = settingsActions,
-                                onBack = { stack = stack.back() },
+                                actions = ProviderSettingsActions(
+                                    onSelectProvider = { provider -> settings.provider?.selectProvider(provider) },
+                                    onModelChange = { model -> settings.provider?.setModel(model) },
+                                    onBaseUrlChange = { baseUrl -> settings.provider?.setBaseUrl(baseUrl) },
+                                    onLoadModels = { apiKey -> settings.provider?.loadModels(apiKey) },
+                                    onConnectProvider = { apiKey -> settings.provider?.connect(apiKey) },
+                                    onRemoveProviderKey = { settings.provider?.removeKey() },
+                                    onBack = { stack = stack.back() },
+                                ),
                             )
 
                             Destination.TranslationSettings -> TranslationSettingsScreen(
                                 state = settings.state.translation,
-                                actions = settingsActions,
-                                onBack = { stack = stack.back() },
+                                actions = TranslationSettingsActions(
+                                    onSelectTranslationEngine = { engine -> settings.translation?.choose(engine) },
+                                    onOpenProvider = { stack = stack.push(Destination.ProviderSettings) },
+                                    onOpenTranslationModel = { stack = stack.push(Destination.TranslationModel) },
+                                    onBack = { stack = stack.back() },
+                                ),
                             )
 
                             Destination.TranslationModel -> TranslationModelScreen(
                                 state = settings.state.translation,
-                                actions = settingsActions,
-                                onBack = { stack = stack.back() },
+                                actions = TranslationModelActions(
+                                    onInstall = { settings.translation?.install() },
+                                    onDelete = { settings.translation?.remove() },
+                                    onBack = { stack = stack.back() },
+                                ),
                             )
 
                             Destination.VaultSettings -> VaultSettingsScreen(
                                 vault = settings.state.vault,
                                 sync = settings.state.sync,
-                                actions = settingsActions,
-                                onBack = { stack = stack.back() },
+                                actions = VaultSettingsActions(
+                                    onExportVault = { settings.vaultTransfer?.export() },
+                                    onImportVault = { settings.vaultTransfer?.import(controller::refresh) },
+                                    onDismissVaultMessage = { settings.vaultTransfer?.dismiss() },
+                                    onSyncHostChange = { host -> settings.sync?.setServerUrl(host) },
+                                    onSyncUsernameChange = { username -> settings.sync?.setUsername(username) },
+                                    onConnectSync = { password -> settings.sync?.connect(password) },
+                                    onSyncNow = { settings.sync?.syncNow() },
+                                    onDisconnectSync = { settings.sync?.disconnect() },
+                                    onBack = { stack = stack.back() },
+                                ),
                                 now = now,
                             )
 
                             Destination.AnkiSettings -> AnkiSettingsScreen(
                                 state = settings.state.anki,
                                 actions = AnkiSettingsActions(
-                                    onSelectCards = settingsActions.onSelectAnkiCards,
+                                    onSelectCards = { cards -> scope.launch { anki?.chooseCards(cards) } },
                                     onBack = { stack = stack.back() },
                                 ),
                             )
@@ -1625,7 +1627,6 @@ private fun difficultyAttribution(
 @Suppress("LongParameterList") // The settings controllers; bundling a bundle adds a type, not clarity.
 private class Settings(
     val dictionary: DictionaryServices?,
-    val mastery: MasteryController?,
     val vaultTransfer: VaultTransferController?,
     val provider: ProviderController?,
     val translation: OfflineTranslationController?,

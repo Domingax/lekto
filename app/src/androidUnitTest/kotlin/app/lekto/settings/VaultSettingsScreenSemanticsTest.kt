@@ -52,7 +52,7 @@ class VaultSettingsScreenSemanticsTest {
     @Test
     fun theScreenNamesItselfAndGoesBack() {
         var wentBack = false
-        render(onBack = { wentBack = true })
+        render(actions = VaultSettingsActions(onBack = { wentBack = true }))
 
         compose.onNodeWithTag(VAULT_SETTINGS_TITLE_TAG).assertIsDisplayed()
         compose.onNodeWithTag(VAULT_BACK_TAG).performClick()
@@ -66,7 +66,7 @@ class VaultSettingsScreenSemanticsTest {
         var imported = false
         render(
             vault = VaultUiState(available = true, message = AppMessage.core("Vault exported.")),
-            actions = SettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
+            actions = VaultSettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
         )
 
         compose.onNodeWithText("Vault exported.").assertIsDisplayed()
@@ -93,7 +93,7 @@ class VaultSettingsScreenSemanticsTest {
         var dismissed = false
         render(
             vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")),
-            actions = SettingsActions(onDismissVaultMessage = { dismissed = true }),
+            actions = VaultSettingsActions(onDismissVaultMessage = { dismissed = true }),
         )
 
         compose.onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()
@@ -150,7 +150,7 @@ class VaultSettingsScreenSemanticsTest {
         var username: String? = null
         render(
             sync = SyncUiState(available = true),
-            actions = SettingsActions(
+            actions = VaultSettingsActions(
                 onSyncHostChange = { typed -> host = typed },
                 onSyncUsernameChange = { typed -> username = typed },
             ),
@@ -181,7 +181,7 @@ class VaultSettingsScreenSemanticsTest {
         var connected: String? = null
         render(
             sync = SyncUiState(available = true),
-            actions = SettingsActions(onConnectSync = { password -> connected = password }),
+            actions = VaultSettingsActions(onConnectSync = { password -> connected = password }),
         )
 
         compose.onNodeWithTag(SYNC_PASSWORD_FIELD_TAG).performScrollTo().performTextInput("app-password")
@@ -225,7 +225,7 @@ class VaultSettingsScreenSemanticsTest {
         var synced = false
         render(
             sync = SyncUiState(available = true, config = configured(enabled = true)),
-            actions = SettingsActions(onSyncNow = { synced = true }),
+            actions = VaultSettingsActions(onSyncNow = { synced = true }),
         )
 
         compose.onNodeWithTag(SYNC_NOW_TAG).performScrollTo().performClick()
@@ -280,7 +280,7 @@ class VaultSettingsScreenSemanticsTest {
         var disconnected = false
         render(
             sync = SyncUiState(available = true, config = configured()),
-            actions = SettingsActions(onDisconnectSync = { disconnected = true }),
+            actions = VaultSettingsActions(onDisconnectSync = { disconnected = true }),
         )
 
         compose.onNodeWithTag(SYNC_DISCONNECT_TAG).performScrollTo().performClick()
@@ -311,8 +311,7 @@ class VaultSettingsScreenSemanticsTest {
     private fun render(
         vault: VaultUiState = VaultUiState(),
         sync: SyncUiState = SyncUiState(),
-        actions: SettingsActions = SettingsActions(),
-        onBack: () -> Unit = {},
+        actions: VaultSettingsActions = VaultSettingsActions(),
         texts: AppTexts? = null,
         now: Instant = Instant.fromEpochMilliseconds(FIXED_NOW_MILLIS),
     ) {
@@ -321,7 +320,6 @@ class VaultSettingsScreenSemanticsTest {
                 vault = vault,
                 sync = sync,
                 actions = actions,
-                onBack = onBack,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),
                 now = now,
             )

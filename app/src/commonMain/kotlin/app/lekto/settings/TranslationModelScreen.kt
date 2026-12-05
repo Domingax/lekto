@@ -46,6 +46,18 @@ internal const val MODEL_DELETE_TAG: String = "translation-model-delete"
 internal const val MODEL_UPDATE_TAG: String = "translation-model-update"
 
 /**
+ * The actions the **Offline model** screen raises (issue #391): install the
+ * model — the first download and a retry after a failure are the same act — delete
+ * it, and go back. The screen's seven states choose the label; they never add an
+ * action the model cannot raise.
+ */
+data class TranslationModelActions(
+    val onInstall: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
+
+/**
  * The **Offline model** screen (issue #377; spec #367; docs/design.md §7.6): the
  * model card and its delete dialog, one tap below **Translation**.
  *
@@ -60,8 +72,7 @@ internal const val MODEL_UPDATE_TAG: String = "translation-model-update"
 @Composable
 fun TranslationModelScreen(
     state: TranslationUiState,
-    actions: SettingsActions = SettingsActions(),
-    onBack: () -> Unit = {},
+    actions: TranslationModelActions,
     modifier: Modifier = Modifier,
 ) {
     val texts = LocalAppTexts.current
@@ -75,12 +86,12 @@ fun TranslationModelScreen(
             title = texts[TextKey.SECTION_TRANSLATION_MODEL],
             backTag = TRANSLATION_MODEL_BACK_TAG,
             titleTag = TRANSLATION_MODEL_TITLE_TAG,
-            onBack = onBack,
+            onBack = actions.onBack,
         )
         TranslationModelBody(
             state = state,
             actions = actions,
-            onDelete = { askingToDelete = true },
+            onAskDelete = { askingToDelete = true },
         )
     }
     if (askingToDelete) {
@@ -88,7 +99,7 @@ fun TranslationModelScreen(
             providerConfigured = state.providerConfigured,
             onConfirm = {
                 askingToDelete = false
-                actions.onDeleteModel()
+                actions.onDelete()
             },
             onDismiss = { askingToDelete = false },
         )
@@ -97,7 +108,11 @@ fun TranslationModelScreen(
 
 /** The screen's content under its header: the card, or the honest line of an unwired build. */
 @Composable
-private fun TranslationModelBody(state: TranslationUiState, actions: SettingsActions, onDelete: () -> Unit) {
+private fun TranslationModelBody(
+    state: TranslationUiState,
+    actions: TranslationModelActions,
+    onAskDelete: () -> Unit,
+) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
@@ -105,9 +120,8 @@ private fun TranslationModelBody(state: TranslationUiState, actions: SettingsAct
         if (state.available) {
             ModelCard(
                 state = state,
-                onDownload = actions.onDownloadModel,
-                onRetry = actions.onRetryModelDownload,
-                onDelete = onDelete,
+                onInstall = actions.onInstall,
+                onAskDelete = onAskDelete,
             )
         } else {
             Text(
@@ -120,7 +134,7 @@ private fun TranslationModelBody(state: TranslationUiState, actions: SettingsAct
 
 /** The model's card: its identity and licence always, then exactly one of the seven states. */
 @Composable
-private fun ModelCard(state: TranslationUiState, onDownload: () -> Unit, onRetry: () -> Unit, onDelete: () -> Unit) {
+private fun ModelCard(state: TranslationUiState, onInstall: () -> Unit, onAskDelete: () -> Unit) {
     val model = state.model
     Column(
         Modifier.fillMaxWidth().testTag(MODEL_CARD_TAG),
@@ -137,18 +151,13 @@ private fun ModelCard(state: TranslationUiState, onDownload: () -> Unit, onRetry
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ModelStateBlock(state = state, onDownload = onDownload, onRetry = onRetry, onDelete = onDelete)
+        ModelStateBlock(state = state, onInstall = onInstall, onAskDelete = onAskDelete)
     }
 }
 
 /** The card's state line, its honest reason and the one action that state offers. */
 @Composable
-private fun ModelStateBlock(
-    state: TranslationUiState,
-    onDownload: () -> Unit,
-    onRetry: () -> Unit,
-    onDelete: () -> Unit,
-) {
+private fun ModelStateBlock(state: TranslationUiState, onInstall: () -> Unit, onAskDelete: () -> Unit) {
     val texts = LocalAppTexts.current
     Text(
         text = headline(state),
@@ -171,17 +180,17 @@ private fun ModelStateBlock(
 
         OfflineModelState.NotDownloaded -> DownloadAction(
             tag = MODEL_DOWNLOAD_TAG,
-            onClick = onDownload,
+            onClick = onInstall,
             label = texts.message(AppMessage.of(TextKey.DOWNLOAD_SIZE, state.model.sizeLabel)),
         )
 
         OfflineModelState.Failed, is OfflineModelState.NoSpace -> DownloadAction(
             tag = MODEL_RETRY_TAG,
-            onClick = onRetry,
+            onClick = onInstall,
             label = texts[TextKey.TRY_AGAIN],
         )
 
-        OfflineModelState.Installed -> InstalledActions(state, onDownload, onDelete)
+        OfflineModelState.Installed -> InstalledActions(state, onInstall, onAskDelete)
 
         // Defensive: an installed file can be refused later by a changed memory report or floor.
         is OfflineModelState.BelowMemoryFloor -> Unit
@@ -190,7 +199,7 @@ private fun ModelStateBlock(
 
 /** The installed card's quiet update note and download, then the red delete. */
 @Composable
-private fun InstalledActions(state: TranslationUiState, onDownload: () -> Unit, onDelete: () -> Unit) {
+private fun InstalledActions(state: TranslationUiState, onInstall: () -> Unit, onAskDelete: () -> Unit) {
     val texts = LocalAppTexts.current
     if (state.updateAvailable) {
         Text(
@@ -200,13 +209,13 @@ private fun InstalledActions(state: TranslationUiState, onDownload: () -> Unit, 
         )
         DownloadAction(
             tag = MODEL_UPDATE_TAG,
-            onClick = onDownload,
+            onClick = onInstall,
             label = texts[TextKey.DOWNLOAD_AGAIN],
         )
     }
     IrreversibleAction(
         text = texts[TextKey.DELETE],
-        onClick = onDelete,
+        onClick = onAskDelete,
         modifier = Modifier.testTag(MODEL_DELETE_TAG),
     )
 }
