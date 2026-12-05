@@ -117,7 +117,7 @@ class SampleLibraryTest :
             val library = sampleLibrary(files, paragraphs = listOf("0123456789"))
             library.materialise("en")
 
-            library.savePosition(ReadingPosition(Sample.identityOf("en"), 5)) shouldBe true
+            library.savePosition(ReadingPosition(Sample.identityOf("en"), 5))
 
             library.row()?.progress shouldBe BookProgress.Measured(50)
             library.row()?.state shouldBe ReadingState.IN_PROGRESS
@@ -125,15 +125,16 @@ class SampleLibraryTest :
             files.listFiles() shouldBe listOf("samples/en.json")
         }
 
-        test("a position for a vault book is not the sample's to keep") {
+        test("a position for a sample this device does not hold writes nothing") {
             val files = InMemoryVaultFileSystem()
             val library = sampleLibrary(files)
             library.materialise("en")
 
-            library.savePosition(ReadingPosition("b1", 5)) shouldBe false
+            library.savePosition(ReadingPosition(Sample.identityOf("fr"), 5))
 
-            library.open("b1") shouldBe null
+            library.open(Sample.identityOf("fr")) shouldBe null
             library.row()?.progress shouldBe BookProgress.NotStarted
+            files.listFiles() shouldBe listOf("samples/en.json")
         }
 
         test("finishing the sample is a derived fact, not a vault declaration") {
@@ -141,7 +142,7 @@ class SampleLibraryTest :
             val library = sampleLibrary(files)
             library.materialise("en")
 
-            library.markFinished(Sample.identityOf("en"), finished = true) shouldBe true
+            library.markFinished(Sample.identityOf("en"), finished = true)
 
             library.row()?.state shouldBe ReadingState.FINISHED
             library.open(Sample.identityOf("en"))?.finished?.bookId shouldBe Sample.identityOf("en")

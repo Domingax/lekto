@@ -34,9 +34,11 @@ data class SampleBookRow(val book: Book, val progress: BookProgress, val state: 
  * and the finished declaration are kept beside the sample, never in the vault:
  * removing the sample loses nothing the reader authored.
  *
- * A write that fails throws to the caller, which reports it and leaves the shelf
- * in its empty state; the sample is written atomically, so a failure leaves no
- * row pointing at missing files.
+ * A write that fails throws to the caller. A failed materialisation is reported
+ * as the shelf's one line and leaves it empty; a failed reading-fact write is
+ * swallowed by the reader's own writers, which lose one position or declaration
+ * rather than bring the reader down (issue #387). The sample is written
+ * atomically, so a failure leaves no row pointing at missing files.
  *
  * @param catalogue the **Sample catalogue** this build ships; a language it does
  *   not carry materialises nothing.
@@ -95,25 +97,23 @@ class SampleLibrary(
     }
 
     /**
-     * Keeps [position] on the sample it belongs to, and returns whether the
-     * sample owned it. A vault book's position is `false`, so the caller writes
-     * it to the vault instead.
+     * Keeps [position] on the sample it belongs to. An id this device does not
+     * hold writes nothing: the ownership seam has already routed by identity,
+     * so a `sample:` id is never the vault's (issue #387).
      */
-    fun savePosition(position: ReadingPosition): Boolean {
-        val document = documentFor(position.bookId) ?: return false
+    fun savePosition(position: ReadingPosition) {
+        val document = documentFor(position.bookId) ?: return
         cache.update(document.copy(position = position.offset))
-        return true
     }
 
     /**
-     * Declares or undoes [bookId]'s **Finished** fact on the sample, and returns
-     * whether the sample owned it. It is a derived fact beside the sample, never
-     * a vault declaration: removing the sample removes it too.
+     * Declares or undoes [bookId]'s **Finished** fact on the sample. It is a
+     * derived fact beside the sample, never a vault declaration: removing the
+     * sample removes it too. An id this device does not hold writes nothing.
      */
-    fun markFinished(bookId: String, finished: Boolean): Boolean {
-        val document = documentFor(bookId) ?: return false
+    fun markFinished(bookId: String, finished: Boolean) {
+        val document = documentFor(bookId) ?: return
         cache.update(document.copy(finishedAt = if (finished) clock.now() else null))
-        return true
     }
 
     /**

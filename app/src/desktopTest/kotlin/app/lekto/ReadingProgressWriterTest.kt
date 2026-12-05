@@ -5,7 +5,6 @@ package app.lekto
 import app.lekto.core.book.ReadingPosition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -32,7 +31,6 @@ class ReadingProgressWriterTest {
         val writer = ReadingProgressWriter(
             backgroundScope,
             StandardTestDispatcher(testScheduler),
-            LocalChanges(),
         ) { position, _ ->
             saved += position
             delay(50)
@@ -57,7 +55,6 @@ class ReadingProgressWriterTest {
         val writer = ReadingProgressWriter(
             backgroundScope,
             UnconfinedTestDispatcher(testScheduler),
-            LocalChanges(),
         ) { position, _ ->
             saved += position
         }
@@ -75,49 +72,11 @@ class ReadingProgressWriterTest {
         val writer = ReadingProgressWriter(
             backgroundScope,
             UnconfinedTestDispatcher(testScheduler),
-            LocalChanges(),
         ) { _, _ ->
             error("disk full")
         }
 
         writer.record(ReadingPosition("book", 1))
         advanceUntilIdle()
-    }
-
-    @Test
-    fun aLandedSaveNotifiesTheLocalChangeSignal() = runTest {
-        // A written position is a local change, so sync pushes it (issue #121).
-        val changes = LocalChanges()
-        val received = mutableListOf<Unit>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { changes.progress.collect { received += it } }
-        val writer = ReadingProgressWriter(
-            backgroundScope,
-            UnconfinedTestDispatcher(testScheduler),
-            changes,
-        ) { _, _ -> }
-
-        writer.record(ReadingPosition("book", 1))
-        advanceUntilIdle()
-
-        assertTrue(received.isNotEmpty(), "a landed position write must notify the local-change signal")
-    }
-
-    @Test
-    fun aFailedSaveDoesNotNotifyTheLocalChangeSignal() = runTest {
-        val changes = LocalChanges()
-        val received = mutableListOf<Unit>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { changes.progress.collect { received += it } }
-        val writer = ReadingProgressWriter(
-            backgroundScope,
-            UnconfinedTestDispatcher(testScheduler),
-            changes,
-        ) { _, _ ->
-            error("disk full")
-        }
-
-        writer.record(ReadingPosition("book", 1))
-        advanceUntilIdle()
-
-        assertTrue(received.isEmpty(), "a failed write must not notify the change signal")
     }
 }

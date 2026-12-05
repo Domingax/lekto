@@ -66,9 +66,11 @@ import app.lekto.core.artifact.ArtifactMetadata
 import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookLibrary
+import app.lekto.core.book.BookSessions
 import app.lekto.core.book.ReadingPosition
 import app.lekto.core.book.ReadingSession
 import app.lekto.core.book.SampleLibrary
+import app.lekto.core.book.bookSessions
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.DictionaryLookup
@@ -449,17 +451,19 @@ fun App(
     // The one signal the local writers raise and sync subscribes to (issue #121):
     // a book imported, a word saved or deleted, a reading position moved.
     val changes = remember { LocalChanges() }
+    // The one ownership seam over the vault and the optional sample (issue #387):
+    // a sample page turn stays beside the sample and raises no vault signal.
+    val books = remember(environment.library, environment.samples, changes) {
+        bookSessions(environment.library, environment.samples, changes)
+    }
     val controller = remember(environment.library, environment.dispatcher, changes, environment.samples) {
         LibraryController(environment.library, changes, environment.dispatcher, samples = environment.samples)
     }
     val state by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
-    // The sample's page turns are kept beside the sample, never in the vault
-    // (issue #278); anything else is the vault's own position as before.
-    val samples = environment.samples
-    val progress = remember(environment.library, environment.dispatcher, scope, changes, samples) {
-        ReadingProgressWriter(scope, environment.dispatcher, changes) { position, blocks ->
-            if (samples?.savePosition(position) != true) environment.library.savePosition(position, blocks)
+    val progress = remember(environment.dispatcher, scope, books) {
+        ReadingProgressWriter(scope, environment.dispatcher) { position, blocks ->
+            books.savePosition(position, blocks)
         }
     }
     val vaultTransfer = remember(environment.vaultTransfer, environment.dispatcher, scope) {
@@ -752,6 +756,7 @@ fun App(
                         state,
                         scope,
                         progress,
+                        books,
                         settings,
                         mastery,
                         language,
@@ -800,6 +805,7 @@ private fun AppScreens(
     libraryState: LibraryUiState,
     scope: CoroutineScope,
     progress: ReadingProgressWriter,
+    books: BookSessions,
     settings: Settings,
     mastery: MasteryController?,
     language: LanguageController?,
@@ -1090,17 +1096,18 @@ private fun AppScreens(
                     anki,
                     ankiState,
                     ankiLibrary,
+                    books,
                     onTranslationChanged = { settings.translation?.refresh() },
                     onBack = { stack = stack.back() },
                     onOpenSettings = { stack = stack.replace(Destination.Settings) },
                     onMarkFinished = {
-                        setFinished(environment, controller, changes, scope, bookId, finished = true)
+                        setFinished(books, environment.dispatcher, controller, scope, bookId, finished = true)
                         // The end panel flips to its marked face; the one live
                         // region says the same fact to a screen reader (issue #339).
                         announce?.announce(texts[TextKey.READING_STATE_FINISHED])
                     },
                     onMarkUnfinished = {
-                        setFinished(environment, controller, changes, scope, bookId, finished = false)
+                        setFinished(books, environment.dispatcher, controller, scope, bookId, finished = false)
                     },
                     // The book does not stay behind the list: the reader leaves the book
                     // for its words, and Back lands on the Library (issue #280).
@@ -1243,6 +1250,7 @@ private fun ReaderDestination(
     anki: AnkiController?,
     ankiState: AnkiUiState,
     ankiLibrary: AnkiLibrary,
+    books: BookSessions,
     onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1256,7 +1264,7 @@ private fun ReaderDestination(
     LaunchedEffect(book.id, reading.session) {
         if (loaded == null) {
             val opened = withContext(environment.dispatcher) {
-                environment.samples?.open(book.id) ?: environment.library.open(book.id)
+                books.open(book.id)
             }
             if (opened == null) failed = true else loaded = opened
         }
@@ -2151,38 +2159,26 @@ private class LibraryNavigation(val onOpen: (Book) -> Unit)
 
 /**
  * Declares or undoes a book's **Finished** fact from the reader (issue #200;
- * ADR-0038). The vault write is blocking, so it runs on the environment's
- * dispatcher; the record then raises the discrete local-change signal so sync
- * pushes it, and the Library is re-listed so its filter sees the new state on
- * return. A failed write is swallowed like a failed position save: losing one
- * declaration is better than bringing the reader down.
- *
- * The **Sample book** keeps its declaration beside itself (issue #278): it is a
- * derived fact, so no vault record is written and no sync signal is raised.
+ * ADR-0038). The write is blocking, so it runs on the dispatcher; the ownership
+ * seam then raises the discrete vault signal for a vault book and keeps a
+ * **Sample book**'s declaration beside itself (issue #387). The Library is
+ * re-listed so its filter sees the new state on return. A failed write is
+ * swallowed like a failed position save: losing one declaration is better than
+ * bringing the reader down.
  */
 @Suppress("LongParameterList") // The caller's wiring and the fact it records; a bundle would only hide them.
 private fun setFinished(
-    environment: AppEnvironment,
+    books: BookSessions,
+    dispatcher: CoroutineDispatcher,
     controller: LibraryController,
-    changes: LocalChanges,
     scope: CoroutineScope,
     bookId: String,
     finished: Boolean,
 ) {
     scope.launch {
-        val sampleOwned = withContext(environment.dispatcher) {
-            environment.samples?.markFinished(bookId, finished) == true
-        }
-        if (sampleOwned) {
-            controller.refresh()
-            return@launch
-        }
         runCatching {
-            withContext(environment.dispatcher) {
-                if (finished) environment.library.markFinished(bookId) else environment.library.markUnfinished(bookId)
-            }
+            withContext(dispatcher) { books.setFinished(bookId, finished) }
         }.onSuccess {
-            changes.contentChanged()
             controller.refresh()
         }
     }

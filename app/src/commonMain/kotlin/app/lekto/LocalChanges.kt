@@ -1,5 +1,6 @@
 package app.lekto
 
+import app.lekto.core.vault.VaultChangeListener
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -9,10 +10,11 @@ import kotlinx.coroutines.flow.asSharedFlow
  * push a run rather than wait for its timer (issue #121; ADR-0028).
  *
  * The composition root owns one instance and hands it to the writers — the
- * library's import, the vocabulary's save and delete, and the reading-progress
- * writer — and to the sync controller, which subscribes. It is deliberately
- * **not** emitted by the vault itself: the sync engine writes to the vault during
- * a run, so a vault-level signal would make every sync trigger the next one.
+ * library's import, the vocabulary's save and delete, and the ownership seam
+ * for a book's reading facts (issue #387) — and to the sync controller, which
+ * subscribes. It is deliberately **not** emitted by the vault itself: the sync
+ * engine writes to the vault during a run, so a vault-level signal would make
+ * every sync trigger the next one.
  *
  * A content change (a book imported or deleted, a word saved or deleted, a book
  * declared finished) is discrete, so [content] is consumed after a short settle;
@@ -20,7 +22,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  * after a longer pause. They are two flows because the two tempos differ and the
  * sync controller applies a different delay to each.
  */
-class LocalChanges {
+class LocalChanges : VaultChangeListener {
 
     private val contentEvents = MutableSharedFlow<Unit>(extraBufferCapacity = CONTENT_BUFFER)
     private val progressEvents = MutableSharedFlow<Unit>(extraBufferCapacity = PROGRESS_BUFFER)
@@ -35,12 +37,12 @@ class LocalChanges {
      * Records a discrete content change: a book imported or deleted, a word saved
      * or deleted, or a book declared finished.
      */
-    fun contentChanged() {
+    override fun contentChanged() {
         contentEvents.tryEmit(Unit)
     }
 
     /** Records a reading-progress change: the reader moved to a new position. */
-    fun progressChanged() {
+    override fun progressChanged() {
         progressEvents.tryEmit(Unit)
     }
 

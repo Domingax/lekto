@@ -121,3 +121,12 @@ off stops every trigger; disconnecting also clears the stored outcome.
   settings, device-locally.
 - **An in-memory-only last outcome** — the section would go blank on every
   launch, which is worse than the manual status it replaces.
+
+## Update — the ownership seam raises the reading-position signal
+
+The reading-position raise moved from the reading-progress writer into the book
+ownership seam (issue #387). The seam calls `LocalChanges.progressChanged()` only
+after a vault write, so a **Sample book** page turn — a **Derived asset** write —
+stays silent and cannot wake a run. The trigger set and the settles are unchanged;
+`ReadingProgressWriter` still coalesces the saves, and the seam owns which owner
+wrote.
