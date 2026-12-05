@@ -27,6 +27,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
+/** How long the test waits to prove an indefinite snackbar did not leave on its own. */
+private const val SETTLE_MILLIS = 10_000L
+
 /**
  * The **Vault and sync** screen's behaviour through semantics (issues #20, #28,
  * #213; docs/design.md §7.5, §7.6): the vault's export and import, the WebDAV
@@ -96,7 +99,7 @@ class VaultSettingsScreenSemanticsTest {
     fun aVaultFailureStaysUntilItIsDismissed() = runComposeUiTest {
         vault(vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")))
 
-        mainClock.advanceTimeBy(10_000L)
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
         waitForIdle()
 
         onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()

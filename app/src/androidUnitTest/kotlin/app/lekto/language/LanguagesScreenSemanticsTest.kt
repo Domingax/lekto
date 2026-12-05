@@ -102,7 +102,7 @@ class LanguagesScreenSemanticsTest {
         val reloadCentre = (reload.top.value + reload.bottom.value) / 2f
         assertTrue(
             "the reload action must share the title's centre line: $reload against $title",
-            titleCentre - reloadCentre in -2f..2f,
+            titleCentre - reloadCentre in -CENTRE_TOLERANCE..CENTRE_TOLERANCE,
         )
     }
 
@@ -567,6 +567,9 @@ private const val DICTIONARY: String = "lekto-dictionary-en-fr.sqlite.gz"
 
 /** The English → French dictionary pair the manifest publishes, as the surface reads it. */
 private val PAIR: OfferedDictionary = testOfferedDictionary(translationLanguage = "fr", name = DICTIONARY)
+
+/** How far a control's centre may sit from the title's while still reading as one line. */
+private const val CENTRE_TOLERANCE = 2f
 
 /** Renders the Languages surface in the app theme, sized like a phone. */
 @Suppress("LongParameterList") // One helper mirroring the screen's state, levels, difficulty, dictionaries and actions.

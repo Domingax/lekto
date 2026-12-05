@@ -16,6 +16,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** How long the test waits for the one-second success timer to fire. */
+private const val AUTO_DISMISS_WAIT_MILLIS = 2_000L
+
+/** How long the test waits to prove an indefinite snackbar did not leave on its own. */
+private const val SETTLE_MILLIS = 10_000L
+
 /** The snackbar's behaviour through semantics (docs/design.md §8; ADR-0059). */
 @OptIn(ExperimentalTestApi::class)
 class SnackbarSemanticsTest {
@@ -63,7 +69,7 @@ class SnackbarSemanticsTest {
             )
         }
 
-        waitUntil(timeoutMillis = 2_000L) { dismissed }
+        waitUntil(timeoutMillis = AUTO_DISMISS_WAIT_MILLIS) { dismissed }
 
         onNodeWithTag(SNACKBAR_TAG).assertDoesNotExist()
     }
@@ -73,7 +79,7 @@ class SnackbarSemanticsTest {
         mainClock.autoAdvance = false
         setContent { Host() }
 
-        mainClock.advanceTimeBy(10_000L)
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
         waitForIdle()
 
         onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()

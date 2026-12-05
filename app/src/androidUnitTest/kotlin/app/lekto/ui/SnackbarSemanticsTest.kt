@@ -23,6 +23,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** How long the test waits for the one-second success timer to fire. */
+private const val AUTO_DISMISS_WAIT_MILLIS = 2_000L
+
+/** How long the test waits to prove an indefinite snackbar did not leave on its own. */
+private const val SETTLE_MILLIS = 10_000L
+
 /**
  * The snackbar on a simulated Android runtime: the touch client's answer is the
  * swipe, with no visible close, and the same action, duration and announcement
@@ -93,7 +99,7 @@ class SnackbarSemanticsTest {
             )
         }
 
-        compose.waitUntil(timeoutMillis = 2_000L) { dismissed }
+        compose.waitUntil(timeoutMillis = AUTO_DISMISS_WAIT_MILLIS) { dismissed }
 
         compose.onNodeWithTag(SNACKBAR_TAG).assertDoesNotExist()
     }
@@ -103,7 +109,7 @@ class SnackbarSemanticsTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { Host() }
 
-        compose.mainClock.advanceTimeBy(10_000L)
+        compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
         compose.waitForIdle()
 
         compose.onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()
