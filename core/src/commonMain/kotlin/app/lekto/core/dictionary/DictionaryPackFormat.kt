@@ -1,6 +1,7 @@
 package app.lekto.core.dictionary
 
 import app.lekto.core.artifact.ArtifactFormat
+import app.lekto.core.artifact.ArtifactMetadata
 import app.lekto.core.text.baseLanguage
 
 /**
@@ -28,6 +29,8 @@ class DictionaryPackFormat(
     override val checksumMismatchReason: String = CHECKSUM_MISMATCH
 
     override fun open(path: String): DictionaryPack = SqlDictionaryPack(databases.open(path))
+
+    override fun metadataOf(opened: DictionaryPack): ArtifactMetadata = opened.metadata
 
     companion object {
         /**

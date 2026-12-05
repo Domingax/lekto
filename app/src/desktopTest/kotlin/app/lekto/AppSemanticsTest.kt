@@ -786,6 +786,19 @@ class AppSemanticsTest {
     }
 
     @Test
+    fun attributionFromSettingsShowsAnInstalledDictionaryWithoutOpeningLanguages() = runComposeUiTest {
+        val installed = dictionaryServices().also { services ->
+            services.installer("en", "fr").install(MANIFEST_PACK)
+        }
+        setContent { App(environment(InMemoryLibrary(), languages = dictionaryCatalog(), dictionary = installed)) }
+
+        tapSection(ShellSection.SETTINGS)
+        onNodeWithTag(ATTRIBUTION_LINK_TAG).performScrollTo().performClick()
+
+        onNodeWithText("Wiktionary contributors").assertIsDisplayed()
+    }
+
+    @Test
     fun translationOffersBothConfigurationRowsAndOpensTheProvider() = runComposeUiTest {
         setContent { App(environment(InMemoryLibrary())) }
 

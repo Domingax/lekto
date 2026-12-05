@@ -1,7 +1,6 @@
 package app.lekto.core.difficulty
 
 import app.lekto.core.CefrLevel
-import app.lekto.core.artifact.ArtifactHandle
 import app.lekto.core.artifact.ArtifactMetadata
 import app.lekto.core.text.WordKey
 
@@ -53,10 +52,10 @@ data class DifficultyMetadata(
  * memory once (the reader asks for a band per **Word token** while paginating),
  * and never touches the vault.
  */
-interface WordDifficulty : ArtifactHandle {
+interface WordDifficulty : AutoCloseable {
 
     /** The artifact's format version, attribution and provenance, read once at open. */
-    override val metadata: DifficultyMetadata
+    val metadata: DifficultyMetadata
 
     /** The difficulty band of [key], or `null` when the table has none. */
     fun levelOf(key: WordKey): CefrLevel?

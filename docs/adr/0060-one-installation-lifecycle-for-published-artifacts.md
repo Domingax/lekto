@@ -36,10 +36,10 @@ There is no public `remove()`: discarding a refused file is private, and the
 capability returns only when a product surface needs it.
 
 `ArtifactFormat<H>` owns what makes an artifact itself: its relative path in the
-derived store, the format version this build reads, its refusal wording, and how
-to open it into its domain handle. `DictionaryPackFormat` and `DifficultyFormat`
-are the two adapters; the pack and the table keep their own SQL, metadata class
-and paths.
+derived store, the format version this build reads, its refusal wording, how to
+open it into its domain handle, and the `ArtifactMetadata` that handle carries.
+`DictionaryPackFormat` and `DifficultyFormat` are the two adapters; the pack and
+the table keep their own SQL, metadata class and paths.
 
 `ArtifactState` is deliberately **not generic**: `NotInstalled`,
 `Ready(ArtifactMetadata)`, `Incompatible(found, expected)` and `Corrupt(reason)`.

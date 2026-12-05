@@ -1,6 +1,5 @@
 package app.lekto.core.dictionary
 
-import app.lekto.core.artifact.ArtifactHandle
 import app.lekto.core.artifact.ArtifactMetadata
 
 /**
@@ -66,10 +65,10 @@ data class PackMetadata(
  * implementation opens the pack by its app-private platform path; the contract
  * every implementation must satisfy lives in `testkit`.
  */
-interface DictionaryPack : ArtifactHandle {
+interface DictionaryPack : AutoCloseable {
 
     /** The pack's format version and attribution, read once at open. */
-    override val metadata: PackMetadata
+    val metadata: PackMetadata
 
     /** Every entry for [lemma] in [language], in the pack's order. */
     fun entries(language: String, lemma: String): List<DictionaryEntry>

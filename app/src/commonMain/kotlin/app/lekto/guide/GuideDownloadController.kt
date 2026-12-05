@@ -239,29 +239,17 @@ private fun guideChosenPack(offered: OfferedLanguage, translationLanguage: Strin
 
 /** The shared map's verdict for the planned artefacts: every one installed, or one failed. */
 private fun guideVerdict(planned: List<OfferedArtifact>, states: Map<String, ArtifactUiState>): Verdict {
-    val outcomes = planned.mapNotNull { artifact ->
-        states[artifact.name]?.let(::guideOutcome)
-    }
+    val current = planned.mapNotNull { artifact -> states[artifact.name] }
     return when {
-        outcomes.any { outcome -> outcome == Outcome.FAILED } -> Verdict.FAILED
-        outcomes.isEmpty() && planned.isEmpty() -> Verdict.READY
-        outcomes.isNotEmpty() && outcomes.all { outcome -> outcome == Outcome.DONE } -> Verdict.READY
+        current.any { state -> state.installing } -> Verdict.WAITING
+        current.any { state -> state.error != null || state.status.isBroken } -> Verdict.FAILED
+        planned.all { artifact -> states[artifact.name]?.status is ArtifactState.Ready } -> Verdict.READY
         else -> Verdict.WAITING
     }
 }
 
-/**
- * One planned artefact's state: a download in flight waits, a failure or a refused
- * file loses, an installed one wins.
- */
-private fun guideOutcome(state: ArtifactUiState): Outcome = when {
-    state.installing -> Outcome.WAITING
-    state.error != null -> Outcome.FAILED
-    state.status is ArtifactState.Ready -> Outcome.DONE
-    state.status is ArtifactState.Corrupt || state.status is ArtifactState.Incompatible -> Outcome.FAILED
-    else -> Outcome.WAITING
-}
-
-private enum class Outcome { WAITING, DONE, FAILED }
+/** Whether the artifact is installed but unusable, so the guide must not keep waiting on it. */
+private val ArtifactState.isBroken: Boolean
+    get() = this is ArtifactState.Corrupt || this is ArtifactState.Incompatible
 
 private enum class Verdict { WAITING, READY, FAILED }

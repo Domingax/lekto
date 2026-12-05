@@ -1,6 +1,7 @@
 package app.lekto.core.difficulty
 
 import app.lekto.core.artifact.ArtifactFormat
+import app.lekto.core.artifact.ArtifactMetadata
 import app.lekto.core.dictionary.PackDatabaseFactory
 import app.lekto.core.text.baseLanguage
 
@@ -25,6 +26,8 @@ class DifficultyFormat(private val databases: PackDatabaseFactory, language: Str
     override val checksumMismatchReason: String = CHECKSUM_MISMATCH
 
     override fun open(path: String): WordDifficulty = SqlWordDifficulty(databases.open(path))
+
+    override fun metadataOf(opened: WordDifficulty): ArtifactMetadata = opened.metadata
 
     companion object {
         /**

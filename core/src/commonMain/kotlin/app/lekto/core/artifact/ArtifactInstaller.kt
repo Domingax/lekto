@@ -25,7 +25,7 @@ import app.lekto.core.vault.DerivedAssetStore
  * not replace the destination before the digest matches; only a first install has
  * nothing to keep.
  */
-class ArtifactInstaller<H : ArtifactHandle>(
+class ArtifactInstaller<H : AutoCloseable>(
     private val derived: DerivedAssetStore,
     private val downloader: PackDownloader,
     private val format: ArtifactFormat<H>,
@@ -74,6 +74,9 @@ class ArtifactInstaller<H : ArtifactHandle>(
     override fun close() {
         artifact?.close()
         artifact = null
+        // Forget the cached verdict too: the next status inspects the file again,
+        // so it cannot say Ready while open() has nothing to hand back.
+        state = null
     }
 
     private fun destination(): String = derived.storedPath(format.relativePath)
@@ -92,15 +95,15 @@ class ArtifactInstaller<H : ArtifactHandle>(
 
     /** Accepts a readable artifact, or names why this build refuses it and drops the refused file. */
     private fun validate(opened: H): ArtifactState {
-        val version = opened.metadata.formatVersion
-        if (version != format.expectedVersion) {
+        val metadata = format.metadataOf(opened)
+        if (metadata.formatVersion != format.expectedVersion) {
             opened.close()
             discard()
-            return ArtifactState.Incompatible(version, format.expectedVersion)
+            return ArtifactState.Incompatible(metadata.formatVersion, format.expectedVersion)
         }
         artifact?.close()
         artifact = opened
-        return ArtifactState.Ready(opened.metadata)
+        return ArtifactState.Ready(metadata)
     }
 
     /** Closes and removes the installed artifact, so a refused or stale file cannot linger. */

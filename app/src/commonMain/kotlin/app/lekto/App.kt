@@ -822,8 +822,15 @@ private fun AppScreens(
     val announce = LocalAnnouncer.current
     val texts = LocalAppTexts.current
     // The manifest's offered languages, read here so the attribution screen can
-    // tell a pack's state from a table's in the one shared map (issue #386).
-    val offered = language?.state?.collectAsState()?.value?.languages.orEmpty()
+    // tell a pack's state from a table's in the one shared map (issue #386). The
+    // cached catalogue is the fallback because Settings ▸ Attribution is reachable
+    // without ever opening Languages, and the old per-kind maps were refreshed at
+    // launch; without it an installed artifact would render as not installed.
+    val liveLanguages = language?.state?.collectAsState()?.value?.languages.orEmpty()
+    val cachedLanguages = remember(environment.languages) {
+        (environment.languages?.status() as? LanguageCatalogState.Available)?.languages.orEmpty()
+    }
+    val offered = liveLanguages.ifEmpty { cachedLanguages }
     // The shell's own stack: a reader covers the shell and is not one of its
     // places, so the bar keeps the section the reader left (issue #336).
     val shell = stack.shell
