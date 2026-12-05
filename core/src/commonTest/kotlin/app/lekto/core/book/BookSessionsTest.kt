@@ -9,8 +9,10 @@ import app.lekto.core.text.TextRun
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.VaultChangeListener
 import app.lekto.core.vault.VaultFileSystem
+import app.lekto.testkit.FlakyVaultFileSystem
 import app.lekto.testkit.InMemorySampleDismissedStore
 import app.lekto.testkit.InMemoryVaultFileSystem
+import app.lekto.testkit.SimulatedWriteFailure
 import app.lekto.testkit.testSample
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -181,6 +183,30 @@ class BookSessionsTest :
             shouldThrow<IllegalStateException> { seam.savePosition(ReadingPosition("b1", 5)) }
 
             changes.progress.shouldBeEmpty()
+        }
+
+        test("a failed vault finished write propagates and raises no signal") {
+            val vault = RecordingBookSessions().apply { failure = IllegalStateException("disk full") }
+            val changes = RecordingVaultChanges()
+            val seam = bookSessions(vault, sampleLibrary(), changes)
+
+            shouldThrow<IllegalStateException> { seam.setFinished("b1", finished = true) }
+
+            changes.content.shouldBeEmpty()
+        }
+
+        test("a failed sample finished write propagates and raises no signal") {
+            val files = FlakyVaultFileSystem()
+            val sample = sampleLibrary(files).apply { materialise("en") }
+            files.failOn = { path -> path == "samples/en.json" }
+            val vault = RecordingBookSessions()
+            val changes = RecordingVaultChanges()
+            val seam = bookSessions(vault, sample, changes)
+
+            shouldThrow<SimulatedWriteFailure> { seam.setFinished(Sample.identityOf("en"), finished = true) }
+
+            vault.finished.shouldBeEmpty()
+            changes.content.shouldBeEmpty()
         }
     })
 

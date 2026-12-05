@@ -177,4 +177,20 @@ class FinishedBookLibraryTest :
 
             newLibrary(vault = vault).finished(book.id) shouldBe FinishedBook(book.id, declaredAt)
         }
+
+        test("the seam's one setFinished carries the declaration through the vault's split methods") {
+            val tombstones = InMemoryTombstoneStore()
+            val vault = InMemoryVaultStore()
+            val library = newLibrary(vault = vault, tombstones = tombstones)
+            val book = library.import("Lantern.epub", byteArrayOf(1))
+
+            library.setFinished(book.id, finished = true)
+
+            library.finished(book.id)?.bookId shouldBe book.id
+
+            library.setFinished(book.id, finished = false)
+
+            library.finished(book.id) shouldBe null
+            tombstones.get(FinishedBookRecord.idOf(book.id)) shouldNotBe null
+        }
     })
