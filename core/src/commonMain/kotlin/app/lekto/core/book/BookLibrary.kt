@@ -14,7 +14,7 @@ import app.lekto.core.text.TextBlock
  * it off the main thread and forwards [ImportProgress] to its own state.
  */
 @Suppress("TooManyFunctions") // One operation per member: the façade's size is its contract.
-interface BookLibrary {
+interface BookLibrary : BookSessions {
 
     /** Every book in the vault, ordered by title. */
     fun books(): List<Book>
@@ -71,7 +71,7 @@ interface BookLibrary {
      * The session carries the saved [ReadingPosition], or `null` when the book
      * was never opened.
      */
-    fun open(id: String): ReadingSession?
+    override fun open(id: String): ReadingSession?
 
     /**
      * The cover image bytes stored for [bookId], or `null` when the book has none
@@ -108,6 +108,15 @@ interface BookLibrary {
      * is what "not declared" means, so no migration is needed.
      */
     fun finished(bookId: String): FinishedBook?
+
+    /**
+     * Declares or undoes [bookId]'s **Finished** fact through this vault's split
+     * methods, so the ownership seam sees one operation while the vault keeps
+     * its tombstone on an undo (ADR-0038).
+     */
+    override fun setFinished(bookId: String, finished: Boolean) {
+        if (finished) markFinished(bookId) else markUnfinished(bookId)
+    }
 
     /**
      * Declares the book with [bookId] **Finished**, stamped with the clock's
@@ -149,5 +158,5 @@ interface BookLibrary {
      * paragraph — the end of the book, an empty text — the snippet is removed
      * too.
      */
-    fun savePosition(position: ReadingPosition, blocks: List<TextBlock> = emptyList())
+    override fun savePosition(position: ReadingPosition, blocks: List<TextBlock>)
 }

@@ -23,14 +23,13 @@ import kotlinx.coroutines.launch
  * save can store the **Resume snippet** beside the position without opening the
  * book again (issue #258). A caller without a document records none.
  *
- * A landed save notifies [changes], so sync pushes the new position after the
- * reader pauses rather than waiting for its timer (issue #121; ADR-0028).
+ * The save raises the change signal through the ownership seam (issue #387), so
+ * a sample page turn stays silent and a vault one pushes after the reader
+ * pauses (issue #121; ADR-0028).
  */
 class ReadingProgressWriter(
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
-    /** Notified after each position write, so sync pushes reading progress (issue #121). */
-    private val changes: LocalChanges,
     private val save: suspend (ReadingPosition, List<TextBlock>) -> Unit,
 ) {
     private data class PendingSave(val position: ReadingPosition, val blocks: List<TextBlock>)
@@ -40,7 +39,7 @@ class ReadingProgressWriter(
     init {
         scope.launch(dispatcher) {
             latest.filterNotNull().collect { pending ->
-                runCatching { save(pending.position, pending.blocks) }.onSuccess { changes.progressChanged() }
+                runCatching { save(pending.position, pending.blocks) }
             }
         }
     }

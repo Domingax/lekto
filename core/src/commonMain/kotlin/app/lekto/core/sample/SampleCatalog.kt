@@ -47,8 +47,24 @@ data class Sample(
     fun colourMap(readerBand: CefrLevel): Map<String, MasteryLevel> = colourMaps[readerBand].orEmpty()
 
     companion object {
+        /** The prefix every sample identity carries; reserved for ever, even after a dismissal. */
+        private const val IDENTITY_PREFIX: String = "sample:"
+
         /** The fixed identity of one language's sample, `sample:<language>` (issue #278). */
-        fun identityOf(language: String): String = "sample:$language"
+        fun identityOf(language: String): String = "$IDENTITY_PREFIX$language"
+
+        /**
+         * Whether [id] names a **Sample book** (issue #387). The prefix is the
+         * ownership rule: such an id belongs to the sample whether or not this
+         * device holds the file, so it is never routed to the **Vault**.
+         */
+        fun isIdentity(id: String): Boolean = id.startsWith(IDENTITY_PREFIX)
+
+        /** The reading language [id] names, or `null` when [id] is not a sample identity. */
+        fun languageOf(id: String): String? = id
+            .takeIf(::isIdentity)
+            ?.removePrefix(IDENTITY_PREFIX)
+            ?.takeIf(String::isNotEmpty)
     }
 }
 

@@ -95,25 +95,23 @@ class SampleLibrary(
     }
 
     /**
-     * Keeps [position] on the sample it belongs to, and returns whether the
-     * sample owned it. A vault book's position is `false`, so the caller writes
-     * it to the vault instead.
+     * Keeps [position] on the sample it belongs to. An id this device does not
+     * hold writes nothing: the ownership seam has already routed by identity,
+     * so a `sample:` id is never the vault's (issue #387).
      */
-    fun savePosition(position: ReadingPosition): Boolean {
-        val document = documentFor(position.bookId) ?: return false
+    fun savePosition(position: ReadingPosition) {
+        val document = documentFor(position.bookId) ?: return
         cache.update(document.copy(position = position.offset))
-        return true
     }
 
     /**
-     * Declares or undoes [bookId]'s **Finished** fact on the sample, and returns
-     * whether the sample owned it. It is a derived fact beside the sample, never
-     * a vault declaration: removing the sample removes it too.
+     * Declares or undoes [bookId]'s **Finished** fact on the sample. It is a
+     * derived fact beside the sample, never a vault declaration: removing the
+     * sample removes it too. An id this device does not hold writes nothing.
      */
-    fun markFinished(bookId: String, finished: Boolean): Boolean {
-        val document = documentFor(bookId) ?: return false
+    fun markFinished(bookId: String, finished: Boolean) {
+        val document = documentFor(bookId) ?: return
         cache.update(document.copy(finishedAt = if (finished) clock.now() else null))
-        return true
     }
 
     /**

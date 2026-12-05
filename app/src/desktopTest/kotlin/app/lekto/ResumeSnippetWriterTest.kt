@@ -48,7 +48,6 @@ class ResumeSnippetWriterTest {
         return ReadingProgressWriter(
             CoroutineScope(Dispatchers.Unconfined),
             Dispatchers.Unconfined,
-            LocalChanges(),
             save,
         )
     }
