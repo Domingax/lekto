@@ -65,17 +65,25 @@ import app.lekto.reader.ReaderChapterEntry
 import app.lekto.reader.ReaderPageBar
 import app.lekto.reader.ReaderTitle
 import app.lekto.reader.ReadingPreferencesPanel
+import app.lekto.settings.AboutActions
 import app.lekto.settings.AboutScreen
+import app.lekto.settings.AppLanguageActions
 import app.lekto.settings.AppLanguageScreen
+import app.lekto.settings.AppearanceActions
 import app.lekto.settings.AppearanceScreen
 import app.lekto.settings.AttributionScreen
+import app.lekto.settings.ProviderSettingsActions
 import app.lekto.settings.ProviderSettingsScreen
 import app.lekto.settings.ProviderUiState
+import app.lekto.settings.SettingsActions
 import app.lekto.settings.SettingsScreen
 import app.lekto.settings.SettingsUiState
 import app.lekto.settings.SyncUiState
+import app.lekto.settings.TranslationModelActions
 import app.lekto.settings.TranslationModelScreen
+import app.lekto.settings.TranslationSettingsActions
 import app.lekto.settings.TranslationSettingsScreen
+import app.lekto.settings.VaultSettingsActions
 import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
@@ -219,7 +227,11 @@ class TouchTargetSemanticsTest {
         compose.setContent {
             Phone {
                 LektoTheme {
-                    AppearanceScreen(current = AppTheme.SYSTEM, modifier = Modifier.fillMaxSize())
+                    AppearanceScreen(
+                        actions = AppearanceActions(),
+                        current = AppTheme.SYSTEM,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         }
@@ -232,7 +244,7 @@ class TouchTargetSemanticsTest {
         compose.setContent {
             Phone {
                 LektoTheme {
-                    AppLanguageScreen(current = "en", modifier = Modifier.fillMaxSize())
+                    AppLanguageScreen(actions = AppLanguageActions(), current = "en", modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -425,6 +437,7 @@ class TouchTargetSemanticsTest {
             Phone(tall = true) {
                 LektoTheme {
                     TranslationSettingsScreen(
+                        actions = TranslationSettingsActions(),
                         state = translationState(OfflineModelState.Installed),
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -441,6 +454,7 @@ class TouchTargetSemanticsTest {
             Phone(tall = true) {
                 LektoTheme {
                     TranslationModelScreen(
+                        actions = TranslationModelActions(),
                         state = translationState(OfflineModelState.Failed),
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -457,6 +471,7 @@ class TouchTargetSemanticsTest {
             Phone(tall = true) {
                 LektoTheme {
                     TranslationModelScreen(
+                        actions = TranslationModelActions(),
                         state = translationState(OfflineModelState.Installed),
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -473,6 +488,7 @@ class TouchTargetSemanticsTest {
             Phone(tall = true) {
                 LektoTheme {
                     ProviderSettingsScreen(
+                        actions = ProviderSettingsActions(),
                         state = ProviderUiState(available = true, providerChosen = true),
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -489,6 +505,7 @@ class TouchTargetSemanticsTest {
             Phone(tall = true) {
                 LektoTheme {
                     VaultSettingsScreen(
+                        actions = VaultSettingsActions(),
                         vault = VaultUiState(available = true),
                         sync = SyncUiState(available = true),
                         modifier = Modifier.fillMaxSize(),
@@ -518,7 +535,7 @@ class TouchTargetSemanticsTest {
         compose.setContent {
             Phone {
                 LektoTheme {
-                    AboutScreen(modifier = Modifier.fillMaxSize())
+                    AboutScreen(actions = AboutActions(), modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -644,6 +661,7 @@ class TouchTargetSemanticsTest {
     private fun Settings() {
         LektoTheme {
             SettingsScreen(
+                actions = SettingsActions(),
                 state = SettingsUiState(readingLanguages = listOf("en", "fr")),
                 modifier = Modifier.fillMaxSize(),
             )

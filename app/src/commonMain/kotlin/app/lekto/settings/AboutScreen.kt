@@ -49,7 +49,7 @@ data class AboutActions(val onOpenSource: () -> Unit = {}, val onBack: () -> Uni
  * row and the screen without depending on the build's number.
  */
 @Composable
-fun AboutScreen(actions: AboutActions = AboutActions(), modifier: Modifier = Modifier, version: String = APP_VERSION) {
+fun AboutScreen(actions: AboutActions, modifier: Modifier = Modifier, version: String = APP_VERSION) {
     val texts = LocalAppTexts.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())

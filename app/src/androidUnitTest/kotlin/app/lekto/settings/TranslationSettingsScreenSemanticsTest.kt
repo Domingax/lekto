@@ -56,7 +56,7 @@ class TranslationSettingsScreenSemanticsTest {
     @Test
     fun theScreenNamesItselfAndGoesBack() {
         var wentBack = false
-        render(onBack = { wentBack = true })
+        render(actions = TranslationSettingsActions(onBack = { wentBack = true }))
 
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TITLE_TAG).assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_BACK_TAG).performClick()
@@ -86,7 +86,7 @@ class TranslationSettingsScreenSemanticsTest {
         var opened = false
         render(
             state = state(modelState = OfflineModelState.NotDownloaded),
-            actions = SettingsActions(onOpenTranslationModel = { opened = true }),
+            actions = TranslationSettingsActions(onOpenTranslationModel = { opened = true }),
         )
 
         compose.onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
@@ -173,7 +173,7 @@ class TranslationSettingsScreenSemanticsTest {
                 providerLabel = "Anthropic",
                 providerModel = "claude-3",
             ),
-            actions = SettingsActions(onOpenProvider = { opened = true }),
+            actions = TranslationSettingsActions(onOpenProvider = { opened = true }),
         )
 
         compose.onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG)
@@ -265,15 +265,13 @@ class TranslationSettingsScreenSemanticsTest {
 
     private fun render(
         state: TranslationUiState = state(modelState = OfflineModelState.NotDownloaded),
-        actions: SettingsActions = SettingsActions(),
-        onBack: () -> Unit = {},
+        actions: TranslationSettingsActions = TranslationSettingsActions(),
         texts: AppTexts? = null,
     ) {
         val screen: @Composable () -> Unit = {
             TranslationSettingsScreen(
                 state = state,
                 actions = actions,
-                onBack = onBack,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),
             )
         }

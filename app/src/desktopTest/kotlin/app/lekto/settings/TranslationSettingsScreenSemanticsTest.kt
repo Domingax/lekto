@@ -48,7 +48,7 @@ class TranslationSettingsScreenSemanticsTest {
     @Test
     fun theScreenNamesItselfAndGoesBack() = runComposeUiTest {
         var wentBack = false
-        translate(onBack = { wentBack = true })
+        translate(actions = TranslationSettingsActions(onBack = { wentBack = true }))
 
         onNodeWithTag(TRANSLATION_SETTINGS_TITLE_TAG).assertIsDisplayed()
         onNodeWithTag(TRANSLATION_BACK_TAG).performClick()
@@ -78,7 +78,7 @@ class TranslationSettingsScreenSemanticsTest {
         var opened = false
         translate(
             state = state(modelState = OfflineModelState.NotDownloaded),
-            actions = SettingsActions(onOpenTranslationModel = { opened = true }),
+            actions = TranslationSettingsActions(onOpenTranslationModel = { opened = true }),
         )
 
         onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
@@ -198,7 +198,7 @@ class TranslationSettingsScreenSemanticsTest {
         var opened = false
         translate(
             state = state(modelState = OfflineModelState.Installed),
-            actions = SettingsActions(onOpenProvider = { opened = true }),
+            actions = TranslationSettingsActions(onOpenProvider = { opened = true }),
         )
 
         onNodeWithTag(TRANSLATION_PROVIDER_ROW_TAG).performScrollTo().performClick()
@@ -226,7 +226,7 @@ class TranslationSettingsScreenSemanticsTest {
         var chosen: TranslationEngine? = null
         translate(
             state = state(modelState = OfflineModelState.Installed, engine = TranslationEngine.PROVIDER),
-            actions = SettingsActions(onSelectTranslationEngine = { engine -> chosen = engine }),
+            actions = TranslationSettingsActions(onSelectTranslationEngine = { engine -> chosen = engine }),
         )
 
         onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().performClick()
@@ -274,7 +274,7 @@ class TranslationSettingsScreenSemanticsTest {
         var chosen: TranslationEngine? = null
         translate(
             state = state(modelState = OfflineModelState.Installed, providerConfigured = true),
-            actions = SettingsActions(onSelectTranslationEngine = { engine -> chosen = engine }),
+            actions = TranslationSettingsActions(onSelectTranslationEngine = { engine -> chosen = engine }),
         )
 
         onNodeWithTag(TRANSLATION_PROVIDER_TAG).performScrollTo().performClick()
@@ -320,18 +320,15 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     /** Renders the translation screen in the app theme, sized like a phone. */
-    @Suppress("LongParameterList") // One test helper mirroring the screen's state and actions.
     private fun ComposeUiTest.translate(
         state: TranslationUiState = state(modelState = OfflineModelState.NotDownloaded),
-        actions: SettingsActions = SettingsActions(),
-        onBack: () -> Unit = {},
+        actions: TranslationSettingsActions = TranslationSettingsActions(),
         texts: AppTexts? = null,
     ) {
         val screen: @Composable () -> Unit = {
             TranslationSettingsScreen(
                 state = state,
                 actions = actions,
-                onBack = onBack,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),
             )
         }

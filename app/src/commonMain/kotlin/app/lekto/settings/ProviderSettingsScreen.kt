@@ -48,6 +48,22 @@ internal const val PROVIDER_BACK_TAG: String = "provider-settings-back"
 internal const val PROVIDER_SETTINGS_TITLE_TAG: String = "provider-settings-title"
 
 /**
+ * The actions the **LLM provider** screen raises (issues #88, #93, #213, #391):
+ * the provider preset, the model, the custom base URL, the model list, the one
+ * **Connection** action and the key removal, then the way back. The screen never
+ * sees another surface's actions.
+ */
+data class ProviderSettingsActions(
+    val onSelectProvider: (LlmProvider) -> Unit = {},
+    val onModelChange: (String) -> Unit = {},
+    val onBaseUrlChange: (String) -> Unit = {},
+    val onLoadModels: (String) -> Unit = {},
+    val onConnectProvider: (String) -> Unit = {},
+    val onRemoveProviderKey: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
+
+/**
  * The **LLM provider** screen (issues #88, #93, #213; ADR-0022;
  * docs/design.md §7.5, §7.6): the provider preset, the **API key**, the model and
  * the actions, on a screen of their own rather than buried in Settings.
@@ -65,8 +81,7 @@ internal const val PROVIDER_SETTINGS_TITLE_TAG: String = "provider-settings-titl
 @Suppress("LongMethod", "CognitiveComplexMethod")
 fun ProviderSettingsScreen(
     state: ProviderUiState,
-    actions: SettingsActions = SettingsActions(),
-    onBack: () -> Unit = {},
+    actions: ProviderSettingsActions,
     modifier: Modifier = Modifier,
 ) {
     val texts = LocalAppTexts.current
@@ -79,7 +94,7 @@ fun ProviderSettingsScreen(
             title = texts[TextKey.SECTION_LLM_PROVIDER],
             backTag = PROVIDER_BACK_TAG,
             titleTag = PROVIDER_SETTINGS_TITLE_TAG,
-            onBack = onBack,
+            onBack = actions.onBack,
         )
         Column(
             Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
@@ -147,7 +162,7 @@ fun ProviderSettingsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("LongMethod") // The model field, its menu, its progress and its hint are one control.
-private fun ModelField(state: ProviderUiState, apiKey: String, actions: SettingsActions) {
+private fun ModelField(state: ProviderUiState, apiKey: String, actions: ProviderSettingsActions) {
     val texts = LocalAppTexts.current
     var expanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
@@ -229,7 +244,7 @@ private fun StoredKey(state: ProviderUiState) {
 
 /** The way to remove the stored key, under the action it belongs to. */
 @Composable
-private fun RemoveKey(state: ProviderUiState, actions: SettingsActions) {
+private fun RemoveKey(state: ProviderUiState, actions: ProviderSettingsActions) {
     if (!state.hasStoredKey) return
     IrreversibleAction(
         text = LocalAppTexts.current[TextKey.REMOVE_KEY],
@@ -242,7 +257,7 @@ private fun RemoveKey(state: ProviderUiState, actions: SettingsActions) {
  * answers, stores the key. It is disabled while the test is in flight.
  */
 @Composable
-private fun ProviderActions(state: ProviderUiState, apiKey: String, actions: SettingsActions) {
+private fun ProviderActions(state: ProviderUiState, apiKey: String, actions: ProviderSettingsActions) {
     val texts = LocalAppTexts.current
     FilledAction(
         onClick = { actions.onConnectProvider(apiKey) },

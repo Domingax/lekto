@@ -41,7 +41,7 @@ class ProviderSettingsScreenSemanticsTest {
     @Test
     fun theScreenNamesItselfAndGoesBack() = runComposeUiTest {
         var wentBack = false
-        provider(onBack = { wentBack = true })
+        provider(actions = ProviderSettingsActions(onBack = { wentBack = true }))
 
         onNodeWithTag(PROVIDER_SETTINGS_TITLE_TAG).assertIsDisplayed()
         onNodeWithTag(PROVIDER_BACK_TAG).performClick()
@@ -52,7 +52,7 @@ class ProviderSettingsScreenSemanticsTest {
     @Test
     fun choosingAProviderRaisesIt() = runComposeUiTest {
         var chosen: LlmProvider? = null
-        provider(actions = SettingsActions(onSelectProvider = { provider -> chosen = provider }))
+        provider(actions = ProviderSettingsActions(onSelectProvider = { provider -> chosen = provider }))
 
         onNodeWithTag(PROVIDER_PICKER_TAG).performScrollTo().performClick()
         onNodeWithText("Anthropic").performClick()
@@ -69,7 +69,7 @@ class ProviderSettingsScreenSemanticsTest {
                 providerChosen = true,
                 config = LlmProviderConfig(LlmProvider.CUSTOM, "my-model"),
             ),
-            actions = SettingsActions(onBaseUrlChange = { typed -> baseUrl = typed }),
+            actions = ProviderSettingsActions(onBaseUrlChange = { typed -> baseUrl = typed }),
         )
 
         onNodeWithTag(BASE_URL_FIELD_TAG).performScrollTo().performTextInput("https://example.test/v1")
@@ -82,7 +82,7 @@ class ProviderSettingsScreenSemanticsTest {
         var model: String? = null
         provider(
             state = ProviderUiState(available = true, providerChosen = true),
-            actions = SettingsActions(onModelChange = { typed -> model = typed }),
+            actions = ProviderSettingsActions(onModelChange = { typed -> model = typed }),
         )
 
         onNodeWithTag(MODEL_FIELD_TAG).performScrollTo().performTextInput("gpt-4o-mini")
@@ -108,7 +108,7 @@ class ProviderSettingsScreenSemanticsTest {
         var tested: String? = null
         provider(
             state = ProviderUiState(available = true, providerChosen = true),
-            actions = SettingsActions(onConnectProvider = { key -> tested = key }),
+            actions = ProviderSettingsActions(onConnectProvider = { key -> tested = key }),
         )
 
         onNodeWithTag(API_KEY_FIELD_TAG).performScrollTo().performTextInput("sk-live-123")
@@ -164,7 +164,7 @@ class ProviderSettingsScreenSemanticsTest {
         var removed = false
         provider(
             state = ProviderUiState(available = true, providerChosen = true, hasStoredKey = true),
-            actions = SettingsActions(onRemoveProviderKey = { removed = true }),
+            actions = ProviderSettingsActions(onRemoveProviderKey = { removed = true }),
         )
 
         onNodeWithText("A key is stored.").performScrollTo().assertIsDisplayed()
@@ -215,7 +215,7 @@ class ProviderSettingsScreenSemanticsTest {
         var loaded: String? = null
         provider(
             state = ProviderUiState(available = true, providerChosen = true),
-            actions = SettingsActions(onLoadModels = { key -> loaded = key }),
+            actions = ProviderSettingsActions(onLoadModels = { key -> loaded = key }),
         )
 
         onNodeWithTag(API_KEY_FIELD_TAG).performScrollTo().performTextInput("sk-live-123")
@@ -234,7 +234,7 @@ class ProviderSettingsScreenSemanticsTest {
                 config = LlmProviderConfig(LlmProvider.OPENAI, "gpt-4o-mini"),
                 models = listOf("gpt-4o-mini", "gpt-4o"),
             ),
-            actions = SettingsActions(onModelChange = { model -> chosen = model }),
+            actions = ProviderSettingsActions(onModelChange = { model -> chosen = model }),
         )
 
         onNodeWithTag(MODEL_FIELD_TAG).performScrollTo().performClick()
@@ -279,18 +279,15 @@ class ProviderSettingsScreenSemanticsTest {
     }
 
     /** Renders the provider screen in the app theme, sized like a phone. */
-    @Suppress("LongParameterList") // One test helper mirroring the screen's state bundles.
     private fun ComposeUiTest.provider(
         state: ProviderUiState = ProviderUiState(available = true),
-        actions: SettingsActions = SettingsActions(),
-        onBack: () -> Unit = {},
+        actions: ProviderSettingsActions = ProviderSettingsActions(),
         texts: AppTexts? = null,
     ) {
         val screen: @Composable () -> Unit = {
             ProviderSettingsScreen(
                 state = state,
                 actions = actions,
-                onBack = onBack,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),
             )
         }

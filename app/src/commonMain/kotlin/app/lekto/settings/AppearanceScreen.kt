@@ -67,11 +67,7 @@ data class AppearanceActions(val onSelect: (AppTheme) -> Unit = {}, val onBack: 
  * whole surface is proved through semantics.
  */
 @Composable
-fun AppearanceScreen(
-    current: AppTheme,
-    actions: AppearanceActions = AppearanceActions(),
-    modifier: Modifier = Modifier,
-) {
+fun AppearanceScreen(current: AppTheme, actions: AppearanceActions, modifier: Modifier = Modifier) {
     val texts = LocalAppTexts.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
