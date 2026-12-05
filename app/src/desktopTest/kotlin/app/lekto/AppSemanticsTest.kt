@@ -45,6 +45,7 @@ import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
+import app.lekto.core.artifact.ArtifactInstaller
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.BookLibrary
@@ -61,8 +62,8 @@ import app.lekto.core.book.paragraphAt
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueOrigin
-import app.lekto.core.dictionary.DictionaryPackInstaller
-import app.lekto.core.difficulty.DifficultyInstaller
+import app.lekto.core.dictionary.DictionaryPackFormat
+import app.lekto.core.difficulty.DifficultyFormat
 import app.lekto.core.guide.GuideProgress
 import app.lekto.core.guide.GuideProgressStore
 import app.lekto.core.guide.JsonGuideProgressStore
@@ -773,7 +774,7 @@ class AppSemanticsTest {
     @Test
     fun theLanguagesSurfaceShowsAnInstalledDictionaryAndItsAttribution() = runComposeUiTest {
         val installed = dictionaryServices().also { services ->
-            services.installer("en", "fr").install(MANIFEST_PACK.url, MANIFEST_PACK.sha256)
+            services.installer("en", "fr").install(MANIFEST_PACK)
         }
         setContent { App(environment(InMemoryLibrary(), languages = dictionaryCatalog(), dictionary = installed)) }
 
@@ -2786,9 +2787,11 @@ private fun guideDownloadRig(failingTable: Boolean = false): GuideDownloadRig {
         samples = guideSamples(),
         guide = InMemoryGuideProgressStore(),
         languages = catalog,
-        difficulty = DifficultyServices { language -> DifficultyInstaller(derived, tables, tables, language) },
+        difficulty = DifficultyServices { language ->
+            ArtifactInstaller(derived, tables, DifficultyFormat(tables, language))
+        },
         dictionary = DictionaryServices { reading, translation ->
-            DictionaryPackInstaller(derived, packs, packs, reading, translation)
+            ArtifactInstaller(derived, packs, DictionaryPackFormat(packs, reading, translation))
         },
         languageSettings = InMemoryLanguageSettingsStore(LanguageSettings(appLanguage = "en")),
         systemLanguage = "fr",
@@ -2852,11 +2855,10 @@ private fun difficultyServices(): DifficultyServices {
     val derived = DerivedAssetStore(InMemoryVaultFileSystem())
     val files = FakeDifficultyFiles(derived)
     return DifficultyServices { language ->
-        DifficultyInstaller(
+        ArtifactInstaller(
             derived,
             files,
-            files,
-            language,
+            DifficultyFormat(files, language),
         )
     }
 }
@@ -3126,13 +3128,13 @@ private fun dictionaryServices(): DictionaryServices {
     val derived = DerivedAssetStore(InMemoryVaultFileSystem())
     return DictionaryServices { reading, translation ->
         val files = FakeDictionaryPackFiles(derived, reading, translation)
-        DictionaryPackInstaller(derived, files, files, reading, translation)
+        ArtifactInstaller(derived, files, DictionaryPackFormat(files, reading, translation))
     }
 }
 
 /** The dictionary services with the en→fr pack installed, so a lookup answers the fixture words. */
 private fun installedDictionary(): DictionaryServices = dictionaryServices().also { services ->
-    services.installer("en", "fr").install(MANIFEST_PACK.url, MANIFEST_PACK.sha256)
+    services.installer("en", "fr").install(MANIFEST_PACK)
 }
 
 /** Enough paragraphs to span several pages at any test viewport. */

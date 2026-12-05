@@ -1,10 +1,13 @@
 package app.lekto
 
 import android.content.Context
+import app.lekto.core.artifact.ArtifactInstaller
 import app.lekto.core.dictionary.AndroidPackDatabaseFactory
-import app.lekto.core.dictionary.DictionaryPackInstaller
+import app.lekto.core.dictionary.DictionaryPack
+import app.lekto.core.dictionary.DictionaryPackFormat
 import app.lekto.core.dictionary.JvmPackDownloader
-import app.lekto.core.difficulty.DifficultyInstaller
+import app.lekto.core.difficulty.DifficultyFormat
+import app.lekto.core.difficulty.WordDifficulty
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.JvmVaultFileSystem
 import app.lekto.dictionary.DictionaryServices
@@ -22,12 +25,10 @@ import java.io.File
 fun androidDictionary(context: Context): DictionaryServices {
     val derived = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived")))
     return DictionaryServices { reading, translation ->
-        DictionaryPackInstaller(
+        ArtifactInstaller<DictionaryPack>(
             derived = derived,
             downloader = JvmPackDownloader(),
-            databases = AndroidPackDatabaseFactory,
-            readingLanguage = reading,
-            translationLanguage = translation,
+            format = DictionaryPackFormat(AndroidPackDatabaseFactory, reading, translation),
         )
     }
 }
@@ -44,11 +45,10 @@ fun androidDictionary(context: Context): DictionaryServices {
 fun androidDifficulty(context: Context): DifficultyServices {
     val derived = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived")))
     return DifficultyServices { language ->
-        DifficultyInstaller(
+        ArtifactInstaller<WordDifficulty>(
             derived = derived,
             downloader = JvmPackDownloader(),
-            databases = AndroidPackDatabaseFactory,
-            language = language,
+            format = DifficultyFormat(AndroidPackDatabaseFactory, language),
         )
     }
 }

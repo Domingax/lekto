@@ -1,11 +1,11 @@
 package app.lekto.text
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.lekto.artifact.ArtifactStatusLabels
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.dictionary.DictionaryLookup
-import app.lekto.core.dictionary.DictionaryPackState
-import app.lekto.core.difficulty.DifficultyState
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.language.readingLanguageName
 import app.lekto.core.llm.LlmConnectionResult
@@ -90,32 +90,22 @@ class AppTexts internal constructor(
     /** The one line under a card choice that says what the cards hold. */
     fun ankiCardsDetail(cards: AnkiCards): String = this[ANKI_CARD_DETAIL_KEYS.getValue(cards)]
 
-    /** An honest one-line summary of a **Dictionary pack**'s state. */
-    fun dictionaryStatus(state: DictionaryPackState): String = when (state) {
-        DictionaryPackState.NotInstalled -> this[TextKey.DICTIONARY_STATUS_NOT_INSTALLED]
+    /**
+     * An honest one-line summary of a published artifact's state, in the wording
+     * of [labels]' kind — the **Dictionary pack** or the **Difficulty table**
+     * (issue #386). The lifecycle is one; only the words differ.
+     */
+    fun artifactStatus(state: ArtifactState, labels: ArtifactStatusLabels): String = when (state) {
+        ArtifactState.NotInstalled -> this[labels.notInstalled]
 
-        is DictionaryPackState.Ready -> this[TextKey.DICTIONARY_STATUS_READY]
+        is ArtifactState.Ready -> this[labels.ready]
 
-        is DictionaryPackState.Incompatible -> format(
-            this[TextKey.DICTIONARY_STATUS_INCOMPATIBLE],
+        is ArtifactState.Incompatible -> format(
+            this[labels.incompatible],
             listOf(state.found.toString(), state.expected.toString()),
         )
 
-        is DictionaryPackState.Corrupt -> this[TextKey.DICTIONARY_STATUS_CORRUPT]
-    }
-
-    /** An honest one-line summary of a **Difficulty table**'s state. */
-    fun difficultyStatus(state: DifficultyState): String = when (state) {
-        DifficultyState.NotInstalled -> this[TextKey.DIFFICULTY_STATUS_NOT_INSTALLED]
-
-        is DifficultyState.Ready -> this[TextKey.DIFFICULTY_STATUS_READY]
-
-        is DifficultyState.Incompatible -> format(
-            this[TextKey.DIFFICULTY_STATUS_INCOMPATIBLE],
-            listOf(state.found.toString(), state.expected.toString()),
-        )
-
-        is DifficultyState.Corrupt -> this[TextKey.DIFFICULTY_STATUS_CORRUPT]
+        is ArtifactState.Corrupt -> this[labels.corrupt]
     }
 
     /** The last sync's outcome in plain language: what moved, or that nothing needed to. */

@@ -12,12 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import app.lekto.core.dictionary.DictionaryPackState
-import app.lekto.core.difficulty.DifficultyState
+import app.lekto.artifact.ArtifactStatusLabels
+import app.lekto.artifact.ArtifactUiState
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.language.OfferedDictionary
 import app.lekto.core.language.OfferedLanguage
-import app.lekto.dictionary.DictionaryUiState
-import app.lekto.difficulty.DifficultyUiState
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -58,7 +57,7 @@ internal fun dictionaryPairLabel(texts: AppTexts, readingLanguage: String, trans
  * sentence and no action where it does not.
  */
 @Composable
-internal fun DifficultyControl(offered: OfferedLanguage, difficulty: DifficultyUiState?, actions: LanguagesActions) {
+internal fun DifficultyControl(offered: OfferedLanguage, difficulty: ArtifactUiState?, actions: LanguagesActions) {
     val texts = LocalAppTexts.current
     val artifact = offered.difficulty
     if (artifact == null) {
@@ -68,9 +67,9 @@ internal fun DifficultyControl(offered: OfferedLanguage, difficulty: DifficultyU
         )
         return
     }
-    val state = difficulty ?: DifficultyUiState()
+    val state = difficulty ?: ArtifactUiState()
     ArtifactLine(
-        status = texts.difficultyStatus(state.status),
+        status = texts.artifactStatus(state.status, ArtifactStatusLabels.DIFFICULTY),
         stateTag = languageDifficultyStateTag(offered.language),
         installing = state.installing,
         action = {
@@ -78,7 +77,7 @@ internal fun DifficultyControl(offered: OfferedLanguage, difficulty: DifficultyU
                 label = downloadLabel(
                     texts,
                     state.installing,
-                    state.status !is DifficultyState.NotInstalled,
+                    state.status !is ArtifactState.NotInstalled,
                     artifact.sizeBytes,
                 ),
                 enabled = !state.installing,
@@ -98,7 +97,7 @@ internal fun DifficultyControl(offered: OfferedLanguage, difficulty: DifficultyU
 @Composable
 internal fun DictionaryControls(
     offered: OfferedLanguage,
-    dictionaries: Map<String, DictionaryUiState>,
+    artifacts: Map<String, ArtifactUiState>,
     actions: LanguagesActions,
 ) {
     if (offered.dictionaries.isEmpty()) {
@@ -109,7 +108,7 @@ internal fun DictionaryControls(
         return
     }
     offered.dictionaries.forEach { dictionary ->
-        DictionaryControl(offered.language, dictionary, dictionaries[dictionary.artifact.name], actions)
+        DictionaryControl(offered.language, dictionary, artifacts[dictionary.artifact.name], actions)
     }
 }
 
@@ -123,14 +122,14 @@ internal fun DictionaryControls(
 private fun DictionaryControl(
     readingLanguage: String,
     dictionary: OfferedDictionary,
-    state: DictionaryUiState?,
+    state: ArtifactUiState?,
     actions: LanguagesActions,
 ) {
     val texts = LocalAppTexts.current
-    val current = state ?: DictionaryUiState()
+    val current = state ?: ArtifactUiState()
     val pair = dictionaryPairLabel(texts, readingLanguage, dictionary.translationLanguage)
     ArtifactLine(
-        status = "$pair · ${texts.dictionaryStatus(current.status)}",
+        status = "$pair · ${texts.artifactStatus(current.status, ArtifactStatusLabels.DICTIONARY)}",
         stateTag = languageDictionaryStateTag(dictionary.artifact.name),
         installing = current.installing,
         action = {
@@ -138,7 +137,7 @@ private fun DictionaryControl(
                 label = downloadLabel(
                     texts,
                     current.installing,
-                    current.status !is DictionaryPackState.NotInstalled,
+                    current.status !is ArtifactState.NotInstalled,
                     dictionary.artifact.sizeBytes,
                 ),
                 enabled = !current.installing,

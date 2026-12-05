@@ -51,3 +51,12 @@ than holding it in a constant, keying the derived store by the pair. The
 date-free alias, the in-place read, the version handshake and the derived-store
 rules above are unchanged; a pair the manifest does not publish is stated
 honestly and offers no download.
+
+## Update — the lifecycle is shared with the difficulty table (ADR-0060)
+
+`DictionaryPackInstaller` no longer owns the lifecycle itself. `ArtifactInstaller`
+in `core/artifact` does, and `DictionaryPackFormat` supplies only the pack's path,
+format version and open. The behaviour described above is unchanged except that a
+corrupt or incompatible file is now removed on inspection, which the
+**Difficulty table** already did. ADR-0060 records the shared seam and the state
+holder the **Languages** surface and the **Guide** now share.

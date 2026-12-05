@@ -29,12 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.lekto.artifact.ArtifactUiState
 import app.lekto.core.CefrLevel
 import app.lekto.core.language.OfferedArtifact
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.text.baseLanguage
-import app.lekto.dictionary.DictionaryUiState
-import app.lekto.difficulty.DifficultyUiState
 import app.lekto.settings.FormRow
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -127,8 +126,8 @@ data class LanguagesActions(
  * and offers no download, because a button that could only fail is worse than
  * none.
  *
- * The screen renders [state], [levels], [difficulty] and [dictionaries] and
- * raises the [actions]; it owns no state, so the whole surface is proved through
+ * The screen renders [state], [levels] and the published [artifacts] and raises
+ * the [actions]; it owns no state, so the whole surface is proved through
  * semantics.
  */
 @Composable
@@ -137,15 +136,14 @@ data class LanguagesActions(
 fun LanguagesScreen(
     state: LanguagesUiState,
     levels: Map<String, CefrLevel> = emptyMap(),
-    difficulty: Map<String, DifficultyUiState> = emptyMap(),
-    dictionaries: Map<String, DictionaryUiState> = emptyMap(),
+    artifacts: Map<String, ArtifactUiState> = emptyMap(),
     translationLanguage: String? = null,
     translationLanguages: List<String> = emptyList(),
     actions: LanguagesActions = LanguagesActions(),
     modifier: Modifier = Modifier,
 ) {
     val texts = LocalAppTexts.current
-    val failure = artifactFailure(state.languages, difficulty, dictionaries, texts, actions)
+    val failure = artifactFailure(state.languages, artifacts, texts, actions)
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
@@ -185,8 +183,7 @@ fun LanguagesScreen(
                                 offered = offered,
                                 level = levels[baseLanguage(offered.language)],
                                 available = state.available,
-                                difficulty = difficulty[baseLanguage(offered.language)],
-                                dictionaries = dictionaries,
+                                artifacts = artifacts,
                                 actions = actions,
                                 last = index == state.languages.lastIndex,
                             )
@@ -218,26 +215,27 @@ private class ArtifactFailure(val message: String, val tag: String, val onDismis
  * failure is reported (docs/design.md §7.6, §8; ADR-0059), and the label is what
  * keeps its context.
  */
-@Suppress("LongParameterList") // The roster, the two artifact maps, the words and the actions are independent.
+@Suppress("LongParameterList") // The roster, the artifact map, the words and the actions are independent.
 private fun artifactFailure(
     languages: List<OfferedLanguage>,
-    difficulty: Map<String, DifficultyUiState>,
-    dictionaries: Map<String, DictionaryUiState>,
+    artifacts: Map<String, ArtifactUiState>,
     texts: AppTexts,
     actions: LanguagesActions,
 ): ArtifactFailure? = sequence {
     languages.forEach { offered ->
-        difficulty[baseLanguage(offered.language)]?.error?.let { error ->
-            yield(
-                ArtifactFailure(
-                    message = "${texts.languageName(offered.language)} · ${texts.message(error)}",
-                    tag = languageDifficultyDismissTag(offered.language),
-                    onDismiss = { actions.onDismissDifficultyError(offered.language) },
-                ),
-            )
+        offered.difficulty?.let { artifact ->
+            artifacts[artifact.name]?.error?.let { error ->
+                yield(
+                    ArtifactFailure(
+                        message = "${texts.languageName(offered.language)} · ${texts.message(error)}",
+                        tag = languageDifficultyDismissTag(offered.language),
+                        onDismiss = { actions.onDismissDifficultyError(artifact.name) },
+                    ),
+                )
+            }
         }
         offered.dictionaries.forEach { dictionary ->
-            dictionaries[dictionary.artifact.name]?.error?.let { error ->
+            artifacts[dictionary.artifact.name]?.error?.let { error ->
                 yield(
                     ArtifactFailure(
                         message = "${dictionaryPairLabel(texts, offered.language, dictionary.translationLanguage)} · " +
@@ -316,8 +314,7 @@ private fun LanguageRow(
     offered: OfferedLanguage,
     level: CefrLevel?,
     available: Boolean,
-    difficulty: DifficultyUiState?,
-    dictionaries: Map<String, DictionaryUiState>,
+    artifacts: Map<String, ArtifactUiState>,
     actions: LanguagesActions,
     last: Boolean,
 ) {
@@ -339,8 +336,8 @@ private fun LanguageRow(
                 LevelPicker(offered.language, level, actions)
             }
             if (available) {
-                DifficultyControl(offered, difficulty, actions)
-                DictionaryControls(offered, dictionaries, actions)
+                DifficultyControl(offered, offered.difficulty?.let { artifacts[it.name] }, actions)
+                DictionaryControls(offered, artifacts, actions)
             } else {
                 ListNotLoaded(offered.language)
             }

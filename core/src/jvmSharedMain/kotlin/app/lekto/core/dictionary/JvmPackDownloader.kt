@@ -1,5 +1,7 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.AssetChecksumMismatch
+import app.lekto.core.artifact.PackDownloader
 import app.lekto.core.http.withHttpGet
 import java.io.File
 import java.io.IOException

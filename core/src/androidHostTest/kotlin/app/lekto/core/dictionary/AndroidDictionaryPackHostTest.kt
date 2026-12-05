@@ -1,5 +1,6 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.ArtifactMissing
 import app.lekto.testkit.DictionaryPackContract
 import app.lekto.testkit.TestResources
 import org.junit.Assert.assertEquals
@@ -36,7 +37,7 @@ class AndroidDictionaryPackHostTest {
     fun `a path with no pack reports it missing`() {
         val missing = File(Files.createTempDirectory("lekto-dictionary").toFile(), "absent.sqlite")
 
-        assertThrows(DictionaryPackMissing::class.java) { AndroidPackDatabaseFactory.open(missing.path) }
+        assertThrows(ArtifactMissing::class.java) { AndroidPackDatabaseFactory.open(missing.path) }
         assertFalse(missing.exists())
     }
 

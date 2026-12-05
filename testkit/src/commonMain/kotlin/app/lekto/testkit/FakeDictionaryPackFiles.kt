@@ -1,14 +1,14 @@
 package app.lekto.testkit
 
-import app.lekto.core.dictionary.AssetChecksumMismatch
+import app.lekto.core.artifact.ArtifactMissing
+import app.lekto.core.artifact.AssetChecksumMismatch
+import app.lekto.core.artifact.PackDownloader
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionaryPack
-import app.lekto.core.dictionary.DictionaryPackInstaller
-import app.lekto.core.dictionary.DictionaryPackMissing
+import app.lekto.core.dictionary.DictionaryPackFormat
 import app.lekto.core.dictionary.DictionarySense
 import app.lekto.core.dictionary.PackDatabase
 import app.lekto.core.dictionary.PackDatabaseFactory
-import app.lekto.core.dictionary.PackDownloader
 import app.lekto.core.dictionary.PackRow
 import app.lekto.core.vault.DerivedAssetStore
 
@@ -125,13 +125,13 @@ class FakeDictionaryPackFiles(
         downloads++
         lastUrl = url
         if (!servedSha256.equals(sha256, ignoreCase = true)) throw AssetChecksumMismatch()
-        derived.put(DictionaryPackInstaller.pathOf(readingLanguage, translationLanguage), PACK_MARKER)
+        derived.put(DictionaryPackFormat.pathOf(readingLanguage, translationLanguage), PACK_MARKER)
     }
 
     override fun open(path: String): PackDatabase {
         openFailure?.let { throw it }
-        if (derived.get(DictionaryPackInstaller.pathOf(readingLanguage, translationLanguage)) == null) {
-            throw DictionaryPackMissing()
+        if (derived.get(DictionaryPackFormat.pathOf(readingLanguage, translationLanguage)) == null) {
+            throw ArtifactMissing()
         }
         return FakePackDatabase(version)
     }

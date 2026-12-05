@@ -87,6 +87,15 @@ bytes. A **Derived asset**, versioned so a reader can
 refuse one it does not understand, and never authored by the user.
 _Avoid_: Catalog, index, registry
 
+**Published artifact**:
+An artifact a **Language manifest** names for installation — one **Difficulty
+table** or one **Dictionary pack** — carrying its own address, the SHA-256 digest
+of its bytes, and a format version a reader can refuse. A **Derived asset**,
+device-local and never synced; the **Languages** surface and the **Guide** read
+one installation state per published artifact, keyed by the manifest's own
+artifact name (ADR-0060).
+_Avoid_: Installable, download, manifest entry
+
 **Snapshot**:
 One complete run's dictionary data: every **Dictionary pack** and **Difficulty
 table** built from the same source refresh, published as one dated release in the

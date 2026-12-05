@@ -1,5 +1,6 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.ArtifactMissing
 import app.lekto.testkit.DictionaryPackContract
 import app.lekto.testkit.TestResources
 import io.kotest.core.spec.style.FunSpec
@@ -36,7 +37,7 @@ class SqliteDictionaryPackTest :
         test("opening a path with no pack reports it missing rather than creating an empty one") {
             val missing = File(Files.createTempDirectory("lekto-dictionary").toFile().also(roots::add), "absent.sqlite")
 
-            assertFailsWith<DictionaryPackMissing> { SqlitePackDatabaseFactory.open(missing.path) }
+            assertFailsWith<ArtifactMissing> { SqlitePackDatabaseFactory.open(missing.path) }
             missing.exists() shouldBe false
         }
 

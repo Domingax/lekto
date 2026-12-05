@@ -14,9 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.lekto.catalogue.CatalogueSourceFacts
 import app.lekto.catalogue.catalogueSources
+import app.lekto.core.artifact.ArtifactMetadata
 import app.lekto.core.catalogue.CatalogueEntry
-import app.lekto.core.dictionary.PackMetadata
-import app.lekto.core.difficulty.DifficultyMetadata
 import app.lekto.core.offline.OfflineModel
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -50,8 +49,8 @@ internal const val ATTRIBUTION_TITLE_TAG: String = "attribution-title"
 @Composable
 @Suppress("LongParameterList") // One parameter per artifact the screen attributes, each owned by a different surface.
 fun AttributionScreen(
-    metadata: PackMetadata?,
-    difficulty: DifficultyMetadata? = null,
+    metadata: ArtifactMetadata?,
+    difficulty: ArtifactMetadata? = null,
     catalogue: List<CatalogueEntry> = emptyList(),
     model: OfflineModel? = null,
     onBack: () -> Unit = {},
@@ -72,8 +71,16 @@ fun AttributionScreen(
             Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
         ) {
-            DictionaryAttribution(metadata)
-            DifficultyAttribution(difficulty)
+            ArtifactAttribution(
+                grant = TextKey.ATTRIBUTION_DICTIONARY_GRANT,
+                notInstalled = TextKey.ATTRIBUTION_DICTIONARY_NOT_INSTALLED,
+                metadata = metadata,
+            )
+            ArtifactAttribution(
+                grant = TextKey.ATTRIBUTION_DIFFICULTY_GRANT,
+                notInstalled = TextKey.ATTRIBUTION_DIFFICULTY_NOT_INSTALLED,
+                metadata = difficulty,
+            )
             CatalogueAttribution(catalogueSources(catalogue))
             ModelAttribution(model)
             IconAttribution()
@@ -81,53 +88,26 @@ fun AttributionScreen(
     }
 }
 
-/** The dictionary pack's block: the Wiktionary grant, and its metadata when a pack is installed. */
+/**
+ * One published artifact's block: its kind's grant, and its metadata when the
+ * artifact is installed. The **Dictionary pack** and the **Difficulty table**
+ * share the fields [ArtifactMetadata] exposes, so one block renders both and only
+ * the grant and the not-installed sentence differ (issue #386).
+ */
 @Composable
-private fun DictionaryAttribution(metadata: PackMetadata?) {
+private fun ArtifactAttribution(grant: TextKey, notInstalled: TextKey, metadata: ArtifactMetadata?) {
     val texts = LocalAppTexts.current
     Text(
-        texts[TextKey.ATTRIBUTION_DICTIONARY_GRANT],
+        texts[grant],
         style = MaterialTheme.typography.bodyMedium,
     )
     if (metadata == null) {
         Text(
-            texts[TextKey.ATTRIBUTION_DICTIONARY_NOT_INSTALLED],
+            texts[notInstalled],
             style = MaterialTheme.typography.bodyMedium,
         )
     } else {
-        Fields(
-            metadata.attribution,
-            metadata.sourceData,
-            metadata.license,
-            metadata.licenseUrl,
-            metadata.modifications,
-            metadata.notice,
-        )
-    }
-}
-
-/** The difficulty table's block: the wordfreq grant, and its metadata when a table is installed. */
-@Composable
-private fun DifficultyAttribution(difficulty: DifficultyMetadata?) {
-    val texts = LocalAppTexts.current
-    Text(
-        texts[TextKey.ATTRIBUTION_DIFFICULTY_GRANT],
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    if (difficulty == null) {
-        Text(
-            texts[TextKey.ATTRIBUTION_DIFFICULTY_NOT_INSTALLED],
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    } else {
-        Fields(
-            difficulty.attribution,
-            difficulty.sourceData,
-            difficulty.license,
-            difficulty.licenseUrl,
-            difficulty.modifications,
-            difficulty.notice,
-        )
+        Fields(metadata)
     }
 }
 
@@ -192,21 +172,13 @@ private fun IconAttribution() {
 
 /** One artifact's source, data, licence and modifications, with its notice when it carries one. */
 @Composable
-@Suppress("LongParameterList") // The fields both a pack's and a difficulty table's metadata expose.
-private fun Fields(
-    attribution: String?,
-    sourceData: String?,
-    licenseName: String?,
-    licenseUrl: String?,
-    modifications: String?,
-    notice: String?,
-) {
+private fun Fields(metadata: ArtifactMetadata) {
     val texts = LocalAppTexts.current
-    Field(texts[TextKey.FIELD_SOURCE], attribution)
-    Field(texts[TextKey.FIELD_DATA], sourceData)
-    Field(texts[TextKey.FIELD_LICENCE], license(licenseName, licenseUrl))
-    Field(texts[TextKey.FIELD_MODIFICATIONS], modifications)
-    notice?.let { text -> Text(text, style = MaterialTheme.typography.bodySmall) }
+    Field(texts[TextKey.FIELD_SOURCE], metadata.attribution)
+    Field(texts[TextKey.FIELD_DATA], metadata.sourceData)
+    Field(texts[TextKey.FIELD_LICENCE], license(metadata.license, metadata.licenseUrl))
+    Field(texts[TextKey.FIELD_MODIFICATIONS], metadata.modifications)
+    metadata.notice?.let { text -> Text(text, style = MaterialTheme.typography.bodySmall) }
 }
 
 private fun license(name: String?, url: String?): String = listOfNotNull(name, url).joinToString(" — ")

@@ -1,5 +1,6 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.ArtifactMissing
 import org.sqlite.SQLiteConfig
 import java.io.File
 import java.sql.Connection
@@ -35,12 +36,12 @@ class SqlitePackDatabase(private val connection: Connection) : PackDatabase {
     }
 }
 
-/** Opens the read-only SQLite pack at a `storedPath`; throws [DictionaryPackMissing] when there is none. */
+/** Opens the read-only SQLite pack at a `storedPath`; throws [ArtifactMissing] when there is none. */
 object SqlitePackDatabaseFactory : PackDatabaseFactory {
 
     override fun open(path: String): PackDatabase {
         val file = File(path)
-        if (!file.isFile) throw DictionaryPackMissing()
+        if (!file.isFile) throw ArtifactMissing()
         val config = SQLiteConfig().apply { setReadOnly(true) }
         return SqlitePackDatabase(DriverManager.getConnection("jdbc:sqlite:${file.path}", config.toProperties()))
     }
