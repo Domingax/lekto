@@ -18,13 +18,22 @@ class JsonOfflineRunMarkerTest :
         }
 
         test("a run that starts is unclean until it is cleared") {
-            val marker = JsonOfflineRunMarker(InMemoryVaultFileSystem())
+            val files = InMemoryVaultFileSystem()
+            val marker = JsonOfflineRunMarker(files)
 
             marker.markUnclean()
             marker.isUnclean() shouldBe true
+            files.listFiles() shouldBe listOf(JsonOfflineRunMarker.PATH)
 
             marker.clear()
             marker.isUnclean() shouldBe false
+        }
+
+        test("a corrupt marker reads as a clean run, never a crash") {
+            val files = InMemoryVaultFileSystem()
+            files.writeAtomically(JsonOfflineRunMarker.PATH, "not json at all".encodeToByteArray())
+
+            JsonOfflineRunMarker(files).isUnclean() shouldBe false
         }
 
         test("a clean run leaves no document behind") {
@@ -35,12 +44,5 @@ class JsonOfflineRunMarkerTest :
             marker.clear()
 
             files.listFiles() shouldBe emptyList()
-        }
-
-        test("a corrupt marker reads as a clean run, never a crash") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonOfflineRunMarker.PATH, "not json at all".encodeToByteArray())
-
-            JsonOfflineRunMarker(files).isUnclean() shouldBe false
         }
     })

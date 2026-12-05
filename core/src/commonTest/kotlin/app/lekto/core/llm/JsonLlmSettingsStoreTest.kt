@@ -5,27 +5,30 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 /**
- * The JSON document store's resilience (issue #88; ADR-0023): a document this
- * version cannot read — corrupt bytes, or a preset a future version added — is
- * "not configured" rather than a crash, and a save lands at the store's own
- * path so the configuration never touches a vault record.
+ * The LLM configuration's JSON document store (issue #88; ADR-0023): a saved
+ * configuration round-trips, an absent document reads as the default, and the
+ * save lands at the store's own path so the configuration never touches a vault
+ * record. The corrupt and unknown-provider fallbacks belong to the shared
+ * `JsonDocument` and are tested once there (ADR-0061).
  */
 class JsonLlmSettingsStoreTest :
     FunSpec({
 
-        test("a corrupt document reads as the default configuration") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonLlmSettingsStore.PATH, "not json at all".encodeToByteArray())
-
-            JsonLlmSettingsStore(files).load() shouldBe LlmProviderConfig.DEFAULT
+        test("an absent document reads as the default configuration") {
+            JsonLlmSettingsStore(InMemoryVaultFileSystem()).load() shouldBe LlmProviderConfig.DEFAULT
         }
 
-        test("a document naming an unknown provider reads as the default configuration") {
+        test("a saved configuration round-trips, custom base URL included") {
             val files = InMemoryVaultFileSystem()
-            val document = """{"provider":"MADE_UP","model":"m","customBaseUrl":""}"""
-            files.writeAtomically(JsonLlmSettingsStore.PATH, document.encodeToByteArray())
+            val config = LlmProviderConfig(
+                LlmProvider.CUSTOM,
+                "my-model",
+                customBaseUrl = "https://example.test/v1",
+            )
 
-            JsonLlmSettingsStore(files).load() shouldBe LlmProviderConfig.DEFAULT
+            JsonLlmSettingsStore(files).save(config)
+
+            JsonLlmSettingsStore(files).load() shouldBe config
         }
 
         test("a save writes one document under the store's own path") {

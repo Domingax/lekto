@@ -5,26 +5,26 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 /**
- * The JSON document store's resilience (issue #28): a document this version
- * cannot read — corrupt bytes, or a shape a future version wrote — is the
- * default configuration rather than a crash, and a save lands at the store's own
- * path so the endpoint never touches a vault record.
+ * The sync configuration's JSON document store (issue #28): a saved
+ * configuration round-trips, an absent document reads as the default, and the
+ * save lands at the store's own path so the endpoint never touches a vault
+ * record. The corrupt and wrong-shape fallbacks belong to the shared
+ * `JsonDocument` and are tested once there (ADR-0061).
  */
 class JsonSyncSettingsStoreTest :
     FunSpec({
 
-        test("a corrupt document reads as the default configuration") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonSyncSettingsStore.PATH, "not json at all".encodeToByteArray())
-
-            JsonSyncSettingsStore(files).load() shouldBe SyncSettings.DEFAULT
+        test("an absent document reads as the default configuration") {
+            JsonSyncSettingsStore(InMemoryVaultFileSystem()).load() shouldBe SyncSettings.DEFAULT
         }
 
-        test("a document of the wrong shape reads as the default configuration") {
+        test("a saved configuration round-trips") {
             val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonSyncSettingsStore.PATH, """{"enabled":"not-a-boolean"}""".encodeToByteArray())
+            val settings = SyncSettings(serverUrl = "https://cloud.example.test/dav", username = "r", enabled = true)
 
-            JsonSyncSettingsStore(files).load() shouldBe SyncSettings.DEFAULT
+            JsonSyncSettingsStore(files).save(settings)
+
+            JsonSyncSettingsStore(files).load() shouldBe settings
         }
 
         test("a save writes one document under the store's own path") {

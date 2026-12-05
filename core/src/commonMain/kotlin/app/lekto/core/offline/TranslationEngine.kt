@@ -1,8 +1,8 @@
 package app.lekto.core.offline
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** The two engines a phrase translation can be answered by (spec #367): exactly one is active. */
 enum class TranslationEngine {
@@ -84,17 +84,19 @@ interface TranslationEngineStore {
  * future one — reads as the default (the provider), never as a crash: the reader
  * can choose again, and no secret is involved.
  */
-class JsonTranslationEngineStore(private val files: VaultFileSystem, private val json: Json = Json) :
-    TranslationEngineStore {
+class JsonTranslationEngineStore(files: VaultFileSystem) : TranslationEngineStore {
 
-    override fun load(): TranslationEngineSettings {
-        val bytes = files.read(PATH) ?: return TranslationEngineSettings()
-        return runCatching { json.decodeFromString<TranslationEngineSettings>(bytes.decodeToString()) }
-            .getOrDefault(TranslationEngineSettings())
-    }
+    private val document = JsonDocument(
+        files,
+        PATH,
+        TranslationEngineSettings.serializer(),
+        TranslationEngineSettings(),
+    )
+
+    override fun load(): TranslationEngineSettings = document.read()
 
     override fun save(settings: TranslationEngineSettings) {
-        files.writeAtomically(PATH, json.encodeToString(settings).encodeToByteArray())
+        document.write(settings)
     }
 
     companion object {

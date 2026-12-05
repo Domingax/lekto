@@ -1,8 +1,8 @@
 package app.lekto.core.theme
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * How Lekto paints itself on this device (CONTEXT.md, "App theme"; ADR-0036): one
@@ -74,16 +74,14 @@ interface AppThemeStore {
  * The document is an object rather than a bare string so a later field can join
  * the choice without changing the shape.
  */
-class JsonAppThemeStore(private val files: VaultFileSystem, private val json: Json = Json) : AppThemeStore {
+class JsonAppThemeStore(files: VaultFileSystem) : AppThemeStore {
 
-    override fun load(): AppTheme {
-        val bytes = files.read(PATH) ?: return AppTheme.SYSTEM
-        return runCatching { json.decodeFromString<AppThemeDocument>(bytes.decodeToString()).theme }
-            .getOrDefault(AppTheme.SYSTEM)
-    }
+    private val document = JsonDocument(files, PATH, AppThemeDocument.serializer(), AppThemeDocument())
+
+    override fun load(): AppTheme = document.read().theme
 
     override fun save(theme: AppTheme) {
-        files.writeAtomically(PATH, json.encodeToString(AppThemeDocument(theme)).encodeToByteArray())
+        document.write(AppThemeDocument(theme))
     }
 
     companion object {

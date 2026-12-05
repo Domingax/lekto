@@ -1,35 +1,30 @@
 package app.lekto.core.offline
 
 import app.lekto.testkit.InMemoryVaultFileSystem
-import app.lekto.testkit.TranslationEngineStoreContract
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 /**
- * The engine choice's JSON document (spec #367; issue #370): the contract's
- * cases over an in-memory store, and the resilience a document store owes a
- * reader whose file was damaged or written by a future build.
+ * The engine choice's JSON document store (spec #367; issue #370): an absent
+ * document reads as the provider default, a saved choice round-trips, and the
+ * preselect rule is pure domain logic beside it. The corrupt and unknown-engine
+ * fallbacks belong to the shared `JsonDocument` and are tested once there
+ * (ADR-0061).
  */
 class JsonTranslationEngineStoreTest :
     FunSpec({
 
-        TranslationEngineStoreContract {
-            JsonTranslationEngineStore(InMemoryVaultFileSystem())
-        }.cases().forEach { case -> test(case.name) { case.body() } }
-
-        test("a corrupt document reads as the provider default, not a crash") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonTranslationEngineStore.PATH, "not json at all".encodeToByteArray())
-
-            JsonTranslationEngineStore(files).load() shouldBe TranslationEngineSettings()
+        test("an absent document reads as the provider default") {
+            JsonTranslationEngineStore(InMemoryVaultFileSystem()).load() shouldBe TranslationEngineSettings()
         }
 
-        test("a document naming an unknown engine reads as the provider default") {
+        test("a saved choice round-trips") {
             val files = InMemoryVaultFileSystem()
-            val document = """{"engine":"MADE_UP","chosen":true,"modelEverInstalled":true}"""
-            files.writeAtomically(JsonTranslationEngineStore.PATH, document.encodeToByteArray())
+            val settings = TranslationEngineSettings(engine = TranslationEngine.OFFLINE, chosen = true)
 
-            JsonTranslationEngineStore(files).load() shouldBe TranslationEngineSettings()
+            JsonTranslationEngineStore(files).save(settings)
+
+            JsonTranslationEngineStore(files).load() shouldBe settings
         }
 
         test("a save writes one document under the store's own path") {

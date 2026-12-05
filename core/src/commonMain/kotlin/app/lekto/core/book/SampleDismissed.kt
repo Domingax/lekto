@@ -1,8 +1,8 @@
 package app.lekto.core.book
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * The reader's removal of the **Sample book** (CONTEXT.md, "Sample book";
@@ -60,17 +60,14 @@ interface SampleDismissedStore {
  * again, whereas a corrupt file must never invent a removal the reader did not
  * make.
  */
-class JsonSampleDismissedStore(private val files: VaultFileSystem, private val json: Json = Json) :
-    SampleDismissedStore {
+class JsonSampleDismissedStore(files: VaultFileSystem) : SampleDismissedStore {
 
-    override fun load(): SampleDismissed {
-        val bytes = files.read(PATH) ?: return SampleDismissed.NONE
-        return runCatching { json.decodeFromString<SampleDismissed>(bytes.decodeToString()) }
-            .getOrDefault(SampleDismissed.NONE)
-    }
+    private val document = JsonDocument(files, PATH, SampleDismissed.serializer(), SampleDismissed.NONE)
+
+    override fun load(): SampleDismissed = document.read()
 
     override fun save(dismissed: SampleDismissed) {
-        files.writeAtomically(PATH, json.encodeToString(dismissed).encodeToByteArray())
+        document.write(dismissed)
     }
 
     companion object {

@@ -1,8 +1,8 @@
 package app.lekto.core.reading
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * How Lekto renders a book's text for the reader on this device (CONTEXT.md,
@@ -105,17 +105,14 @@ interface ReadingPreferencesStore {
  * face, margin or shape it does not know — is treated as the defaults rather than
  * a crash, exactly as the provider and language settings degrade (ADR-0023).
  */
-class JsonReadingPreferencesStore(private val files: VaultFileSystem, private val json: Json = Json) :
-    ReadingPreferencesStore {
+class JsonReadingPreferencesStore(files: VaultFileSystem) : ReadingPreferencesStore {
 
-    override fun load(): ReadingPreferences {
-        val bytes = files.read(PATH) ?: return ReadingPreferences.DEFAULT
-        return runCatching { json.decodeFromString<ReadingPreferences>(bytes.decodeToString()) }
-            .getOrDefault(ReadingPreferences.DEFAULT)
-    }
+    private val document = JsonDocument(files, PATH, ReadingPreferences.serializer(), ReadingPreferences.DEFAULT)
+
+    override fun load(): ReadingPreferences = document.read()
 
     override fun save(preferences: ReadingPreferences) {
-        files.writeAtomically(PATH, json.encodeToString(preferences).encodeToByteArray())
+        document.write(preferences)
     }
 
     companion object {

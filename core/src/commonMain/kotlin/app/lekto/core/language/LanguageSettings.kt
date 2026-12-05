@@ -1,9 +1,9 @@
 package app.lekto.core.language
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.text.baseLanguage
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * The reader's language settings (ADR-0034), held as one app-private document:
@@ -58,22 +58,27 @@ private data class LanguageSettingsDocument(val appLanguage: String? = null, val
  * root differs. A language is collapsed to its base tag, as the pack and the
  * **Language manifest** already collapse it (ADR-0018).
  */
-class JsonLanguageSettingsStore(private val files: VaultFileSystem, private val json: Json = Json) :
-    LanguageSettingsStore {
+class JsonLanguageSettingsStore(files: VaultFileSystem) : LanguageSettingsStore {
+
+    private val document = JsonDocument(
+        files,
+        PATH,
+        LanguageSettingsDocument.serializer(),
+        LanguageSettingsDocument(),
+    )
 
     override fun load(): LanguageSettings {
-        val bytes = files.read(PATH) ?: return LanguageSettings.NONE
-        val document = runCatching { json.decodeFromString<LanguageSettingsDocument>(bytes.decodeToString()) }
-            .getOrDefault(LanguageSettingsDocument())
-        return LanguageSettings(document.appLanguage.toTag(), document.translationLanguage.toTag())
+        val stored = document.read()
+        return LanguageSettings(stored.appLanguage.toTag(), stored.translationLanguage.toTag())
     }
 
     override fun save(settings: LanguageSettings) {
-        val document = LanguageSettingsDocument(
-            appLanguage = settings.appLanguage?.let(::baseLanguage),
-            translationLanguage = settings.translationLanguage?.let(::baseLanguage),
+        document.write(
+            LanguageSettingsDocument(
+                appLanguage = settings.appLanguage?.let(::baseLanguage),
+                translationLanguage = settings.translationLanguage?.let(::baseLanguage),
+            ),
         )
-        files.writeAtomically(PATH, json.encodeToString(document).encodeToByteArray())
     }
 
     companion object {

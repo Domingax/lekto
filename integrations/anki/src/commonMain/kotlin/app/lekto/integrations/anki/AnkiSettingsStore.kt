@@ -1,8 +1,8 @@
 package app.lekto.integrations.anki
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * The device's Anki preferences (issue #344; ticket #352): which cards a new
@@ -46,16 +46,14 @@ interface AnkiSettingsStore {
  * reported as `false` rather than thrown, so a full disk cannot take the Settings
  * screen down with it (ticket #353).
  */
-class JsonAnkiSettingsStore(private val files: VaultFileSystem, private val json: Json = Json) : AnkiSettingsStore {
+class JsonAnkiSettingsStore(files: VaultFileSystem) : AnkiSettingsStore {
 
-    override fun load(): AnkiSettings {
-        val bytes = files.read(PATH) ?: return AnkiSettings()
-        return runCatching { json.decodeFromString<AnkiSettings>(bytes.decodeToString()) }
-            .getOrDefault(AnkiSettings())
-    }
+    private val document = JsonDocument(files, PATH, AnkiSettings.serializer(), AnkiSettings())
+
+    override fun load(): AnkiSettings = document.read()
 
     override fun save(settings: AnkiSettings): Boolean = runCatching {
-        files.writeAtomically(PATH, json.encodeToString(settings).encodeToByteArray())
+        document.write(settings)
     }.isSuccess
 
     companion object {
