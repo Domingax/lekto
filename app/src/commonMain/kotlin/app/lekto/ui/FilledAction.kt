@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
@@ -24,6 +26,11 @@ private val ActionPaddingVertical = 10.dp
 
 /** The size an icon takes inside a control label, so a button's icon and its word share one line. */
 internal val ACTION_ICON_SIZE = 18.dp
+
+/** A header action's visible frame: close to the title's 32 dp line, inside the 48 dp touch target. */
+private val CompactActionHeight = 36.dp
+private val CompactActionPaddingHorizontal = 12.dp
+private val CompactActionPaddingVertical = 6.dp
 
 /** The container a disabled action paints, matching Material's own disabled tonal share. */
 private const val DISABLED_CONTAINER_ALPHA = 0.12f
@@ -72,7 +79,7 @@ internal fun FilledAction(
         onInk = true,
         haptic = haptic,
     ) {
-        ActionRow(ink, content)
+        ActionRow(ink = ink, content = content)
     }
 }
 
@@ -81,6 +88,12 @@ internal fun FilledAction(
  * export and import, a connection test — that keeps the paper rather than taking
  * the ink. It shares the press answer, the 48 dp target and the radius, and it
  * takes no haptic tick because it is not the primary act.
+ *
+ * [compact] draws the frame at [CompactActionHeight] instead of the 48 dp target:
+ * the header's Import and **Reload list** sit beside a 26 sp title, and a full
+ * 48 dp frame reads as a second bar. The touch target stays 48 dp around the
+ * smaller frame, so the thumb still gets its floor; only the visible border
+ * shrinks (docs/design.md §7.1, §7.6, §9).
  */
 @Composable
 @Suppress("LongParameterList") // The same independent values [FilledAction] takes, without the tick.
@@ -89,32 +102,58 @@ internal fun OutlinedAction(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClickLabel: String? = null,
+    compact: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val theme = MaterialTheme.colorScheme
     val ink = if (enabled) theme.primary else theme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
     val outline = if (enabled) theme.outline else theme.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA)
-    Pressable(
-        onClick = onClick,
-        modifier = modifier.border(OUTLINE_WIDTH, outline, LektoRadii.Control),
-        enabled = enabled,
-        role = Role.Button,
-        onClickLabel = onClickLabel,
-        shape = LektoRadii.Control,
-    ) {
-        ActionRow(ink, content)
+    if (compact) {
+        Pressable(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            role = Role.Button,
+            onClickLabel = onClickLabel,
+            shape = LektoRadii.Control,
+        ) {
+            ActionRow(
+                ink = ink,
+                modifier = Modifier
+                    .heightIn(min = CompactActionHeight)
+                    .border(OUTLINE_WIDTH, outline, LektoRadii.Control),
+                horizontal = CompactActionPaddingHorizontal,
+                vertical = CompactActionPaddingVertical,
+                content = content,
+            )
+        }
+    } else {
+        Pressable(
+            onClick = onClick,
+            modifier = modifier.border(OUTLINE_WIDTH, outline, LektoRadii.Control),
+            enabled = enabled,
+            role = Role.Button,
+            onClickLabel = onClickLabel,
+            shape = LektoRadii.Control,
+        ) {
+            ActionRow(ink = ink, content = content)
+        }
     }
 }
 
 /** An action's label row, in the ink its container calls for, with the air the identity gives a control. */
 @Composable
-private fun ActionRow(ink: Color, content: @Composable RowScope.() -> Unit) {
+@Suppress("LongParameterList") // A label's ink, frame, two paddings and content are one row's independent facts.
+private fun ActionRow(
+    ink: Color,
+    modifier: Modifier = Modifier,
+    horizontal: Dp = ActionPaddingHorizontal,
+    vertical: Dp = ActionPaddingVertical,
+    content: @Composable RowScope.() -> Unit,
+) {
     CompositionLocalProvider(LocalContentColor provides ink) {
         Row(
-            modifier = Modifier.padding(
-                horizontal = ActionPaddingHorizontal,
-                vertical = ActionPaddingVertical,
-            ),
+            modifier = modifier.padding(horizontal = horizontal, vertical = vertical),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
             content = content,

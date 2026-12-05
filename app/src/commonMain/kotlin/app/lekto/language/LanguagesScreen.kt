@@ -283,6 +283,7 @@ private fun ReloadAction(onReload: () -> Unit, reloading: Boolean) {
         onClick = onReload,
         enabled = !reloading,
         modifier = Modifier.testTag(LANGUAGES_RELOAD_TAG),
+        compact = true,
     ) {
         Text(texts[TextKey.RELOAD_LIST], style = MaterialTheme.typography.bodyMedium)
     }

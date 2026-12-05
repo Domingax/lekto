@@ -508,13 +508,14 @@ private fun LibraryHeader(hasRows: Boolean, importing: Boolean, onImport: () -> 
                 onClick = onImport,
                 modifier = Modifier.testTag(LIBRARY_IMPORT_TAG),
                 enabled = !importing,
+                compact = true,
             ) {
                 Icon(
                     imageVector = LektoIcons.Import,
                     contentDescription = null,
                     modifier = Modifier.size(ACTION_ICON_SIZE),
                 )
-                Text(texts[TextKey.IMPORT])
+                Text(texts[TextKey.IMPORT], style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

@@ -257,8 +257,8 @@ Four sections:
   ink under the current item, sliding to it over 320 ms; the icon lifts by 1 dp and scales to 1.04
   as it becomes current. The desktop rail keeps its selected ink rather than a pill, and both shapes
   answer a press with the same wash (§8).
-- **Import is not a section.** It is the Library's action, an outlined button beside the title, and
-  a filled button in the empty state. A tab that opens a file picker is not a place. The
+- **Import is not a section.** It is the Library's action, a compact outlined button beside the
+  title, and a filled button in the empty state. A tab that opens a file picker is not a place. The
   **Catalogue** is a section for the opposite reason: it holds books of its own, the reader
   browses and searches them, and it keeps its own view state — a place, where Import is an action
   (ADR-0057).
@@ -291,7 +291,7 @@ Each screen below is one row of what it shows, and one note on what it must not 
 
 ### 7.1 Library
 
-`Library` (serif) · `Import` (outlined button) · `Search` · filter chips · cards · bottom navigation.
+`Library` (serif) · `Import` (compact outlined button) · `Search` · filter chips · cards · bottom navigation.
 
 A card is a **plate** (56 × 76) — the book's **Cover** when it has one, its language vignette
 otherwise — the title, a line of `Author · 28 %`, a **3 dp progress rule** and a trailing
@@ -401,8 +401,10 @@ one filled action. A materialisation that failed leaves that empty state under o
 could not be written, never a card pointing at files that are not there. A Library whose filter
 matches nothing says why — "All your books are finished." with `Show all books`, or "No books in
 this state." with the same action — and a search with no match names the query back and offers to
-clear it or show all books. Those ways out are outlined buttons, not bare words. Loading shows
-**skeleton cards**, never the empty message; a failed import is a snackbar at the foot of the
+clear it or show all books. Those ways out are outlined buttons, not bare words. The header's
+Import and the Languages header's **Reload list** draw a 36 dp frame inside the 48 dp target, so
+they sit beside the 26 sp title without raising the bar or shrinking the thumb's floor. Loading
+shows **skeleton cards**, never the empty message; a failed import is a snackbar at the foot of the
 screen, with a dismissal and no inline block (§8, ADR-0059).
 
 ### 7.2 Reader
@@ -662,8 +664,8 @@ endpoint answered.
   the row: the planche's summary must not lose the feature, and it fits one screen's width. It reads
   `Level`, the current band and a chevron, and opens the six bands and **Not set**. A
   corrupt or incompatible asset says so, and reads differently from one never installed. The
-  downloads are never full-width filled buttons, **Reload list** is the header's outlined button,
-  and a failed download is a snackbar at the foot of the screen, named with its language or pair
+  downloads are never full-width filled buttons, **Reload list** is the header's compact outlined
+  button, and a failed download is a snackbar at the foot of the screen, named with its language or pair
   (§8, ADR-0059). The attribution link sits at the foot in the muted ink.
 - **Translation** — a **segmented control** under the small `Engine` label, with `Offline
   translator` and `Your provider`, then two index rows under the `Configuration` label —

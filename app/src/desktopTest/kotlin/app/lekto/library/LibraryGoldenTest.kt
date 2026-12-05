@@ -230,7 +230,7 @@ private fun ShelfHeader() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Line(theme.onBackground, SCREEN_TITLE_BAR)
-        OutlinedAction(onClick = {}) {
+        OutlinedAction(onClick = {}, compact = true) {
             Icon(
                 imageVector = LektoIcons.Import,
                 contentDescription = null,
