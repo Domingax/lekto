@@ -21,10 +21,14 @@ import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
+import app.lekto.ui.SNACKBAR_CLOSE_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+
+/** How long the test waits to prove an indefinite snackbar did not leave on its own. */
+private const val SETTLE_MILLIS = 10_000L
 
 /**
  * The **Vault and sync** screen's behaviour through semantics (issues #20, #28,
@@ -58,7 +62,7 @@ class VaultSettingsScreenSemanticsTest {
             actions = SettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
         )
 
-        onNodeWithText("Vault exported.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Vault exported.").assertIsDisplayed()
         onNodeWithText("Export vault").performScrollTo().performClick()
         onNodeWithText("Import vault").performScrollTo().performClick()
 
@@ -85,10 +89,20 @@ class VaultSettingsScreenSemanticsTest {
             actions = SettingsActions(onDismissVaultMessage = { dismissed = true }),
         )
 
-        onNodeWithText("That file isn't a Lekto vault.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Dismiss").performScrollTo().performClick()
+        onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()
+        onNodeWithTag(SNACKBAR_CLOSE_TAG).performClick()
 
         assertTrue(dismissed)
+    }
+
+    @Test
+    fun aVaultFailureStaysUntilItIsDismissed() = runComposeUiTest {
+        vault(vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")))
+
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        waitForIdle()
+
+        onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()
     }
 
     @Test

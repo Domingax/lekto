@@ -1,7 +1,5 @@
 package app.lekto.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,10 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -39,18 +38,20 @@ import app.lekto.navigation.ShellSection
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
-import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
+import app.lekto.ui.ACTION_ICON_SIZE
 import app.lekto.ui.FilledAction
-import app.lekto.ui.HAIRLINE_THICKNESS
-import app.lekto.ui.Pressable
+import app.lekto.ui.OutlinedAction
 import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
-import app.lekto.ui.TextAction
+import app.lekto.ui.Snackbar
 import app.lekto.ui.ToggleChip
+import app.lekto.ui.icons.Import
+import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.sectionTitle
+import app.lekto.ui.snackbarSlot
 
 /** The test tag on the Library's search field (issue #173). */
 internal const val LIBRARY_SEARCH_TAG: String = "library-search"
@@ -101,10 +102,9 @@ internal sealed interface PendingDelete {
 
 /**
  * The library screen: the books in the vault, a title search, an Import action, a
- * per-book delete behind a destructive confirmation, and the import's progress
- * and failure inline so neither blocks the list (issues #15, #131, #173, #208;
- * UX spec, "Import in progress — inline progress bar", "AI/import error — inline
- * message", "Dialog").
+ * per-book delete behind a destructive confirmation, the import's progress
+ * inline, and its failure in a snackbar so neither blocks the list (issues #15,
+ * #131, #173, #208; docs/design.md §7.1, §8; ADR-0059).
  *
  * The screen renders [state] and raises the [actions]; the only state it owns is
  * the pending confirmation, which is view-local, so the vault is untouched until
@@ -112,7 +112,7 @@ internal sealed interface PendingDelete {
  * picker, which keeps every behaviour testable through semantics alone.
  *
  * **Import** is the Library's action and never a section (issue #185;
- * docs/design.md §6, §7.1): a word beside the title once there is a shelf to add
+ * docs/design.md §6, §7.1): an outlined button beside the title once there is a shelf to add
  * to, and the filled action in the empty state, where it is the one thing to do.
  * The way to another section is the shell's bar, not this screen's header.
  *
@@ -141,28 +141,26 @@ fun LibraryScreen(
     levelLine: AppMessage? = null,
 ) {
     var pending by remember { mutableStateOf<PendingDelete?>(null) }
-    val texts = LocalAppTexts.current
     // The shelf enters once per screen entry, not on every refresh, search or
     // filter: the timeline lives here, above the lazy grid (issue #337).
     val entrance = rememberShelfEntrance(MotionPolicy(LocalReduceMotion.current))
 
     CompositionLocalProvider(LocalBookCovers provides covers, LocalBookSnippets provides snippets) {
-        Column(
-            modifier.fillMaxSize().padding(horizontal = LektoSpacing.ScreenEdge, vertical = LektoSpacing.InsidePanel),
-        ) {
-            LibraryHeader(hasRows = state.hasRows, importing = state.importing, onImport = actions.onImport)
-            LibraryNarrowing(state, actions)
-            state.error?.let { message -> LibraryError(texts.message(message), actions.onDismissError) }
-            if (state.importing) Importing(state.progress)
-            state.sampleFailure?.let { message -> SampleFailure(texts.message(message)) }
-            LibraryBody(
-                state,
-                actions,
-                entrance,
-                onDelete = { target -> pending = PendingDelete.VaultBook(target) },
-                onSampleDelete = { pending = PendingDelete.Sample },
+        Box(modifier.fillMaxSize()) {
+            LibraryContent(
+                state = state,
+                actions = actions,
+                entrance = entrance,
+                onPending = { target -> pending = target },
                 levelLine = levelLine,
             )
+            state.error?.let { message ->
+                LibraryFailureSnackbar(
+                    message = message,
+                    onDismiss = actions.onDismissError,
+                    modifier = snackbarSlot(),
+                )
+            }
         }
 
         DeleteConfirmation(
@@ -177,6 +175,49 @@ fun LibraryScreen(
             onDismiss = { pending = null },
         )
     }
+}
+
+/** The screen's stack of chrome and shelf, lifted out so the root stays the state and the two overlays. */
+@Composable
+@Suppress("LongParameterList") // The state, its actions, the entrance, the delete request and the level line.
+private fun LibraryContent(
+    state: LibraryUiState,
+    actions: LibraryActions,
+    entrance: ShelfEntranceState,
+    onPending: (PendingDelete) -> Unit,
+    levelLine: AppMessage?,
+) {
+    val texts = LocalAppTexts.current
+    Column(
+        Modifier.fillMaxSize().padding(
+            horizontal = LektoSpacing.ScreenEdge,
+            vertical = LektoSpacing.InsidePanel,
+        ),
+    ) {
+        LibraryHeader(hasRows = state.hasRows, importing = state.importing, onImport = actions.onImport)
+        LibraryNarrowing(state, actions)
+        if (state.importing) Importing(state.progress)
+        state.sampleFailure?.let { message -> SampleFailure(texts.message(message)) }
+        LibraryBody(
+            state,
+            actions,
+            entrance,
+            onDelete = { target -> onPending(PendingDelete.VaultBook(target)) },
+            onSampleDelete = { onPending(PendingDelete.Sample) },
+            levelLine = levelLine,
+        )
+    }
+}
+
+/** The library's one failure, at the foot of the screen above the shell's navigation (ADR-0059). */
+@Composable
+private fun LibraryFailureSnackbar(message: AppMessage, onDismiss: () -> Unit, modifier: Modifier) {
+    val texts = LocalAppTexts.current
+    Snackbar(
+        message = texts.message(message),
+        onDismiss = onDismiss,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -253,7 +294,7 @@ private fun ColumnScope.LibraryBody(
 
 /**
  * The empty shelf (docs/design.md §7.1, §8; issue #208): what to do, and the one
- * action — the filled button. The header keeps its word to itself here, so the
+ * action — the filled button. The header keeps its action to itself here, so the
  * import is not offered twice.
  */
 @Composable
@@ -301,16 +342,21 @@ private fun LibraryNoMatches(state: LibraryUiState, actions: LibraryActions) {
             text = texts.message(message),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (state.searching) {
-            TextAction(onClick = actions.onClearSearch) {
-                Text(texts[TextKey.CLEAR_SEARCH])
-            }
-        }
-        TextAction(
-            onClick = actions.onShowAllBooks,
-            modifier = Modifier.testTag(LIBRARY_SHOW_ALL_TAG),
+        Column(
+            modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
+            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
         ) {
-            Text(texts[TextKey.SHOW_ALL_BOOKS])
+            if (state.searching) {
+                OutlinedAction(onClick = actions.onClearSearch) {
+                    Text(texts[TextKey.CLEAR_SEARCH])
+                }
+            }
+            OutlinedAction(
+                onClick = actions.onShowAllBooks,
+                modifier = Modifier.testTag(LIBRARY_SHOW_ALL_TAG),
+            ) {
+                Text(texts[TextKey.SHOW_ALL_BOOKS])
+            }
         }
     }
 }
@@ -428,8 +474,9 @@ private fun ColumnScope.LibraryList(
 }
 
 /**
- * The library's chrome: its title, and Import as a word beside it once there is a
- * shelf to add to (docs/design.md §6, §7.1). A **FlowRow**, not a **Row**: the
+ * The library's chrome: its title, and Import as an outlined button beside it
+ * once there is a shelf to add to (docs/design.md §6, §7.1, §8). A **FlowRow**,
+ * not a **Row**: the
  * French title ("Bibliothèque") is wider than the English one, so on a phone the
  * action wraps to its own line rather than being squeezed.
  *
@@ -454,47 +501,23 @@ private fun LibraryHeader(hasRows: Boolean, importing: Boolean, onImport: () -> 
             modifier = Modifier.testTag(LIBRARY_TITLE_TAG).sectionTitle(ShellSection.LIBRARY),
         )
         // An empty shelf's action is the filled button in the empty state, so the
-        // header does not repeat it; while a transfer runs, the word is disabled
+        // header does not repeat it; while a transfer runs, the button is disabled
         // rather than making a second one.
         if (hasRows) {
-            Pressable(
+            OutlinedAction(
                 onClick = onImport,
                 modifier = Modifier.testTag(LIBRARY_IMPORT_TAG),
                 enabled = !importing,
-                role = Role.Button,
-                contentAlignment = Alignment.Center,
+                compact = true,
             ) {
-                Text(texts[TextKey.IMPORT], style = MaterialTheme.typography.bodyLarge)
+                Icon(
+                    imageVector = LektoIcons.Import,
+                    contentDescription = null,
+                    modifier = Modifier.size(ACTION_ICON_SIZE),
+                )
+                Text(texts[TextKey.IMPORT], style = MaterialTheme.typography.bodyMedium)
             }
         }
-    }
-}
-
-/**
- * The inline library failure — an import or a delete — as a bordered block where
- * the action was, with a way to dismiss it (docs/design.md §7.1, §8): not a
- * full-screen alert, and never something that blocks the reading.
- */
-@Composable
-private fun LibraryError(message: String, onDismiss: () -> Unit) {
-    val texts = LocalAppTexts.current
-    val theme = MaterialTheme.colorScheme
-    val described = texts.message(AppMessage.of(TextKey.ERROR_DETAIL, message))
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = LektoSpacing.InsidePanel)
-            .background(theme.surface, LektoRadii.Surface)
-            .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
-            .padding(LektoSpacing.InsidePanel),
-    ) {
-        Text(
-            text = message,
-            color = theme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.semantics { contentDescription = described },
-        )
-        TextAction(onClick = onDismiss) { Text(texts[TextKey.DISMISS]) }
     }
 }
 

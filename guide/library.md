@@ -41,10 +41,11 @@ you imported yourself. Its row reads **In your library**, and its page offers
 **Read**, which opens the book in the reader. **Back to the catalogue** returns
 to the list.
 
-If the download fails, the page shows a block saying so, with **Retry** and
-**Dismiss**. The catalogue row reads **Failed** until you retry it or dismiss the
-block. A download dies with the app: there is no queue and nothing runs in the
-background after you close Lekto.
+If the download fails, a snackbar at the foot of the page says so, with
+**Retry**. The catalogue row reads **Failed** until you retry it or dismiss the
+snackbar — swipe it away, or use its close on a computer. A download dies with
+the app: there is no queue and nothing runs in the background after you close
+Lekto.
 
 ## What you see
 
@@ -195,9 +196,9 @@ download it once more.
 
 ## Bringing books in
 
-**Import** brings a book into the Library: a word beside the title once there is
-a shelf, and the filled button in an empty Library. See [Import](/import) for the
-formats and what each supports.
+**Import** brings a book into the Library: an outlined button beside the title
+once there is a shelf, and the filled button in an empty Library. See
+[Import](/import) for the formats and what each supports.
 
 ## Screenshots
 

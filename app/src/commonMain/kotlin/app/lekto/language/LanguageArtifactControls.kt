@@ -48,6 +48,10 @@ internal fun languageDictionaryStateTag(artifact: String): String = "languages-d
 /** The test tag on a pair's dictionary failure dismiss (issue #149). */
 internal fun languageDictionaryDismissTag(artifact: String): String = "languages-dictionary-dismiss-$artifact"
 
+/** The pair label the row and a failure snackbar share, so they never drift. */
+internal fun dictionaryPairLabel(texts: AppTexts, readingLanguage: String, translationLanguage: String): String =
+    "${texts.languageName(readingLanguage)} → ${texts.languageName(translationLanguage)}"
+
 /**
  * The **Difficulty table** control for one language (issue #148): its state in
  * the muted ink and its download where the manifest publishes a table, an honest
@@ -84,11 +88,6 @@ internal fun DifficultyControl(offered: OfferedLanguage, difficulty: DifficultyU
             )
         },
     )
-    state.error?.let { message ->
-        ArtifactError(texts.message(message), languageDifficultyDismissTag(offered.language)) {
-            actions.onDismissDifficultyError(offered.language)
-        }
-    }
 }
 
 /**
@@ -129,7 +128,7 @@ private fun DictionaryControl(
 ) {
     val texts = LocalAppTexts.current
     val current = state ?: DictionaryUiState()
-    val pair = "${texts.languageName(readingLanguage)} → ${texts.languageName(dictionary.translationLanguage)}"
+    val pair = dictionaryPairLabel(texts, readingLanguage, dictionary.translationLanguage)
     ArtifactLine(
         status = "$pair · ${texts.dictionaryStatus(current.status)}",
         stateTag = languageDictionaryStateTag(dictionary.artifact.name),
@@ -151,11 +150,6 @@ private fun DictionaryControl(
             )
         },
     )
-    current.error?.let { message ->
-        ArtifactError(texts.message(message), languageDictionaryDismissTag(dictionary.artifact.name)) {
-            actions.onDismissDictionaryError(dictionary.artifact.name)
-        }
-    }
 }
 
 /**
@@ -225,15 +219,4 @@ private fun downloadLabel(texts: AppTexts, installing: Boolean, reinstall: Boole
     reinstall -> texts[TextKey.DOWNLOAD_AGAIN]
     sizeBytes != null -> texts.message(AppMessage.of(TextKey.DOWNLOAD_SIZE, artifactSizeText(texts, sizeBytes)))
     else -> texts[TextKey.DOWNLOAD]
-}
-
-/** One artifact's inline download failure, with its own dismiss. */
-@Composable
-private fun ArtifactError(message: String, tag: String, onDismiss: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
-        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        TextAction(onClick = onDismiss, modifier = Modifier.testTag(tag)) {
-            Text(LocalAppTexts.current[TextKey.DISMISS], style = MaterialTheme.typography.bodySmall)
-        }
-    }
 }

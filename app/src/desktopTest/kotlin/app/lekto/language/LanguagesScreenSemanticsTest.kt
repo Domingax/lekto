@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,7 +40,8 @@ import kotlin.test.assertTrue
  * `core`; this lane pins what the reader sees.
  */
 @OptIn(ExperimentalTestApi::class)
-@Suppress("TooManyFunctions") // One behaviour, one test; splitting the class hides the surface's contract.
+// One behaviour, one test; splitting the class hides the surface's contract.
+@Suppress("TooManyFunctions", "LargeClass")
 class LanguagesScreenSemanticsTest {
 
     @Test
@@ -73,6 +75,21 @@ class LanguagesScreenSemanticsTest {
         onNodeWithTag(LANGUAGES_RELOAD_TAG).performClick()
 
         assertTrue(reloaded)
+    }
+
+    @Test
+    fun theReloadActionIsCentredWithTheTitle() = runComposeUiTest {
+        render(LanguagesUiState(languages = listOf(testOfferedLanguage("en"))))
+
+        val title = onNodeWithTag(LANGUAGES_TITLE_TAG).getBoundsInRoot()
+        val reload = onNodeWithTag(LANGUAGES_RELOAD_TAG).getBoundsInRoot()
+
+        val titleCentre = (title.top.value + title.bottom.value) / 2f
+        val reloadCentre = (reload.top.value + reload.bottom.value) / 2f
+        assertTrue(
+            titleCentre - reloadCentre in -CENTRE_TOLERANCE..CENTRE_TOLERANCE,
+            "the reload action must share the title's centre line: $reload against $title",
+        )
     }
 
     @Test
@@ -328,10 +345,29 @@ class LanguagesScreenSemanticsTest {
             onDismissDifficultyError = { language -> dismissed = language },
         )
 
-        onNodeWithText("The download failed.").assertIsDisplayed()
+        onNodeWithText("English · The download failed.").assertIsDisplayed()
         onNodeWithTag(languageDifficultyDismissTag("en")).performClick()
 
         assertEquals("en", dismissed)
+    }
+
+    @Test
+    fun theFirstVisibleFailureIsTheOneShown() = runComposeUiTest {
+        render(
+            LanguagesUiState(
+                languages = listOf(
+                    testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY)),
+                    testOfferedLanguage("fr", difficulty = testOfferedArtifact(DIFFICULTY)),
+                ),
+                available = true,
+            ),
+            difficulty = mapOf(
+                "fr" to DifficultyUiState(error = AppMessage.core("The French table failed.")),
+                "en" to DifficultyUiState(error = AppMessage.core("The English table failed.")),
+            ),
+        )
+
+        onNodeWithText("English · The English table failed.").assertIsDisplayed()
     }
 
     @Test
@@ -448,7 +484,7 @@ class LanguagesScreenSemanticsTest {
             onDismissDictionaryError = { artifact -> dismissed = artifact },
         )
 
-        onNodeWithText("The dictionary download failed.").assertIsDisplayed()
+        onNodeWithText("English → French · The dictionary download failed.").assertIsDisplayed()
         onNodeWithTag(languageDictionaryDismissTag(DICTIONARY)).performClick()
 
         assertEquals(DICTIONARY, dismissed)
@@ -517,6 +553,9 @@ private const val DICTIONARY: String = "lekto-dictionary-en-fr.sqlite.gz"
 
 /** The English → French dictionary pair the manifest publishes, as the surface reads it. */
 private val PAIR: OfferedDictionary = testOfferedDictionary(translationLanguage = "fr", name = DICTIONARY)
+
+/** How far a control's centre may sit from the title's while still reading as one line. */
+private const val CENTRE_TOLERANCE = 2f
 
 /** Renders the Languages surface in the app theme, sized like a phone. */
 @OptIn(ExperimentalTestApi::class)

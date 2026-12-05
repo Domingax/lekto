@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -140,7 +141,7 @@ class VocabularyScreenSemanticsTest {
 
         onNodeWithText("No words match \"zzzz\".").assertIsDisplayed()
         onNodeWithText("The search covers the word, its translation and its sentence.").assertIsDisplayed()
-        onNodeWithTag(VOCABULARY_CLEAR_SEARCH_TAG).performClick()
+        onNodeWithTag(VOCABULARY_CLEAR_SEARCH_TAG).assertHasClickAction().performClick()
 
         assertTrue(cleared, "clearing the search is one tap from the no-match message")
     }

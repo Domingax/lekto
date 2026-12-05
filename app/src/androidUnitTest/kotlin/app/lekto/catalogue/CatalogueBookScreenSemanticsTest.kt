@@ -12,12 +12,15 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import app.lekto.App
 import app.lekto.InMemoryLibrary
@@ -183,7 +186,7 @@ class CatalogueBookScreenSemanticsTest {
     }
 
     @Test
-    fun aFailedDownloadShowsItsBlockOnThePageAndItsMarkOnTheRow() {
+    fun aFailedDownloadShowsItsSnackbarOnThePageAndItsMarkOnTheRow() {
         val library = InMemoryLibrary()
         val downloader = InMemoryBookDownloader(BookDownloadResponse.Status(404))
         compose.setContent { App(environment(library, catalogue = listOf(entry), bookDownloader = downloader)) }
@@ -192,9 +195,8 @@ class CatalogueBookScreenSemanticsTest {
 
         compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
         awaitTag(CATALOGUE_FAILURE_TAG)
-        compose.onNodeWithText("Download failed. Check the connection and try again.").assertIsDisplayed()
-        compose.onNodeWithTag(CATALOGUE_RETRY_TAG).assertIsDisplayed()
-        compose.onNodeWithTag(CATALOGUE_DISMISS_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Download failed.").assertIsDisplayed()
+        compose.onNodeWithTag(CATALOGUE_RETRY_TAG).assertIsDisplayed().assertTextEquals("Retry")
         compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertDoesNotExist()
 
         compose.onNodeWithTag(CATALOGUE_BACK_TAG).performClick()
@@ -209,7 +211,7 @@ class CatalogueBookScreenSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { downloader.requests.size == 2 }
         awaitTag(CATALOGUE_FAILURE_TAG)
 
-        compose.onNodeWithTag(CATALOGUE_DISMISS_TAG).performClick()
+        compose.onNodeWithTag(CATALOGUE_FAILURE_TAG).performTouchInput { swipeLeft() }
         compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertIsDisplayed()
         compose.onNodeWithTag(CATALOGUE_FAILURE_TAG).assertDoesNotExist()
 

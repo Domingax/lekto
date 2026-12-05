@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -40,6 +41,7 @@ import app.lekto.text.TextKey
 import app.lekto.text.appTextsFor
 import app.lekto.ui.CONFIRM_DIALOG_CANCEL_TAG
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
+import app.lekto.ui.SNACKBAR_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -154,7 +156,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithText("Could not read 'broken.epub'.", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Dismiss").performClick()
+        compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
 
         assertTrue(dismissed)
     }
@@ -241,7 +243,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
-        compose.onNodeWithText("Clear search").performClick()
+        compose.onNodeWithText("Clear search").assertHasClickAction().performClick()
 
         assertTrue(cleared)
     }
@@ -254,7 +256,7 @@ class LibraryScreenSemanticsTest {
         var imported = false
         compose.setContent { Library(books(book), onImport = { imported = true }) }
 
-        compose.onNodeWithText("Import").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Import").assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue("the word beside the title imports", imported)
         compose.onNodeWithText("Settings").assertDoesNotExist()
@@ -423,7 +425,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithText("All your books are finished.").assertIsDisplayed()
-        compose.onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue(shownAll)
     }

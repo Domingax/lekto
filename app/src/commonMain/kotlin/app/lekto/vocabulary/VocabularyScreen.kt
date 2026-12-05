@@ -47,6 +47,7 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ChoiceChip
 import app.lekto.ui.ConfirmationDialog
 import app.lekto.ui.FilledAction
+import app.lekto.ui.OutlinedAction
 import app.lekto.ui.Pressable
 import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
@@ -617,9 +618,11 @@ private fun NoWords(state: VocabularyUiState.Results, onClearSearch: () -> Unit)
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
             )
-            TextAction(
+            OutlinedAction(
                 onClick = onClearSearch,
-                modifier = Modifier.testTag(VOCABULARY_CLEAR_SEARCH_TAG),
+                modifier = Modifier
+                    .padding(top = LektoSpacing.BetweenRelatedLines)
+                    .testTag(VOCABULARY_CLEAR_SEARCH_TAG),
             ) { Text(texts[TextKey.CLEAR_SEARCH]) }
         }
     }

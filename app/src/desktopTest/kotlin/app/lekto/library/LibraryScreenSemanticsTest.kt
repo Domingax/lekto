@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -39,6 +40,7 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
 import app.lekto.ui.CONFIRM_DIALOG_CANCEL_TAG
 import app.lekto.ui.CONFIRM_DIALOG_CONFIRM_TAG
+import app.lekto.ui.SNACKBAR_CLOSE_TAG
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -53,9 +55,9 @@ private val WIDE_SHELF_WIDTH = 1052.dp
 
 /**
  * The library screen's behaviour through semantics (issue #15): the empty state,
- * the book list and its open tap, the inline import progress, the inline failure
- * with a way to dismiss it, and the delete action behind its confirmation (issue
- * #131).
+ * the book list and its open tap, the inline import progress, the failure
+ * snackbar with a way to dismiss it, and the delete action behind its
+ * confirmation (issue #131; ADR-0059).
  */
 @OptIn(ExperimentalTestApi::class)
 @Suppress("LargeClass", "TooManyFunctions") // One test per behaviour; the list is the screen's.
@@ -143,7 +145,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithText("Could not read 'broken.epub'.", substring = true).assertIsDisplayed()
-        onNodeWithText("Dismiss").performClick()
+        onNodeWithTag(SNACKBAR_CLOSE_TAG).performClick()
 
         kotlin.test.assertTrue(dismissed)
     }
@@ -252,7 +254,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
-        onNodeWithText("Clear search").performClick()
+        onNodeWithText("Clear search").assertHasClickAction().performClick()
 
         kotlin.test.assertTrue(cleared)
     }
@@ -265,7 +267,7 @@ class LibraryScreenSemanticsTest {
         var imported = false
         setContent { Library(books(book), onImport = { imported = true }) }
 
-        onNodeWithText("Import").assertIsDisplayed().performClick()
+        onNodeWithText("Import").assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue(imported, "the word beside the title imports")
         onNodeWithText("Settings").assertDoesNotExist()
@@ -433,7 +435,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithText("All your books are finished.").assertIsDisplayed()
-        onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().performClick()
+        onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue(shownAll)
     }

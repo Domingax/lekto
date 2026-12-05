@@ -258,8 +258,8 @@ Skia, so the goldens are deliberately text-free: a golden that renders text woul
 depend on the fonts installed where it was recorded and would not verify on
 another machine. The committed set is the theme, mastery, reader, library, lookup,
 vocabulary, settings, languages, guide and launcher plates, plus the interaction
-layer's own `pressable-*`, `screen-host-*`, `sheet-*` and `scroll-edge-*` families;
-that directory is the catalogue.
+layer's own `pressable-*`, `screen-host-*`, `sheet-*`, `scroll-edge-*` and
+`snackbar-*` families; that directory is the catalogue.
 
 Record or update one family with
 `scripts/gradlew-locked :app:recordRoborazziDesktop --tests "<GoldenTest>"`;

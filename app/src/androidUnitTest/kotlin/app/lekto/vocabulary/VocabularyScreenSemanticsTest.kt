@@ -8,6 +8,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -92,7 +93,7 @@ class VocabularyScreenSemanticsTest {
 
         compose.onNodeWithText("No words match", substring = true).assertIsDisplayed()
         compose.onNodeWithText("No words saved yet").assertDoesNotExist()
-        compose.onNodeWithTag(VOCABULARY_CLEAR_SEARCH_TAG).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(VOCABULARY_CLEAR_SEARCH_TAG).assertIsDisplayed().assertHasClickAction().performClick()
     }
 
     @Test

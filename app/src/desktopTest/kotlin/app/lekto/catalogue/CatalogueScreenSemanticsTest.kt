@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -197,7 +198,7 @@ class CatalogueScreenSemanticsTest {
         onNodeWithTag(CATALOGUE_SEARCH_TAG).performTextInput("zzz")
         onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
         onNodeWithTag(CATALOGUE_COUNT_TAG).assertTextContains("0 books")
-        onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).performClick()
+        onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).assertHasClickAction().performClick()
 
         onNodeWithTag(CATALOGUE_CLEAR_SEARCH_TAG).assertDoesNotExist()
         onNodeWithText("The Moonstone").assertIsDisplayed()
