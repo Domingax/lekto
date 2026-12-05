@@ -44,6 +44,17 @@ suite on both clients and a bounds check for the header's **Reload list**. It
 supersedes only the Import-affordance sentence at the end of ADR-0057; the rest
 of that decision — the Catalogue is a shell section — stands.
 
+**The follow-up swept the rest of the vocabulary.** `Send to Anki` and the
+Vocabulary's `Select all` are outlined buttons; the **Aa** panel and the
+folder-sync caution dismiss through the shared close icon or an outlined `Close`;
+a confirmation draws an outlined `Cancel` beside a filled destructive confirm, the
+one place red may fill a control; and the guide's `Skip` is an underlined link
+while its download actions are compact outlined buttons. A row-local action that
+lives inside its own line — a language download, a menu row — keeps the row's quiet
+ink, because it is not a standalone action. The **Languages** surface's attribution
+link and its remaining controls stay its own rework. `docs/design.md` §2.4, §7.3,
+§7.4, §7.6, §7.8, §8 and §10 record the applied result.
+
 **Rejected.** Keeping the inline block and merely restyling `Fermer` — that keeps
 the word-shaped control the issue was about. A Material `Snackbar` — it owns a
 centre ripple and an elevation the identity rejects, and the app's own press
