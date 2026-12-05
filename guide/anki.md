@@ -21,7 +21,7 @@ changes.
 ## Sending one word
 
 Save the word first: the level chip in the lookup panel is the save. Once the
-word is saved and AnkiDroid is available, the panel offers **Send to Anki** beside
+word is saved and AnkiDroid is available, the panel offers a **Send to Anki** button beside
 the saved state, and the **Vocabulary** panel names the target **Deck**. One tap
 sends it.
 

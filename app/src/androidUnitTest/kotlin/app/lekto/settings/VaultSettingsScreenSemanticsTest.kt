@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -117,6 +118,9 @@ class VaultSettingsScreenSemanticsTest {
 
         compose.onNodeWithText("Syncthing", substring = true).assertIsDisplayed()
         compose.onNodeWithText("corrupt", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(SYNC_WARNING_CLOSE_TAG).assertHasClickAction().performClick()
+
+        compose.onNodeWithText("Syncthing", substring = true).assertDoesNotExist()
     }
 
     @Test

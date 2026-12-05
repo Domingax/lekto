@@ -1,15 +1,18 @@
 package app.lekto.anki
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextDecoration
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
-import app.lekto.ui.TextAction
+import app.lekto.theme.LektoSpacing
+import app.lekto.ui.OutlinedAction
 
 /** The test tag on a panel's send action, so both surfaces can prove the same control. */
 internal const val ANKI_SEND_TAG: String = "anki-send"
@@ -35,32 +38,34 @@ data class AnkiPanel(
 )
 
 /**
- * **Send to Anki**, the panel's secondary action (ticket #350; plates C1, C2): a
- * quiet [TextAction] with the words underlined, never a filled button, because
- * saving stays one gesture and sending is a second, deliberate one.
+ * **Send to Anki**, the panel's secondary action (ticket #350; plates C1, C2;
+ * ADR-0059): an outlined button, never a filled one — saving stays one gesture
+ * and sending is a second, deliberate one. The compact frame keeps it on the
+ * state line's scale.
  *
- * [showDeck] adds the target deck beside the action — the Vocabulary panel names
+ * [showDeck] names the target deck under the action — the Vocabulary panel names
  * where the word will land, while the reader's footer keeps to the action the
  * plate draws. The action keeps its place and greys while [AnkiPanel.sending].
  */
 @Composable
 internal fun AnkiSendAction(panel: AnkiPanel, modifier: Modifier = Modifier, showDeck: Boolean = false) {
     val texts = LocalAppTexts.current
-    TextAction(
-        onClick = panel.onSend,
-        enabled = !panel.sending,
-        modifier = modifier.testTag(ANKI_SEND_TAG),
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
+        horizontalAlignment = Alignment.Start,
     ) {
-        Text(
-            text = texts[TextKey.ANKI_SEND],
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (panel.sending) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            textDecoration = TextDecoration.Underline,
-        )
+        OutlinedAction(
+            onClick = panel.onSend,
+            enabled = !panel.sending,
+            modifier = Modifier.testTag(ANKI_SEND_TAG),
+            compact = true,
+        ) {
+            Text(
+                text = texts[TextKey.ANKI_SEND],
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         if (showDeck) {
             Text(
                 text = texts.message(AppMessage.of(TextKey.ANKI_DECK, panel.deckName)),

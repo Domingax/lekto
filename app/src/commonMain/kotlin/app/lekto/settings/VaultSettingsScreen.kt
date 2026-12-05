@@ -36,7 +36,6 @@ import app.lekto.ui.Pressable
 import app.lekto.ui.SNACKBAR_AUTO_DISMISS_MILLIS
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.Snackbar
-import app.lekto.ui.TextAction
 import app.lekto.ui.icons.Info
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.snackbarSlot
@@ -50,6 +49,7 @@ internal const val SYNC_PASSWORD_FIELD_TAG: String = "settings-sync-password"
 internal const val SYNC_CONNECT_TAG: String = "settings-sync-connect"
 internal const val SYNC_NOW_TAG: String = "settings-sync-now"
 internal const val SYNC_WARNING_INFO_TAG: String = "settings-sync-warning"
+internal const val SYNC_WARNING_CLOSE_TAG: String = "settings-sync-warning-close"
 internal const val SYNC_PROGRESS_TAG: String = "settings-sync-progress"
 internal const val SYNC_DISCONNECT_TAG: String = "settings-sync-disconnect"
 
@@ -256,7 +256,10 @@ private fun FolderSyncWarningDialog(onDismiss: () -> Unit) {
         title = { Text(texts[TextKey.SYNC_FOLDER_WARNING_TITLE]) },
         text = { Text(texts[TextKey.SYNC_FOLDER_WARNING]) },
         confirmButton = {
-            TextAction(onClick = onDismiss) {
+            OutlinedAction(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(SYNC_WARNING_CLOSE_TAG),
+            ) {
                 Text(texts[TextKey.CLOSE])
             }
         },

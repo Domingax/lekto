@@ -352,7 +352,7 @@ class VocabularyScreenSemanticsTest {
 
         onNodeWithTag(vocabularyRowTag(lantern.key)).performMouseInput { moveTo(center) }
         onNodeWithTag(vocabularyDeleteTag(lantern.key)).performClick()
-        onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).performClick()
+        onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).assertHasClickAction().performClick()
 
         assertEquals(lantern, deleted)
     }
@@ -364,7 +364,7 @@ class VocabularyScreenSemanticsTest {
 
         onNodeWithTag(vocabularyRowTag(lantern.key)).performMouseInput { moveTo(center) }
         onNodeWithTag(vocabularyDeleteTag(lantern.key)).performClick()
-        onNodeWithTag(CONFIRM_DIALOG_CANCEL_TAG).performClick()
+        onNodeWithTag(CONFIRM_DIALOG_CANCEL_TAG).assertHasClickAction().performClick()
 
         onNodeWithText("Delete « lantern »?").assertDoesNotExist()
         assertNull(deleted)

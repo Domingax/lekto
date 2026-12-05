@@ -54,6 +54,10 @@ private val OUTLINE_WIDTH = 1.dp
  *
  * [onClickLabel] names the action when the visible label is short; the role stays
  * a button, and a disabled action keeps the 48 dp target but answers nothing.
+ *
+ * [destructive] paints the act in the error colour (docs/design.md §2.4): the red
+ * belongs to an irreversible choice, and a dialog's confirm is where it is
+ * allowed to fill rather than tint the words.
  */
 @Composable
 @Suppress("LongParameterList") // A primary action's word, its state, its spoken name and its tick are independent.
@@ -63,11 +67,20 @@ internal fun FilledAction(
     enabled: Boolean = true,
     onClickLabel: String? = null,
     haptic: Boolean = true,
+    destructive: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val theme = MaterialTheme.colorScheme
-    val container = if (enabled) theme.primary else theme.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA)
-    val ink = if (enabled) theme.onPrimary else theme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+    val container = when {
+        !enabled -> theme.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA)
+        destructive -> theme.error
+        else -> theme.primary
+    }
+    val ink = when {
+        !enabled -> theme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+        destructive -> theme.onError
+        else -> theme.onPrimary
+    }
     Pressable(
         onClick = onClick,
         modifier = modifier.background(container, LektoRadii.Control),

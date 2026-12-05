@@ -223,7 +223,16 @@ private fun GuideBarPreview(progress: GuideProgress) {
             )
         }
         Spacer(Modifier.weight(1f))
-        Bar(MaterialTheme.colorScheme.onBackground, 32.dp, 10.dp)
+        Column(horizontalAlignment = Alignment.Start) {
+            Bar(MaterialTheme.colorScheme.onBackground, 32.dp, 10.dp)
+            Spacer(Modifier.height(2.dp))
+            Box(
+                Modifier
+                    .width(32.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onBackground),
+            )
+        }
     }
 }
 
@@ -282,7 +291,15 @@ private fun DownloadLine(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(LektoSpacing.InsideLabelPair))
             Bar(theme.onSurfaceVariant, 116.dp, 9.dp)
         }
-        Bar(theme.onSurface, 30.dp, 10.dp)
+        Box(
+            modifier = Modifier
+                .height(36.dp)
+                .border(1.dp, theme.outline, LektoRadii.Control)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Bar(theme.onSurface, 30.dp, 10.dp)
+        }
     }
 }
 

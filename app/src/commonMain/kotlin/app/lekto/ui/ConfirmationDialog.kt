@@ -1,7 +1,6 @@
 package app.lekto.ui
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,9 +20,10 @@ internal const val CONFIRM_DIALOG_CANCEL_TAG: String = "confirm-dialog-cancel"
  * language, and a cancel / destructive-confirm pair.
  *
  * It carries no state of its own, so the caller decides what each choice does and
- * the dialog cannot act before the user confirms. The confirm button takes the
- * error colour, the "destructive" tone the spec fixes for an action that cannot
- * be undone.
+ * the dialog cannot act before the user confirms. The two choices follow the
+ * app's action vocabulary (ADR-0059): an outlined `Cancel` beside a filled
+ * confirm, which takes the error colour because the act it performs cannot be
+ * undone.
  */
 @Suppress("LongParameterList") // A dialog's labels and its two choices; a bundle would only hide them.
 @Composable
@@ -40,15 +40,16 @@ fun ConfirmationDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextAction(
+            FilledAction(
                 onClick = onConfirm,
                 modifier = Modifier.testTag(CONFIRM_DIALOG_CONFIRM_TAG),
+                destructive = true,
             ) {
-                Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+                Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextAction(
+            OutlinedAction(
                 onClick = onDismiss,
                 modifier = Modifier.testTag(CONFIRM_DIALOG_CANCEL_TAG),
             ) {

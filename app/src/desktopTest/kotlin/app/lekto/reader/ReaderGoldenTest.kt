@@ -49,6 +49,7 @@ import app.lekto.ui.icons.ArrowLeft
 import app.lekto.ui.icons.ChevronLeft
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.icons.X
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.test.Test
 
@@ -128,7 +129,6 @@ private data class LineBar(val height: Dp, val share: Float)
 private val TITLE_BAR = LineBar(height = 12.dp, share = 0.35f)
 private val POSITION_BAR = LineBar(height = 10.dp, share = 0.25f)
 private val PANEL_TITLE_BAR = LineBar(height = 16.dp, share = 0.16f)
-private val CLOSE_BAR = LineBar(height = 11.dp, share = 0.1f)
 private val ROW_LABEL_BAR = LineBar(height = 9.dp, share = 0.22f)
 private val CHIP_LABEL_BAR = LineBar(height = 9.dp, share = 0.45f)
 private val PAGE_LINE_BAR = LineBar(height = 10.dp, share = 0.94f)
@@ -309,8 +309,8 @@ private fun BandIcon(imageVector: ImageVector, tint: Color) {
 
 /**
  * The **Aa** panel: the surface tone and the hairline, square because it meets
- * the bottom edge, then a name and **Close**, and the three printed-form rows of
- * chips.
+ * the bottom edge, then a name and its close icon, and the three printed-form
+ * rows of chips.
  */
 @Composable
 private fun TextPanel() {
@@ -348,7 +348,13 @@ private fun PanelHeader() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) { Line(theme.onBackground, PANEL_TITLE_BAR) }
-        Line(theme.onBackground, CLOSE_BAR)
+        Box(Modifier.size(LektoSpacing.TouchTarget), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = LektoIcons.X,
+                contentDescription = null,
+                tint = theme.onBackground,
+            )
+        }
     }
 }
 

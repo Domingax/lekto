@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -129,7 +130,7 @@ class VocabularyLevelSheetSemanticsTest {
         onNodeWithText("Send to Anki").assertIsDisplayed()
         onNodeWithText("Deck Lekto::English").assertIsDisplayed()
 
-        onNodeWithTag(ANKI_SEND_TAG).performClick()
+        onNodeWithTag(ANKI_SEND_TAG).assertHasClickAction().performClick()
 
         assertTrue(sent, "the panel's action must reach the send seam")
     }

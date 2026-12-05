@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -171,7 +172,7 @@ class VocabularySelectionSemanticsTest {
 
         compose.onNodeWithTag(vocabularyRowTag(lantern.key)).assertDoesNotExist()
         compose.onNodeWithTag(vocabularyRowTag(harbour.key)).longPress()
-        compose.onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        compose.onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).assertHasClickAction().performClick()
 
         compose.onNodeWithTag(VOCABULARY_SELECTED_COUNT_TAG).assertTextEquals("1 selected")
         compose.onNodeWithTag(vocabularyRowTag(harbour.key)).assertIsOn()

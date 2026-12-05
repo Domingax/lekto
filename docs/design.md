@@ -507,10 +507,10 @@ suggestion rings no chip, so the numbers never need a legend and a suggestion ne
 refused write reads `Couldn't save` in the muted ink and the word stays unsaved — there is no toast and no
 undo; a wrong tap is corrected by tapping the right chip, and the line always states the current fact.
 
-**A saved word also offers `Send to Anki`** (ADR-0054): a quiet underlined action beside
-the footer's state line, never a filled button, because the level chip is the save and
-sending is a second, deliberate tap. It is absent when AnkiDroid is absent or its API is
-disabled; the Vocabulary panel names the target **Deck** under the action, while the
+**A saved word also offers `Send to Anki`** (ADR-0054; ADR-0059): a compact outlined
+button beside the footer's state line, never a filled one, because the level chip is the
+save and sending is a second, deliberate tap. It is absent when AnkiDroid is absent or its
+API is disabled; the Vocabulary panel names the target **Deck** under the action, while the
 reader's footer keeps to the action the plate draws. A send leaves one transient line
 inside the panel — `Added to Anki`, `Already in this deck`, the recognition fallback when
 the word has no context, or a failure the app wrote — and the one live region speaks the
@@ -593,16 +593,17 @@ chips wrap instead: a mouse cannot drag a row of buttons, and a small chip set r
 than behind a scrollbar.
 
 **A saved word can also go to Anki** (ADR-0054). The row's one tap opens its level sheet, and
-the sheet's panel carries the same quiet `Send to Anki` action and names the target **Deck**;
-the row itself never sends. A long press (420 ms) is the only way into selection, and it exists
-only when AnkiDroid is installed and its API is on: the line under the filters says
+the sheet's panel carries the same compact outlined `Send to Anki` button and names the target
+**Deck**; the row itself never sends. A long press (420 ms) is the only way into selection, and
+it exists only when AnkiDroid is installed and its API is on: the line under the filters says
 `Long-press a word to select it.`, and a list without the bridge carries neither the hint nor
 the gesture.
 
 Selection replaces the title with its own bar: `n selected`, the way out, and **Send (n)**,
 which is disabled at zero rather than hidden so the controls never jump under the finger.
-`Select all` sits above the search and takes exactly the rows the search, the level filter and
-the book leave — never the whole **Vault**; the count beside it says what it covers. One tap
+`Select all` is an outlined button above the search and takes exactly the rows the search, the
+level filter and the book leave — never the whole **Vault**; the count beside it says what it
+covers. One tap
 toggles a row while selecting, and the swipe and hover trash stand down, because a delete
 gesture and a picking gesture cannot share a finger. Narrowing the filters drops the picks and
 leaves **Send (0)** in place; a query that matches nothing leaves the mode for the no-match state.
@@ -711,8 +712,9 @@ endpoint answered.
   password, the last run ("Synced 2 minutes ago.") and the actions. `Connection` tests the
   endpoint, stores the password and turns sync on; `Sync now` runs one. The folder-sync
   caution lives behind the `info` icon beside **Server address**, not as a paragraph in the
-  flow. The vault is **app-private** (ADR-0010): there is no folder to choose, and a
-  "change location" control would describe an app that does not exist.
+  flow, and its dialogue closes with an outlined `Close` button. The vault is **app-private**
+  (ADR-0010): there is no folder to choose, and a "change location" control would describe an
+  app that does not exist.
 - **Anki** — the card choice a new send creates — **Both**, **Recognition**, **Context** —
   and, read-only, the target deck per **Reading language** (`Lekto::Français`) and the
   `Lekto` note type. The choice applies to new sends; notes already in Anki are never
@@ -747,13 +749,13 @@ The first frame is **the guide** when the device has not seen it and the **Vault
 
 The guide is a **first session**, not front matter: four screens the reader walks, then the arrival on the shelf. It is built from the surfaces the product already has — the reader's own page and the reader's own lookup sheet — not from drawings of them, so the demonstration cannot drift the first time either changes. The sample is the build's one **Sample book** (ADR-0005, ADR-0049): a **Derived asset**, never a **Vault** record.
 
-1. **The language.** `Which language would you like to read first?` over one row per language of the embedded roster — its code in the muted ink, its name in the body size, a `chevron-right` — with **no preselection** and no spinner. The list is the roster itself, never a network read, so it is complete on the first frame with no connection; it scrolls at 320 dp, and its supporting line says the app is prepared around the target language and that others can be added later. A row tap *selects*: the chosen row carries an ink rule and a wash, and the screen's one way forward is a filled, full-width button, centred and disabled until that choice, which starts the background download on the spot, announced under the list with its published size and a `Stop` (`Resume` after a stop, `Retry` after a failure). `Continue` materialises that language's sample through the **Sample book** seam.
+1. **The language.** `Which language would you like to read first?` over one row per language of the embedded roster — its code in the muted ink, its name in the body size, a `chevron-right` — with **no preselection** and no spinner. The list is the roster itself, never a network read, so it is complete on the first frame with no connection; it scrolls at 320 dp, and its supporting line says the app is prepared around the target language and that others can be added later. A row tap *selects*: the chosen row carries an ink rule and a wash, and the screen's one way forward is a filled, full-width button, centred and disabled until that choice, which starts the background download on the spot, announced under the list with its published size and a compact outlined `Stop` (`Resume` after a stop, `Retry` after a failure). `Continue` materialises that language's sample through the **Sample book** seam.
 2. **The page, in two beats.** The sample's best paragraph for the band in an embedded page block — the one whose coloured words cover the most distinct **Mastery level**s, so the page can show one word per level — the reader's own word layer, underline and retained layout, inside the guide's frame and without the reader's page turns, **Aa** panel or chapter chrome — with **no colour at all** first — `Here is a page as you are used to reading it.` — then the same paragraph painted from the sample's own band map at **A1**, so the demonstration carries the most colour: `The more you know, the less colour`, with its one line `Lekto colours words according to how well you know your target language.` Four notes follow, one per highlighted **Mastery level**: the level's chip and number, the word, the level's name and the sample's meaning in the reader's **Translation language**, centred between the page and the way forward so the gap above and the gap below them are the same. A level the sample's paragraph does not colour has no note rather than an invented one. This screen promises no gesture; the notes carry the chips as labels, so nothing invites a tap it cannot answer. No download card sits on this screen.
 3. **The tap.** The reader's **real** lookup sheet, raised over the same page only when the reader taps a word the sample's glossary answers — the demonstrated word carries the selection wash as the natural target, but any glossed word answers and a tap on empty space does nothing. Its meanings come from the sample's glossary, so it answers before any **Dictionary pack** is installed, and the screen's supporting line promises the vocabulary the save feeds. The header carries the word, its part of speech, its pronunciation and the sentence it was tapped in; the footer is the same `Not saved` / `Saved · <level>` line the reader has. One tap on a level saves that word to the real **Vocabulary** and recolours it on the page at once; level 4 reads as normal ink with no highlight. Closing the sheet writes nothing, and a tap outside it dismisses it through the reader's own outside-tap seam.
 4. **Your reading level.** The same embedded page above the six CEFR bands, each with its one line — *Beginner — simple sentences.*, … *Mastery — everything.* — and the chosen one washed with an ink rule. It is the **only** screen that carries the band, and it carries it as the reader's **Reader level**. **A1 is the standing choice from entry**: the page colours at A1, so the selected treatment tells the truth, and `Start reading` writes A1 through the **Languages** surface's own action unless the reader tapped another band, which then becomes the selected and written one. The preview takes whatever the heading, the six bands and the bottom bar leave, so a taller screen shows more of the sample's coloured words, and the action anchors the very bottom in the same place as every other beat's way forward; the whole screen fits one phone without scrolling. `Skip` still writes nothing.
 5. **The arrival.** The shell's own shelf, with the sample as its first card and the **Sample** mark, and the first-run sentence above it. The shelf says nothing about the download: its home is the language question, and the **Languages** surface owns its state from then on. Until a **Reader level** exists, the shelf carries `Your reading level is not set yet. Settings ▸ Languages.`; the line goes the moment the level does, from this guide, the Languages surface or a sync.
 
-**`Skip` sits on every screen**, at the trailing edge of the step bar, and it does not merely close: it lands on the shelf, records the guide as completed, leaves the sample coloured at the default band and the level undeclared. Every screen after the first carries a back chevron at the head of that bar, and a left-to-right swipe or the left arrow does the same; a leftward swipe does nothing, a swipe never advances, and the question — with no previous step — ignores both. On Android the system Back is still `Skip`, on desktop `Escape` is, and the two arrow keys page both directions. The guide opens **once**: a device that has not completed it and whose vault holds no book gets the five screens; a device that has completed it, or that already has a book, gets the `Guide` row in Settings ▸ Application. The document records completion only, so an unfinished guide starts over on the next launch. The Settings row replays from the language question, and the answer replaces the device's sample so the shelf follows the demonstration.
+**`Skip` sits on every screen**, at the trailing edge of the step bar as a link with its underline, and it does not merely close: it lands on the shelf, records the guide as completed, leaves the sample coloured at the default band and the level undeclared. Every screen after the first carries a back chevron at the head of that bar, and a left-to-right swipe or the left arrow does the same; a leftward swipe does nothing, a swipe never advances, and the question — with no previous step — ignores both. On Android the system Back is still `Skip`, on desktop `Escape` is, and the two arrow keys page both directions. The guide opens **once**: a device that has not completed it and whose vault holds no book gets the five screens; a device that has completed it, or that already has a book, gets the `Guide` row in Settings ▸ Application. The document records completion only, so an unfinished guide starts over on the next launch. The Settings row replays from the language question, and the answer replaces the device's sample so the shelf follows the demonstration.
 
 A build whose roster carries **one** language asks nothing: it opens on the page, and the tap screen names the language it reads. The download never gates the demonstration: every screen reads the sample's own colour maps and glossary, so the page, the tap and the band work before, during and after the bytes land. Nothing is lost when the gesture is absent: the selected word is a static wash, not a pulse.
 
@@ -843,6 +845,14 @@ each behind its own fourth cover.
 | Transient success | a snackbar at the foot of the screen, auto-dismissed |
 | Failure | a snackbar at the foot of the screen, with its action and a dismissal |
 | Deleting anything | a confirmation, because there is no undo |
+
+**Actions, links and snackbars.** A standalone action is an **outlined button**
+(`OutlinedAction`), compact when it sits on a header or beside another line; a **link** — a source
+page, an attribution, the guide's `Skip` — is a `TextAction` with its underline. No action is a
+bare word (ADR-0059). **A dialog's two choices are actions too**: an outlined `Cancel` beside a
+filled confirm, which takes the error fill only when the act cannot be undone — the one place red
+may fill a control (§2.4). A dialog with a single way out, such as the folder-sync caution, draws
+that `Close` as an outlined button.
 
 **Snackbars.** A transient result that has no persistent line of its own is one snackbar at a time:
 two lines at most, the inverse surface, and never a `Fermer` text action (ADR-0059). A success
@@ -984,9 +994,9 @@ the page behind it.
   `FocusReturn.kt` (the focus contract), `Announcements.kt` (the live region), `ScrollEdge.kt` (the 1 dp rule),
   `RowHover.kt` (the pointer's measured band), `TextAction.kt` (the row's quiet action),
   `MenuAction.kt` (one dropdown row, without Material's ripple), `RowDelete.kt` (the row's
-  delete), `ConfirmationDialog.kt` (the irreversible action's question) and `LookupSheet.kt`
-  (the sheet header and its close). There is no second press primitive: no screen clicks without
-  an answer.
+  delete), `ConfirmationDialog.kt` (the irreversible action's question, with its outlined
+  `Cancel` and filled red confirm) and `LookupSheet.kt` (the sheet header and its close). There is
+  no second press primitive: no screen clicks without an answer.
 - The mastery ramps — one file, three ramps (§2.2).
 - The desktop's figures — `app/src/commonMain/kotlin/app/lekto/theme/DesktopLayout.kt`: the width at
   which a window has room to spare (`WIDE_WINDOW_BREAKPOINT`, 1100 dp) and the reserved column's

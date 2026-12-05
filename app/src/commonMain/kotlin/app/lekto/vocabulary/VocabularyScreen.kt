@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import app.lekto.core.MasteryLevel
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
@@ -51,7 +50,6 @@ import app.lekto.ui.OutlinedAction
 import app.lekto.ui.Pressable
 import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
-import app.lekto.ui.TextAction
 import app.lekto.ui.ToggleChip
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.X
@@ -340,9 +338,9 @@ private fun SelectionSummary(count: Int, onExit: () -> Unit) {
 }
 
 /**
- * `Select all` and what it covers (plate C3): a quiet action and the filtered
- * count beside it, so the reader can see it takes the rows the filters leave and
- * never the whole **Vault** (issue #344; ticket #351).
+ * `Select all` and what it covers (plate C3; ADR-0059): an outlined button and the
+ * filtered count beside it, so the reader can see it takes the rows the filters
+ * leave and never the whole **Vault** (issue #344; ticket #351).
  */
 @Composable
 private fun SelectAllRow(count: Int, onSelectAll: () -> Unit) {
@@ -352,11 +350,14 @@ private fun SelectAllRow(count: Int, onSelectAll: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextAction(onClick = onSelectAll, modifier = Modifier.testTag(VOCABULARY_SELECT_ALL_TAG)) {
+        OutlinedAction(
+            onClick = onSelectAll,
+            modifier = Modifier.testTag(VOCABULARY_SELECT_ALL_TAG),
+            compact = true,
+        ) {
             Text(
                 text = texts[TextKey.ANKI_SELECT_ALL],
                 style = MaterialTheme.typography.bodyMedium,
-                textDecoration = TextDecoration.Underline,
             )
         }
         Text(
