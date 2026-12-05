@@ -14,13 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import app.lekto.artifact.ArtifactUiState
 import app.lekto.core.CefrLevel
-import app.lekto.core.dictionary.DictionaryPackState
-import app.lekto.core.difficulty.DifficultyState
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.language.OfferedArtifact
 import app.lekto.core.language.OfferedDictionary
-import app.lekto.dictionary.DictionaryUiState
-import app.lekto.difficulty.DifficultyUiState
 import app.lekto.testkit.testDifficultyMetadata
 import app.lekto.testkit.testOfferedArtifact
 import app.lekto.testkit.testOfferedDictionary
@@ -176,8 +174,10 @@ class LanguagesScreenSemanticsTest {
                 ),
                 available = true,
             ),
-            difficulty = mapOf("en" to DifficultyUiState(status = DifficultyState.NotInstalled)),
-            dictionaries = mapOf(DICTIONARY to DictionaryUiState(status = DictionaryPackState.NotInstalled)),
+            artifacts = mapOf(
+                DIFFICULTY to ArtifactUiState(status = ArtifactState.NotInstalled),
+                DICTIONARY to ArtifactUiState(status = ArtifactState.NotInstalled),
+            ),
         )
 
         onNodeWithTag(languageRowTag("en")).assertIsDisplayed()
@@ -224,9 +224,9 @@ class LanguagesScreenSemanticsTest {
                 ),
                 available = true,
             ),
-            difficulty = mapOf("en" to DifficultyUiState(status = DifficultyState.NotInstalled)),
-            dictionaries = mapOf(
-                DICTIONARY to DictionaryUiState(status = DictionaryPackState.Corrupt("file is not a database")),
+            artifacts = mapOf(
+                DIFFICULTY to ArtifactUiState(status = ArtifactState.NotInstalled),
+                DICTIONARY to ArtifactUiState(status = ArtifactState.Corrupt("file is not a database")),
             ),
         )
 
@@ -287,7 +287,7 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY))),
                 available = true,
             ),
-            difficulty = mapOf("en" to DifficultyUiState(status = DifficultyState.Ready(testDifficultyMetadata()))),
+            artifacts = mapOf(DIFFICULTY to ArtifactUiState(status = ArtifactState.Ready(testDifficultyMetadata()))),
         )
 
         onNodeWithText("is installed", substring = true).assertIsDisplayed()
@@ -326,7 +326,7 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY))),
                 available = true,
             ),
-            difficulty = mapOf("en" to DifficultyUiState(installing = true)),
+            artifacts = mapOf(DIFFICULTY to ArtifactUiState(installing = true)),
         )
 
         onNodeWithText("Downloading…").assertIsDisplayed()
@@ -341,14 +341,14 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY))),
                 available = true,
             ),
-            difficulty = mapOf("en" to DifficultyUiState(error = AppMessage.core("The download failed."))),
+            artifacts = mapOf(DIFFICULTY to ArtifactUiState(error = AppMessage.core("The download failed."))),
             onDismissDifficultyError = { language -> dismissed = language },
         )
 
         onNodeWithText("English · The download failed.").assertIsDisplayed()
         onNodeWithTag(languageDifficultyDismissTag("en")).performClick()
 
-        assertEquals("en", dismissed)
+        assertEquals(DIFFICULTY, dismissed)
     }
 
     @Test
@@ -357,13 +357,13 @@ class LanguagesScreenSemanticsTest {
             LanguagesUiState(
                 languages = listOf(
                     testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY)),
-                    testOfferedLanguage("fr", difficulty = testOfferedArtifact(DIFFICULTY)),
+                    testOfferedLanguage("fr", difficulty = testOfferedArtifact(FR_DIFFICULTY)),
                 ),
                 available = true,
             ),
-            difficulty = mapOf(
-                "fr" to DifficultyUiState(error = AppMessage.core("The French table failed.")),
-                "en" to DifficultyUiState(error = AppMessage.core("The English table failed.")),
+            artifacts = mapOf(
+                FR_DIFFICULTY to ArtifactUiState(error = AppMessage.core("The French table failed.")),
+                DIFFICULTY to ArtifactUiState(error = AppMessage.core("The English table failed.")),
             ),
         )
 
@@ -389,8 +389,8 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", dictionaries = listOf(PAIR))),
                 available = true,
             ),
-            dictionaries = mapOf(
-                DICTIONARY to DictionaryUiState(status = DictionaryPackState.Ready(testPackMetadata())),
+            artifacts = mapOf(
+                DICTIONARY to ArtifactUiState(status = ArtifactState.Ready(testPackMetadata())),
             ),
         )
 
@@ -405,8 +405,8 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", dictionaries = listOf(PAIR))),
                 available = true,
             ),
-            dictionaries = mapOf(
-                DICTIONARY to DictionaryUiState(status = DictionaryPackState.Incompatible(found = 9, expected = 1)),
+            artifacts = mapOf(
+                DICTIONARY to ArtifactUiState(status = ArtifactState.Incompatible(found = 9, expected = 1)),
             ),
         )
 
@@ -421,8 +421,8 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", dictionaries = listOf(PAIR))),
                 available = true,
             ),
-            dictionaries = mapOf(
-                DICTIONARY to DictionaryUiState(status = DictionaryPackState.Corrupt("file is not a database")),
+            artifacts = mapOf(
+                DICTIONARY to ArtifactUiState(status = ArtifactState.Corrupt("file is not a database")),
             ),
         )
 
@@ -463,7 +463,7 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", dictionaries = listOf(PAIR))),
                 available = true,
             ),
-            dictionaries = mapOf(DICTIONARY to DictionaryUiState(installing = true)),
+            artifacts = mapOf(DICTIONARY to ArtifactUiState(installing = true)),
         )
 
         onNodeWithText("Downloading…").assertIsDisplayed()
@@ -478,8 +478,8 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", dictionaries = listOf(PAIR))),
                 available = true,
             ),
-            dictionaries = mapOf(
-                DICTIONARY to DictionaryUiState(error = AppMessage.core("The dictionary download failed.")),
+            artifacts = mapOf(
+                DICTIONARY to ArtifactUiState(error = AppMessage.core("The dictionary download failed.")),
             ),
             onDismissDictionaryError = { artifact -> dismissed = artifact },
         )
@@ -548,6 +548,9 @@ class LanguagesScreenSemanticsTest {
 /** The manifest's published difficulty asset name for English. */
 private const val DIFFICULTY: String = "lekto-difficulty-en.sqlite.gz"
 
+/** The manifest's published difficulty asset name for French, distinct from English. */
+private const val FR_DIFFICULTY: String = "lekto-difficulty-fr.sqlite.gz"
+
 /** The manifest's published English → French dictionary asset name. */
 private const val DICTIONARY: String = "lekto-dictionary-en-fr.sqlite.gz"
 
@@ -563,8 +566,7 @@ private const val CENTRE_TOLERANCE = 2f
 private fun ComposeUiTest.render(
     state: LanguagesUiState,
     levels: Map<String, CefrLevel> = emptyMap(),
-    difficulty: Map<String, DifficultyUiState> = emptyMap(),
-    dictionaries: Map<String, DictionaryUiState> = emptyMap(),
+    artifacts: Map<String, ArtifactUiState> = emptyMap(),
     translationLanguage: String? = null,
     translationLanguages: List<String> = emptyList(),
     onReload: () -> Unit = {},
@@ -583,8 +585,7 @@ private fun ComposeUiTest.render(
             LanguagesScreen(
                 state = state,
                 levels = levels,
-                difficulty = difficulty,
-                dictionaries = dictionaries,
+                artifacts = artifacts,
                 translationLanguage = translationLanguage,
                 translationLanguages = translationLanguages,
                 actions = LanguagesActions(

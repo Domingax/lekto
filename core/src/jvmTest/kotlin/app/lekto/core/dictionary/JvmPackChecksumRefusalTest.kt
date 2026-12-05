@@ -1,9 +1,13 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.ArtifactInstaller
+import app.lekto.core.artifact.ArtifactMissing
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.JvmVaultFileSystem
 import app.lekto.testkit.FakePackDatabase
 import app.lekto.testkit.TEST_SHA256
+import app.lekto.testkit.testOfferedArtifact
 import com.sun.net.httpserver.HttpServer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -43,23 +47,25 @@ class JvmPackChecksumRefusalTest :
         test("a downloaded pack whose digest is not the manifest's is refused, not installed") {
             val root = Files.createTempDirectory("lekto-checksum").toFile().also(roots::add)
             val derived = DerivedAssetStore(JvmVaultFileSystem(root))
-            val installer = DictionaryPackInstaller(
+            val databases = PackDatabaseFactory { path ->
+                if (File(path).isFile) FakePackDatabase() else throw ArtifactMissing()
+            }
+            val installer = ArtifactInstaller(
                 derived = derived,
                 downloader = JvmPackDownloader(),
-                databases = { path ->
-                    if (File(path).isFile) FakePackDatabase() else throw DictionaryPackMissing()
-                },
-                readingLanguage = "en",
-                translationLanguage = "fr",
+                format = DictionaryPackFormat(databases, "en", "fr"),
             )
             val server = serve(gzip("a corrupt pack".encodeToByteArray()))
             try {
                 val state = installer.install(
-                    url = "http://127.0.0.1:${server.address.port}/pack.sqlite.gz",
-                    sha256 = TEST_SHA256,
+                    testOfferedArtifact(
+                        name = "lekto-dictionary-en-fr.sqlite.gz",
+                        url = "http://127.0.0.1:${server.address.port}/pack.sqlite.gz",
+                        sha256 = TEST_SHA256,
+                    ),
                 )
 
-                state.shouldBeInstanceOf<DictionaryPackState.Corrupt>()
+                state.shouldBeInstanceOf<ArtifactState.Corrupt>()
                 installer.open() shouldBe null
                 derived.paths() shouldBe emptyList()
             } finally {

@@ -3,25 +3,22 @@ package app.lekto.guide
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.lekto.core.dictionary.DictionaryPackState
-import app.lekto.core.difficulty.DifficultyState
+import app.lekto.artifact.ArtifactInstallController
+import app.lekto.artifact.ArtifactUiState
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.language.LanguageCatalog
 import app.lekto.core.language.OfferedArtifact
 import app.lekto.core.language.OfferedDictionary
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.text.baseLanguage
-import app.lekto.dictionary.DictionaryController
-import app.lekto.dictionary.DictionaryUiState
-import app.lekto.difficulty.DifficultyController
-import app.lekto.difficulty.DifficultyUiState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Where the first launch's background download stands (issue #277). */
@@ -79,8 +76,8 @@ data class GuideDownloadUiState(
  * The first launch's background download (issue #277): after the language answer
  * it reads the **Language manifest** — only then, so the language list itself
  * never waits on a fetch — and starts the chosen language's **Difficulty table**
- * and **Dictionary pack** through the same controllers the **Languages** surface
- * uses, announcing their combined size and letting the reader stop them.
+ * and **Dictionary pack** through the same install controller the **Languages**
+ * surface uses, announcing their combined size and letting the reader stop them.
  *
  * The demonstration never gates on it: every guide screen reads the sample's own
  * colour maps and glossary, so it works before, during and after the download. A
@@ -92,12 +89,15 @@ data class GuideDownloadUiState(
  * The pack it chooses is the reader's own **Translation language** when the
  * manifest publishes one, otherwise the first published pack: the guide lists
  * languages, not pairs, and a first launch still wants its lookup answered.
+ *
+ * Both artefacts' verdicts are read from the one shared state map (issue #386),
+ * so the guide and the **Languages** surface can never disagree about what is
+ * installed.
  */
-@Suppress("LongParameterList") // The catalogues, the installers, the choice and the scope.
+@Suppress("LongParameterList") // The catalogue, the install controller, the choice and the scope.
 class GuideDownloadController(
     private val catalog: LanguageCatalog?,
-    private val difficulty: DifficultyController?,
-    private val dictionary: DictionaryController?,
+    private val artifacts: ArtifactInstallController?,
     private val translationLanguage: () -> String?,
     private val onOffered: (List<OfferedLanguage>) -> Unit = {},
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -114,10 +114,10 @@ class GuideDownloadController(
 
     /**
      * Starts [language]'s download: the manifest is read (or refetched) off the
-     * UI thread, the published table and pack are handed to the real controllers,
-     * and the phase follows them. A download already running for the same language,
-     * or already installed for it, is left alone; choosing another language
-     * retargets the transfer rather than stacking a second one.
+     * UI thread, the published table and pack are handed to the shared install
+     * controller, and the phase follows them. A download already running for the
+     * same language, or already installed for it, is left alone; choosing another
+     * language retargets the transfer rather than stacking a second one.
      */
     fun start(language: String) {
         if (state.isRunning && sameLanguage(language)) return
@@ -149,7 +149,7 @@ class GuideDownloadController(
         if (state.phase == GuideDownloadPhase.STOPPED) retry()
     }
 
-    /** Stops the download at once, cancelling both installers and the line's watch. */
+    /** Stops the download at once, cancelling the installs and the line's watch. */
     fun stop() {
         if (!state.isRunning) return
         cancelWork()
@@ -170,19 +170,19 @@ class GuideDownloadController(
         target = plan.offered
         state = GuideDownloadUiState(GuideDownloadPhase.DOWNLOADING, plan.offered.language, plan.artifacts)
         startInstalls(plan.offered)
-        watch(plan.offered, plan.artifacts)
+        watch(plan.artifacts)
     }
 
-    /** Cancels the preparation and the watch, and stops whatever the installers are running. */
+    /** Cancels the preparation and the watch, and stops whatever the installs are running. */
     private fun cancelWork() {
         val wasRunning = state.isRunning
         preparation?.cancel()
         watching?.cancel()
         target?.let { offered ->
-            if (wasRunning && offered.difficulty != null) difficulty?.stop(offered.language)
             if (wasRunning) {
+                offered.difficulty?.let { artifact -> artifacts?.stop(artifact.name) }
                 guideChosenPack(offered, translationLanguage())?.let { chosen ->
-                    dictionary?.stop(chosen.artifact.name)
+                    artifacts?.stop(chosen.artifact.name)
                 }
             }
         }
@@ -194,20 +194,21 @@ class GuideDownloadController(
 
     /** The artefacts the chosen language publishes: its table, and the pack for the reader's translation language. */
     private fun startInstalls(offered: OfferedLanguage) {
-        offered.difficulty?.let { artifact -> difficulty?.install(offered.language, artifact) }
+        offered.difficulty?.let { artifact -> artifacts?.installDifficulty(offered.language, artifact) }
         guideChosenPack(offered, translationLanguage())?.let { published ->
-            dictionary?.install(offered.language, published.translationLanguage, published.artifact)
+            artifacts?.installDictionary(offered.language, published.translationLanguage, published.artifact)
         }
     }
 
-    /** Follows both controllers' states until they are installed or one fails, unless the reader stopped them. */
-    private fun watch(offered: OfferedLanguage, artifacts: List<OfferedArtifact>) {
-        val tables = difficulty?.states ?: MutableStateFlow(emptyMap())
-        val packs = dictionary?.states ?: MutableStateFlow(emptyMap())
+    /**
+     * Follows the shared state map until every planned artefact is installed or
+     * one fails, unless the reader stopped.
+     */
+    private fun watch(planned: List<OfferedArtifact>) {
+        val states = artifacts?.states ?: MutableStateFlow(emptyMap())
         watching = scope.launch {
-            val result = combine(tables, packs) { tableStates, packStates ->
-                guideVerdict(offered, artifacts, translationLanguage(), InstallStates(tableStates, packStates))
-            }.first { verdict -> verdict != Verdict.WAITING }
+            val result = states.map { current -> guideVerdict(planned, current) }
+                .first { verdict -> verdict != Verdict.WAITING }
             if (state.phase != GuideDownloadPhase.DOWNLOADING) return@launch
             when (result) {
                 Verdict.READY -> state = state.copy(phase = GuideDownloadPhase.INSTALLED)
@@ -217,9 +218,6 @@ class GuideDownloadController(
         }
     }
 }
-
-/** Both installers' current states, bundled so a verdict stays a small function. */
-private class InstallStates(val tables: Map<String, DifficultyUiState>, val packs: Map<String, DictionaryUiState>)
 
 /** The phases a retry can improve: the transport failed, an artefact failed, or the reader stopped. */
 private val RETRYABLE_PHASES = setOf(
@@ -239,59 +237,19 @@ private fun guideChosenPack(offered: OfferedLanguage, translationLanguage: Strin
         ?: offered.dictionaries.firstOrNull()
 }
 
-/** Both installers' states as one verdict: every planned artefact installed, or one failed. */
-private fun guideVerdict(
-    offered: OfferedLanguage,
-    artifacts: List<OfferedArtifact>,
-    translationLanguage: String?,
-    states: InstallStates,
-): Verdict {
-    val outcomes = artifacts.mapNotNull { artifact ->
-        guideOutcomeOf(offered, artifact, translationLanguage, states)
-    }
+/** The shared map's verdict for the planned artefacts: every one installed, or one failed. */
+private fun guideVerdict(planned: List<OfferedArtifact>, states: Map<String, ArtifactUiState>): Verdict {
+    val current = planned.mapNotNull { artifact -> states[artifact.name] }
     return when {
-        outcomes.any { outcome -> outcome == Outcome.FAILED } -> Verdict.FAILED
-        outcomes.isEmpty() && artifacts.isEmpty() -> Verdict.READY
-        outcomes.isNotEmpty() && outcomes.all { outcome -> outcome == Outcome.DONE } -> Verdict.READY
+        current.any { state -> state.installing } -> Verdict.WAITING
+        current.any { state -> state.error != null || state.status.isBroken } -> Verdict.FAILED
+        planned.all { artifact -> states[artifact.name]?.status is ArtifactState.Ready } -> Verdict.READY
         else -> Verdict.WAITING
     }
 }
 
-/** One planned artefact's state: the table's when it is the table, the pack's when it is the pack. */
-private fun guideOutcomeOf(
-    offered: OfferedLanguage,
-    artifact: OfferedArtifact,
-    translationLanguage: String?,
-    states: InstallStates,
-): Outcome? = when {
-    artifact == offered.difficulty -> states.tables[baseLanguage(offered.language)]?.let { table ->
-        guideOutcome(
-            failed = table.error != null,
-            ready = table.status is DifficultyState.Ready,
-            broken = table.status is DifficultyState.Corrupt ||
-                table.status is DifficultyState.Incompatible,
-        )
-    }
-
-    artifact == guideChosenPack(offered, translationLanguage)?.artifact -> states.packs[artifact.name]?.let { pack ->
-        guideOutcome(
-            failed = pack.error != null,
-            ready = pack.status is DictionaryPackState.Ready,
-            broken = pack.status is DictionaryPackState.Corrupt ||
-                pack.status is DictionaryPackState.Incompatible,
-        )
-    }
-
-    else -> null
-}
-
-/** The one verdict from an artefact's flags: a failed or unreadable artefact loses, an installed one wins. */
-private fun guideOutcome(failed: Boolean, ready: Boolean, broken: Boolean): Outcome = when {
-    failed || broken -> Outcome.FAILED
-    ready -> Outcome.DONE
-    else -> Outcome.WAITING
-}
-
-private enum class Outcome { WAITING, DONE, FAILED }
+/** Whether the artifact is installed but unusable, so the guide must not keep waiting on it. */
+private val ArtifactState.isBroken: Boolean
+    get() = this is ArtifactState.Corrupt || this is ArtifactState.Incompatible
 
 private enum class Verdict { WAITING, READY, FAILED }

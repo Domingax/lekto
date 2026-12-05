@@ -1,6 +1,7 @@
 package app.lekto.dictionary
 
-import app.lekto.core.dictionary.DictionaryPackInstaller
+import app.lekto.core.artifact.ArtifactInstaller
+import app.lekto.core.dictionary.DictionaryPackFormat
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.testkit.FakeDictionaryPackFiles
@@ -26,7 +27,7 @@ class DictionaryServicesTest {
     private val services = DictionaryServices { reading, translation ->
         pairs += reading to translation
         val files = FakeDictionaryPackFiles(derived, reading, translation)
-        DictionaryPackInstaller(derived, files, files, reading, translation)
+        ArtifactInstaller(derived, files, DictionaryPackFormat(files, reading, translation))
     }
 
     @Test

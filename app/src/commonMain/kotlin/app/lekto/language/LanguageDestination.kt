@@ -3,9 +3,8 @@ package app.lekto.language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import app.lekto.artifact.ArtifactInstallController
 import app.lekto.core.language.publishedTranslationLanguages
-import app.lekto.dictionary.DictionaryController
-import app.lekto.difficulty.DifficultyController
 import app.lekto.reader.MasteryController
 
 /**
@@ -30,8 +29,7 @@ import app.lekto.reader.MasteryController
 @Composable
 internal fun LanguagesDestination(
     language: LanguageController?,
-    difficulty: DifficultyController?,
-    dictionary: DictionaryController?,
+    artifacts: ArtifactInstallController?,
     mastery: MasteryController?,
     languageSettings: LanguageSettingsController?,
     systemLanguage: String?,
@@ -39,33 +37,28 @@ internal fun LanguagesDestination(
     onBack: () -> Unit,
 ) {
     val state = language?.state?.collectAsState()?.value ?: LanguagesUiState()
-    val difficultyStates = difficulty?.states?.collectAsState()?.value.orEmpty()
-    val dictionaryStates = dictionary?.states?.collectAsState()?.value.orEmpty()
+    val artifactStates = artifacts?.states?.collectAsState()?.value.orEmpty()
     LaunchedEffect(language) { language?.start() }
-    LaunchedEffect(difficulty, state.languages) {
-        difficulty?.refresh(state.languages.map { offered -> offered.language })
-    }
-    LaunchedEffect(dictionary, state.languages) { dictionary?.refresh(state.languages) }
+    LaunchedEffect(artifacts, state.languages) { artifacts?.refresh(state.languages) }
     LaunchedEffect(languageSettings, state.languages, systemLanguage) {
         languageSettings?.applyTranslationLanguageDefault(systemLanguage, state.languages)
     }
     LanguagesScreen(
         state = state,
         levels = mastery?.levels().orEmpty(),
-        difficulty = difficultyStates,
-        dictionaries = dictionaryStates,
+        artifacts = artifactStates,
         translationLanguage = languageSettings?.translationLanguage,
         translationLanguages = publishedTranslationLanguages(state.languages),
         actions = LanguagesActions(
             onReload = { language?.reload() },
             onSetLevel = { code, level -> mastery?.setLevel(code, level) },
             onClearLevel = { code -> mastery?.clearLevel(code) },
-            onDownloadDifficulty = { code, artifact -> difficulty?.install(code, artifact) { mastery?.invalidate() } },
-            onDismissDifficultyError = { code -> difficulty?.dismissError(code) },
+            onDownloadDifficulty = { code, artifact -> artifacts?.installDifficulty(code, artifact) },
+            onDismissDifficultyError = { artifact -> artifacts?.dismissError(artifact) },
             onDownloadDictionary = { reading, translation, artifact ->
-                dictionary?.install(reading, translation, artifact)
+                artifacts?.installDictionary(reading, translation, artifact)
             },
-            onDismissDictionaryError = { artifact -> dictionary?.dismissError(artifact) },
+            onDismissDictionaryError = { artifact -> artifacts?.dismissError(artifact) },
             onSetTranslationLanguage = { code -> languageSettings?.chooseTranslationLanguage(code) },
             onOpenAttribution = onOpenAttribution,
             onBack = onBack,

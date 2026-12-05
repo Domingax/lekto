@@ -1,18 +1,17 @@
 package app.lekto.guide
 
-import app.lekto.core.dictionary.DictionaryPackInstaller
-import app.lekto.core.dictionary.DictionaryPackState
-import app.lekto.core.dictionary.PackDownloader
-import app.lekto.core.difficulty.DifficultyInstaller
-import app.lekto.core.difficulty.DifficultyState
+import app.lekto.artifact.ArtifactInstallController
+import app.lekto.core.artifact.ArtifactInstaller
+import app.lekto.core.artifact.ArtifactState
+import app.lekto.core.artifact.PackDownloader
+import app.lekto.core.dictionary.DictionaryPackFormat
+import app.lekto.core.difficulty.DifficultyFormat
 import app.lekto.core.language.LanguageCatalog
 import app.lekto.core.language.LanguageCatalogState
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.language.defaultTranslationLanguage
 import app.lekto.core.vault.DerivedAssetStore
-import app.lekto.dictionary.DictionaryController
 import app.lekto.dictionary.DictionaryServices
-import app.lekto.difficulty.DifficultyController
 import app.lekto.difficulty.DifficultyServices
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.FakeDifficultyFiles
@@ -41,6 +40,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** The manifest names the guide's two artifacts under, shared by the fixture and its assertions. */
+private const val DIFFICULTY_EN: String = "lekto-difficulty-en.sqlite.gz"
+private const val DICTIONARY_EN_FR: String = "lekto-dictionary-en-fr.sqlite.gz"
+
 /**
  * The guide's download (issue #277): after the language answer it starts the
  * **Difficulty table** and the **Dictionary pack** the manifest publishes for the
@@ -56,19 +59,15 @@ class GuideDownloadControllerTest {
     private val derived = DerivedAssetStore(InMemoryVaultFileSystem())
     private val difficultyServices = DifficultyServices { language ->
         val fake = FakeDifficultyFiles(derived, language)
-        DifficultyInstaller(derived, fake, fake, language)
+        ArtifactInstaller(derived, fake, DifficultyFormat(fake, language))
     }
     private val dictionaryServices = DictionaryServices { reading, translation ->
         val fake = FakeDictionaryPackFiles(derived, reading, translation)
-        DictionaryPackInstaller(derived, fake, fake, reading, translation)
+        ArtifactInstaller(derived, fake, DictionaryPackFormat(fake, reading, translation))
     }
 
-    /** The guide's two installers, wired over the fakes, plus their controller. */
-    private class Rig(
-        val download: GuideDownloadController,
-        val difficulty: DifficultyController,
-        val dictionary: DictionaryController,
-    )
+    /** The guide's one install controller, wired over the fakes, plus the line that follows it. */
+    private class Rig(val download: GuideDownloadController, val artifacts: ArtifactInstallController)
 
     @Suppress("LongParameterList") // The test drives the manifest, its two services and the reader's language.
     private fun TestScope.rig(
@@ -79,20 +78,22 @@ class GuideDownloadControllerTest {
         onOffered: (List<OfferedLanguage>) -> Unit = {},
     ): Rig {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val difficultyController = DifficultyController(difficulty, dispatcher, this)
-        val dictionaryController = DictionaryController(dictionary, dispatcher, this)
+        val artifacts = ArtifactInstallController(
+            difficulty = difficulty,
+            dictionary = dictionary,
+            dispatcher = dispatcher,
+            scope = this,
+        )
         return Rig(
             GuideDownloadController(
                 catalog = catalog,
-                difficulty = difficultyController,
-                dictionary = dictionaryController,
+                artifacts = artifacts,
                 translationLanguage = translation,
                 onOffered = onOffered,
                 dispatcher = dispatcher,
                 scope = this,
             ),
-            difficultyController,
-            dictionaryController,
+            artifacts,
         )
     }
 
@@ -128,11 +129,8 @@ class GuideDownloadControllerTest {
             listOf("lekto-difficulty-en.sqlite.gz", "lekto-dictionary-en-fr.sqlite.gz"),
             rig.download.state.artifacts.map { it.name },
         )
-        assertTrue(rig.difficulty.states.value.getValue("en").status is DifficultyState.Ready)
-        assertTrue(
-            rig.dictionary.states.value.getValue("lekto-dictionary-en-fr.sqlite.gz").status is
-                DictionaryPackState.Ready,
-        )
+        assertTrue(rig.artifacts.states.value.getValue(DIFFICULTY_EN).status is ArtifactState.Ready)
+        assertTrue(rig.artifacts.states.value.getValue(DICTIONARY_EN_FR).status is ArtifactState.Ready)
     }
 
     @Test
@@ -186,7 +184,7 @@ class GuideDownloadControllerTest {
         advanceUntilIdle()
 
         assertEquals(GuideDownloadPhase.REFUSED, rig.download.state.phase)
-        assertTrue(rig.difficulty.states.value.isEmpty(), "nothing was started")
+        assertTrue(rig.artifacts.states.value.isEmpty(), "nothing was started")
 
         rig.download.retry()
         advanceUntilIdle()
@@ -230,18 +228,17 @@ class GuideDownloadControllerTest {
         advanceUntilIdle()
 
         assertEquals(GuideDownloadPhase.INSTALLED, rig.download.state.phase)
-        assertTrue(rig.difficulty.states.value.getValue("en").status is DifficultyState.Ready)
-        assertTrue(
-            rig.dictionary.states.value.getValue("lekto-dictionary-en-fr.sqlite.gz").status is
-                DictionaryPackState.Ready,
-        )
+        assertTrue(rig.artifacts.states.value.getValue(DIFFICULTY_EN).status is ArtifactState.Ready)
+        assertTrue(rig.artifacts.states.value.getValue(DICTIONARY_EN_FR).status is ArtifactState.Ready)
     }
 
     @Test
     fun aFailedArtefactRetriesOnceTheFailureIsGone() = runTest {
         val tables = FakeDifficultyFiles(derived, "en")
         tables.failure = IllegalStateException("the network dropped")
-        val services = DifficultyServices { language -> DifficultyInstaller(derived, tables, tables, language) }
+        val services = DifficultyServices { language ->
+            ArtifactInstaller(derived, tables, DifficultyFormat(tables, language))
+        }
         val rig = rig(catalog(), difficulty = services)
 
         rig.download.start("en")
@@ -253,7 +250,7 @@ class GuideDownloadControllerTest {
         advanceUntilIdle()
 
         assertEquals(GuideDownloadPhase.INSTALLED, rig.download.state.phase)
-        assertTrue(rig.difficulty.states.value.getValue("en").status is DifficultyState.Ready)
+        assertTrue(rig.artifacts.states.value.getValue(DIFFICULTY_EN).status is ArtifactState.Ready)
     }
 
     @Test
@@ -298,7 +295,7 @@ class GuideDownloadControllerTest {
         )
     }
 
-    @Suppress("InjectDispatcher") // Two real threads, because the point is which one the work lands on.
+    @Suppress("InjectDispatcher", "LongMethod") // Two real threads; the setup names each piece it wires.
     @Test
     fun `the manifest is read on the injected dispatcher, not the composition scope`() = runBlocking {
         // Android forbids blocking network on the main thread. The composition's
@@ -318,12 +315,15 @@ class GuideDownloadControllerTest {
                 read.countDown()
             }
         }
-        val difficulty = DifficultyController(difficultyServices, work, scope)
-        val dictionary = DictionaryController(dictionaryServices, work, scope)
+        val artifacts = ArtifactInstallController(
+            difficulty = difficultyServices,
+            dictionary = dictionaryServices,
+            dispatcher = work,
+            scope = scope,
+        )
         val download = GuideDownloadController(
             catalog = catalog,
-            difficulty = difficulty,
-            dictionary = dictionary,
+            artifacts = artifacts,
             translationLanguage = { "fr" },
             dispatcher = work,
             scope = scope,
@@ -350,23 +350,25 @@ class GuideDownloadControllerTest {
         val release = CountDownLatch(1)
         val databases = FakeDifficultyFiles(derived, "en")
         val services = DifficultyServices { language ->
-            DifficultyInstaller(
+            ArtifactInstaller(
                 derived = derived,
                 downloader = PackDownloader { _, _, _ ->
                     started.countDown()
                     release.await()
                 },
-                databases = databases,
-                language = language,
+                format = DifficultyFormat(databases, language),
             )
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val difficulty = DifficultyController(services, Dispatchers.IO, scope)
-        val dictionary = DictionaryController(dictionaryServices, Dispatchers.IO, scope)
+        val artifacts = ArtifactInstallController(
+            difficulty = services,
+            dictionary = dictionaryServices,
+            dispatcher = Dispatchers.IO,
+            scope = scope,
+        )
         val download = GuideDownloadController(
             catalog = catalog(),
-            difficulty = difficulty,
-            dictionary = dictionary,
+            artifacts = artifacts,
             translationLanguage = { "fr" },
             dispatcher = Dispatchers.IO,
             scope = scope,
@@ -378,8 +380,8 @@ class GuideDownloadControllerTest {
         release.countDown()
 
         assertEquals(GuideDownloadPhase.STOPPED, download.state.phase)
-        assertFalse(difficulty.states.value.getValue("en").installing)
-        assertFalse(dictionary.states.value.getValue("lekto-dictionary-en-fr.sqlite.gz").installing)
+        assertFalse(artifacts.states.value.getValue(DIFFICULTY_EN).installing)
+        assertFalse(artifacts.states.value.getValue(DICTIONARY_EN_FR).installing)
         scope.cancel()
     }
 }

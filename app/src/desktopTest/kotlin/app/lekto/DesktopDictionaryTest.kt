@@ -1,8 +1,7 @@
 package app.lekto
 
-import app.lekto.core.dictionary.DictionaryPackState
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.dictionary.WordLookup
-import app.lekto.core.difficulty.DifficultyState
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +22,7 @@ class DesktopDictionaryTest {
         try {
             val services = desktopDictionary(root)
 
-            assertEquals(DictionaryPackState.NotInstalled, services.installer("en", "fr").status())
+            assertEquals(ArtifactState.NotInstalled, services.installer("en", "fr").status())
             assertTrue(services.lookup("en", "fr").lookup("blorple", "en") is WordLookup.Unavailable)
             assertTrue(
                 services.lookup("en", null).lookup("blorple", "en") is WordLookup.Unavailable,
@@ -40,7 +39,7 @@ class DesktopDictionaryTest {
         try {
             val services = desktopDifficulty(root)
 
-            assertEquals(DifficultyState.NotInstalled, services.installer("en").status())
+            assertEquals(ArtifactState.NotInstalled, services.installer("en").status())
             assertNull(services.table("en"))
         } finally {
             root.deleteRecursively()

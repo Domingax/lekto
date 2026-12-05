@@ -1,6 +1,7 @@
 package app.lekto.core.difficulty
 
 import app.lekto.core.CefrLevel
+import app.lekto.core.artifact.ArtifactMetadata
 import app.lekto.core.text.WordKey
 
 /**
@@ -14,15 +15,15 @@ import app.lekto.core.text.WordKey
  * SUBTLEX authors (docs/research/word-difficulty-data-licences.md).
  */
 data class DifficultyMetadata(
-    val formatVersion: Int,
-    val attribution: String?,
-    val license: String?,
-    val licenseUrl: String?,
-    val source: String?,
-    val sourceData: String?,
-    val modifications: String?,
-    val notice: String?,
-) {
+    override val formatVersion: Int,
+    override val attribution: String?,
+    override val license: String?,
+    override val licenseUrl: String?,
+    override val source: String?,
+    override val sourceData: String?,
+    override val modifications: String?,
+    override val notice: String?,
+) : ArtifactMetadata {
     companion object {
         /** Reads the metadata a difficulty table's `difficulty_metadata` rows carry. */
         fun from(formatVersion: Int, values: Map<String, String>): DifficultyMetadata = DifficultyMetadata(

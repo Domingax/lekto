@@ -1,4 +1,4 @@
-package app.lekto.core.dictionary
+package app.lekto.core.artifact
 
 /**
  * Thrown by a [PackDownloader] when the bytes it fetched hash to a different

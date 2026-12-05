@@ -1,12 +1,12 @@
 package app.lekto.testkit
 
-import app.lekto.core.dictionary.AssetChecksumMismatch
-import app.lekto.core.dictionary.DictionaryPackMissing
+import app.lekto.core.artifact.ArtifactMissing
+import app.lekto.core.artifact.AssetChecksumMismatch
+import app.lekto.core.artifact.PackDownloader
 import app.lekto.core.dictionary.PackDatabase
 import app.lekto.core.dictionary.PackDatabaseFactory
-import app.lekto.core.dictionary.PackDownloader
 import app.lekto.core.dictionary.PackRow
-import app.lekto.core.difficulty.DifficultyInstaller
+import app.lekto.core.difficulty.DifficultyFormat
 import app.lekto.core.difficulty.WordDifficulty
 import app.lekto.core.vault.DerivedAssetStore
 
@@ -65,13 +65,13 @@ class FakeDifficultyFiles(
         downloads++
         lastUrl = url
         if (!servedSha256.equals(sha256, ignoreCase = true)) throw AssetChecksumMismatch()
-        derived.put(DifficultyInstaller.pathOf(language), MARKER)
+        derived.put(DifficultyFormat.pathOf(language), MARKER)
     }
 
     override fun open(path: String): PackDatabase {
         openFailure?.let { throw it }
-        if (derived.get(DifficultyInstaller.pathOf(language)) == null) {
-            throw DictionaryPackMissing()
+        if (derived.get(DifficultyFormat.pathOf(language)) == null) {
+            throw ArtifactMissing()
         }
         return FakeDifficultyDatabase(version)
     }

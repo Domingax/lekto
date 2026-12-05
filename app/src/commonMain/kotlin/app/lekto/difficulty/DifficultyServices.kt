@@ -1,6 +1,6 @@
 package app.lekto.difficulty
 
-import app.lekto.core.difficulty.DifficultyInstaller
+import app.lekto.core.artifact.ArtifactInstaller
 import app.lekto.core.difficulty.WordDifficulty
 import app.lekto.core.text.baseLanguage
 
@@ -12,17 +12,17 @@ import app.lekto.core.text.baseLanguage
  * bundle, and a language the manifest publishes a table for is the only one that
  * ever gets one.
  */
-class DifficultyServices(installerFor: (String) -> DifficultyInstaller) {
+class DifficultyServices(installerFor: (String) -> ArtifactInstaller<WordDifficulty>) {
 
     private val newInstaller = installerFor
-    private val installers = mutableMapOf<String, DifficultyInstaller>()
+    private val installers = mutableMapOf<String, ArtifactInstaller<WordDifficulty>>()
 
     /**
      * [language]'s installer, built once and reused. Keyed by the base tag, like
      * the level record and the table's own path (ADR-0018), so a tag with a
      * subtag shares its base language's table.
      */
-    fun installer(language: String): DifficultyInstaller {
+    fun installer(language: String): ArtifactInstaller<WordDifficulty> {
         val base = baseLanguage(language)
         return installers.getOrPut(base) { newInstaller(base) }
     }

@@ -1,7 +1,8 @@
 package app.lekto.dictionary
 
+import app.lekto.core.artifact.ArtifactInstaller
 import app.lekto.core.dictionary.DictionaryLookup
-import app.lekto.core.dictionary.DictionaryPackInstaller
+import app.lekto.core.dictionary.DictionaryPack
 import app.lekto.core.dictionary.dictionaryLemmas
 import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.baseLanguage
@@ -20,11 +21,11 @@ import app.lekto.core.text.baseLanguage
  * fixed `fr`.
  */
 class DictionaryServices(
-    installerFor: (readingLanguage: String, translationLanguage: String) -> DictionaryPackInstaller,
+    installerFor: (readingLanguage: String, translationLanguage: String) -> ArtifactInstaller<DictionaryPack>,
 ) {
 
     private val newInstaller = installerFor
-    private val installers = mutableMapOf<Pair<String, String>, DictionaryPackInstaller>()
+    private val installers = mutableMapOf<Pair<String, String>, ArtifactInstaller<DictionaryPack>>()
 
     /**
      * The [readingLanguage] × [translationLanguage] pair's installer, built once
@@ -32,7 +33,7 @@ class DictionaryServices(
      * pack's own path (ADR-0018), so a tag with a subtag shares its base pair's
      * pack.
      */
-    fun installer(readingLanguage: String, translationLanguage: String): DictionaryPackInstaller {
+    fun installer(readingLanguage: String, translationLanguage: String): ArtifactInstaller<DictionaryPack> {
         val pair = baseLanguage(readingLanguage) to baseLanguage(translationLanguage)
         return installers.getOrPut(pair) { newInstaller(pair.first, pair.second) }
     }

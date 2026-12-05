@@ -1,5 +1,7 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.ArtifactMetadata
+
 /**
  * One definition and the French translations attached to it, in the pack's
  * order. This is the sense half of a [DictionaryEntry].
@@ -28,16 +30,16 @@ data class DictionaryEntry(
  * handshake: a reader refuses a pack it does not understand.
  */
 data class PackMetadata(
-    val formatVersion: Int,
-    val attribution: String?,
-    val license: String?,
-    val licenseUrl: String?,
+    override val formatVersion: Int,
+    override val attribution: String?,
+    override val license: String?,
+    override val licenseUrl: String?,
     val licenseFullTextUrl: String?,
-    val source: String?,
-    val sourceData: String?,
-    val modifications: String?,
-    val notice: String?,
-) {
+    override val source: String?,
+    override val sourceData: String?,
+    override val modifications: String?,
+    override val notice: String?,
+) : ArtifactMetadata {
     companion object {
         /** Reads the metadata a pack's `pack_metadata` table carries. */
         fun from(formatVersion: Int, values: Map<String, String>): PackMetadata = PackMetadata(

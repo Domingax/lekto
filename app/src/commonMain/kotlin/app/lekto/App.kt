@@ -52,6 +52,8 @@ import app.lekto.anki.AnkiResultSheet
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.AnkiWordSend
 import app.lekto.anki.languageFor
+import app.lekto.artifact.ArtifactInstallController
+import app.lekto.artifact.ArtifactUiState
 import app.lekto.catalogue.CatalogueActions
 import app.lekto.catalogue.CatalogueBookActions
 import app.lekto.catalogue.CatalogueBookScreen
@@ -60,6 +62,8 @@ import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.catalogue.CatalogueScreen
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
+import app.lekto.core.artifact.ArtifactMetadata
+import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.ReadingPosition
@@ -68,12 +72,10 @@ import app.lekto.core.book.SampleLibrary
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.DictionaryLookup
-import app.lekto.core.dictionary.DictionaryPackState
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.dictionary.firstGloss
 import app.lekto.core.dictionary.translationShortcut
-import app.lekto.core.difficulty.DifficultyState
 import app.lekto.core.guide.GuideProgressStore
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.language.LanguageCatalog
@@ -106,16 +108,12 @@ import app.lekto.core.theme.AppThemeStore
 import app.lekto.core.vocabulary.BookWords
 import app.lekto.core.vocabulary.Vocabulary
 import app.lekto.core.vocabulary.VocabularyEntry
-import app.lekto.dictionary.DictionaryController
 import app.lekto.dictionary.DictionaryServices
-import app.lekto.dictionary.DictionaryUiState
 import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
 import app.lekto.dictionary.WordLookupActions
 import app.lekto.dictionary.WordLookupPanel
-import app.lekto.difficulty.DifficultyController
 import app.lekto.difficulty.DifficultyServices
-import app.lekto.difficulty.DifficultyUiState
 import app.lekto.guide.GuideActions
 import app.lekto.guide.GuideController
 import app.lekto.guide.GuideDownloadController
@@ -460,10 +458,6 @@ fun App(
             if (samples?.savePosition(position) != true) environment.library.savePosition(position, blocks)
         }
     }
-    val dictionary = remember(environment.dictionary, environment.dispatcher) {
-        environment.dictionary?.let { services -> DictionaryController(services, environment.dispatcher) }
-    }
-    val dictionaryStates = dictionary?.states?.collectAsState()?.value.orEmpty()
     val vaultTransfer = remember(environment.vaultTransfer, environment.dispatcher, scope) {
         environment.vaultTransfer?.let { transfer -> VaultTransferController(transfer, environment.dispatcher, scope) }
     }
@@ -485,20 +479,30 @@ fun App(
             )
         }
     }
-    val difficulty = remember(environment.difficulty, environment.dispatcher) {
-        environment.difficulty?.let { services -> DifficultyController(services, environment.dispatcher) }
+    // The manifest-published artifacts' one state holder (issue #386): the
+    // **Difficulty table** and the **Dictionary pack** share one map, keyed by the
+    // manifest's artifact name, so the Languages surface and the Guide read the
+    // same facts. A successful install recolours the open book through the same
+    // mastery composition a save does (ADR-0030).
+    val artifacts = remember(environment.dictionary, environment.difficulty, environment.dispatcher, mastery) {
+        if (environment.dictionary == null && environment.difficulty == null) {
+            null
+        } else {
+            ArtifactInstallController(
+                difficulty = environment.difficulty,
+                dictionary = environment.dictionary,
+                dispatcher = environment.dispatcher,
+                onInstalled = { mastery?.invalidate() },
+            )
+        }
     }
-    val difficultyStates = difficulty?.states?.collectAsState()?.value.orEmpty()
+    val artifactStates = artifacts?.states?.collectAsState()?.value.orEmpty()
     // Inspect the cached manifest's languages at once — without fetching — so a
     // table or a pack already installed on this device is reported without the
     // reader having to open the Languages surface first (issues #148, #149).
-    LaunchedEffect(difficulty, environment.languages) {
+    LaunchedEffect(artifacts, environment.languages) {
         val cached = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
-        difficulty?.refresh(cached.orEmpty().map { offered -> offered.language })
-    }
-    LaunchedEffect(dictionary, environment.languages) {
-        val cached = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
-        dictionary?.refresh(cached.orEmpty())
+        artifacts?.refresh(cached.orEmpty())
     }
     // The **Languages** surface's catalogue (issue #146): the Language manifest
     // cached as a derived asset, its offered languages ordered by the books the
@@ -631,14 +635,13 @@ fun App(
     val guideProgress = remember(environment.guide) {
         environment.guide?.let { store -> GuideProgressController(store) }
     }
-    val guideDownload = remember(environment.samples, environment.languages, difficulty, dictionary, scope) {
+    val guideDownload = remember(environment.samples, environment.languages, artifacts, scope) {
         if (environment.samples == null) {
             null
         } else {
             GuideDownloadController(
                 catalog = environment.languages,
-                difficulty = difficulty,
-                dictionary = dictionary,
+                artifacts = artifacts,
                 translationLanguage = { languageSettings?.translationLanguage },
                 onOffered = { offered ->
                     languageSettings?.applyTranslationLanguageDefault(environment.systemLanguage, offered)
@@ -691,7 +694,7 @@ fun App(
     }
     val readingLanguages = readingLanguagesOf(state.books)
     val settings = Settings(
-        dictionary = dictionary,
+        dictionary = environment.dictionary,
         mastery = mastery,
         vaultTransfer = vaultTransfer,
         provider = provider,
@@ -753,9 +756,8 @@ fun App(
                         readingPreferences,
                         appTheme,
                         lemmas,
-                        difficulty,
-                        difficultyStates,
-                        dictionaryStates,
+                        artifacts,
+                        artifactStates,
                         anki,
                         ankiState,
                         onOpenGuide = {
@@ -802,9 +804,8 @@ private fun AppScreens(
     readingPreferences: ReadingPreferencesController?,
     appTheme: AppThemeController?,
     lemmas: LemmaLookup,
-    difficulty: DifficultyController?,
-    difficultyStates: Map<String, DifficultyUiState>,
-    dictionaryStates: Map<String, DictionaryUiState>,
+    artifacts: ArtifactInstallController?,
+    artifactStates: Map<String, ArtifactUiState>,
     anki: AnkiController?,
     ankiState: AnkiUiState,
     onOpenGuide: () -> Unit,
@@ -820,6 +821,16 @@ private fun AppScreens(
     // theme, a finished book — speak here, where the write is wired.
     val announce = LocalAnnouncer.current
     val texts = LocalAppTexts.current
+    // The manifest's offered languages, read here so the attribution screen can
+    // tell a pack's state from a table's in the one shared map (issue #386). The
+    // cached catalogue is the fallback because Settings ▸ Attribution is reachable
+    // without ever opening Languages, and the old per-kind maps were refreshed at
+    // launch; without it an installed artifact would render as not installed.
+    val liveLanguages = language?.state?.collectAsState()?.value?.languages.orEmpty()
+    val cachedLanguages = remember(environment.languages) {
+        (environment.languages?.status() as? LanguageCatalogState.Available)?.languages.orEmpty()
+    }
+    val offered = liveLanguages.ifEmpty { cachedLanguages }
     // The shell's own stack: a reader covers the shell and is not one of its
     // places, so the bar keeps the section the reader left (issue #336).
     val shell = stack.shell
@@ -938,13 +949,8 @@ private fun AppScreens(
                     ScreenHost(stack = shell) { target ->
                         when (target) {
                             is Destination.Attribution -> AttributionScreen(
-                                metadata = dictionaryStates.values
-                                    .firstNotNullOfOrNull { state ->
-                                        (state.status as? DictionaryPackState.Ready)?.metadata
-                                    },
-                                difficulty = difficultyStates.toSortedMap().values.firstNotNullOfOrNull { state ->
-                                    (state.status as? DifficultyState.Ready)?.metadata
-                                },
+                                metadata = dictionaryAttribution(offered, artifactStates),
+                                difficulty = difficultyAttribution(offered, artifactStates),
                                 catalogue = environment.catalogue,
                                 model = settings.state.translation.model,
                                 onBack = { stack = stack.back() },
@@ -1015,8 +1021,7 @@ private fun AppScreens(
 
                             Destination.Languages -> LanguagesDestination(
                                 language = language,
-                                difficulty = difficulty,
-                                dictionary = settings.dictionary,
+                                artifacts = artifacts,
                                 mastery = mastery,
                                 languageSettings = languageSettings,
                                 systemLanguage = environment.systemLanguage,
@@ -1226,7 +1231,7 @@ internal data class WordSelection(val tap: WordTap, val result: WordLookup)
 private fun ReaderDestination(
     reading: Destination.Reading,
     environment: AppEnvironment,
-    dictionary: DictionaryController?,
+    dictionary: DictionaryServices?,
     scope: CoroutineScope,
     progress: ReadingProgressWriter,
     mastery: MasteryController?,
@@ -1287,7 +1292,7 @@ private fun ReaderDestination(
 private fun ReaderLoaded(
     session: ReadingSession,
     environment: AppEnvironment,
-    dictionary: DictionaryController?,
+    dictionary: DictionaryServices?,
     scope: CoroutineScope,
     progress: ReadingProgressWriter,
     mastery: MasteryController?,
@@ -1380,7 +1385,7 @@ private fun ReaderLoaded(
         onDownloadModel = translation::redownload,
         onUseProvider = translation::useProvider,
         onOpenSettings = onOpenSettings,
-        onWordTap = wordTapHandler(dictionary, scope, chosenLanguage) { tap, result ->
+        onWordTap = wordTapHandler(dictionary, environment.dispatcher, scope, chosenLanguage) { tap, result ->
             phrase = null
             translation.dismiss()
             selection = WordSelection(tap, result)
@@ -1595,13 +1600,31 @@ internal class Lookup(
     val hasPanel: Boolean get() = selection != null || phrase != null
 }
 
+/** The first installed **Dictionary pack**'s metadata, found through the offered pairs. */
+private fun dictionaryAttribution(
+    languages: List<OfferedLanguage>,
+    states: Map<String, ArtifactUiState>,
+): ArtifactMetadata? = languages.asSequence()
+    .flatMap { offered -> offered.dictionaries.asSequence() }
+    .mapNotNull { dictionary -> (states[dictionary.artifact.name]?.status as? ArtifactState.Ready)?.metadata }
+    .firstOrNull()
+
+/** The first installed **Difficulty table**'s metadata, found through the offered languages. */
+private fun difficultyAttribution(
+    languages: List<OfferedLanguage>,
+    states: Map<String, ArtifactUiState>,
+): ArtifactMetadata? = languages.asSequence()
+    .mapNotNull(OfferedLanguage::difficulty)
+    .mapNotNull { artifact -> (states[artifact.name]?.status as? ArtifactState.Ready)?.metadata }
+    .firstOrNull()
+
 /**
  * The settings surface's live pieces, bundled so [AppScreens] stays within the
  * parameter bound: the controllers its screens drive and the state they render.
  */
 @Suppress("LongParameterList") // The settings controllers; bundling a bundle adds a type, not clarity.
 private class Settings(
-    val dictionary: DictionaryController?,
+    val dictionary: DictionaryServices?,
     val mastery: MasteryController?,
     val vaultTransfer: VaultTransferController?,
     val provider: ProviderController?,
@@ -2050,8 +2073,10 @@ private fun derivedTranslations(
  * context sentence and the reader can keep it highlighted behind the panel
  * (issues #19 and #22).
  */
+@Suppress("LongParameterList") // The services, the dispatcher, the scope, the language and the answer are independent.
 internal fun wordTapHandler(
-    dictionary: DictionaryController?,
+    dictionary: DictionaryServices?,
+    dispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
     translationLanguage: String?,
     onLookup: (WordTap, WordLookup) -> Unit,
@@ -2059,8 +2084,12 @@ internal fun wordTapHandler(
     if (dictionary == null) {
         onLookup(tap, WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED))
     } else {
+        // The pair is resolved on the caller's (UI) thread, so the services'
+        // per-pair installer cache is only ever written from one thread; only the
+        // blocking query moves off it (docs/development.md, "Deterministic seams").
+        val lookup = dictionary.lookup(tap.token.key.language, translationLanguage)
         scope.launch {
-            onLookup(tap, dictionary.lookUp(tap.token.surface, tap.token.key.language, translationLanguage))
+            onLookup(tap, withContext(dispatcher) { lookup.lookup(tap.token.surface, tap.token.key.language) })
         }
     }
 }

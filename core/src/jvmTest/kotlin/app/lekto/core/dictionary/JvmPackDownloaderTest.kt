@@ -1,5 +1,6 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.AssetChecksumMismatch
 import app.lekto.testkit.MISMATCHED_SHA256
 import com.sun.net.httpserver.HttpServer
 import io.kotest.core.spec.style.FunSpec

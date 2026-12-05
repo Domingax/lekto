@@ -2,6 +2,7 @@ package app.lekto.core.dictionary
 
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import app.lekto.core.artifact.ArtifactMissing
 import java.io.File
 
 /**
@@ -26,12 +27,12 @@ class AndroidPackDatabase(private val database: SQLiteDatabase) : PackDatabase {
     }
 }
 
-/** Opens the read-only Android SQLite pack at a `storedPath`; throws [DictionaryPackMissing] when there is none. */
+/** Opens the read-only Android SQLite pack at a `storedPath`; throws [ArtifactMissing] when there is none. */
 object AndroidPackDatabaseFactory : PackDatabaseFactory {
 
     override fun open(path: String): PackDatabase {
         val file = File(path)
-        if (!file.isFile) throw DictionaryPackMissing()
+        if (!file.isFile) throw ArtifactMissing()
         // The non-deprecated `openDatabase(File, OpenParams)` (API 27), not the
         // 3-arg overload the minSdk-24 floor once forced; the `isFile` check above
         // rules out the create path, so `OPEN_READONLY` is the only parameter.

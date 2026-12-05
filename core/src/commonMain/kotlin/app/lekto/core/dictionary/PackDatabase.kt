@@ -1,5 +1,7 @@
 package app.lekto.core.dictionary
 
+import app.lekto.core.artifact.ArtifactMissing
+
 /** One row of a pack query: the column values in order, with SQL `NULL` as `null`. */
 typealias PackRow = List<String?>
 
@@ -23,14 +25,11 @@ interface PackDatabase : AutoCloseable {
 
 /**
  * Opens a pack database by its app-private platform path. It throws
- * [DictionaryPackMissing] when no pack is installed there, so absence is a
- * distinct outcome from a corrupt file (which surfaces as a read failure). The
- * path is opaque to `commonMain` (ADR-0017); the platform backs this and never
- * leaks a folder assumption upward.
+ * [ArtifactMissing] when no pack is installed there, so absence is a distinct
+ * outcome from a corrupt file (which surfaces as a read failure). The path is
+ * opaque to `commonMain` (ADR-0017); the platform backs this and never leaks a
+ * folder assumption upward.
  */
 fun interface PackDatabaseFactory {
     fun open(path: String): PackDatabase
 }
-
-/** Thrown by [PackDatabaseFactory.open] when no pack file lives at the path. */
-class DictionaryPackMissing : Exception("no dictionary pack is installed")
