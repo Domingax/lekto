@@ -18,10 +18,4 @@ class SampleIdentityTest :
             Sample.isIdentity("b1") shouldBe false
             Sample.isIdentity("Sample:fr") shouldBe false
         }
-
-        test("the language is what follows the prefix, and absent otherwise") {
-            Sample.languageOf("sample:fr") shouldBe "fr"
-            Sample.languageOf("sample:") shouldBe null
-            Sample.languageOf("b1") shouldBe null
-        }
     })

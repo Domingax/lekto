@@ -59,12 +59,6 @@ data class Sample(
          * device holds the file, so it is never routed to the **Vault**.
          */
         fun isIdentity(id: String): Boolean = id.startsWith(IDENTITY_PREFIX)
-
-        /** The reading language [id] names, or `null` when [id] is not a sample identity. */
-        fun languageOf(id: String): String? = id
-            .takeIf(::isIdentity)
-            ?.removePrefix(IDENTITY_PREFIX)
-            ?.takeIf(String::isNotEmpty)
     }
 }
 
