@@ -31,7 +31,7 @@ import app.lekto.testkit.InMemoryVaultFileSystem
 import app.lekto.testkit.InMemoryVaultStore
 import app.lekto.testkit.deterministicSeams
 import app.lekto.testkit.testVaultRecord
-import app.lekto.ui.SNACKBAR_TAG
+import app.lekto.ui.SNACKBAR_MESSAGE_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -82,7 +82,9 @@ class AppVaultSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { exported != null }
         val bundle = VaultCodec.decodeBundle(checkNotNull(exported).decodeToString())
         assertEquals(listOf("a"), bundle.records.map { it.id })
-        compose.onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_MESSAGE_TAG)
+            .assertIsDisplayed()
+            .assertTextContains("Vault exported", substring = true)
     }
 
     @Test
@@ -100,7 +102,9 @@ class AppVaultSemanticsTest {
         compose.onNodeWithText("Import vault").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { vault.get("restored") != null }
 
-        compose.onNodeWithTag(SNACKBAR_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(SNACKBAR_MESSAGE_TAG)
+            .assertIsDisplayed()
+            .assertTextContains("Vault imported", substring = true)
         // The shell's Library item is outside Settings' own scroll, so it is
         // reachable however far down the reader scrolled (issue #185).
         compose.onNodeWithTag(shellSectionTag(ShellSection.LIBRARY)).performClick()

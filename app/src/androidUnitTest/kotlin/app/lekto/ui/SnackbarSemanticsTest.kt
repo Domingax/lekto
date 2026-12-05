@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,13 +36,36 @@ class SnackbarSemanticsTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun theActionIsAButtonAndCallsBack() {
+    fun theActionIsAButtonThatDismisses() {
         var acted = false
-        compose.setContent { Host(actionLabel = "Retry", onAction = { acted = true }) }
+        var dismissed = false
+        compose.setContent {
+            Host(
+                actionLabel = "Retry",
+                onAction = { acted = true },
+                onDismiss = { dismissed = true },
+            )
+        }
 
         compose.onNodeWithTag(SNACKBAR_ACTION_TAG).assertIsDisplayed().performClick()
 
         assertTrue(acted)
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun theTouchClientHasNoVisibleCloseAndTalksBackADismiss() {
+        var dismissed = false
+        compose.setContent { Host(onDismiss = { dismissed = true }) }
+
+        compose.onNodeWithTag(SNACKBAR_CLOSE_TAG).assertDoesNotExist()
+        val actions = compose.onNodeWithTag(SNACKBAR_TAG)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+        val close = actions.first { action -> action.label == "Close" }
+
+        assertTrue(close.action())
+        assertTrue(dismissed)
     }
 
     @Test
@@ -98,6 +122,7 @@ class SnackbarSemanticsTest {
     }
 
     @Composable
+    @Suppress("LongParameterList") // The test drives every snackbar parameter from one place.
     private fun Host(
         shown: Boolean = true,
         actionLabel: String? = null,

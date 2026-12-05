@@ -12,7 +12,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -52,7 +51,8 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36]) // `android-compileSdk`; Robolectric 4.16 supports API 36.
-@Suppress("TooManyFunctions") // One behaviour, one test; splitting the class hides the surface's contract.
+// One behaviour, one test; splitting the class hides the surface's contract.
+@Suppress("TooManyFunctions", "LargeClass")
 class LanguagesScreenSemanticsTest {
 
     @get:Rule
@@ -363,6 +363,25 @@ class LanguagesScreenSemanticsTest {
         compose.onNodeWithTag(SNACKBAR_TAG).performTouchInput { swipeLeft() }
 
         assertEquals("en", dismissed)
+    }
+
+    @Test
+    fun theFirstVisibleFailureIsTheOneShown() {
+        render(
+            LanguagesUiState(
+                languages = listOf(
+                    testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY)),
+                    testOfferedLanguage("fr", difficulty = testOfferedArtifact(DIFFICULTY)),
+                ),
+                available = true,
+            ),
+            difficulty = mapOf(
+                "fr" to DifficultyUiState(error = AppMessage.core("The French table failed.")),
+                "en" to DifficultyUiState(error = AppMessage.core("The English table failed.")),
+            ),
+        )
+
+        compose.onNodeWithText("English · The English table failed.").assertIsDisplayed()
     }
 
     @Test

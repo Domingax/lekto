@@ -40,7 +40,9 @@ new shapes. The Library's header Import becomes an outlined button with the
 failed download moves its `Retry` into the action bar's snackbar; the Library,
 Vault and Languages dismissals become snackbars; and `ui/Snackbar.kt` joins the
 interaction layer with a screenshot golden. The tests gain a snackbar semantics
-suite on both clients and a bounds check for the header's **Reload list**.
+suite on both clients and a bounds check for the header's **Reload list**. It
+supersedes only the Import-affordance sentence at the end of ADR-0057; the rest
+of that decision — the Catalogue is a shell section — stands.
 
 **Rejected.** Keeping the inline block and merely restyling `Fermer` — that keeps
 the word-shaped control the issue was about. A Material `Snackbar` — it owns a

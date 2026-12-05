@@ -21,13 +21,21 @@ import kotlin.test.assertTrue
 class SnackbarSemanticsTest {
 
     @Test
-    fun theActionIsAButtonAndCallsBack() = runComposeUiTest {
+    fun theActionIsAButtonThatDismisses() = runComposeUiTest {
         var acted = false
-        setContent { Host(actionLabel = "Retry", onAction = { acted = true }) }
+        var dismissed = false
+        setContent {
+            Host(
+                actionLabel = "Retry",
+                onAction = { acted = true },
+                onDismiss = { dismissed = true },
+            )
+        }
 
         onNodeWithTag(SNACKBAR_ACTION_TAG).assertIsDisplayed().performClick()
 
         assertTrue(acted)
+        assertTrue(dismissed)
     }
 
     @Test
@@ -84,6 +92,7 @@ class SnackbarSemanticsTest {
     }
 
     @Composable
+    @Suppress("LongParameterList") // The test drives every snackbar parameter from one place.
     private fun Host(
         shown: Boolean = true,
         actionLabel: String? = null,

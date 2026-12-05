@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -195,7 +196,7 @@ class CatalogueBookScreenSemanticsTest {
         compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).performClick()
         awaitTag(CATALOGUE_FAILURE_TAG)
         compose.onNodeWithText("Download failed.").assertIsDisplayed()
-        compose.onNodeWithTag(CATALOGUE_RETRY_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(CATALOGUE_RETRY_TAG).assertIsDisplayed().assertTextEquals("Retry")
         compose.onNodeWithTag(CATALOGUE_DOWNLOAD_TAG).assertDoesNotExist()
 
         compose.onNodeWithTag(CATALOGUE_BACK_TAG).performClick()

@@ -93,6 +93,16 @@ class VaultSettingsScreenSemanticsTest {
     }
 
     @Test
+    fun aVaultFailureStaysUntilItIsDismissed() = runComposeUiTest {
+        vault(vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")))
+
+        mainClock.advanceTimeBy(10_000L)
+        waitForIdle()
+
+        onNodeWithText("That file isn't a Lekto vault.").assertIsDisplayed()
+    }
+
+    @Test
     fun exportingInProgressDisablesTheActions() = runComposeUiTest {
         vault(vault = VaultUiState(available = true, transferring = true))
 

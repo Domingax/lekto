@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -45,7 +44,6 @@ import app.lekto.theme.MotionPolicy
 import app.lekto.ui.ACTION_ICON_SIZE
 import app.lekto.ui.FilledAction
 import app.lekto.ui.OutlinedAction
-import app.lekto.ui.SNACKBAR_MAX_WIDTH
 import app.lekto.ui.ScrollEdge
 import app.lekto.ui.SearchField
 import app.lekto.ui.Snackbar
@@ -53,6 +51,7 @@ import app.lekto.ui.ToggleChip
 import app.lekto.ui.icons.Import
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.sectionTitle
+import app.lekto.ui.snackbarSlot
 
 /** The test tag on the Library's search field (issue #173). */
 internal const val LIBRARY_SEARCH_TAG: String = "library-search"
@@ -142,41 +141,24 @@ fun LibraryScreen(
     levelLine: AppMessage? = null,
 ) {
     var pending by remember { mutableStateOf<PendingDelete?>(null) }
-    val texts = LocalAppTexts.current
     // The shelf enters once per screen entry, not on every refresh, search or
     // filter: the timeline lives here, above the lazy grid (issue #337).
     val entrance = rememberShelfEntrance(MotionPolicy(LocalReduceMotion.current))
 
     CompositionLocalProvider(LocalBookCovers provides covers, LocalBookSnippets provides snippets) {
         Box(modifier.fillMaxSize()) {
-            Column(
-                Modifier.fillMaxSize().padding(
-                    horizontal = LektoSpacing.ScreenEdge,
-                    vertical = LektoSpacing.InsidePanel,
-                ),
-            ) {
-                LibraryHeader(hasRows = state.hasRows, importing = state.importing, onImport = actions.onImport)
-                LibraryNarrowing(state, actions)
-                if (state.importing) Importing(state.progress)
-                state.sampleFailure?.let { message -> SampleFailure(texts.message(message)) }
-                LibraryBody(
-                    state,
-                    actions,
-                    entrance,
-                    onDelete = { target -> pending = PendingDelete.VaultBook(target) },
-                    onSampleDelete = { pending = PendingDelete.Sample },
-                    levelLine = levelLine,
-                )
-            }
+            LibraryContent(
+                state = state,
+                actions = actions,
+                entrance = entrance,
+                onPending = { target -> pending = target },
+                levelLine = levelLine,
+            )
             state.error?.let { message ->
-                Snackbar(
-                    message = texts.message(message),
+                LibraryFailureSnackbar(
+                    message = message,
                     onDismiss = actions.onDismissError,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = LektoSpacing.ScreenEdge)
-                        .padding(bottom = LektoSpacing.InsidePanel)
-                        .widthIn(max = SNACKBAR_MAX_WIDTH),
+                    modifier = snackbarSlot(),
                 )
             }
         }
@@ -193,6 +175,49 @@ fun LibraryScreen(
             onDismiss = { pending = null },
         )
     }
+}
+
+/** The screen's stack of chrome and shelf, lifted out so the root stays the state and the two overlays. */
+@Composable
+@Suppress("LongParameterList") // The state, its actions, the entrance, the delete request and the level line.
+private fun LibraryContent(
+    state: LibraryUiState,
+    actions: LibraryActions,
+    entrance: ShelfEntranceState,
+    onPending: (PendingDelete) -> Unit,
+    levelLine: AppMessage?,
+) {
+    val texts = LocalAppTexts.current
+    Column(
+        Modifier.fillMaxSize().padding(
+            horizontal = LektoSpacing.ScreenEdge,
+            vertical = LektoSpacing.InsidePanel,
+        ),
+    ) {
+        LibraryHeader(hasRows = state.hasRows, importing = state.importing, onImport = actions.onImport)
+        LibraryNarrowing(state, actions)
+        if (state.importing) Importing(state.progress)
+        state.sampleFailure?.let { message -> SampleFailure(texts.message(message)) }
+        LibraryBody(
+            state,
+            actions,
+            entrance,
+            onDelete = { target -> onPending(PendingDelete.VaultBook(target)) },
+            onSampleDelete = { onPending(PendingDelete.Sample) },
+            levelLine = levelLine,
+        )
+    }
+}
+
+/** The library's one failure, at the foot of the screen above the shell's navigation (ADR-0059). */
+@Composable
+private fun LibraryFailureSnackbar(message: AppMessage, onDismiss: () -> Unit, modifier: Modifier) {
+    val texts = LocalAppTexts.current
+    Snackbar(
+        message = texts.message(message),
+        onDismiss = onDismiss,
+        modifier = modifier,
+    )
 }
 
 /**

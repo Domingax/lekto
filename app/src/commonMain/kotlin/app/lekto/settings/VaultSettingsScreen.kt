@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -36,12 +34,12 @@ import app.lekto.ui.FilledAction
 import app.lekto.ui.OutlinedAction
 import app.lekto.ui.Pressable
 import app.lekto.ui.SNACKBAR_AUTO_DISMISS_MILLIS
-import app.lekto.ui.SNACKBAR_MAX_WIDTH
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.Snackbar
 import app.lekto.ui.TextAction
 import app.lekto.ui.icons.Info
 import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.snackbarSlot
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -111,31 +109,31 @@ fun VaultSettingsScreen(
                 SyncForm(sync, actions, now)
             }
         }
-        val failure = vault.error
-        val success = vault.message
-        when {
-            failure != null -> Snackbar(
-                message = texts.message(failure),
-                onDismiss = actions.onDismissVaultMessage,
-                modifier = snackbarModifier(),
-            )
-
-            success != null -> Snackbar(
-                message = texts.message(success),
-                onDismiss = actions.onDismissVaultMessage,
-                autoDismissMillis = SNACKBAR_AUTO_DISMISS_MILLIS,
-                modifier = snackbarModifier(),
-            )
-        }
+        VaultOutcomeSnackbar(vault, actions)
     }
 }
 
-/** A vault snackbar's place: the foot of the screen, above the shell's navigation. */
-private fun BoxScope.snackbarModifier(): Modifier = Modifier
-    .align(Alignment.BottomCenter)
-    .padding(horizontal = LektoSpacing.ScreenEdge)
-    .padding(bottom = LektoSpacing.InsidePanel)
-    .widthIn(max = SNACKBAR_MAX_WIDTH)
+/** The last export or import, as the screen's one snackbar: failure first, then success. */
+@Composable
+private fun BoxScope.VaultOutcomeSnackbar(vault: VaultUiState, actions: SettingsActions) {
+    val texts = LocalAppTexts.current
+    val failure = vault.error
+    val success = vault.message
+    when {
+        failure != null -> Snackbar(
+            message = texts.message(failure),
+            onDismiss = actions.onDismissVaultMessage,
+            modifier = snackbarSlot(),
+        )
+
+        success != null -> Snackbar(
+            message = texts.message(success),
+            onDismiss = actions.onDismissVaultMessage,
+            autoDismissMillis = SNACKBAR_AUTO_DISMISS_MILLIS,
+            modifier = snackbarSlot(),
+        )
+    }
+}
 
 /** The vault's export and import; the last outcome is the screen's snackbar. */
 @Composable

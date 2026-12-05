@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -253,7 +254,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
-        onNodeWithText("Clear search").performClick()
+        onNodeWithText("Clear search").assertHasClickAction().performClick()
 
         kotlin.test.assertTrue(cleared)
     }
@@ -266,7 +267,7 @@ class LibraryScreenSemanticsTest {
         var imported = false
         setContent { Library(books(book), onImport = { imported = true }) }
 
-        onNodeWithText("Import").assertIsDisplayed().performClick()
+        onNodeWithText("Import").assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue(imported, "the word beside the title imports")
         onNodeWithText("Settings").assertDoesNotExist()
@@ -434,7 +435,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithText("All your books are finished.").assertIsDisplayed()
-        onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().performClick()
+        onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue(shownAll)
     }

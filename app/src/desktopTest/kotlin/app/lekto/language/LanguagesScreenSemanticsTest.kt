@@ -40,7 +40,8 @@ import kotlin.test.assertTrue
  * `core`; this lane pins what the reader sees.
  */
 @OptIn(ExperimentalTestApi::class)
-@Suppress("TooManyFunctions") // One behaviour, one test; splitting the class hides the surface's contract.
+// One behaviour, one test; splitting the class hides the surface's contract.
+@Suppress("TooManyFunctions", "LargeClass")
 class LanguagesScreenSemanticsTest {
 
     @Test
@@ -348,6 +349,25 @@ class LanguagesScreenSemanticsTest {
         onNodeWithTag(languageDifficultyDismissTag("en")).performClick()
 
         assertEquals("en", dismissed)
+    }
+
+    @Test
+    fun theFirstVisibleFailureIsTheOneShown() = runComposeUiTest {
+        render(
+            LanguagesUiState(
+                languages = listOf(
+                    testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY)),
+                    testOfferedLanguage("fr", difficulty = testOfferedArtifact(DIFFICULTY)),
+                ),
+                available = true,
+            ),
+            difficulty = mapOf(
+                "fr" to DifficultyUiState(error = AppMessage.core("The French table failed.")),
+                "en" to DifficultyUiState(error = AppMessage.core("The English table failed.")),
+            ),
+        )
+
+        onNodeWithText("English · The English table failed.").assertIsDisplayed()
     }
 
     @Test

@@ -2,10 +2,12 @@ package app.lekto.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,10 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -38,6 +36,9 @@ import kotlinx.coroutines.delay
 /** The test tag on a snackbar's container, so a UI test can find the one that is showing. */
 internal const val SNACKBAR_TAG: String = "snackbar"
 
+/** The test tag on a snackbar's message, so a UI test can read the receipt it carries. */
+internal const val SNACKBAR_MESSAGE_TAG: String = "snackbar-message"
+
 /** The test tag on a snackbar's action, when the call site does not name its own. */
 internal const val SNACKBAR_ACTION_TAG: String = "snackbar-action"
 
@@ -49,6 +50,18 @@ internal const val SNACKBAR_AUTO_DISMISS_MILLIS: Long = 4_000L
 
 /** The widest a snackbar grows on a wide window; the message stays one readable column. */
 internal val SNACKBAR_MAX_WIDTH = 480.dp
+
+/**
+ * The foot-of-screen slot a screen's one snackbar uses: centred above the shell's
+ * navigation, inset by the screen edge and the panel's own air. A screen inside a
+ * [Box] calls it from that scope, so the placement is one fact rather than one
+ * copy per screen.
+ */
+internal fun BoxScope.snackbarSlot(): Modifier = Modifier
+    .align(Alignment.BottomCenter)
+    .padding(horizontal = LektoSpacing.ScreenEdge)
+    .padding(bottom = LektoSpacing.InsidePanel)
+    .widthIn(max = SNACKBAR_MAX_WIDTH)
 
 /**
  * A transient message at the foot of a screen (docs/design.md §8; ADR-0059): the
@@ -85,69 +98,98 @@ internal fun Snackbar(
 ) {
     val texts = LocalAppTexts.current
     val announcer = LocalAnnouncer.current
-    val closeLabel = texts[TextKey.CLOSE]
-    var dismissed by remember(message) { mutableStateOf(false) }
-    val dismiss = {
-        if (!dismissed) {
-            dismissed = true
-            onDismiss()
-        }
-    }
     LaunchedEffect(message) { announcer?.announce(message) }
     LaunchedEffect(message, autoDismissMillis) {
         if (autoDismissMillis != null) {
             delay(autoDismissMillis)
-            dismiss()
+            onDismiss()
         }
     }
-    val content: @Composable (Modifier) -> Unit = { layout ->
-        SnackbarFrame(
-            modifier = layout
-                .testTag(tag)
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(closeLabel) {
-                            dismiss()
-                            true
-                        },
-                    )
-                },
-            message = {
-                Text(
-                    text = message,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            action = actionLabel?.let { label ->
-                {
-                    SnackbarAction(label, actionTag) { onAction?.invoke() }
-                }
-            },
-            close = if (!touchClient) {
-                {
-                    SnackbarClose(closeLabel, closeTag, dismiss)
-                }
-            } else {
-                null
-            },
-        )
-    }
+    require(actionLabel == null || onAction != null) { "A snackbar action needs a click" }
+    val spec = SnackbarSpec(
+        message = message,
+        closeLabel = texts[TextKey.CLOSE],
+        actionLabel = actionLabel,
+        onAction = onAction,
+        tag = tag,
+        actionTag = actionTag,
+        closeTag = closeTag,
+        onDismiss = onDismiss,
+    )
+    SnackbarBody(spec, modifier)
+}
+
+/** Everything one snackbar draws, bundled so the platform branches do not thread eight values each. */
+@Suppress("LongParameterList") // One message's values, deliberately carried as one value.
+private class SnackbarSpec(
+    val message: String,
+    val closeLabel: String,
+    val actionLabel: String?,
+    val onAction: (() -> Unit)?,
+    val tag: String,
+    val actionTag: String,
+    val closeTag: String,
+    val onDismiss: () -> Unit,
+)
+
+/** The touch client's swipe wrapper, or the pointer client's frame. */
+@Composable
+private fun SnackbarBody(spec: SnackbarSpec, modifier: Modifier) {
     if (touchClient) {
         val state = rememberSwipeToDismissBoxState()
         LaunchedEffect(state.currentValue) {
-            if (state.currentValue != SwipeToDismissBoxValue.Settled) dismiss()
+            if (state.currentValue != SwipeToDismissBoxValue.Settled) spec.onDismiss()
         }
         SwipeToDismissBox(
             state = state,
             backgroundContent = {},
             modifier = modifier,
-        ) { content(Modifier.fillMaxWidth()) }
+        ) { SnackbarContent(spec, Modifier.fillMaxWidth()) }
     } else {
-        content(modifier)
+        SnackbarContent(spec, modifier)
     }
+}
+
+/** The snackbar's own frame, tags and accessibility action. */
+@Composable
+private fun SnackbarContent(spec: SnackbarSpec, modifier: Modifier) {
+    SnackbarFrame(
+        modifier = modifier
+            .testTag(spec.tag)
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(spec.closeLabel) {
+                        spec.onDismiss()
+                        true
+                    },
+                )
+            },
+        message = {
+            Text(
+                text = spec.message,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag(SNACKBAR_MESSAGE_TAG),
+            )
+        },
+        action = spec.actionLabel?.let { label ->
+            {
+                SnackbarActionButton(label, spec.actionTag) {
+                    spec.onAction?.invoke()
+                    spec.onDismiss()
+                }
+            }
+        },
+        close = if (!touchClient) {
+            {
+                SnackbarClose(spec.closeLabel, spec.closeTag, spec.onDismiss)
+            }
+        } else {
+            null
+        },
+    )
 }
 
 /**
@@ -181,7 +223,7 @@ internal fun SnackbarFrame(
 
 /** A snackbar's action: a quiet text control on the inverse surface, with the white ink wash. */
 @Composable
-private fun SnackbarAction(label: String, tag: String, onClick: () -> Unit) {
+private fun SnackbarActionButton(label: String, tag: String, onClick: () -> Unit) {
     Pressable(
         onClick = onClick,
         modifier = Modifier.testTag(tag),

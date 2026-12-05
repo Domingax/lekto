@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -242,7 +243,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
-        compose.onNodeWithText("Clear search").performClick()
+        compose.onNodeWithText("Clear search").assertHasClickAction().performClick()
 
         assertTrue(cleared)
     }
@@ -255,7 +256,7 @@ class LibraryScreenSemanticsTest {
         var imported = false
         compose.setContent { Library(books(book), onImport = { imported = true }) }
 
-        compose.onNodeWithText("Import").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Import").assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue("the word beside the title imports", imported)
         compose.onNodeWithText("Settings").assertDoesNotExist()
@@ -424,7 +425,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithText("All your books are finished.").assertIsDisplayed()
-        compose.onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LIBRARY_SHOW_ALL_TAG).assertIsDisplayed().assertHasClickAction().performClick()
 
         assertTrue(shownAll)
     }

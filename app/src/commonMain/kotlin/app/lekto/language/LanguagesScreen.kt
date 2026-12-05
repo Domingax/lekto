@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.DropdownMenu
@@ -45,13 +44,13 @@ import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalFocusReturn
 import app.lekto.ui.MenuAction
 import app.lekto.ui.OutlinedAction
-import app.lekto.ui.SNACKBAR_MAX_WIDTH
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.Snackbar
 import app.lekto.ui.TextAction
 import app.lekto.ui.focusReturnOrigin
 import app.lekto.ui.icons.ChevronRight
 import app.lekto.ui.icons.LektoIcons
+import app.lekto.ui.snackbarSlot
 
 /** The test tag on the **Reload list** action, so a UI test can click exactly it. */
 const val LANGUAGES_RELOAD_TAG: String = "languages-reload"
@@ -196,11 +195,7 @@ fun LanguagesScreen(
                 message = failure.message,
                 onDismiss = failure.onDismiss,
                 closeTag = failure.tag,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = LektoSpacing.ScreenEdge)
-                    .padding(bottom = LektoSpacing.InsidePanel)
-                    .widthIn(max = SNACKBAR_MAX_WIDTH),
+                modifier = snackbarSlot(),
             )
         }
     }
@@ -210,42 +205,45 @@ fun LanguagesScreen(
 private class ArtifactFailure(val message: String, val tag: String, val onDismiss: () -> Unit)
 
 /**
- * The first artifact failure the surface has to show, the difficulty table
- * before a dictionary, each named with the language or pair it belongs to. The
- * row used to carry its own error line; the snackbar is now the one place a
- * download failure is reported (docs/design.md §7.6, §8; ADR-0059), and the
- * label is what keeps its context.
+ * The first artifact failure the surface has to show, walking the rows in the
+ * order the reader sees them and, within a row, the difficulty table before a
+ * dictionary. Each is named with the language or pair it belongs to. The row
+ * used to carry its own error line; the snackbar is now the one place a download
+ * failure is reported (docs/design.md §7.6, §8; ADR-0059), and the label is what
+ * keeps its context.
  */
+@Suppress("LongParameterList") // The roster, the two artifact maps, the words and the actions are independent.
 private fun artifactFailure(
     languages: List<OfferedLanguage>,
     difficulty: Map<String, DifficultyUiState>,
     dictionaries: Map<String, DictionaryUiState>,
     texts: AppTexts,
     actions: LanguagesActions,
-): ArtifactFailure? {
-    difficulty.entries.firstOrNull { (_, state) -> state.error != null }?.let { (language, state) ->
-        val message = texts.message(checkNotNull(state.error))
-        return ArtifactFailure(
-            message = "${texts.languageName(language)} · $message",
-            tag = languageDifficultyDismissTag(language),
-            onDismiss = { actions.onDismissDifficultyError(language) },
-        )
-    }
-    dictionaries.entries.firstOrNull { (_, state) -> state.error != null }?.let { (artifact, state) ->
-        val message = texts.message(checkNotNull(state.error))
-        val pair = languages.firstNotNullOfOrNull { offered ->
-            offered.dictionaries.firstOrNull { dictionary -> dictionary.artifact.name == artifact }
-                ?.let { texts.languageName(offered.language) to texts.languageName(it.translationLanguage) }
+): ArtifactFailure? = sequence {
+    languages.forEach { offered ->
+        difficulty[baseLanguage(offered.language)]?.error?.let { error ->
+            yield(
+                ArtifactFailure(
+                    message = "${texts.languageName(offered.language)} · ${texts.message(error)}",
+                    tag = languageDifficultyDismissTag(offered.language),
+                    onDismiss = { actions.onDismissDifficultyError(offered.language) },
+                ),
+            )
         }
-        val label = pair?.let { (reading, translation) -> "$reading → $translation" } ?: artifact
-        return ArtifactFailure(
-            message = "$label · $message",
-            tag = languageDictionaryDismissTag(artifact),
-            onDismiss = { actions.onDismissDictionaryError(artifact) },
-        )
+        offered.dictionaries.forEach { dictionary ->
+            dictionaries[dictionary.artifact.name]?.error?.let { error ->
+                yield(
+                    ArtifactFailure(
+                        message = "${dictionaryPairLabel(texts, offered.language, dictionary.translationLanguage)} · " +
+                            texts.message(error),
+                        tag = languageDictionaryDismissTag(dictionary.artifact.name),
+                        onDismiss = { actions.onDismissDictionaryError(dictionary.artifact.name) },
+                    ),
+                )
+            }
+        }
     }
-    return null
-}
+}.firstOrNull()
 
 /**
  * The second section's label and explanation (issue #215): what the two

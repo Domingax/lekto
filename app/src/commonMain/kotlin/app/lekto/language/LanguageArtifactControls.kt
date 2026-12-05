@@ -48,6 +48,10 @@ internal fun languageDictionaryStateTag(artifact: String): String = "languages-d
 /** The test tag on a pair's dictionary failure dismiss (issue #149). */
 internal fun languageDictionaryDismissTag(artifact: String): String = "languages-dictionary-dismiss-$artifact"
 
+/** The pair label the row and a failure snackbar share, so they never drift. */
+internal fun dictionaryPairLabel(texts: AppTexts, readingLanguage: String, translationLanguage: String): String =
+    "${texts.languageName(readingLanguage)} → ${texts.languageName(translationLanguage)}"
+
 /**
  * The **Difficulty table** control for one language (issue #148): its state in
  * the muted ink and its download where the manifest publishes a table, an honest
@@ -124,7 +128,7 @@ private fun DictionaryControl(
 ) {
     val texts = LocalAppTexts.current
     val current = state ?: DictionaryUiState()
-    val pair = "${texts.languageName(readingLanguage)} → ${texts.languageName(dictionary.translationLanguage)}"
+    val pair = dictionaryPairLabel(texts, readingLanguage, dictionary.translationLanguage)
     ArtifactLine(
         status = "$pair · ${texts.dictionaryStatus(current.status)}",
         stateTag = languageDictionaryStateTag(dictionary.artifact.name),
