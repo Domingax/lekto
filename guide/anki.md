@@ -21,7 +21,7 @@ changes.
 ## Sending one word
 
 Save the word first: the level chip in the lookup panel is the save. Once the
-word is saved and AnkiDroid is available, the panel offers **Send to Anki** beside
+word is saved and AnkiDroid is available, the panel offers a **Send to Anki** button beside
 the saved state, and the **Vocabulary** panel names the target **Deck**. One tap
 sends it.
 
@@ -38,7 +38,7 @@ a failure. There is no toast and no undo.
 
 In **Vocabulary**, long-press a row to start selecting. The title becomes a bar
 reading `n selected`, with **Send (n)** disabled while nothing is picked, and
-`Select all` takes the words the search, the level filter and the book leave —
+The **Select all** button takes the words the search, the level filter and the book leave —
 never every word you have saved. Tap rows to add or remove them, and the close
 icon leaves selection. The long-press hint appears only while AnkiDroid is
 available.

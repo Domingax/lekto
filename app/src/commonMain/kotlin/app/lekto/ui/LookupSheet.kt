@@ -49,13 +49,13 @@ internal fun LookupHeader(content: @Composable RowScope.() -> Unit) {
 }
 
 /**
- * The close action every lookup sheet carries, as the icon the design draws
- * (§7.3). It is a [Pressable] rather than Material's `IconButton`, so it answers
- * with the same ink wash as every other control; the circle is 48 dp on both
- * clients, where `IconButton` is 40 dp under a pointer (issue #340, §9).
+ * The close action every panel and sheet carries, as the icon the design draws
+ * (§7.3, §8). It is a [Pressable] rather than Material's `IconButton`, so it
+ * answers with the same ink wash as every other control; the circle is 48 dp on
+ * both clients, where `IconButton` is 40 dp under a pointer (issue #340, §9).
  */
 @Composable
-internal fun LookupCloseButton(onDismiss: () -> Unit, tag: String) {
+internal fun PanelCloseButton(onDismiss: () -> Unit, tag: String) {
     Pressable(
         onClick = onDismiss,
         modifier = Modifier.size(LektoSpacing.TouchTarget).testTag(tag),

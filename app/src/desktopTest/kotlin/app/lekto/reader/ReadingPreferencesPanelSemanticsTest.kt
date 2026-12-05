@@ -12,6 +12,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -101,7 +103,10 @@ class ReadingPreferencesPanelSemanticsTest {
             }
         }
 
-        onNodeWithTag(READING_PREFERENCES_CLOSE_TAG).performClick()
+        onNodeWithTag(READING_PREFERENCES_CLOSE_TAG)
+            .assertHasClickAction()
+            .assertContentDescriptionEquals("Close")
+            .performClick()
 
         assertTrue(dismissed, "the panel's Close must dismiss it")
     }

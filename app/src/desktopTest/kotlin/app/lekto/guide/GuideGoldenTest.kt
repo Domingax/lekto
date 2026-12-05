@@ -48,6 +48,9 @@ import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
 import app.lekto.theme.Sepia
 import app.lekto.theme.contentColorOn
+import app.lekto.ui.ACTION_OUTLINE_WIDTH
+import app.lekto.ui.COMPACT_ACTION_HEIGHT
+import app.lekto.ui.COMPACT_ACTION_PADDING_HORIZONTAL
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
 import app.lekto.ui.icons.ChevronLeft
@@ -223,7 +226,16 @@ private fun GuideBarPreview(progress: GuideProgress) {
             )
         }
         Spacer(Modifier.weight(1f))
-        Bar(MaterialTheme.colorScheme.onBackground, 32.dp, 10.dp)
+        Column(horizontalAlignment = Alignment.Start) {
+            Bar(MaterialTheme.colorScheme.onBackground, 32.dp, 10.dp)
+            Spacer(Modifier.height(2.dp))
+            Box(
+                Modifier
+                    .width(32.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onBackground),
+            )
+        }
     }
 }
 
@@ -282,7 +294,15 @@ private fun DownloadLine(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(LektoSpacing.InsideLabelPair))
             Bar(theme.onSurfaceVariant, 116.dp, 9.dp)
         }
-        Bar(theme.onSurface, 30.dp, 10.dp)
+        Box(
+            modifier = Modifier
+                .height(COMPACT_ACTION_HEIGHT)
+                .border(ACTION_OUTLINE_WIDTH, theme.outline, LektoRadii.Control)
+                .padding(horizontal = COMPACT_ACTION_PADDING_HORIZONTAL),
+            contentAlignment = Alignment.Center,
+        ) {
+            Bar(theme.onSurface, 30.dp, 10.dp)
+        }
     }
 }
 

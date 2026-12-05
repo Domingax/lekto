@@ -30,8 +30,8 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.ui.LocalSheetDismiss
-import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
 /** The test tag on the level sheet, so a test can tell it from the list behind it. */
@@ -209,7 +209,7 @@ private fun Header(surface: String, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f).padding(bottom = LektoSpacing.BetweenRelatedLines),
         )
-        LookupCloseButton(onDismiss = onDismiss, tag = VOCABULARY_LEVEL_CLOSE_TAG)
+        PanelCloseButton(onDismiss = onDismiss, tag = VOCABULARY_LEVEL_CLOSE_TAG)
     }
 }
 

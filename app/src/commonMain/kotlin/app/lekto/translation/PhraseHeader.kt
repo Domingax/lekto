@@ -22,8 +22,8 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.PanelSentence
-import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.TextAction
 
 /** The test tag on the header, so a test can read the phrase or the sentence shown. */
@@ -74,7 +74,7 @@ internal fun PhraseHeader(phrase: String, sentence: String?, engine: Translation
                 PhraseTitle(phrase)
             }
         }
-        LookupCloseButton(onDismiss = onDismiss, tag = PHRASE_CLOSE_TAG)
+        PanelCloseButton(onDismiss = onDismiss, tag = PHRASE_CLOSE_TAG)
     }
 }
 

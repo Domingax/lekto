@@ -26,8 +26,8 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
-import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Sheet
 
 /** The test tag on the result sheet, so a test can tell it from the list behind it. */
@@ -93,7 +93,7 @@ private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f).padding(bottom = LektoSpacing.BetweenRelatedLines),
         )
-        LookupCloseButton(onDismiss = onDismiss, tag = ANKI_RESULT_CLOSE_TAG)
+        PanelCloseButton(onDismiss = onDismiss, tag = ANKI_RESULT_CLOSE_TAG)
     }
     Column(
         modifier = Modifier

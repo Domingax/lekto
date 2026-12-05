@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.core.CefrLevel
@@ -423,12 +424,16 @@ private fun BackAffordance(onBack: () -> Unit) {
     }
 }
 
-/** The guide's way out, on every screen. */
+/** The guide's way out, on every screen: a link, underlined like every other way elsewhere. */
 @Composable
 private fun SkipAction(onSkip: () -> Unit) {
     val texts = LocalAppTexts.current
     TextAction(onClick = onSkip, modifier = Modifier.testTag(GUIDE_SKIP_TAG)) {
-        Text(texts[TextKey.GUIDE_SKIP], style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = texts[TextKey.GUIDE_SKIP],
+            style = MaterialTheme.typography.bodyMedium,
+            textDecoration = TextDecoration.Underline,
+        )
     }
 }
 

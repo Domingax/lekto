@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -693,7 +694,7 @@ class GuideScreenSemanticsTest {
         stages.forEach { stage ->
             current.value = stage
             waitForIdle()
-            onNodeWithTag(GUIDE_SKIP_TAG).performClick()
+            onNodeWithTag(GUIDE_SKIP_TAG).assertHasClickAction().performClick()
         }
 
         assertEquals(stages.size, skipped)
@@ -805,7 +806,7 @@ class GuideScreenSemanticsTest {
         )
 
         onNodeWithText("The language data could not be reached. Check your connection.").assertIsDisplayed()
-        onNodeWithTag(GUIDE_DOWNLOAD_RETRY_TAG).performClick()
+        onNodeWithTag(GUIDE_DOWNLOAD_RETRY_TAG).assertHasClickAction().performClick()
 
         assertEquals(1, retried)
     }

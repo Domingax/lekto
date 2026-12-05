@@ -52,6 +52,7 @@ import app.lekto.theme.Light
 import app.lekto.theme.Sepia
 import app.lekto.theme.WIDE_COLUMN_WIDTH
 import app.lekto.theme.contentColorOn
+import app.lekto.ui.ACTION_OUTLINE_WIDTH
 import app.lekto.ui.ChipFrame
 import app.lekto.ui.DELETE_ICON_SIZE
 import app.lekto.ui.FIRST_LINE_INSET
@@ -89,8 +90,9 @@ import kotlin.test.assertTrue
  * suite covers the text and the gestures.
  *
  * The confirmation sheet records the dialogue's anatomy as §8 prescribes it: the
- * scrim over the list, the 16 dp sheet, the title and message, and `Delete` in the
- * red the identity reserves for an action that cannot be undone.
+ * scrim over the list, the 16 dp sheet, the title and message, an outlined
+ * `Cancel`, and `Delete` filled in the red the identity reserves for an action
+ * that cannot be undone.
  *
  * Record with `./gradlew :app:recordRoborazziDesktop`; verify with
  * `./gradlew :app:verifyRoborazziDesktop`.
@@ -413,8 +415,24 @@ private fun ConfirmationSheet() {
             horizontalArrangement = Arrangement.spacedBy(LektoSpacing.InsidePanel, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Line(theme.onSurface, ACTION_BAR)
-            Line(theme.error, ACTION_BAR)
+            Box(
+                modifier = Modifier
+                    .height(LektoSpacing.TouchTarget)
+                    .border(ACTION_OUTLINE_WIDTH, theme.outline, LektoRadii.Control)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Line(theme.onSurface, ACTION_BAR)
+            }
+            Box(
+                modifier = Modifier
+                    .height(LektoSpacing.TouchTarget)
+                    .background(theme.error, LektoRadii.Control)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Line(theme.onError, ACTION_BAR)
+            }
         }
     }
 }

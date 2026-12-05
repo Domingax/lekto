@@ -129,7 +129,7 @@ class VocabularyScreenSemanticsTest {
         }
 
         compose.onNodeWithTag(vocabularyRowTag(lantern.key)).performTouchInput { swipeLeft() }
-        compose.onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).assertHasClickAction().performClick()
 
         assertEquals(lantern, deleted)
     }
@@ -147,7 +147,7 @@ class VocabularyScreenSemanticsTest {
         }
 
         compose.onNodeWithTag(vocabularyRowTag(lantern.key)).performTouchInput { swipeLeft() }
-        compose.onNodeWithTag(CONFIRM_DIALOG_CANCEL_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_DIALOG_CANCEL_TAG).assertHasClickAction().performClick()
 
         compose.onNodeWithText("Delete « lantern »?").assertDoesNotExist()
         assertNull(deleted)

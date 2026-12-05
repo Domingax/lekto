@@ -27,8 +27,8 @@ import app.lekto.ui.ChoiceChip
 import app.lekto.ui.DockedPanel
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalSheetDismiss
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Pressable
-import app.lekto.ui.TextAction
 import app.lekto.ui.swallowTaps
 
 /** The test tag on the reader's **Aa** control, so a UI test can open the panel exactly. */
@@ -109,12 +109,7 @@ private fun SheetHeader(onDismiss: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f),
         )
-        TextAction(
-            onClick = onDismiss,
-            modifier = Modifier.testTag(READING_PREFERENCES_CLOSE_TAG),
-        ) {
-            Text(texts[TextKey.CLOSE])
-        }
+        PanelCloseButton(onDismiss = onDismiss, tag = READING_PREFERENCES_CLOSE_TAG)
     }
 }
 

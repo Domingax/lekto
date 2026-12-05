@@ -16,7 +16,7 @@ import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
-import app.lekto.ui.TextAction
+import app.lekto.ui.OutlinedAction
 
 /** The test tag on the guide's download line, so a UI test can read it apart from the page. */
 internal const val GUIDE_DOWNLOAD_TAG: String = "guide-download"
@@ -122,10 +122,14 @@ private fun followUpAction(
 private fun GuideDownloadUiState.isFailed(): Boolean =
     phase == GuideDownloadPhase.UNAVAILABLE || phase == GuideDownloadPhase.FAILED
 
-/** One action at the line's trailing edge, or under its message. */
+/** One action at the line's trailing edge, or under its message: a compact outlined button (ADR-0059). */
 @Composable
 private fun DownloadAction(text: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextAction(onClick = onClick, modifier = modifier.testTag(tag)) {
+    OutlinedAction(
+        onClick = onClick,
+        modifier = modifier.testTag(tag),
+        compact = true,
+    ) {
         Text(text = text, style = MaterialTheme.typography.bodyMedium)
     }
 }

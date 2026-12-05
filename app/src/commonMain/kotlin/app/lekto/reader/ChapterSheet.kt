@@ -30,7 +30,7 @@ import app.lekto.text.TextKey
 import app.lekto.theme.FeedbackInk
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.LocalSheetDismiss
-import app.lekto.ui.LookupCloseButton
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.SelectablePressable
 import app.lekto.ui.Sheet
 
@@ -198,7 +198,7 @@ private fun NoChapters() {
 /** The sheet's close action, named so a screen reader meets a control. */
 @Composable
 private fun ChapterSheetClose(onDismiss: () -> Unit) {
-    LookupCloseButton(onDismiss = onDismiss, tag = READER_CHAPTER_SHEET_CLOSE_TAG)
+    PanelCloseButton(onDismiss = onDismiss, tag = READER_CHAPTER_SHEET_CLOSE_TAG)
 }
 
 /**
