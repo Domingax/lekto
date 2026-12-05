@@ -5,13 +5,18 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 /**
- * The JSON outcome store's resilience (issue #121): a document this version
- * cannot read — corrupt bytes, or a shape a future version wrote — reads as "no
- * outcome yet" rather than a crash, and a save lands at the store's own path so
- * the outcome never touches a vault record.
+ * The last sync outcome's JSON document store (issue #121): a saved outcome
+ * round-trips, an absent or cleared document reads as no outcome, and the save
+ * lands at the store's own path so the outcome never touches a vault record. The
+ * corrupt and wrong-shape fallbacks belong to the shared `JsonDocument` and are
+ * tested once there (ADR-0061).
  */
 class JsonSyncOutcomeStoreTest :
     FunSpec({
+
+        test("an absent document reads as no outcome") {
+            JsonSyncOutcomeStore(InMemoryVaultFileSystem()).load() shouldBe null
+        }
 
         test("a corrupt document reads as no outcome") {
             val files = InMemoryVaultFileSystem()
@@ -20,11 +25,13 @@ class JsonSyncOutcomeStoreTest :
             JsonSyncOutcomeStore(files).load() shouldBe null
         }
 
-        test("a document of the wrong shape reads as no outcome") {
+        test("a saved outcome round-trips") {
             val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonSyncOutcomeStore.PATH, """{"succeeded":"not-a-boolean"}""".encodeToByteArray())
+            val outcome = SyncOutcome(succeeded = true, message = "Synced: uploaded 1.", atMillis = 1_700_000_000_000)
 
-            JsonSyncOutcomeStore(files).load() shouldBe null
+            JsonSyncOutcomeStore(files).save(outcome)
+
+            JsonSyncOutcomeStore(files).load() shouldBe outcome
         }
 
         test("a save writes one document under the store's own path") {

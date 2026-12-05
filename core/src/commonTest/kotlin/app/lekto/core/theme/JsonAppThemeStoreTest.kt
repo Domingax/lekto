@@ -8,10 +8,10 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 
 /**
- * The **App theme**'s JSON document store (ADR-0036; ADR-0023's pattern): a
- * document this version cannot read reads as **System**, a paper the app no
- * longer knows degrades the same way, and the choice lands at the store's own path
- * so it never touches a vault record or its export.
+ * The **App theme**'s JSON document store (ADR-0036; ADR-0023's pattern): a save
+ * lands at the store's own path, a chosen paper round-trips, and the choice never
+ * touches a vault record or its export. The corrupt and unknown-value fallbacks
+ * belong to the shared `JsonDocument` and are tested once there (ADR-0061).
  */
 class JsonAppThemeStoreTest :
     FunSpec({
@@ -24,18 +24,12 @@ class JsonAppThemeStoreTest :
             files.listFiles() shouldBe listOf(JsonAppThemeStore.PATH)
         }
 
-        test("a corrupt document reads as System") {
+        test("a chosen paper round-trips") {
             val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonAppThemeStore.PATH, "not json at all".encodeToByteArray())
 
-            JsonAppThemeStore(files).load() shouldBe AppTheme.SYSTEM
-        }
+            JsonAppThemeStore(files).save(AppTheme.SEPIA)
 
-        test("a paper this build does not know reads as System") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonAppThemeStore.PATH, """{"theme":"NEON"}""".encodeToByteArray())
-
-            JsonAppThemeStore(files).load() shouldBe AppTheme.SYSTEM
+            JsonAppThemeStore(files).load() shouldBe AppTheme.SEPIA
         }
 
         test("an absent document reads as System") {

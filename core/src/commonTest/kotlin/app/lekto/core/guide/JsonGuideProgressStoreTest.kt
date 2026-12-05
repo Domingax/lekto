@@ -9,11 +9,10 @@ import io.kotest.matchers.string.shouldNotContain
 
 /**
  * The first-launch guide's JSON progress document (ADR-0023's pattern; issue
- * #277): the one fact it keeps is whether the reader has seen the guide, it
- * lives at its own path so it never touches a vault record or an export, and a
- * document this version cannot read reads as **not seen** — the recoverable
- * direction, because showing the guide once more is a nuisance while hiding it
- * from a reader who never saw it loses the explanation the product promises.
+ * #277): the one fact it keeps is whether the reader has seen the guide, it lives
+ * at its own path so it never touches a vault record or an export, and a saved
+ * document round-trips. The corrupt and unknown-value fallbacks belong to the
+ * shared `JsonDocument` and are tested once there (ADR-0061).
  */
 class JsonGuideProgressStoreTest :
     FunSpec({
@@ -36,20 +35,6 @@ class JsonGuideProgressStoreTest :
             JsonGuideProgressStore(files).save(GuideProgress.SEEN)
 
             JsonGuideProgressStore(files).load() shouldBe GuideProgress.SEEN
-        }
-
-        test("a corrupt document reads as not seen") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonGuideProgressStore.PATH, "not json at all".encodeToByteArray())
-
-            JsonGuideProgressStore(files).load() shouldBe GuideProgress.NOT_SEEN
-        }
-
-        test("a value this build does not know reads as not seen") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonGuideProgressStore.PATH, """{"seen":"perhaps"}""".encodeToByteArray())
-
-            JsonGuideProgressStore(files).load() shouldBe GuideProgress.NOT_SEEN
         }
 
         test("the progress never lands in the vault or its export (ADR-0005)") {

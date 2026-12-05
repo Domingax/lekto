@@ -1,8 +1,8 @@
 package app.lekto.core.guide
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * What this device knows about the first-launch guide (issue #277): whether the
@@ -59,17 +59,14 @@ interface GuideProgressStore {
  * shape it does not know — reads as not seen, exactly as the reading preferences
  * and the theme degrade (ADR-0023).
  */
-class JsonGuideProgressStore(private val files: VaultFileSystem, private val json: Json = Json) :
-    GuideProgressStore {
+class JsonGuideProgressStore(files: VaultFileSystem) : GuideProgressStore {
 
-    override fun load(): GuideProgress {
-        val bytes = files.read(PATH) ?: return GuideProgress.NOT_SEEN
-        return runCatching { json.decodeFromString<GuideProgress>(bytes.decodeToString()) }
-            .getOrDefault(GuideProgress.NOT_SEEN)
-    }
+    private val document = JsonDocument(files, PATH, GuideProgress.serializer(), GuideProgress.NOT_SEEN)
+
+    override fun load(): GuideProgress = document.read()
 
     override fun save(progress: GuideProgress) {
-        files.writeAtomically(PATH, json.encodeToString(progress).encodeToByteArray())
+        document.write(progress)
     }
 
     companion object {

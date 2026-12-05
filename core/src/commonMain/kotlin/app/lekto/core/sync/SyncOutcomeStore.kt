@@ -1,8 +1,9 @@
 package app.lekto.core.sync
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.builtins.nullable
 
 /**
  * The last sync run's outcome, in plain language (issue #121): whether it
@@ -50,19 +51,18 @@ interface SyncOutcomeStore {
  * ADR-0010). It is shared by both clients because `java.nio.file` backs it
  * identically on desktop and Android; only the root differs.
  */
-class JsonSyncOutcomeStore(private val files: VaultFileSystem, private val json: Json = Json) : SyncOutcomeStore {
+class JsonSyncOutcomeStore(files: VaultFileSystem) : SyncOutcomeStore {
 
-    override fun load(): SyncOutcome? {
-        val bytes = files.read(PATH) ?: return null
-        return runCatching { json.decodeFromString<SyncOutcome>(bytes.decodeToString()) }.getOrNull()
-    }
+    private val document = JsonDocument(files, PATH, SyncOutcome.serializer().nullable, null)
+
+    override fun load(): SyncOutcome? = document.read()
 
     override fun save(outcome: SyncOutcome) {
-        files.writeAtomically(PATH, json.encodeToString(outcome).encodeToByteArray())
+        document.write(outcome)
     }
 
     override fun clear() {
-        files.delete(PATH)
+        document.delete()
     }
 
     companion object {

@@ -1,7 +1,7 @@
 package app.lekto.core.llm
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
-import kotlinx.serialization.json.Json
 
 /**
  * The app-private home of the non-secret **LLM provider** configuration (issue
@@ -31,16 +31,14 @@ interface LlmSettingsStore {
  * treated as "not configured" rather than a crash: the user re-enters their
  * choice, and no secret is involved either way.
  */
-class JsonLlmSettingsStore(private val files: VaultFileSystem, private val json: Json = Json) : LlmSettingsStore {
+class JsonLlmSettingsStore(files: VaultFileSystem) : LlmSettingsStore {
 
-    override fun load(): LlmProviderConfig {
-        val bytes = files.read(PATH) ?: return LlmProviderConfig.DEFAULT
-        return runCatching { json.decodeFromString<LlmProviderConfig>(bytes.decodeToString()) }
-            .getOrDefault(LlmProviderConfig.DEFAULT)
-    }
+    private val document = JsonDocument(files, PATH, LlmProviderConfig.serializer(), LlmProviderConfig.DEFAULT)
+
+    override fun load(): LlmProviderConfig = document.read()
 
     override fun save(config: LlmProviderConfig) {
-        files.writeAtomically(PATH, json.encodeToString(config).encodeToByteArray())
+        document.write(config)
     }
 
     companion object {

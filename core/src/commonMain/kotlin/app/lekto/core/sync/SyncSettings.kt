@@ -1,8 +1,8 @@
 package app.lekto.core.sync
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * The app-private, non-secret configuration of a WebDAV sync target (issue #28):
@@ -59,16 +59,14 @@ interface SyncSettingsStore {
  * and Android; only the root differs. Both clients wire a driver now (issue
  * #116; ADR-0026), so the endpoint is app-private on each.
  */
-class JsonSyncSettingsStore(private val files: VaultFileSystem, private val json: Json = Json) : SyncSettingsStore {
+class JsonSyncSettingsStore(files: VaultFileSystem) : SyncSettingsStore {
 
-    override fun load(): SyncSettings {
-        val bytes = files.read(PATH) ?: return SyncSettings.DEFAULT
-        return runCatching { json.decodeFromString<SyncSettings>(bytes.decodeToString()) }
-            .getOrDefault(SyncSettings.DEFAULT)
-    }
+    private val document = JsonDocument(files, PATH, SyncSettings.serializer(), SyncSettings.DEFAULT)
+
+    override fun load(): SyncSettings = document.read()
 
     override fun save(settings: SyncSettings) {
-        files.writeAtomically(PATH, json.encodeToString(settings).encodeToByteArray())
+        document.write(settings)
     }
 
     companion object {

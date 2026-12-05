@@ -1,8 +1,9 @@
 package app.lekto.core.offline
 
+import app.lekto.core.document.JsonDocument
 import app.lekto.core.vault.VaultFileSystem
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.builtins.nullable
 
 /**
  * The app-private record of whether the last **Offline translator** run finished
@@ -33,22 +34,19 @@ interface OfflineRunMarker {
  * read — corrupt, or written by a future one — reads as a clean run, never as a
  * crash.
  */
-class JsonOfflineRunMarker(private val files: VaultFileSystem, private val json: Json = Json) : OfflineRunMarker {
+class JsonOfflineRunMarker(files: VaultFileSystem) : OfflineRunMarker {
+
+    private val document = JsonDocument(files, PATH, OfflineRunRecord.serializer().nullable, null)
 
     override fun markUnclean() {
-        files.writeAtomically(PATH, json.encodeToString(OfflineRunRecord(clean = false)).encodeToByteArray())
+        document.write(OfflineRunRecord(clean = false))
     }
 
     override fun clear() {
-        files.delete(PATH)
+        document.delete()
     }
 
-    override fun isUnclean(): Boolean = read()?.clean == false
-
-    private fun read(): OfflineRunRecord? {
-        val bytes = files.read(PATH) ?: return null
-        return runCatching { json.decodeFromString<OfflineRunRecord>(bytes.decodeToString()) }.getOrNull()
-    }
+    override fun isUnclean(): Boolean = document.read()?.clean == false
 
     companion object {
         /** The single document the marker owns, relative to its root. */

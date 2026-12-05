@@ -10,10 +10,10 @@ import kotlin.test.assertTrue
 /**
  * The app-private card choice (issue #344; ticket #352; ADR-0023): one JSON
  * document beside the other device-local settings, never a **Vault** record. A
- * missing document is the default both-card choice, a save round-trips, a
- * document this version cannot read falls back to the default rather than
- * throwing, and a write the disk refuses is reported instead of thrown (ticket
- * #353).
+ * missing document is the default both-card choice, a save round-trips, and a
+ * write the disk refuses is reported instead of thrown (ticket #353). The
+ * corrupt-document fallback belongs to the shared `JsonDocument` and is tested
+ * once there (ADR-0061).
  */
 class AnkiSettingsStoreTest {
 
@@ -33,22 +33,6 @@ class AnkiSettingsStoreTest {
 
         assertEquals(AnkiSettings(cards = AnkiCards.RECOGNITION), store.load())
         assertEquals(listOf(JsonAnkiSettingsStore.PATH), files.listFiles())
-    }
-
-    @Test
-    fun `a corrupt document reads as both cards`() {
-        val files = InMemoryVaultFileSystem()
-        files.writeAtomically(JsonAnkiSettingsStore.PATH, "not json at all".encodeToByteArray())
-
-        assertEquals(AnkiSettings(), JsonAnkiSettingsStore(files).load())
-    }
-
-    @Test
-    fun `a document with a card choice this version cannot read reads as both cards`() {
-        val files = InMemoryVaultFileSystem()
-        files.writeAtomically(JsonAnkiSettingsStore.PATH, """{"cards":"MADE_UP"}""".encodeToByteArray())
-
-        assertEquals(AnkiSettings(), JsonAnkiSettingsStore(files).load())
     }
 
     @Test

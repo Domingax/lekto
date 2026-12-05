@@ -9,9 +9,10 @@ import io.kotest.matchers.string.shouldNotContain
 
 /**
  * The language settings' JSON document store (ADR-0034; ADR-0023's pattern): a
- * document this version cannot read reads as "not chosen" rather than a crash, an
- * absent field stays unset, and the choices land at the store's own path so they
- * never touch a vault record.
+ * document maps to the domain, a choice is collapsed to its base tag and
+ * round-trips, an absent field stays unset, and the choices land at the store's
+ * own path so they never touch a vault record. The corrupt fallback belongs to
+ * the shared `JsonDocument` and is tested once there (ADR-0061).
  */
 class JsonLanguageSettingsStoreTest :
     FunSpec({
@@ -24,14 +25,18 @@ class JsonLanguageSettingsStoreTest :
             files.listFiles() shouldBe listOf(JsonLanguageSettingsStore.PATH)
         }
 
-        test("a corrupt document reads as not chosen") {
+        test("both choices round-trip, collapsed to their base tag") {
             val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonLanguageSettingsStore.PATH, "not json at all".encodeToByteArray())
 
-            JsonLanguageSettingsStore(files).load() shouldBe LanguageSettings.NONE
+            JsonLanguageSettingsStore(files).save(
+                LanguageSettings(appLanguage = "fr-CA", translationLanguage = "es-419"),
+            )
+
+            JsonLanguageSettingsStore(files).load() shouldBe
+                LanguageSettings(appLanguage = "fr", translationLanguage = "es")
         }
 
-        test("a document with no fields reads as not chosen") {
+        test("a document with no language reads as not chosen") {
             val files = InMemoryVaultFileSystem()
             files.writeAtomically(JsonLanguageSettingsStore.PATH, """{"appLanguage":""}""".encodeToByteArray())
 

@@ -9,9 +9,10 @@ import io.kotest.matchers.string.shouldNotContain
 
 /**
  * The reading preferences' JSON document store (ADR-0035; ADR-0023's pattern): a
- * document this version cannot read reads as the defaults rather than a crash, a
- * value the app no longer knows degrades the same way, and the preference lands at
- * the store's own path so it never touches a vault record or its export.
+ * chosen preference round-trips, an absent document reads as the defaults, and
+ * the preference lands at the store's own path so it never touches a vault record
+ * or its export. The corrupt and unknown-value fallbacks belong to the shared
+ * `JsonDocument` and are tested once there (ADR-0061).
  */
 class JsonReadingPreferencesStoreTest :
     FunSpec({
@@ -24,21 +25,13 @@ class JsonReadingPreferencesStoreTest :
             files.listFiles() shouldBe listOf(JsonReadingPreferencesStore.PATH)
         }
 
-        test("a corrupt document reads as the defaults") {
+        test("a chosen preference round-trips") {
             val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonReadingPreferencesStore.PATH, "not json at all".encodeToByteArray())
+            val preferences = ReadingPreferences(ReadingFace.SANS_SERIF, 24f, ReadingMargin.WIDE)
 
-            JsonReadingPreferencesStore(files).load() shouldBe ReadingPreferences.DEFAULT
-        }
+            JsonReadingPreferencesStore(files).save(preferences)
 
-        test("a value this build does not know reads as the defaults") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(
-                JsonReadingPreferencesStore.PATH,
-                """{"face":"COMIC_SANS","size":18.0,"margin":"COMFORTABLE"}""".encodeToByteArray(),
-            )
-
-            JsonReadingPreferencesStore(files).load() shouldBe ReadingPreferences.DEFAULT
+            JsonReadingPreferencesStore(files).load() shouldBe preferences
         }
 
         test("an absent document reads as the defaults") {

@@ -8,11 +8,12 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 
 /**
- * The sample's `sampleDismissed` document (issue #278): a document this version
- * cannot read reads as not dismissed rather than a crash or an invented removal,
- * and the record lands at the store's own path so it never touches a vault
- * record or its export. It is a document of its own so a corrupt first-launch
- * guide cannot resurrect a sample the reader removed (#277).
+ * The sample's `sampleDismissed` document (issue #278): a dismissal round-trips,
+ * an absent document reads as not dismissed, and the record lands at the store's
+ * own path so it never touches a vault record or its export. It is a document of
+ * its own so a corrupt first-launch guide cannot resurrect a sample the reader
+ * removed (#277). The corrupt fallback belongs to the shared `JsonDocument` and is
+ * tested once there (ADR-0061).
  */
 class JsonSampleDismissedStoreTest :
     FunSpec({
@@ -25,21 +26,12 @@ class JsonSampleDismissedStoreTest :
             files.listFiles() shouldBe listOf(JsonSampleDismissedStore.PATH)
         }
 
-        test("a corrupt document reads as not dismissed") {
+        test("a dismissal round-trips") {
             val files = InMemoryVaultFileSystem()
-            files.writeAtomically(JsonSampleDismissedStore.PATH, "not json at all".encodeToByteArray())
 
-            JsonSampleDismissedStore(files).load() shouldBe SampleDismissed.NONE
-        }
+            JsonSampleDismissedStore(files).save(SampleDismissed("fr"))
 
-        test("a document written by a future shape reads as not dismissed") {
-            val files = InMemoryVaultFileSystem()
-            files.writeAtomically(
-                JsonSampleDismissedStore.PATH,
-                """{"language":"fr","removedBy":"a later build"}""".encodeToByteArray(),
-            )
-
-            JsonSampleDismissedStore(files).load() shouldBe SampleDismissed.NONE
+            JsonSampleDismissedStore(files).load() shouldBe SampleDismissed("fr")
         }
 
         test("an absent document reads as not dismissed") {
