@@ -26,6 +26,7 @@ object Rules {
     const val SOURCE_PLACEMENT = "source-placement"
     const val TEST_PLACEMENT = "test-placement"
     const val UI_TEST_PARITY = "ui-test-parity"
+    const val SCREEN_ACTIONS = "screen-actions"
     const val HAND_CURSOR = "hand-cursor"
     const val PRESS_ANSWER = "press-answer"
     const val DEPENDABOT_WATCH = "dependabot-watch"
@@ -151,6 +152,7 @@ object LektoArchitecture {
         addAll(PlacementRules.check(repository))
         addAll(ImportRules.check(repository))
         addAll(UiTestParityRules.check(repository))
+        addAll(ScreenActionRules.check(repository))
         addAll(HandCursorRules.check(repository))
         addAll(PressAnswerRules.check(repository))
         addAll(EngineIsolationRules.check(repository))

@@ -60,6 +60,24 @@ internal const val VAULT_BACK_TAG: String = "vault-settings-back"
 internal const val VAULT_SETTINGS_TITLE_TAG: String = "vault-settings-title"
 
 /**
+ * The actions the **Vault and sync** screen raises (issues #28, #213, #391): export
+ * and import the vault, dismiss its last outcome, write the endpoint and the
+ * username, the one **Connection** action, a manual sync, **Disconnect**, then the
+ * way back. The screen knows nothing of the provider or the model.
+ */
+data class VaultSettingsActions(
+    val onExportVault: () -> Unit = {},
+    val onImportVault: () -> Unit = {},
+    val onDismissVaultMessage: () -> Unit = {},
+    val onSyncHostChange: (String) -> Unit = {},
+    val onSyncUsernameChange: (String) -> Unit = {},
+    val onConnectSync: (String) -> Unit = {},
+    val onSyncNow: () -> Unit = {},
+    val onDisconnectSync: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
+
+/**
  * The **Vault and sync** screen (issues #20, #28, #213; docs/design.md §7.5,
  * §7.6): the vault's export and import, then the user's own WebDAV server, the
  * application password, the state and the actions — a screen of its own rather
@@ -74,12 +92,11 @@ internal const val VAULT_SETTINGS_TITLE_TAG: String = "vault-settings-title"
  * shown, in the muted ink.
  */
 @Composable
-@Suppress("LongParameterList") // The vault, its sync, the shared actions, the way back and the layout.
+@Suppress("LongParameterList") // The vault, its sync, the screen's actions and the layout.
 fun VaultSettingsScreen(
     vault: VaultUiState,
     sync: SyncUiState,
-    actions: SettingsActions = SettingsActions(),
-    onBack: () -> Unit = {},
+    actions: VaultSettingsActions,
     modifier: Modifier = Modifier,
     now: Instant = Clock.System.now(),
 ) {
@@ -94,7 +111,7 @@ fun VaultSettingsScreen(
                 title = texts[TextKey.VAULT_AND_SYNC],
                 backTag = VAULT_BACK_TAG,
                 titleTag = VAULT_SETTINGS_TITLE_TAG,
-                onBack = onBack,
+                onBack = actions.onBack,
             )
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
@@ -115,7 +132,7 @@ fun VaultSettingsScreen(
 
 /** The last export or import, as the screen's one snackbar: failure first, then success. */
 @Composable
-private fun BoxScope.VaultOutcomeSnackbar(vault: VaultUiState, actions: SettingsActions) {
+private fun BoxScope.VaultOutcomeSnackbar(vault: VaultUiState, actions: VaultSettingsActions) {
     val texts = LocalAppTexts.current
     val failure = vault.error
     val success = vault.message
@@ -137,7 +154,7 @@ private fun BoxScope.VaultOutcomeSnackbar(vault: VaultUiState, actions: Settings
 
 /** The vault's export and import; the last outcome is the screen's snackbar. */
 @Composable
-private fun VaultTransfer(state: VaultUiState, actions: SettingsActions) {
+private fun VaultTransfer(state: VaultUiState, actions: VaultSettingsActions) {
     val texts = LocalAppTexts.current
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows)) {
         if (!state.available) {
@@ -164,7 +181,7 @@ private fun VaultTransfer(state: VaultUiState, actions: SettingsActions) {
 /** The sync form: its state, the endpoint, the password and the actions. */
 @Composable
 @Suppress("LongMethod") // The form reads top to bottom in the order docs/design.md §7.6 names it.
-private fun SyncForm(state: SyncUiState, actions: SettingsActions, now: Instant) {
+private fun SyncForm(state: SyncUiState, actions: VaultSettingsActions, now: Instant) {
     val texts = LocalAppTexts.current
     var showWarning by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows)) {
@@ -272,7 +289,7 @@ private fun FolderSyncWarningDialog(onDismiss: () -> Unit) {
  * test or a run is in flight.
  */
 @Composable
-private fun SyncActions(state: SyncUiState, password: String, actions: SettingsActions) {
+private fun SyncActions(state: SyncUiState, password: String, actions: VaultSettingsActions) {
     val texts = LocalAppTexts.current
     val canSync = state.config.enabled && !state.busy
     FilledAction(
@@ -289,7 +306,7 @@ private fun SyncActions(state: SyncUiState, password: String, actions: SettingsA
 
 /** Disconnecting clears the endpoint and password; the vault stays on this device. */
 @Composable
-private fun Disconnect(state: SyncUiState, actions: SettingsActions) {
+private fun Disconnect(state: SyncUiState, actions: VaultSettingsActions) {
     IrreversibleAction(
         text = LocalAppTexts.current[TextKey.DISCONNECT],
         onClick = actions.onDisconnectSync,

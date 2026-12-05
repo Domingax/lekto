@@ -42,7 +42,7 @@ class TranslationModelScreenSemanticsTest {
     @Test
     fun theScreenNamesItselfAndGoesBack() = runComposeUiTest {
         var wentBack = false
-        model(onBack = { wentBack = true })
+        model(actions = TranslationModelActions(onBack = { wentBack = true }))
 
         onNodeWithTag(TRANSLATION_MODEL_TITLE_TAG).assertIsDisplayed()
         onNodeWithText("Offline model").assertIsDisplayed()
@@ -145,7 +145,7 @@ class TranslationModelScreenSemanticsTest {
                 modelState = OfflineModelState.Installed,
                 installedVersion = OLD_VERSION,
             ),
-            actions = SettingsActions(onDownloadModel = { downloaded = true }),
+            actions = TranslationModelActions(onInstall = { downloaded = true }),
         )
 
         onNodeWithText("A newer version is available.").performScrollTo().assertIsDisplayed()
@@ -173,7 +173,7 @@ class TranslationModelScreenSemanticsTest {
         var downloaded = false
         model(
             state = state(modelState = OfflineModelState.NotDownloaded),
-            actions = SettingsActions(onDownloadModel = { downloaded = true }),
+            actions = TranslationModelActions(onInstall = { downloaded = true }),
         )
 
         onNodeWithTag(MODEL_DOWNLOAD_TAG).performScrollTo().performClick()
@@ -186,7 +186,7 @@ class TranslationModelScreenSemanticsTest {
         var retried = false
         model(
             state = state(modelState = OfflineModelState.Failed),
-            actions = SettingsActions(onRetryModelDownload = { retried = true }),
+            actions = TranslationModelActions(onInstall = { retried = true }),
         )
 
         onNodeWithTag(MODEL_RETRY_TAG).performScrollTo().performClick()
@@ -217,7 +217,7 @@ class TranslationModelScreenSemanticsTest {
         var deleted = false
         model(
             state = state(modelState = OfflineModelState.Installed, providerConfigured = true),
-            actions = SettingsActions(onDeleteModel = { deleted = true }),
+            actions = TranslationModelActions(onDelete = { deleted = true }),
         )
 
         onNodeWithTag(MODEL_DELETE_TAG).performScrollTo().performClick()
@@ -247,18 +247,15 @@ class TranslationModelScreenSemanticsTest {
     }
 
     /** Renders the model screen in the app theme, sized like a phone. */
-    @Suppress("LongParameterList") // One test helper mirroring the screen's state and actions.
     private fun ComposeUiTest.model(
         state: TranslationUiState = state(modelState = OfflineModelState.NotDownloaded),
-        actions: SettingsActions = SettingsActions(),
-        onBack: () -> Unit = {},
+        actions: TranslationModelActions = TranslationModelActions(),
         texts: AppTexts? = null,
     ) {
         val screen: @Composable () -> Unit = {
             TranslationModelScreen(
                 state = state,
                 actions = actions,
-                onBack = onBack,
                 modifier = Modifier.size(width = 360.dp, height = 720.dp),
             )
         }

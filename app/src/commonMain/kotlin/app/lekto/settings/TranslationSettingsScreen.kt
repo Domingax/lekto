@@ -59,6 +59,18 @@ internal const val TRANSLATION_OFFLINE_ROW_TAG: String = "translation-offline-ro
 internal const val TRANSLATION_PROVIDER_ROW_TAG: String = "translation-provider-row"
 
 /**
+ * The actions the **Translation** screen raises (issues #370, #377, #391): pick
+ * the answering engine, open the offline model's screen, open the provider's
+ * screen, then the way back. The rows configure an engine; they never select one.
+ */
+data class TranslationSettingsActions(
+    val onSelectTranslationEngine: (TranslationEngine) -> Unit = {},
+    val onOpenProvider: () -> Unit = {},
+    val onOpenTranslationModel: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
+
+/**
  * The **Translation** screen (issues #370, #377; spec #367; docs/design.md §7.5,
  * §7.6): the segmented engine choice, then two index rows that configure each
  * engine — `Offline translator` and `Your provider`. The rows are always visible,
@@ -73,8 +85,7 @@ internal const val TRANSLATION_PROVIDER_ROW_TAG: String = "translation-provider-
 @Composable
 fun TranslationSettingsScreen(
     state: TranslationUiState,
-    actions: SettingsActions = SettingsActions(),
-    onBack: () -> Unit = {},
+    actions: TranslationSettingsActions,
     modifier: Modifier = Modifier,
 ) {
     val texts = LocalAppTexts.current
@@ -87,7 +98,7 @@ fun TranslationSettingsScreen(
             title = texts[TextKey.SECTION_TRANSLATION],
             backTag = TRANSLATION_BACK_TAG,
             titleTag = TRANSLATION_SETTINGS_TITLE_TAG,
-            onBack = onBack,
+            onBack = actions.onBack,
         )
         Column(
             Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
@@ -107,7 +118,7 @@ fun TranslationSettingsScreen(
  * muted surface. A hairline parts the two so the control reads as two values.
  */
 @Composable
-private fun EngineSegments(state: TranslationUiState, actions: SettingsActions) {
+private fun EngineSegments(state: TranslationUiState, actions: TranslationSettingsActions) {
     val texts = LocalAppTexts.current
     val offlineUsable = state.available && state.modelState == OfflineModelState.Installed
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
@@ -209,7 +220,7 @@ private fun RowScope.EngineSegment(
  * services makes it inert.
  */
 @Composable
-private fun ConfigurationRows(state: TranslationUiState, actions: SettingsActions) {
+private fun ConfigurationRows(state: TranslationUiState, actions: TranslationSettingsActions) {
     val texts = LocalAppTexts.current
     SettingsGroup(
         label = texts[TextKey.TRANSLATION_CONFIGURATION_GROUP],

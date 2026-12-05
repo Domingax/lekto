@@ -70,11 +70,7 @@ data class AnkiSettingsActions(val onSelectCards: (AnkiCards) -> Unit = {}, val 
  * cannot work.
  */
 @Composable
-fun AnkiSettingsScreen(
-    state: AnkiUiState,
-    actions: AnkiSettingsActions = AnkiSettingsActions(),
-    modifier: Modifier = Modifier,
-) {
+fun AnkiSettingsScreen(state: AnkiUiState, actions: AnkiSettingsActions, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxSize()

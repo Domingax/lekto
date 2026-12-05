@@ -400,7 +400,13 @@ fails `check` rather than the next review:
   `Button`, `IconButton`, `DropdownMenuItem` or a raw `clickable`/`toggleable`/
   `selectable` outside `app/src/commonMain/kotlin/app/lekto/ui/Pressable.kt` is a
   violation (ADR-0053).
+- A settings screen that takes an `actions` parameter declares its own
+  `*Actions` type beside it, named after the screen, and takes it with no
+  default, so the screen cannot be composed without its actions.
 - Every manifest the repository ships has a `.github/dependabot.yml` entry.
+
+A settings action type keeps `= {}` on its callbacks, so a test names only the
+action it exercises.
 
 `tools/dictionaries` is standalone and cannot depend on `testkit`, so its shared
 fixture lives beside its tests.
