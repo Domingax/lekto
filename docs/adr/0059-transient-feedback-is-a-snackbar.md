@@ -44,15 +44,6 @@ suite on both clients and a bounds check for the header's **Reload list**. It
 supersedes only the Import-affordance sentence at the end of ADR-0057; the rest
 of that decision — the Catalogue is a shell section — stands.
 
-**The sweep is complete.** The same vocabulary reached the surfaces the first PR
-left alone: `Send to Anki` and the Vocabulary's `Select all` are outlined
-buttons; a panel's close is the shared close icon rather than a word; a
-confirmation's `Cancel` is outlined and its destructive confirm is filled in the
-error colour; the guide's `Skip` is an underlined link and its download actions
-are compact outlined buttons. The rows that stay quiet — a language download, a
-row-local menu — are the ones that sit inside their own line, and they keep the
-row's hover ink.
-
 **Rejected.** Keeping the inline block and merely restyling `Fermer` — that keeps
 the word-shaped control the issue was about. A Material `Snackbar` — it owns a
 centre ripple and an elevation the identity rejects, and the app's own press

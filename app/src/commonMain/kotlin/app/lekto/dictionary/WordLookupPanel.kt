@@ -41,8 +41,8 @@ import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
 import app.lekto.ui.LocalSheetDismiss
-import app.lekto.ui.LookupCloseButton
 import app.lekto.ui.LookupHeader
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Pressable
 import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
@@ -252,7 +252,7 @@ private fun SheetHeader(term: String, result: WordLookup, pronunciation: Pronunc
         ) {
             Icon(imageVector = LektoIcons.Volume2, contentDescription = texts[TextKey.LISTEN])
         }
-        LookupCloseButton(onDismiss = onDismiss, tag = LOOKUP_CLOSE_TAG)
+        PanelCloseButton(onDismiss = onDismiss, tag = LOOKUP_CLOSE_TAG)
     }
 }
 

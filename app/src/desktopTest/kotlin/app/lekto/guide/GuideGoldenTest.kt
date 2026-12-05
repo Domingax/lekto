@@ -48,6 +48,9 @@ import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
 import app.lekto.theme.Sepia
 import app.lekto.theme.contentColorOn
+import app.lekto.ui.ACTION_OUTLINE_WIDTH
+import app.lekto.ui.COMPACT_ACTION_HEIGHT
+import app.lekto.ui.COMPACT_ACTION_PADDING_HORIZONTAL
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LOOKUP_SHEET_MAX_HEIGHT_FRACTION
 import app.lekto.ui.icons.ChevronLeft
@@ -293,9 +296,9 @@ private fun DownloadLine(modifier: Modifier = Modifier) {
         }
         Box(
             modifier = Modifier
-                .height(36.dp)
-                .border(1.dp, theme.outline, LektoRadii.Control)
-                .padding(horizontal = 12.dp),
+                .height(COMPACT_ACTION_HEIGHT)
+                .border(ACTION_OUTLINE_WIDTH, theme.outline, LektoRadii.Control)
+                .padding(horizontal = COMPACT_ACTION_PADDING_HORIZONTAL),
             contentAlignment = Alignment.Center,
         ) {
             Bar(theme.onSurface, 30.dp, 10.dp)

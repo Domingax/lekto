@@ -54,7 +54,7 @@ Tap that position to open the chapter list. It keeps the book's hierarchy, marks
 the chapter you are reading and scrolls it into view. Choose a chapter to jump
 there: the reader saves your new place at once and shows the chapter straight
 away, because it only lays out the chapter you are reading. Close the list with
-its close icon, by tapping outside it, or with the system back gesture; back closes the
+**Close**, by tapping outside it, or with the system back gesture; back closes the
 list before it closes the reader.
 
 A book with one chapter has no chapter list. Its position stays a label and reads

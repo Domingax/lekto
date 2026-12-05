@@ -28,8 +28,8 @@ private val ActionPaddingVertical = 10.dp
 internal val ACTION_ICON_SIZE = 18.dp
 
 /** A header action's visible frame: close to the title's 32 dp line, inside the 48 dp touch target. */
-private val CompactActionHeight = 36.dp
-private val CompactActionPaddingHorizontal = 12.dp
+internal val COMPACT_ACTION_HEIGHT = 36.dp
+internal val COMPACT_ACTION_PADDING_HORIZONTAL = 12.dp
 private val CompactActionPaddingVertical = 6.dp
 
 /** The container a disabled action paints, matching Material's own disabled tonal share. */
@@ -39,7 +39,7 @@ private const val DISABLED_CONTAINER_ALPHA = 0.12f
 private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 /** The stroke of an outlined action's frame. */
-private val OUTLINE_WIDTH = 1.dp
+internal val ACTION_OUTLINE_WIDTH = 1.dp
 
 /**
  * The filled counterpart of [TextAction] (ADR-0053; docs/design.md §8): the one
@@ -71,15 +71,13 @@ internal fun FilledAction(
     content: @Composable RowScope.() -> Unit,
 ) {
     val theme = MaterialTheme.colorScheme
-    val container = when {
-        !enabled -> theme.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA)
-        destructive -> theme.error
-        else -> theme.primary
-    }
-    val ink = when {
-        !enabled -> theme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
-        destructive -> theme.onError
-        else -> theme.onPrimary
+    val (container, ink) = when {
+        !enabled -> theme.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA) to
+            theme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+
+        destructive -> theme.error to theme.onError
+
+        else -> theme.primary to theme.onPrimary
     }
     Pressable(
         onClick = onClick,
@@ -102,7 +100,7 @@ internal fun FilledAction(
  * the ink. It shares the press answer, the 48 dp target and the radius, and it
  * takes no haptic tick because it is not the primary act.
  *
- * [compact] draws the frame at [CompactActionHeight] instead of the 48 dp target:
+ * [compact] draws the frame at [COMPACT_ACTION_HEIGHT] instead of the 48 dp target:
  * the header's Import and **Reload list** sit beside a 26 sp title, and a full
  * 48 dp frame reads as a second bar. The touch target stays 48 dp around the
  * smaller frame, so the thumb still gets its floor; only the visible border
@@ -133,9 +131,9 @@ internal fun OutlinedAction(
             ActionRow(
                 ink = ink,
                 modifier = Modifier
-                    .heightIn(min = CompactActionHeight)
-                    .border(OUTLINE_WIDTH, outline, LektoRadii.Control),
-                horizontal = CompactActionPaddingHorizontal,
+                    .heightIn(min = COMPACT_ACTION_HEIGHT)
+                    .border(ACTION_OUTLINE_WIDTH, outline, LektoRadii.Control),
+                horizontal = COMPACT_ACTION_PADDING_HORIZONTAL,
                 vertical = CompactActionPaddingVertical,
                 content = content,
             )
@@ -143,7 +141,7 @@ internal fun OutlinedAction(
     } else {
         Pressable(
             onClick = onClick,
-            modifier = modifier.border(OUTLINE_WIDTH, outline, LektoRadii.Control),
+            modifier = modifier.border(ACTION_OUTLINE_WIDTH, outline, LektoRadii.Control),
             enabled = enabled,
             role = Role.Button,
             onClickLabel = onClickLabel,

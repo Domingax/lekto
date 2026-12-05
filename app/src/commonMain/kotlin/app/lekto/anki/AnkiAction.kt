@@ -67,6 +67,8 @@ internal fun AnkiSendAction(panel: AnkiPanel, modifier: Modifier = Modifier, sho
             )
         }
         if (showDeck) {
+            // The button's 48 dp target keeps its air below the 36 dp frame, so the
+            // gap the eye sees is the label pair plus that invisible target air.
             Text(
                 text = texts.message(AppMessage.of(TextKey.ANKI_DECK, panel.deckName)),
                 style = MaterialTheme.typography.bodySmall,

@@ -124,9 +124,10 @@ reaches the 24 % ceiling. These are the measurements that justify the shares.
   the book's language and the code still carries the fact.
 - **Red** — `#B3261E` on Light and Sepia, lightened to `#F2B8B5` on Dark, and only for
   irreversible actions (delete an entry, disconnect a server, remove a key) and for failure text
-  the app names in place. A snackbar carries its failure on the inverse surface instead (§8). Red
-  never appears as decoration, and never as a warning about something reversible: that is what
-  muted ink and clear words are for.
+  the app names in place. A snackbar carries its failure on the inverse surface instead (§8). A
+  destructive confirmation may fill its confirm button with the red, and only there: the act it
+  performs is the one that cannot be undone. Red never appears as decoration, and never as a
+  warning about something reversible: that is what muted ink and clear words are for.
 
 ## 3. Typography
 
@@ -603,10 +604,10 @@ Selection replaces the title with its own bar: `n selected`, the way out, and **
 which is disabled at zero rather than hidden so the controls never jump under the finger.
 `Select all` is an outlined button above the search and takes exactly the rows the search, the
 level filter and the book leave — never the whole **Vault**; the count beside it says what it
-covers. One tap
-toggles a row while selecting, and the swipe and hover trash stand down, because a delete
-gesture and a picking gesture cannot share a finger. Narrowing the filters drops the picks and
-leaves **Send (0)** in place; a query that matches nothing leaves the mode for the no-match state.
+covers. One tap toggles a row while selecting, and the swipe and hover trash stand down, because
+a delete gesture and a picking gesture cannot share a finger. Narrowing the filters drops the
+picks and leaves **Send (0)** in place; a query that matches nothing leaves the mode for the
+no-match state.
 
 The batch's receipt is a sheet, not a toast: the counts of added, already there and failed, one
 line when the **Context** setting had to send a word as recognition because it has no context,
@@ -848,11 +849,12 @@ each behind its own fourth cover.
 
 **Actions, links and snackbars.** A standalone action is an **outlined button**
 (`OutlinedAction`), compact when it sits on a header or beside another line; a **link** — a source
-page, an attribution, the guide's `Skip` — is a `TextAction` with its underline. No action is a
-bare word (ADR-0059). **A dialog's two choices are actions too**: an outlined `Cancel` beside a
-filled confirm, which takes the error fill only when the act cannot be undone — the one place red
-may fill a control (§2.4). A dialog with a single way out, such as the folder-sync caution, draws
-that `Close` as an outlined button.
+page, the guide's `Skip` — is a `TextAction` with its underline. No standalone action is a bare
+word (ADR-0059); a row-local action that lives inside its own line — a language download, a menu
+row — keeps the row's quiet ink. **A dialog's two choices are actions too**: an outlined `Cancel`
+beside a filled confirm; the confirmation dialog exists only for an act that cannot be undone, so
+its confirm takes the error fill — the one place red may fill a control (§2.4). A dialog with a
+single way out, such as the folder-sync caution, draws that `Close` as an outlined button.
 
 **Snackbars.** A transient result that has no persistent line of its own is one snackbar at a time:
 two lines at most, the inverse surface, and never a `Fermer` text action (ADR-0059). A success

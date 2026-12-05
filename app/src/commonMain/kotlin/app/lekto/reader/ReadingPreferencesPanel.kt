@@ -27,7 +27,7 @@ import app.lekto.ui.ChoiceChip
 import app.lekto.ui.DockedPanel
 import app.lekto.ui.HAIRLINE_THICKNESS
 import app.lekto.ui.LocalSheetDismiss
-import app.lekto.ui.LookupCloseButton
+import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Pressable
 import app.lekto.ui.swallowTaps
 
@@ -109,7 +109,7 @@ private fun SheetHeader(onDismiss: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f),
         )
-        LookupCloseButton(onDismiss = onDismiss, tag = READING_PREFERENCES_CLOSE_TAG)
+        PanelCloseButton(onDismiss = onDismiss, tag = READING_PREFERENCES_CLOSE_TAG)
     }
 }
 
