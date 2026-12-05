@@ -17,6 +17,16 @@ Anything Lekto can regenerate or re-download rather than something the user auth
 parsed book text, the dictionary pack. Lives device-local and is never synced.
 _Avoid_: Cache, generated data
 
+**App-private document**:
+Device-local state Lekto keeps for itself rather than for the reader's library or
+as a regenerable asset: the device's own configuration — **App theme**, **App
+language**, **Translation language**, **Reading preference**, provider and sync
+endpoints — and its bookkeeping, such as the **Guide**'s progress, the last
+**Sync** outcome, the installed artifact choices, and the marks that let a
+deletion sync. Neither a **Vault** record nor a **Derived asset**: it enters no
+export, and a new device starts from its defaults or rebuilds it.
+_Avoid_: Setting (as an umbrella), preference, config file, local state
+
 **Dictionary pack**:
 The offline reference Lekto derives from Wiktionary for one (Reading language ×
 Translation language) pair: the Reading language's words, with their senses and
