@@ -3,7 +3,9 @@
 package app.lekto.language
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekto.theme.Dark
+import app.lekto.theme.LektoRadii
 import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
@@ -143,7 +146,7 @@ private fun LanguagesPreview() {
     }
 }
 
-/** The header: the back arrow, the serif title, and **Reload list** at the trailing edge. */
+/** The header: the back arrow, the serif title and the compact Reload button at the screen edge. */
 @Composable
 private fun HeaderPreview() {
     val theme = MaterialTheme.colorScheme
@@ -159,7 +162,22 @@ private fun HeaderPreview() {
             modifier = Modifier.size(24.dp),
         )
         Line(theme.onBackground, Bar(height = 22.dp, width = 110.dp), Modifier.weight(1f))
-        Line(theme.onBackground, Bar(height = 12.dp, width = 62.dp))
+        Box(
+            modifier = Modifier
+                .padding(end = LektoSpacing.ScreenEdge - LektoSpacing.BarInset)
+                .height(LektoSpacing.TouchTarget),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(36.dp)
+                    .border(1.dp, theme.outline, LektoRadii.Control)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.width(62.dp).height(12.dp).background(theme.primary, LektoRadii.Control))
+            }
+        }
     }
 }
 

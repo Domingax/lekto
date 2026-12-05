@@ -156,7 +156,13 @@ fun LanguagesScreen(
                 backTag = LANGUAGES_BACK_TAG,
                 titleTag = LANGUAGES_TITLE_TAG,
                 onBack = actions.onBack,
-                trailing = { ReloadAction(onReload = actions.onReload, reloading = state.reloading) },
+                trailing = {
+                    ReloadAction(
+                        onReload = actions.onReload,
+                        reloading = state.reloading,
+                        modifier = Modifier.padding(end = LektoSpacing.ScreenEdge - LektoSpacing.BarInset),
+                    )
+                },
             )
             Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = LektoSpacing.ScreenEdge)) {
                 if (state.reloading) Reloading()
@@ -274,15 +280,17 @@ private fun LanguagesSection(afterTranslationLanguage: Boolean) {
 /**
  * **Reload list**, the header's outlined action (issue #146; docs/design.md §7.6,
  * §8): always visible so the reader can refetch at any time, and disabled while
- * a fetch is in flight.
+ * a fetch is in flight. It takes the screen's edge, not the bar's 4 dp icon
+ * inset, because an outlined button reads as glued to the window at 4 dp; the
+ * caller supplies that trailing air.
  */
 @Composable
-private fun ReloadAction(onReload: () -> Unit, reloading: Boolean) {
+private fun ReloadAction(onReload: () -> Unit, reloading: Boolean, modifier: Modifier = Modifier) {
     val texts = LocalAppTexts.current
     OutlinedAction(
         onClick = onReload,
         enabled = !reloading,
-        modifier = Modifier.testTag(LANGUAGES_RELOAD_TAG),
+        modifier = modifier.testTag(LANGUAGES_RELOAD_TAG),
         compact = true,
     ) {
         Text(texts[TextKey.RELOAD_LIST], style = MaterialTheme.typography.bodyMedium)

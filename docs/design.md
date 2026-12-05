@@ -266,8 +266,9 @@ Four sections:
   always visible: there is no "just the content" mode.
 - **A bar's controls reach the window's edge.** The reader's top band and every sub-screen header
   inset what sits at the edge by `BarInset` (4 dp), Material's app-bar inset, while the screen's
-  text and rows keep `ScreenEdge` (24 dp). The reader's bottom band keeps the content margin, so
-  its chevrons stay where they were.
+  text and rows keep `ScreenEdge` (24 dp). A header's outlined action is the exception: it takes
+  `ScreenEdge`, because a bordered button at 4 dp from the window reads as glued to it. The
+  reader's bottom band keeps the content margin, so its chevrons stay where they were.
 - **Languages and Appearance are entries inside Settings**, not sections (ADR-0034, ADR-0036).
 - **The back stack is real**, and Android's back button walks it. Opening a section or
   a screen pushes it, and Back drops it: back from Settings returns to the section it came from, and
