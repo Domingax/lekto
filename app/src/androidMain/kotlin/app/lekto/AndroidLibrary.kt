@@ -103,12 +103,11 @@ fun androidVocabulary(context: Context): Vocabulary = VaultVocabulary(
 )
 
 /**
- * The Android reader's pictures, decoded from the derived assets beside the vault
- * (ADR-0005, ADR-0017). The store is the same app-private directory
- * [androidBookLibrary] writes to, even though each builds its own view of it.
+ * The Android reader's pictures, opened in place from the paths the library owns
+ * (ADR-0005, ADR-0017). The library is the one owner of a book's derived set, so
+ * the app never repeats a storage path.
  */
-fun androidBookImages(context: Context): BookImageStore =
-    DerivedBookImages(DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived"))))
+fun androidBookImages(library: BookLibrary): BookImageStore = DerivedBookImages(library)
 
 private fun androidDeviceId(context: Context): DeviceId = DeviceIdFile(File(context.filesDir, "device-id")).get()
 

@@ -95,7 +95,7 @@ class VaultBookLibraryChapterTest :
             val library = library(derived = derived)
             val book = library.import("Lantern.epub", byteArrayOf(1))
             library.savePosition(ReadingPosition(book.id, offset = 15))
-            derived.remove("book-text/${book.id}.chapters")
+            derived.remove("books/${book.id}/chapters.json")
 
             library.listing().chapterTitleOf(book) shouldBe null
 
@@ -108,7 +108,7 @@ class VaultBookLibraryChapterTest :
             val library = library(derived = derived)
             val book = library.import("Lantern.epub", byteArrayOf(1))
 
-            derived.get("book-text/${book.id}.chapters") shouldNotBe null
+            derived.get("books/${book.id}/chapters.json") shouldNotBe null
 
             library.delete(book.id)
 

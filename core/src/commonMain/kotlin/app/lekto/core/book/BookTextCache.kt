@@ -16,15 +16,15 @@ import kotlinx.serialization.Serializable
  *
  * All three are derived assets, so they never enter the vault or an export; a
  * wiped or corrupt cache is not data loss, because [VaultBookLibrary] re-parses
- * the stored original and re-caches. Putting the paths and the JSON here keeps
- * that knowledge out of the library, which only asks for "the text for this
- * book".
+ * the stored original and re-caches. Putting the paths in [BookDerivedPaths]
+ * and the JSON here keeps that knowledge out of the library, which only asks
+ * for "the text for this book".
  *
- * The length entry and the chapter starts are written and removed with the
- * text, so an import, a delete and a re-parse cannot drift apart. The Library
- * reads them without decoding the text, which is what keeps listing a shelf
- * cheap; a surface that names the current chapter needs no second read of the
- * book.
+ * The length entry and the chapter starts are written with the text and live in
+ * the same per-book directory, so an import, a delete and a re-parse cannot
+ * drift apart. The Library reads them without decoding the text, which is what
+ * keeps listing a shelf cheap; a surface that names the current chapter needs
+ * no second read of the book.
  *
  * The text is stored in an envelope carrying [FORMAT_VERSION] (ADR-0037); the
  * chapter starts are indexed beside it under the same version (ADR-0043). A
@@ -94,18 +94,11 @@ internal class BookTextCache(private val derived: DerivedAssetStore) {
         if (chaptersOf(bookId) == null) putChapters(bookId, text)
     }
 
-    /** Removes [bookId]'s cached text, its length and its chapter starts. */
-    fun remove(bookId: String) {
-        derived.remove(textPath(bookId))
-        derived.remove(lengthPath(bookId))
-        derived.remove(chaptersPath(bookId))
-    }
+    private fun textPath(bookId: String): String = BookDerivedPaths.text(bookId)
 
-    private fun textPath(bookId: String): String = "book-text/$bookId.json"
+    private fun lengthPath(bookId: String): String = BookDerivedPaths.length(bookId)
 
-    private fun lengthPath(bookId: String): String = "book-text/$bookId.length"
-
-    private fun chaptersPath(bookId: String): String = "book-text/$bookId.chapters"
+    private fun chaptersPath(bookId: String): String = BookDerivedPaths.chapters(bookId)
 
     private fun jsonOf(bytes: ByteArray) = VaultCodec.json.parseToJsonElement(bytes.decodeToString())
 

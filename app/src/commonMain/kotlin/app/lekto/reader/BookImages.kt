@@ -1,30 +1,29 @@
 package app.lekto.reader
 
 import androidx.compose.ui.graphics.ImageBitmap
-import app.lekto.core.vault.DerivedAssetStore
+import app.lekto.core.book.BookLibrary
 
 /**
  * The app's images, resolved per **Book**: a reader asks for its book's loader
- * and the loader decodes one derived asset by name.
+ * and the loader decodes one **Derived asset** by name.
  *
- * The pictures are **Derived assets** (ADR-0005), written beside the parsed text
- * and never in the **Vault**, so a device decodes its own copy in place rather
- * than reading a file into memory (ADR-0017). `null` from the store is the honest
- * "this build has no images", and every picture then shows its alt.
+ * The pictures are written by the library, never in the **Vault** (ADR-0005), so
+ * a device decodes its own copy in place rather than reading a file into memory
+ * (ADR-0017). `null` from the loader is the honest "this build has no images",
+ * and every picture then shows its alt.
  */
 fun interface BookImageStore {
     fun loaderFor(bookId: String): BookImageLoader
 }
 
-/** The [BookImageStore] over the derived assets a book's images were extracted into. */
-class DerivedBookImages(private val derived: DerivedAssetStore) : BookImageStore {
+/** The [BookImageStore] over the app-private image paths the library owns. */
+class DerivedBookImages(private val library: BookLibrary) : BookImageStore {
 
     override fun loaderFor(bookId: String): BookImageLoader = BookImageLoader { name ->
-        runCatching { decodeImageBitmap(derived.storedPath(imagesPath(bookId, name))) }.getOrNull()
+        library.imagePath(bookId, name)?.let { path ->
+            runCatching { decodeImageBitmap(path) }.getOrNull()
+        }
     }
-
-    /** Where the library wrote the images of [bookId] (issue #263). */
-    private fun imagesPath(bookId: String, name: String): String = "book-images/$bookId/$name"
 }
 
 /**

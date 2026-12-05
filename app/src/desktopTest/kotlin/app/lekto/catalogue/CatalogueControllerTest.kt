@@ -352,6 +352,8 @@ private class RecordingLibrary(private val failure: Exception? = null) : BookLib
 
     override fun cover(bookId: String): ByteArray? = null
 
+    override fun imagePath(bookId: String, name: String): String? = null
+
     override fun position(bookId: String): ReadingPosition? = null
 
     override fun snippet(bookId: String): String? = null

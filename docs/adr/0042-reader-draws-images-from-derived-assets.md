@@ -4,6 +4,12 @@ status: accepted
 
 # The reader draws a book's images from derived assets, in place of one character
 
+> The derived path named below moved to `books/<bookId>/images/` when a book's
+> derived assets became one module
+> ([BookDerivedAssets](../../core/src/commonMain/kotlin/app/lekto/core/book/BookDerivedAssets.kt),
+> #389). The decision — an image is a derived asset, written beside the text and
+> removed with the book — is unchanged.
+
 The EPUB parser has dropped every `<img>` since the first reader: `img` and `svg`
 sit in the walk's skipped set (`core/src/jvmSharedMain/.../epub/XhtmlBlocks.kt`).
 The trade-off was recorded rather than forgotten — `docs/research/epub-to-tokens-spike.md`

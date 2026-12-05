@@ -47,12 +47,12 @@ class BookTextCacheTest :
             cache.put("book", text)
 
             cache.chaptersOf("book") shouldBe listOf(ChapterStart("First", startOffset = 0))
-            derived.get("book-text/book.chapters") shouldNotBe null
+            derived.get("books/book/chapters.json") shouldNotBe null
         }
 
         test("chapter starts written by another format version are a miss") {
             val (cache, derived) = cache()
-            derived.put("book-text/book.chapters", """{"formatVersion":99,"chapters":[]}""".encodeToByteArray())
+            derived.put("books/book/chapters.json", """{"formatVersion":99,"chapters":[]}""".encodeToByteArray())
 
             cache.chaptersOf("book") shouldBe null
         }
@@ -61,13 +61,13 @@ class BookTextCacheTest :
             val (cache, derived) = cache()
             val other = text.copy(chapters = listOf(Chapter("Other", startBlock = 0)))
             cache.put("book", text)
-            val original = derived.get("book-text/book.chapters")!!.decodeToString()
+            val original = derived.get("books/book/chapters.json")!!.decodeToString()
 
             cache.ensureChapters("book", other)
 
-            derived.get("book-text/book.chapters")!!.decodeToString() shouldBe original
+            derived.get("books/book/chapters.json")!!.decodeToString() shouldBe original
 
-            derived.remove("book-text/book.chapters")
+            derived.remove("books/book/chapters.json")
             cache.ensureChapters("book", other)
 
             cache.chaptersOf("book") shouldBe listOf(ChapterStart("Other", startOffset = 0))
@@ -84,19 +84,10 @@ class BookTextCacheTest :
             cache.chaptersOf("book") shouldBe emptyList()
         }
 
-        test("removing a book's text removes its chapter starts") {
-            val (cache, derived) = cache()
-            cache.put("book", text)
-
-            cache.remove("book")
-
-            derived.paths() shouldBe emptyList()
-        }
-
         test("an entry with another format version is a cache miss") {
             val (cache, derived) = cache()
             val bare = VaultCodec.json.encodeToString(StructuredText.serializer(), text)
-            derived.put("book-text/book.json", """{"formatVersion":99,"text":$bare}""".encodeToByteArray())
+            derived.put("books/book/text.json", """{"formatVersion":99,"text":$bare}""".encodeToByteArray())
 
             cache.textOf("book") shouldBe null
         }
@@ -107,7 +98,7 @@ class BookTextCacheTest :
             // never grows a chapter list.
             val (cache, derived) = cache()
             val bare = VaultCodec.json.encodeToString(StructuredText.serializer(), text)
-            derived.put("book-text/book.json", """{"formatVersion":1,"text":$bare}""".encodeToByteArray())
+            derived.put("books/book/text.json", """{"formatVersion":1,"text":$bare}""".encodeToByteArray())
 
             cache.textOf("book") shouldBe null
         }
@@ -115,7 +106,7 @@ class BookTextCacheTest :
         test("an unversioned entry is a cache miss") {
             val (cache, derived) = cache()
             val bare = VaultCodec.json.encodeToString(StructuredText.serializer(), text)
-            derived.put("book-text/book.json", bare.encodeToByteArray())
+            derived.put("books/book/text.json", bare.encodeToByteArray())
 
             cache.textOf("book") shouldBe null
         }

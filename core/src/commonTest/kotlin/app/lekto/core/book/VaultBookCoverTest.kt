@@ -63,7 +63,7 @@ class VaultBookCoverTest :
 
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            DerivedAssetStore(files).get("book-cover/${book.id}")?.contentEquals(cover) shouldBe true
+            DerivedAssetStore(files).get("books/${book.id}/cover")?.contentEquals(cover) shouldBe true
             vault.all().map { record -> record.kind } shouldBe listOf(BookRecord.KIND)
         }
 
@@ -73,7 +73,7 @@ class VaultBookCoverTest :
 
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            DerivedAssetStore(files).get("book-cover/${book.id}") shouldBe null
+            DerivedAssetStore(files).get("books/${book.id}/cover") shouldBe null
             library.cover(book.id) shouldBe null
         }
 
@@ -93,10 +93,10 @@ class VaultBookCoverTest :
             // The record and its original travelled; the derived store did not.
             val fresh = InMemoryVaultFileSystem()
             val synced = libraryOver(fresh, vault)
-            DerivedAssetStore(fresh).get("book-cover/${book.id}") shouldBe null
+            DerivedAssetStore(fresh).get("books/${book.id}/cover") shouldBe null
 
             synced.cover(book.id)?.contentEquals(cover) shouldBe true
-            DerivedAssetStore(fresh).get("book-cover/${book.id}")?.contentEquals(cover) shouldBe true
+            DerivedAssetStore(fresh).get("books/${book.id}/cover")?.contentEquals(cover) shouldBe true
         }
 
         test("a cover never enters a vault export") {
@@ -131,14 +131,14 @@ class VaultBookCoverTest :
 
             library.open(book.id)
 
-            DerivedAssetStore(files).get("book-cover/${book.id}")?.contentEquals(cover) shouldBe true
+            DerivedAssetStore(files).get("books/${book.id}/cover")?.contentEquals(cover) shouldBe true
         }
 
         test("a storage failure removes a cover written before it") {
             val backing = InMemoryVaultFileSystem()
             val failing = object : VaultFileSystem by backing {
                 override fun writeAtomically(path: String, bytes: ByteArray) {
-                    if (path.startsWith("book-text/")) error("disk full")
+                    if (path.endsWith("/text.json")) error("disk full")
                     backing.writeAtomically(path, bytes)
                 }
             }
@@ -162,7 +162,7 @@ class VaultBookCoverTest :
             val backing = InMemoryVaultFileSystem()
             val failing = object : VaultFileSystem by backing {
                 override fun writeAtomically(path: String, bytes: ByteArray) {
-                    if (path.startsWith("book-cover/")) error("disk full")
+                    if (path.endsWith("/cover")) error("disk full")
                     backing.writeAtomically(path, bytes)
                 }
             }
@@ -180,6 +180,6 @@ class VaultBookCoverTest :
 
             library.books() shouldBe listOf(book)
             library.open(book.id)?.text shouldBe text
-            backing.listFiles().none { path -> path.startsWith("book-cover/") } shouldBe true
+            backing.listFiles().none { path -> path.endsWith("/cover") } shouldBe true
         }
     })

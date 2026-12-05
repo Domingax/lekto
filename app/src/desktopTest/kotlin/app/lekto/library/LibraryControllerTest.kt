@@ -698,6 +698,8 @@ private class FakeLibrary(
 
     override fun cover(bookId: String): ByteArray? = null
 
+    override fun imagePath(bookId: String, name: String): String? = null
+
     override fun position(bookId: String): ReadingPosition? = null
 
     override fun snippet(bookId: String): String? = null
