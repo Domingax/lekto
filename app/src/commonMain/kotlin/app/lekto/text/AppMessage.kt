@@ -17,12 +17,13 @@ sealed interface AppMessage {
     data class Text(val key: TextKey, val args: List<String> = emptyList()) : AppMessage
 
     /**
-     * A domain outcome whose text comes from a fixed constant or a free-text reason
-     * (an **LLM provider** failure, an unavailable **Secret store**, a transport
-     * error). [AppTexts.coreMessage] maps a known constant to its language table
-     * entry and passes anything else through unchanged.
+     * A message carrying text from outside the app's own tables — an import,
+     * vault or transport failure whose reason is language-less prose the
+     * platform supplied. Unlike a [Text] it is not ours to translate, so
+     * [AppTexts.message] renders it unchanged. A core failure is never external:
+     * it names a kind and reaches copy through its typed mapping (ADR-0065).
      */
-    data class Core(val text: String) : AppMessage
+    data class External(val text: String) : AppMessage
 
     /** The last sync's outcome: what moved, keeping every count so it reads in either language. */
     data class SyncReportText(
@@ -43,23 +44,22 @@ sealed interface AppMessage {
         /** A [Text] message for [key], its arguments stringified. */
         fun of(key: TextKey, vararg args: Any?): Text = Text(key, args.map { value -> value?.toString().orEmpty() })
 
-        /** A [Text] message naming a domain failure by its constant or free-text reason. */
-        fun core(text: String): Core = Core(text)
+        /** An [External] message carrying [text] exactly as the outside supplied it. */
+        fun external(text: String): External = External(text)
 
         /**
          * The message for a failed action: the failure's own reason when it has one
-         * — the domain's user-facing text, mapped when it is a known constant — and
-         * the app's [fallback] otherwise, so a failure always reads as something the
-         * reader can act on.
+         * — external prose the platform supplied — and the app's [fallback]
+         * otherwise, so a failure always reads as something the reader can act on.
          */
         fun failure(failure: Throwable, fallback: TextKey): AppMessage =
-            failure.message?.takeIf { message -> message.isNotBlank() }?.let(::core) ?: Text(fallback)
+            failure.message?.takeIf { message -> message.isNotBlank() }?.let(::external) ?: Text(fallback)
 
         /** The stable, storage-safe form of [message], so a kept outcome survives a restart (issue #121). */
         fun encode(message: AppMessage): String = when (message) {
             is Text -> (listOf("t", message.key.name) + message.args).joinToString(SEPARATOR)
 
-            is Core -> "c$SEPARATOR${message.text}"
+            is External -> "c$SEPARATOR${message.text}"
 
             is SyncReportText -> listOf(
                 "r",
@@ -73,17 +73,17 @@ sealed interface AppMessage {
         }
 
         /**
-         * [text] back as a message, or a [Core] fallback when it is not a form this
-         * build wrote — an older stored outcome, say — so a restart never fails over
-         * a stale document.
+         * [text] back as a message, or an [External] fallback when it is not a form
+         * this build wrote — an older stored outcome, say — so a restart never
+         * fails over a stale document.
          */
         fun decode(text: String): AppMessage {
             val parts = text.split(SEPARATOR)
             return when (parts.firstOrNull()) {
-                "t" -> keyOf(parts)?.let { key -> Text(key, parts.drop(2)) } ?: Core(text)
-                "r" -> reportOf(parts) ?: Core(text)
-                "c" -> Core(text.removePrefix("c$SEPARATOR"))
-                else -> Core(text)
+                "t" -> keyOf(parts)?.let { key -> Text(key, parts.drop(2)) } ?: External(text)
+                "r" -> reportOf(parts) ?: External(text)
+                "c" -> External(text.removePrefix("c$SEPARATOR"))
+                else -> External(text)
             }
         }
 

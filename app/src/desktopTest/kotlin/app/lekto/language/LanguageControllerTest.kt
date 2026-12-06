@@ -75,7 +75,7 @@ class LanguageControllerTest {
             "with no manifest the surface lists the roster, not an empty page",
         )
         assertEquals(false, controller.state.value.available)
-        assertEquals(AppMessage.core("offline"), controller.state.value.error)
+        assertEquals(AppMessage.external("offline"), controller.state.value.error)
     }
 
     @Test

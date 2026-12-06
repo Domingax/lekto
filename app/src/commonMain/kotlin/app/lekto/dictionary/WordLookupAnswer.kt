@@ -19,6 +19,7 @@ import app.lekto.core.speech.SpeechResult
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
+import app.lekto.text.textKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.TextAction
 
@@ -45,7 +46,7 @@ internal fun SpeechMessage(speech: SpeechResult?) {
             texts.message(AppMessage.of(TextKey.NO_VOICE_FOR_LANGUAGE, language))
         } ?: texts[TextKey.NO_VOICE_FOR_UNKNOWN_LANGUAGE]
 
-        is SpeechResult.Unavailable -> texts.coreMessage(speech.message)
+        is SpeechResult.Unavailable -> texts[speech.reason.textKey()]
     }
     message?.let {
         Text(
@@ -81,7 +82,7 @@ internal fun Answer(result: WordLookup, onOpenSettings: () -> Unit) {
 
             is WordLookup.Unavailable -> {
                 Text(
-                    text = LocalAppTexts.current.coreMessage(result.message),
+                    text = LocalAppTexts.current[result.reason.textKey()],
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 InstallDictionary(onOpenSettings)

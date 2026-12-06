@@ -1,5 +1,21 @@
 package app.lekto.core.speech
 
+/** Why the platform cannot pronounce a word, as a fact the app translates (ADR-0065). */
+enum class SpeechFailure {
+
+    /** The book carries no language, so no voice can be chosen. */
+    UnknownLanguage,
+
+    /** The device has no speech engine at all. */
+    NoEngine,
+
+    /** The engine could not start the utterance. */
+    Failed,
+
+    /** Android's engine is still starting up. */
+    Starting,
+}
+
 /**
  * The honest outcomes of asking the platform to pronounce a word (issue #21).
  * Pronunciation is never stored — it is an action with a result — and a language
@@ -13,8 +29,8 @@ sealed interface SpeechResult {
     /** The platform has no voice for [language]; the reader is told, not shown an error. */
     data class NoVoice(val language: String?) : SpeechResult
 
-    /** No speech engine is available, or the utterance could not start. */
-    data class Unavailable(val message: String) : SpeechResult
+    /** No speech engine is available, or the utterance could not start; [reason] names why. */
+    data class Unavailable(val reason: SpeechFailure) : SpeechResult
 }
 
 /**
@@ -29,19 +45,4 @@ sealed interface SpeechResult {
 fun interface Pronouncer {
     /** Speaks [text] in [language], or reports why it cannot. */
     fun speak(text: String, language: String?): SpeechResult
-
-    companion object {
-        /** Shown when the book carries no language, so no voice can be chosen. */
-        const val UNKNOWN_LANGUAGE: String =
-            "This book's language isn't known, so there's no voice to use."
-
-        /** Shown when the device has no speech engine at all. */
-        const val NO_ENGINE: String = "No speech engine is available on this device."
-
-        /** Shown when the engine could not start the utterance. */
-        const val FAILED: String = "The speech engine couldn't pronounce that word."
-
-        /** Shown on Android while the engine is still starting up. */
-        const val STARTING: String = "The speech engine is still starting up. Try again in a moment."
-    }
 }

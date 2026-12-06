@@ -12,9 +12,9 @@ import java.security.MessageDigest
  *
  * The platform cannot run in the fast JVM lane, so [cipher] is the seam a
  * Robolectric host test injects; production uses [KeystoreCipher]. Every
- * operation reports an honest [SecretResult] rather than throwing, and the
- * message is always the constant [SecretStore.UNAVAILABLE], so a secret cannot
- * appear in an error (issue #24, acceptance criterion 3).
+ * operation reports an honest [SecretResult] rather than throwing, and an
+ * unavailable store carries no reason, so a secret cannot appear in an error
+ * (issue #24, acceptance criterion 3).
  */
 class AndroidSecretStore internal constructor(private val directory: File, private val cipher: SecretCipher) :
     SecretStore {

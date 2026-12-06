@@ -59,7 +59,7 @@ class VaultSettingsScreenSemanticsTest {
         var exported = false
         var imported = false
         vault(
-            vault = VaultUiState(available = true, message = AppMessage.core("Vault exported.")),
+            vault = VaultUiState(available = true, message = AppMessage.external("Vault exported.")),
             actions = VaultSettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
         )
 
@@ -86,7 +86,7 @@ class VaultSettingsScreenSemanticsTest {
     fun aVaultErrorRendersAndDismisses() = runComposeUiTest {
         var dismissed = false
         vault(
-            vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")),
+            vault = VaultUiState(available = true, error = AppMessage.external("That file isn't a Lekto vault.")),
             actions = VaultSettingsActions(onDismissVaultMessage = { dismissed = true }),
         )
 
@@ -98,7 +98,7 @@ class VaultSettingsScreenSemanticsTest {
 
     @Test
     fun aVaultFailureStaysUntilItIsDismissed() = runComposeUiTest {
-        vault(vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")))
+        vault(vault = VaultUiState(available = true, error = AppMessage.external("That file isn't a Lekto vault.")))
 
         mainClock.advanceTimeBy(SETTLE_MILLIS)
         waitForIdle()
@@ -244,7 +244,7 @@ class VaultSettingsScreenSemanticsTest {
                 available = true,
                 config = configured(enabled = true),
                 lastSync = SyncResult.Failure(
-                    AppMessage.core("The last sync didn't finish: the server is unreachable"),
+                    AppMessage.external("The last sync didn't finish: the server is unreachable"),
                 ),
             ),
         )
@@ -254,7 +254,7 @@ class VaultSettingsScreenSemanticsTest {
 
     @Test
     fun aSyncResultIsReported() = runComposeUiTest {
-        vault(sync = SyncUiState(available = true, result = SyncResult.Success(AppMessage.core("Saved."))))
+        vault(sync = SyncUiState(available = true, result = SyncResult.Success(AppMessage.external("Saved."))))
 
         onNodeWithText("Saved.").performScrollTo().assertIsDisplayed()
     }

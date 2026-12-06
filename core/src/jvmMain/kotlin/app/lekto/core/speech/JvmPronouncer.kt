@@ -59,8 +59,8 @@ class JvmPronouncer internal constructor(
         val code = language?.let(::baseLanguage)
         return when {
             word.isEmpty() -> SpeechResult.Spoken(text)
-            code == null -> SpeechResult.Unavailable(Pronouncer.UNKNOWN_LANGUAGE)
-            resolved == null -> SpeechResult.Unavailable(Pronouncer.NO_ENGINE)
+            code == null -> SpeechResult.Unavailable(SpeechFailure.UnknownLanguage)
+            resolved == null -> SpeechResult.Unavailable(SpeechFailure.NoEngine)
             else -> pronounce(word, text, language, code)
         }
     }
@@ -74,9 +74,9 @@ class JvmPronouncer internal constructor(
 
     /** Runs [command], reporting [text] as spoken on success and an honest failure otherwise. */
     private fun run(command: List<String>, text: String): SpeechResult {
-        if (command.isEmpty()) return SpeechResult.Unavailable(Pronouncer.NO_ENGINE)
+        if (command.isEmpty()) return SpeechResult.Unavailable(SpeechFailure.NoEngine)
         val exit = runCatching { runner.run(command).exitCode }.getOrDefault(MISSING_ENGINE_EXIT)
-        return if (exit == 0) SpeechResult.Spoken(text) else SpeechResult.Unavailable(Pronouncer.FAILED)
+        return if (exit == 0) SpeechResult.Spoken(text) else SpeechResult.Unavailable(SpeechFailure.Failed)
     }
 
     private companion object {

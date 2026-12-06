@@ -1,6 +1,6 @@
 package app.lekto.dictionary
 
-import app.lekto.core.dictionary.DictionaryLookup
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.reader.WordTap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,7 +27,7 @@ internal fun wordTapHandler(
     onLookup: (WordTap, WordLookup) -> Unit,
 ): (WordTap) -> Unit = { tap ->
     if (dictionary == null) {
-        onLookup(tap, WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED))
+        onLookup(tap, WordLookup.Unavailable(DictionaryUnavailable.NotInstalled))
     } else {
         // The pair is resolved on the caller's (UI) thread, so the services'
         // per-pair installer cache is only ever written from one thread; only the

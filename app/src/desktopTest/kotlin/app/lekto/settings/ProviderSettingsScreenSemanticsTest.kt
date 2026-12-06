@@ -16,13 +16,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import app.lekto.core.llm.LlmModelsResult
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
+import app.lekto.text.textKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -132,7 +133,7 @@ class ProviderSettingsScreenSemanticsTest {
             state = ProviderUiState(
                 available = true,
                 providerChosen = true,
-                result = ProviderResult.Success(AppMessage.core("The provider answered.")),
+                result = ProviderResult.Success(AppMessage.external("The provider answered.")),
             ),
         )
 
@@ -152,7 +153,7 @@ class ProviderSettingsScreenSemanticsTest {
             state = ProviderUiState(
                 available = true,
                 providerChosen = true,
-                result = ProviderResult.Failure(AppMessage.core("The provider rejected the API key.")),
+                result = ProviderResult.Failure(AppMessage.of(LlmFailure.RejectedKey.textKey())),
             ),
         )
 
@@ -249,7 +250,7 @@ class ProviderSettingsScreenSemanticsTest {
             state = ProviderUiState(
                 available = true,
                 providerChosen = true,
-                result = ProviderResult.Failure(AppMessage.core(LlmModelsResult.UNSUPPORTED)),
+                result = ProviderResult.Failure(AppMessage.of(LlmFailure.Unsupported.textKey())),
             ),
         )
 
@@ -263,7 +264,7 @@ class ProviderSettingsScreenSemanticsTest {
             state = ProviderUiState(
                 available = true,
                 providerChosen = true,
-                modelsHint = AppMessage.core(LlmModelsResult.MISSING_KEY),
+                modelsHint = AppMessage.of(LlmFailure.MissingKey.textKey()),
             ),
         )
 

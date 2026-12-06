@@ -1,6 +1,7 @@
 package app.lekto.testkit
 
 import app.lekto.core.llm.LlmConnectionResult
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.llm.LlmMessage
 import app.lekto.core.llm.LlmModelsResult
 import app.lekto.core.llm.LlmProvider
@@ -54,7 +55,7 @@ class LlmClientContract(private val newClient: () -> FakeLlmClient) {
 
     private fun reportsFailure() {
         val client = newClient()
-        val failure = LlmConnectionResult.Failed("The provider rejected the API key.")
+        val failure = LlmConnectionResult.Failed(LlmFailure.RejectedKey)
         client.outcome = failure
         expectEquals(failure, client.testConnection(CONFIG, A_KEY), "a failed provider")
     }
@@ -74,7 +75,7 @@ class LlmClientContract(private val newClient: () -> FakeLlmClient) {
 
     private fun reportsModelFailure() {
         val client = newClient()
-        val failure = LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
+        val failure = LlmModelsResult.Failed(LlmFailure.Unsupported)
         client.models = failure
         expectEquals(failure, client.listModels(CONFIG, A_KEY), "an unsupported list")
     }
@@ -97,9 +98,9 @@ class LlmClientContract(private val newClient: () -> FakeLlmClient) {
 
     private suspend fun reportsStreamedFailure() {
         val client = newClient()
-        client.translationFailure = "The provider answer was cut off."
+        client.translationFailure = LlmFailure.ServerError
         expectEquals(
-            listOf(LlmTranslationEvent.Failed("The provider answer was cut off.")),
+            listOf(LlmTranslationEvent.Failed(LlmFailure.ServerError)),
             client.translate(request()).toList(),
             "a streamed failure",
         )

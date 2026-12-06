@@ -24,9 +24,10 @@ sealed interface SecretResult {
 
     /**
      * The platform's secure storage could not be reached, so nothing was read,
-     * stored or removed. [message] is safe to show and never contains a secret.
+     * stored or removed. It carries no reason and no value, so it is always safe
+     * to show.
      */
-    data class Unavailable(val message: String) : SecretResult
+    data object Unavailable : SecretResult
 }
 
 /**
@@ -55,19 +56,10 @@ interface SecretStore {
 
     /** Removes the secret stored under [key]; deleting an absent key is not an error. */
     fun delete(key: String): SecretResult
-
-    companion object {
-        /**
-         * Shown when no usable secure storage is available on this device. It is
-         * a constant: an unavailable outcome never interpolates the value, so a
-         * secret cannot appear in a message.
-         */
-        const val UNAVAILABLE: String = "Secure storage isn't available on this device."
-    }
 }
 
 /**
- * Runs [operation], reporting [SecretStore.UNAVAILABLE] on any failure of the
+ * Runs [operation], reporting [SecretResult.Unavailable] on any failure of the
  * platform's secure storage. The Android and desktop stores share it so they map
  * a platform failure the same way, and a thrown exception — whose message might
  * carry a secret — is never echoed (issue #24, acceptance criterion 3).
@@ -75,5 +67,5 @@ interface SecretStore {
 internal fun secretResultOf(operation: () -> SecretResult): SecretResult = try {
     operation()
 } catch (_: Exception) {
-    SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+    SecretResult.Unavailable
 }

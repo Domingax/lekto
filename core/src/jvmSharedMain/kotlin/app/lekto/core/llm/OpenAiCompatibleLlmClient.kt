@@ -53,17 +53,17 @@ class OpenAiCompatibleLlmClient(
 
     @Suppress("TooGenericExceptionCaught") // Any transport failure is an honest inline message, never a crash.
     override fun testConnection(config: LlmProviderConfig, apiKey: String): LlmConnectionResult {
-        if (!config.isComplete) return LlmConnectionResult.Failed(LlmConnectionResult.INCOMPLETE)
+        if (!config.isComplete) return LlmConnectionResult.Failed(LlmFailure.Incomplete)
         return try {
             exchange(config, apiKey)
         } catch (_: Exception) {
-            LlmConnectionResult.Failed(LlmConnectionResult.UNREACHABLE)
+            LlmConnectionResult.Failed(LlmFailure.Unreachable)
         }
     }
 
     override fun translate(request: LlmTranslationRequest): Flow<LlmTranslationEvent> = flow {
         when (val open = openStream(request)) {
-            is StreamOpen.Failed -> emit(LlmTranslationEvent.Failed(open.message))
+            is StreamOpen.Failed -> emit(LlmTranslationEvent.Failed(open.failure))
             is StreamOpen.Open -> emitAll(readEvents(open.connection))
         }
     }
@@ -79,9 +79,9 @@ class OpenAiCompatibleLlmClient(
      */
     @Suppress("TooGenericExceptionCaught", "ReturnCount") // A dead transport is an inline outcome.
     override fun listModels(config: LlmProviderConfig, apiKey: String): LlmModelsResult {
-        if (config.baseUrl.isBlank()) return LlmModelsResult.Failed(LlmModelsResult.INCOMPLETE)
+        if (config.baseUrl.isBlank()) return LlmModelsResult.Failed(LlmFailure.ModelsIncomplete)
         if (!config.provider.listsModelsWithoutKey && apiKey.isBlank()) {
-            return LlmModelsResult.Failed(LlmModelsResult.MISSING_KEY)
+            return LlmModelsResult.Failed(LlmFailure.MissingKey)
         }
         return try {
             val connection = openModels(config, apiKey)
@@ -91,17 +91,17 @@ class OpenAiCompatibleLlmClient(
                     status in HTTP_OK until HTTP_REDIRECT ->
                         modelsResult(modelIds(readBounded(connection.inputStream, MAX_MODELS_BYTES)))
 
-                    status == HTTP_NOT_FOUND -> LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
+                    status == HTTP_NOT_FOUND -> LlmModelsResult.Failed(LlmFailure.Unsupported)
 
                     else -> LlmModelsResult.Failed(
-                        failureMessage(status, errorIdentifier(readBounded(connection.errorStream))),
+                        failureKind(status, errorIdentifier(readBounded(connection.errorStream))),
                     )
                 }
             } finally {
                 connection.disconnect()
             }
         } catch (_: Exception) {
-            LlmModelsResult.Failed(LlmModelsResult.UNREACHABLE)
+            LlmModelsResult.Failed(LlmFailure.Unreachable)
         }
     }
 
@@ -118,13 +118,13 @@ class OpenAiCompatibleLlmClient(
     @Suppress("TooGenericExceptionCaught", "ReturnCount") // A dead transport is an inline event.
     private fun openStream(request: LlmTranslationRequest): StreamOpen {
         val config = request.config
-        if (!config.isComplete) return StreamOpen.Failed(LlmConnectionResult.INCOMPLETE)
+        if (!config.isComplete) return StreamOpen.Failed(LlmFailure.Incomplete)
         val connection = try {
             open(config, request.apiKey, STREAM_TIMEOUT_MILLIS)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (_: Exception) {
-            return StreamOpen.Failed(LlmConnectionResult.UNREACHABLE)
+            return StreamOpen.Failed(LlmFailure.Unreachable)
         }
         return try {
             val body = StreamChatRequest(model = config.model, messages = request.messages, stream = true)
@@ -133,16 +133,17 @@ class OpenAiCompatibleLlmClient(
             if (status in HTTP_OK until HTTP_REDIRECT) {
                 StreamOpen.Open(connection)
             } else {
-                val message = failureMessage(status, readBounded(connection.errorStream))
+                // A stream error's body was never parsed for an identifier, so the
+                // status alone names the kind (ADR-0065 keeps the copy unchanged).
                 connection.disconnect()
-                StreamOpen.Failed(message)
+                StreamOpen.Failed(failureForStatus(status))
             }
         } catch (cancellation: CancellationException) {
             connection.disconnect()
             throw cancellation
         } catch (_: Exception) {
             connection.disconnect()
-            StreamOpen.Failed(LlmConnectionResult.UNREACHABLE)
+            StreamOpen.Failed(LlmFailure.Unreachable)
         }
     }
 
@@ -166,7 +167,7 @@ class OpenAiCompatibleLlmClient(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                emit(LlmTranslationEvent.Failed(LlmConnectionResult.UNREACHABLE))
+                emit(LlmTranslationEvent.Failed(LlmFailure.Unreachable))
             } finally {
                 closesOnCancel.cancel()
                 connection.disconnect()
@@ -275,7 +276,7 @@ class OpenAiCompatibleLlmClient(
 /** The outcome of opening a translation stream: an open connection, or the inline failure to report. */
 private sealed interface StreamOpen {
     data class Open(val connection: HttpURLConnection) : StreamOpen
-    data class Failed(val message: String) : StreamOpen
+    data class Failed(val failure: LlmFailure) : StreamOpen
 }
 
 /** The prefix of a server-sent event's payload line. */
@@ -298,7 +299,7 @@ internal fun streamEvent(payload: String): LlmTranslationEvent? {
     (root["error"] as? JsonObject)?.let { error ->
         val identifier = (error["code"] as? JsonPrimitive)?.contentOrNull
             ?: (error["type"] as? JsonPrimitive)?.contentOrNull
-        return LlmTranslationEvent.Failed(failureMessage(HTTP_STREAM_ERROR, identifier))
+        return LlmTranslationEvent.Failed(failureKind(HTTP_STREAM_ERROR, identifier))
     }
     val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
     val content = ((choice["delta"] as? JsonObject)?.get("content") as? JsonPrimitive)?.contentOrNull
@@ -307,10 +308,6 @@ internal fun streamEvent(payload: String): LlmTranslationEvent? {
 
 /** The status a stream's inline error is classified against when its envelope carries no HTTP status. */
 private const val HTTP_STREAM_ERROR = 400
-
-/** The reader-facing message for a failed call, from its status and optional machine identifier. */
-internal fun failureMessage(statusCode: Int, errorIdentifier: String?): String =
-    (connectionResult(statusCode, errorIdentifier) as LlmConnectionResult.Failed).message
 
 /**
  * The headers the transport sends for [config] (issue #88). A keyless provider —
@@ -354,8 +351,8 @@ internal fun modelsUrl(config: LlmProviderConfig): String = "${config.baseUrl.tr
  * than showing an empty picker.
  */
 internal fun modelsResult(ids: List<String>?): LlmModelsResult = when {
-    ids == null -> LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
-    ids.isEmpty() -> LlmModelsResult.Failed(LlmModelsResult.EMPTY)
+    ids == null -> LlmModelsResult.Failed(LlmFailure.Unsupported)
+    ids.isEmpty() -> LlmModelsResult.Failed(LlmFailure.Empty)
     else -> LlmModelsResult.Loaded(ids)
 }
 

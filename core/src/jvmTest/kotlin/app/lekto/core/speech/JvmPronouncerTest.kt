@@ -62,7 +62,7 @@ class JvmPronouncerTest :
             val runner = RecordingRunner { ProcessResult(0, "") }
             val pronouncer = JvmPronouncer(runner = runner, host = { null })
 
-            pronouncer.speak("lantern", "en") shouldBe SpeechResult.Unavailable(Pronouncer.NO_ENGINE)
+            pronouncer.speak("lantern", "en") shouldBe SpeechResult.Unavailable(SpeechFailure.NoEngine)
 
             runner.commands shouldBe emptyList()
         }
@@ -71,7 +71,7 @@ class JvmPronouncerTest :
             val runner = RecordingRunner { ProcessResult(0, "") }
             val pronouncer = JvmPronouncer(runner = runner, host = { FakeHost(emptyList()) })
 
-            pronouncer.speak("lantern", null) shouldBe SpeechResult.Unavailable(Pronouncer.UNKNOWN_LANGUAGE)
+            pronouncer.speak("lantern", null) shouldBe SpeechResult.Unavailable(SpeechFailure.UnknownLanguage)
 
             runner.commands shouldBe emptyList()
         }
@@ -80,14 +80,14 @@ class JvmPronouncerTest :
             val runner = RecordingRunner { ProcessResult(1, "no voice") }
             val pronouncer = JvmPronouncer(runner = runner, host = { FakeHost(listOf(SpeechVoice("Agnes", "en_US"))) })
 
-            pronouncer.speak("lantern", "en") shouldBe SpeechResult.Unavailable(Pronouncer.FAILED)
+            pronouncer.speak("lantern", "en") shouldBe SpeechResult.Unavailable(SpeechFailure.Failed)
         }
 
         test("an engine that cannot start never throws into the reader") {
             val runner = RecordingRunner { throw IOException("say: command not found") }
             val pronouncer = JvmPronouncer(runner = runner, host = { FakeHost(listOf(SpeechVoice("Agnes", "en_US"))) })
 
-            pronouncer.speak("lantern", "en") shouldBe SpeechResult.Unavailable(Pronouncer.FAILED)
+            pronouncer.speak("lantern", "en") shouldBe SpeechResult.Unavailable(SpeechFailure.Failed)
         }
 
         test("an empty word is a no-op, not a failure") {

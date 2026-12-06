@@ -133,7 +133,7 @@ class LanguagesScreenSemanticsTest {
 
     @Test
     fun aFetchFailureIsShownHonestly() = runComposeUiTest {
-        render(LanguagesUiState(error = AppMessage.core("The language list couldn't be loaded.")))
+        render(LanguagesUiState(error = AppMessage.external("The language list couldn't be loaded.")))
 
         onNodeWithText("The language list couldn't be loaded.").assertIsDisplayed()
     }
@@ -341,7 +341,7 @@ class LanguagesScreenSemanticsTest {
                 languages = listOf(testOfferedLanguage("en", difficulty = testOfferedArtifact(DIFFICULTY))),
                 available = true,
             ),
-            artifacts = mapOf(DIFFICULTY to ArtifactUiState(error = AppMessage.core("The download failed."))),
+            artifacts = mapOf(DIFFICULTY to ArtifactUiState(error = AppMessage.external("The download failed."))),
             onDismissDifficultyError = { language -> dismissed = language },
         )
 
@@ -362,8 +362,8 @@ class LanguagesScreenSemanticsTest {
                 available = true,
             ),
             artifacts = mapOf(
-                FR_DIFFICULTY to ArtifactUiState(error = AppMessage.core("The French table failed.")),
-                DIFFICULTY to ArtifactUiState(error = AppMessage.core("The English table failed.")),
+                FR_DIFFICULTY to ArtifactUiState(error = AppMessage.external("The French table failed.")),
+                DIFFICULTY to ArtifactUiState(error = AppMessage.external("The English table failed.")),
             ),
         )
 
@@ -479,7 +479,7 @@ class LanguagesScreenSemanticsTest {
                 available = true,
             ),
             artifacts = mapOf(
-                DICTIONARY to ArtifactUiState(error = AppMessage.core("The dictionary download failed.")),
+                DICTIONARY to ArtifactUiState(error = AppMessage.external("The dictionary download failed.")),
             ),
             onDismissDictionaryError = { artifact -> dismissed = artifact },
         )

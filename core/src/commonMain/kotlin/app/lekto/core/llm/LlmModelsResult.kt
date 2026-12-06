@@ -18,25 +18,8 @@ sealed interface LlmModelsResult {
     /** The provider listed the models it offers, in the order it sent them. */
     data class Loaded(val models: List<String>) : LlmModelsResult
 
-    /** The list could not be loaded; [message] is safe to show and never carries provider text. */
-    data class Failed(val message: String) : LlmModelsResult
-
-    companion object {
-        /** Shown before a request is sent: no base URL has been chosen. */
-        const val INCOMPLETE: String = "Choose a provider before loading its models."
-
-        /** The provider authenticates its model list and no key is set. */
-        const val MISSING_KEY: String = "Enter your API key to load this provider's models."
-
-        /** HTTP 404 or an unparseable body: the provider does not implement `/models`. */
-        const val UNSUPPORTED: String = "This provider doesn't list its models. Type the model name instead."
-
-        /** The provider answered `/models` but offered nothing. */
-        const val EMPTY: String = "This provider listed no models. Type the model name instead."
-
-        /** The request never reached the provider — offline, a wrong host, or a refused connection. */
-        const val UNREACHABLE: String = LlmConnectionResult.UNREACHABLE
-    }
+    /** The list could not be loaded; [failure] names why and never carries provider text. */
+    data class Failed(val failure: LlmFailure) : LlmModelsResult
 }
 
 /**

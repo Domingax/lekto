@@ -13,6 +13,7 @@ import app.lekto.core.sync.SyncSettingsStore
 import app.lekto.core.sync.SyncTarget
 import app.lekto.text.AppMessage
 import app.lekto.text.TextKey
+import app.lekto.text.textKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -379,7 +380,7 @@ class SyncController(
                 lastSync = null,
                 lastRunAt = null,
                 result = (deletion as? SecretResult.Unavailable)?.let { outcome ->
-                    SyncResult.Failure(AppMessage.core(outcome.message))
+                    SyncResult.Failure(AppMessage.of(outcome.textKey()))
                 }
                     ?: SyncResult.Success(DISCONNECTED),
             )
@@ -550,7 +551,7 @@ class SyncController(
 
     /** Stores [value] as the application password, returning an honest message when the store is unavailable. */
     private fun storePassword(value: String): AppMessage? = when (val outcome = secrets.put(PASSWORD_KEY, value)) {
-        is SecretResult.Unavailable -> AppMessage.core(outcome.message)
+        is SecretResult.Unavailable -> AppMessage.of(outcome.textKey())
         else -> null
     }
 

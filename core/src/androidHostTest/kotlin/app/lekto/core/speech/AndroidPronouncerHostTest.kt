@@ -54,14 +54,14 @@ class AndroidPronouncerHostTest {
         val pronouncer = AndroidPronouncer(context)
         start()
 
-        assertEquals(SpeechResult.Unavailable(Pronouncer.UNKNOWN_LANGUAGE), pronouncer.speak("lantern", null))
+        assertEquals(SpeechResult.Unavailable(SpeechFailure.UnknownLanguage), pronouncer.speak("lantern", null))
     }
 
     @Test
     fun `before the engine starts, speaking says so instead of failing`() {
         val pronouncer = AndroidPronouncer(context)
 
-        assertEquals(SpeechResult.Unavailable(Pronouncer.STARTING), pronouncer.speak("lantern", "en"))
+        assertEquals(SpeechResult.Unavailable(SpeechFailure.Starting), pronouncer.speak("lantern", "en"))
     }
 
     @Test
@@ -69,7 +69,7 @@ class AndroidPronouncerHostTest {
         val pronouncer = AndroidPronouncer(context)
         start(TextToSpeech.ERROR)
 
-        assertEquals(SpeechResult.Unavailable(Pronouncer.NO_ENGINE), pronouncer.speak("lantern", "en"))
+        assertEquals(SpeechResult.Unavailable(SpeechFailure.NoEngine), pronouncer.speak("lantern", "en"))
     }
 
     /** Completes the engine's asynchronous init, which the shadow leaves to the test. */

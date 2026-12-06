@@ -24,7 +24,7 @@ import app.lekto.anki.AnkiWordSend
 import app.lekto.anki.ankiPanel
 import app.lekto.anki.bulkAnnouncement
 import app.lekto.core.MasteryLevel
-import app.lekto.core.dictionary.DictionaryLookup
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
@@ -391,7 +391,7 @@ private fun derivedTranslations(
         derived = withContext(session.dispatcher) {
             packTranslations(all) { reading, surface ->
                 lookups[reading]?.lookup(surface, reading)
-                    ?: WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED)
+                    ?: WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)
             }
         }
     }

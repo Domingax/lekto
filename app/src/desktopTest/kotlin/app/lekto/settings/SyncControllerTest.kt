@@ -3,7 +3,6 @@ package app.lekto.settings
 import app.lekto.LocalChanges
 import app.lekto.core.MasteryLevel
 import app.lekto.core.secret.SecretResult
-import app.lekto.core.secret.SecretStore
 import app.lekto.core.sync.Revision
 import app.lekto.core.sync.SyncEngine
 import app.lekto.core.sync.SyncListing
@@ -30,6 +29,7 @@ import app.lekto.testkit.deterministicSeams
 import app.lekto.testkit.testVaultRecord
 import app.lekto.text.AppMessage
 import app.lekto.text.appTextsFor
+import app.lekto.text.textKey
 import app.lekto.vocabulary.VocabularyController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -220,7 +220,10 @@ class SyncControllerTest {
 
         controller.save("app-password")
 
-        assertEquals(SyncResult.Failure(AppMessage.core(SecretStore.UNAVAILABLE)), controller.state.value.result)
+        assertEquals(
+            SyncResult.Failure(AppMessage.of(SecretResult.Unavailable.textKey())),
+            controller.state.value.result,
+        )
         assertFalse(controller.state.value.hasStoredPassword)
     }
 
@@ -430,7 +433,10 @@ class SyncControllerTest {
 
         controller.disconnect()
 
-        assertEquals(SyncResult.Failure(AppMessage.core(SecretStore.UNAVAILABLE)), controller.state.value.result)
+        assertEquals(
+            SyncResult.Failure(AppMessage.of(SecretResult.Unavailable.textKey())),
+            controller.state.value.result,
+        )
     }
 
     @Test

@@ -9,55 +9,18 @@ import kotlinx.serialization.json.contentOrNull
 
 /**
  * The outcome of a connection test against an **LLM provider** (issue #88): the
- * provider [Connected] and answered, or it [Failed] with an honest reason the
- * settings screen shows inline. A failure is a first-class outcome, not an
- * exception into the reading session (ADR-0022), and its [Failed.message] never
- * carries the **API key** or any text the provider controls.
+ * provider [Connected] and answered, or it [Failed] with an honest
+ * [LlmFailure] the settings screen translates inline. A failure is a first-class
+ * outcome, not an exception into the reading session (ADR-0022), and its kind
+ * never carries the **API key** or any text the provider controls.
  */
 sealed interface LlmConnectionResult {
 
     /** The provider accepted the request, so the base URL, model and key work together. */
     data object Connected : LlmConnectionResult
 
-    /** The provider could not be reached or refused the request; [message] is safe to show. */
-    data class Failed(val message: String) : LlmConnectionResult
-
-    companion object {
-        /** Shown before a request is sent: no base URL or model has been chosen. */
-        const val INCOMPLETE: String = "Choose a provider and a model before testing the connection."
-
-        /** The request never reached the provider — offline, a wrong host, or a refused connection. */
-        const val UNREACHABLE: String =
-            "The provider could not be reached. Check your connection and the base URL."
-
-        /** HTTP 401/403: the key is wrong, expired, or not accepted by this provider. */
-        const val REJECTED_KEY: String = "The provider rejected the API key."
-
-        /** HTTP 404: the compatibility path is not there; the base URL is probably wrong. */
-        const val NOT_FOUND: String = "The provider has no endpoint there. Check the base URL."
-
-        /** HTTP 429: the provider is asking the client to slow down. */
-        const val RATE_LIMITED: String = "The provider is rate-limiting. Try again shortly."
-
-        /** HTTP 400: the request was malformed, usually an unknown model name. */
-        const val BAD_REQUEST: String = "The provider rejected the request. Check the model name."
-
-        /** The provider named the model in its error: it does not offer that one. */
-        const val UNKNOWN_MODEL: String = "The provider doesn't offer that model. Check the model name."
-
-        /**
-         * The provider wants the client to attach a session identifier it can route
-         * on — OpenCode Go answers `MissingSessionID` without `x-opencode-session`.
-         */
-        const val MISSING_SESSION: String =
-            "The provider needs the app to identify its session. Update the app or pick another provider."
-
-        /** The provider's account cannot pay for the request — no credit or an exhausted plan. */
-        const val NO_FUNDS: String = "The provider account can't pay for the request. Check your billing."
-
-        /** HTTP 5xx or anything else: the provider is up but unhappy; retrying may help. */
-        const val SERVER_ERROR: String = "The provider answered with an error. Try again shortly."
-    }
+    /** The provider could not be reached or refused the request; [failure] names why. */
+    data class Failed(val failure: LlmFailure) : LlmConnectionResult
 }
 
 /**
@@ -108,13 +71,15 @@ interface LlmClient {
  * [errorIdentifier]. It is used **only as a lookup key** into the fixed
  * [KNOWN_ERRORS] table and is **never rendered**: the provider's own free text is
  * untrusted (a Custom base URL is user-supplied and could echo the request), so
- * only our constants ever reach the screen. An unknown identifier falls back to
+ * only our kinds ever reach the screen. An unknown identifier falls back to
  * the status-only mapping in [connectionResultFor].
  */
-internal fun connectionResult(statusCode: Int, errorIdentifier: String?): LlmConnectionResult {
-    val known = errorIdentifier?.lowercase()?.let(KNOWN_ERRORS::get)
-    return known ?: connectionResultFor(statusCode)
-}
+internal fun connectionResult(statusCode: Int, errorIdentifier: String?): LlmConnectionResult =
+    if (statusCode in HTTP_OK until HTTP_REDIRECT) {
+        LlmConnectionResult.Connected
+    } else {
+        LlmConnectionResult.Failed(failureKind(statusCode, errorIdentifier))
+    }
 
 /**
  * Maps an HTTP [statusCode] from the chat-completions call to the reader-facing
@@ -122,23 +87,30 @@ internal fun connectionResult(statusCode: Int, errorIdentifier: String?): LlmCon
  * and lives in `commonMain`, so the two clients map a provider's answer the same
  * way and the mapping is tested without a socket. The response body is never
  * rendered — only its machine identifier, via [connectionResult] — so a provider
- * that echoes the request cannot echo a secret into a message.
+ * that echoes the request cannot echo a secret into a kind.
  */
-fun connectionResultFor(statusCode: Int): LlmConnectionResult = when {
-    statusCode in HTTP_OK until HTTP_REDIRECT -> LlmConnectionResult.Connected
-
-    statusCode == HTTP_UNAUTHORIZED || statusCode == HTTP_FORBIDDEN ->
-        LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY)
-
-    statusCode == HTTP_NOT_FOUND -> LlmConnectionResult.Failed(LlmConnectionResult.NOT_FOUND)
-
-    statusCode == HTTP_RATE_LIMITED -> LlmConnectionResult.Failed(LlmConnectionResult.RATE_LIMITED)
-
-    statusCode in HTTP_BAD_REQUEST until HTTP_SERVER_ERROR ->
-        LlmConnectionResult.Failed(LlmConnectionResult.BAD_REQUEST)
-
-    else -> LlmConnectionResult.Failed(LlmConnectionResult.SERVER_ERROR)
+fun connectionResultFor(statusCode: Int): LlmConnectionResult = if (statusCode in HTTP_OK until HTTP_REDIRECT) {
+    LlmConnectionResult.Connected
+} else {
+    LlmConnectionResult.Failed(failureForStatus(statusCode))
 }
+
+/** The [LlmFailure] an unrecognised HTTP [statusCode] names (issue #88). */
+internal fun failureForStatus(statusCode: Int): LlmFailure = when {
+    statusCode == HTTP_UNAUTHORIZED || statusCode == HTTP_FORBIDDEN -> LlmFailure.RejectedKey
+    statusCode == HTTP_NOT_FOUND -> LlmFailure.NotFound
+    statusCode == HTTP_RATE_LIMITED -> LlmFailure.RateLimited
+    statusCode in HTTP_BAD_REQUEST until HTTP_SERVER_ERROR -> LlmFailure.BadRequest
+    else -> LlmFailure.ServerError
+}
+
+/**
+ * The [LlmFailure] a failed call names, from its HTTP [statusCode] and optional
+ * machine [errorIdentifier] (issues #88, #89, #93). Only the identifier is a
+ * lookup key; the provider's free text never reaches a kind.
+ */
+internal fun failureKind(statusCode: Int, errorIdentifier: String?): LlmFailure =
+    errorIdentifier?.lowercase()?.let(KNOWN_ERRORS::get) ?: failureForStatus(statusCode)
 
 /**
  * The machine error identifier in a provider's error body, or `null` when the
@@ -161,19 +133,19 @@ private fun JsonElement?.textOrNull(): String? = (this as? JsonPrimitive)?.conte
  * status, so an unrecognised or hostile identifier can only ever produce one of
  * our own constants.
  */
-private val KNOWN_ERRORS: Map<String, LlmConnectionResult> = mapOf(
-    "autherror" to LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY),
-    "invalid_api_key" to LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY),
-    "authentication_error" to LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY),
-    "modelerror" to LlmConnectionResult.Failed(LlmConnectionResult.UNKNOWN_MODEL),
-    "model_not_found" to LlmConnectionResult.Failed(LlmConnectionResult.UNKNOWN_MODEL),
-    "invalid_model" to LlmConnectionResult.Failed(LlmConnectionResult.UNKNOWN_MODEL),
-    "missingsessionid" to LlmConnectionResult.Failed(LlmConnectionResult.MISSING_SESSION),
-    "insufficient_quota" to LlmConnectionResult.Failed(LlmConnectionResult.NO_FUNDS),
-    "insufficient_funds" to LlmConnectionResult.Failed(LlmConnectionResult.NO_FUNDS),
-    "quota_exceeded" to LlmConnectionResult.Failed(LlmConnectionResult.NO_FUNDS),
-    "ratelimiterror" to LlmConnectionResult.Failed(LlmConnectionResult.RATE_LIMITED),
-    "rate_limit_exceeded" to LlmConnectionResult.Failed(LlmConnectionResult.RATE_LIMITED),
+private val KNOWN_ERRORS: Map<String, LlmFailure> = mapOf(
+    "autherror" to LlmFailure.RejectedKey,
+    "invalid_api_key" to LlmFailure.RejectedKey,
+    "authentication_error" to LlmFailure.RejectedKey,
+    "modelerror" to LlmFailure.UnknownModel,
+    "model_not_found" to LlmFailure.UnknownModel,
+    "invalid_model" to LlmFailure.UnknownModel,
+    "missingsessionid" to LlmFailure.MissingSession,
+    "insufficient_quota" to LlmFailure.NoFunds,
+    "insufficient_funds" to LlmFailure.NoFunds,
+    "quota_exceeded" to LlmFailure.NoFunds,
+    "ratelimiterror" to LlmFailure.RateLimited,
+    "rate_limit_exceeded" to LlmFailure.RateLimited,
 )
 
 private const val HTTP_OK = 200

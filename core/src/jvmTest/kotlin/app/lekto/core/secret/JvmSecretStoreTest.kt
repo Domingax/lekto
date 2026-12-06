@@ -30,9 +30,9 @@ class JvmSecretStoreTest :
             val keychain = FakeKeychain(isOsBacked = false)
             val store = JvmSecretStore(keychain)
 
-            store.put(API_KEY, A_SECRET) shouldBe SecretResult.Unavailable(SecretStore.UNAVAILABLE)
-            store.get(API_KEY) shouldBe SecretResult.Unavailable(SecretStore.UNAVAILABLE)
-            store.delete(API_KEY) shouldBe SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+            store.put(API_KEY, A_SECRET) shouldBe SecretResult.Unavailable
+            store.get(API_KEY) shouldBe SecretResult.Unavailable
+            store.delete(API_KEY) shouldBe SecretResult.Unavailable
             keychain.writes shouldBe emptyList()
         }
 
@@ -40,7 +40,7 @@ class JvmSecretStoreTest :
             val keychain = FakeKeychain(failure = IllegalStateException("keychain is locked"))
 
             JvmSecretStore(keychain).put(API_KEY, A_SECRET) shouldBe
-                SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+                SecretResult.Unavailable
         }
 
         test("an error message never carries the secret that failed to store") {

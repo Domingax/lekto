@@ -3,6 +3,16 @@ package app.lekto.core.dictionary
 import app.lekto.core.text.baseLanguage
 import app.lekto.core.text.normaliseSurface
 
+/** Why the offline dictionary cannot answer a lookup, as a fact the app translates (ADR-0065). */
+enum class DictionaryUnavailable {
+
+    /** No **Dictionary pack** is installed for the book's **Reading language**. */
+    NotInstalled,
+
+    /** The book carries no language, so no pack key can be formed. */
+    UnknownLanguage,
+}
+
 /** The three honest outcomes of looking a word up in the offline dictionary. */
 sealed interface WordLookup {
 
@@ -14,7 +24,7 @@ sealed interface WordLookup {
     data class NotInDictionary(val query: String, val language: String?) : WordLookup
 
     /** No usable pack is installed, or the word cannot be keyed, so no offline answer exists. */
-    data class Unavailable(val message: String) : WordLookup
+    data class Unavailable(val reason: DictionaryUnavailable) : WordLookup
 }
 
 /**
@@ -26,8 +36,7 @@ sealed interface WordLookup {
  * `en-US` collapses to its primary subtag before the query; [pack] resolves the
  * reader's **Reading language** to the pack that translates it (issue #149).
  * When no pack is installed for that language, or the book's language is unknown,
- * it degrades to [WordLookup.Unavailable] with an honest message rather than
- * failing.
+ * it degrades to a [WordLookup.Unavailable] reason rather than failing.
  */
 class DictionaryLookup(private val pack: (String) -> DictionaryPack?) {
 
@@ -37,8 +46,8 @@ class DictionaryLookup(private val pack: (String) -> DictionaryPack?) {
         val dictionary = code?.let(pack)
         val query = surface.trim()
         return when {
-            code == null -> WordLookup.Unavailable(UNKNOWN_LANGUAGE)
-            dictionary == null -> WordLookup.Unavailable(NOT_INSTALLED)
+            code == null -> WordLookup.Unavailable(DictionaryUnavailable.UnknownLanguage)
+            dictionary == null -> WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)
             query.isEmpty() -> WordLookup.NotInDictionary(query, language)
             else -> resolve(dictionary, query, code, language)
         }
@@ -54,15 +63,6 @@ class DictionaryLookup(private val pack: (String) -> DictionaryPack?) {
         } else {
             WordLookup.Found(query, language, lemma, entries)
         }
-    }
-
-    companion object {
-        /** The message the UI shows when a lookup cannot be answered offline. */
-        const val NOT_INSTALLED: String = "The offline dictionary isn't installed yet."
-
-        /** The message when the book carries no language, so no pack key can be formed. */
-        const val UNKNOWN_LANGUAGE: String =
-            "This book's language isn't known, so the offline dictionary can't be searched."
     }
 }
 

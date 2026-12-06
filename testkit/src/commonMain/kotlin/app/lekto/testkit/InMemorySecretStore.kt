@@ -17,18 +17,18 @@ class InMemorySecretStore(
     private val values: MutableMap<String, String> = mutableMapOf()
 
     override fun get(key: String): SecretResult {
-        if (!available) return SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+        if (!available) return SecretResult.Unavailable
         return values[key]?.let(SecretResult::Found) ?: SecretResult.Absent
     }
 
     override fun put(key: String, value: String): SecretResult {
-        if (!available) return SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+        if (!available) return SecretResult.Unavailable
         values[key] = value
         return SecretResult.Stored
     }
 
     override fun delete(key: String): SecretResult {
-        if (!available) return SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+        if (!available) return SecretResult.Unavailable
         values.remove(key)
         return SecretResult.Deleted
     }

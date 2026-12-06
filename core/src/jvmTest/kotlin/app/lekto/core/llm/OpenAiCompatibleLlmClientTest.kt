@@ -157,7 +157,7 @@ class OpenAiCompatibleLlmClientTest :
             val server = serve(401, Recorded())
             try {
                 OpenAiCompatibleLlmClient().testConnection(custom(base(server), "m"), "sk-wrong") shouldBe
-                    LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY)
+                    LlmConnectionResult.Failed(LlmFailure.RejectedKey)
             } finally {
                 server.stop(0)
             }
@@ -168,7 +168,7 @@ class OpenAiCompatibleLlmClientTest :
             val server = serve(400, Recorded(), body)
             try {
                 OpenAiCompatibleLlmClient().testConnection(custom(base(server), "m"), "sk-test") shouldBe
-                    LlmConnectionResult.Failed(LlmConnectionResult.MISSING_SESSION)
+                    LlmConnectionResult.Failed(LlmFailure.MissingSession)
             } finally {
                 server.stop(0)
             }
@@ -179,7 +179,7 @@ class OpenAiCompatibleLlmClientTest :
             val server = serve(429, Recorded(), body)
             try {
                 OpenAiCompatibleLlmClient().testConnection(custom(base(server), "m"), "sk-test") shouldBe
-                    LlmConnectionResult.Failed(LlmConnectionResult.NO_FUNDS)
+                    LlmConnectionResult.Failed(LlmFailure.NoFunds)
             } finally {
                 server.stop(0)
             }
@@ -192,8 +192,8 @@ class OpenAiCompatibleLlmClientTest :
             try {
                 val result = OpenAiCompatibleLlmClient().testConnection(custom(base(server), "m"), echoed)
 
-                (result as LlmConnectionResult.Failed).message shouldBe LlmConnectionResult.BAD_REQUEST
-                result.message shouldNotContain echoed
+                (result as LlmConnectionResult.Failed).failure shouldBe LlmFailure.BadRequest
+                result.toString() shouldNotContain echoed
             } finally {
                 server.stop(0)
             }
@@ -203,7 +203,7 @@ class OpenAiCompatibleLlmClientTest :
             val client = OpenAiCompatibleLlmClient(connect = { throw IOException("connection refused") })
 
             client.testConnection(LlmProviderConfig(LlmProvider.OPENAI, "gpt-4o-mini"), "sk-test") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.UNREACHABLE)
+                LlmConnectionResult.Failed(LlmFailure.Unreachable)
         }
 
         test("an incomplete configuration is refused before any request is sent") {
@@ -216,7 +216,7 @@ class OpenAiCompatibleLlmClientTest :
             )
 
             client.testConnection(LlmProviderConfig(LlmProvider.OPENAI, ""), "sk-test") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.INCOMPLETE)
+                LlmConnectionResult.Failed(LlmFailure.Incomplete)
             connected shouldBe false
         }
 
@@ -225,7 +225,8 @@ class OpenAiCompatibleLlmClientTest :
             try {
                 val result = OpenAiCompatibleLlmClient().testConnection(custom(base(server), "m"), "sk-very-secret")
 
-                (result as LlmConnectionResult.Failed).message shouldNotContain "sk-very-secret"
+                (result as LlmConnectionResult.Failed).failure shouldBe LlmFailure.ServerError
+                result.toString() shouldNotContain "sk-very-secret"
             } finally {
                 server.stop(0)
             }
@@ -316,7 +317,7 @@ class OpenAiCompatibleLlmClientTest :
             )
 
             client.listModels(LlmProviderConfig(LlmProvider.OPENAI, "m"), "") shouldBe
-                LlmModelsResult.Failed(LlmModelsResult.MISSING_KEY)
+                LlmModelsResult.Failed(LlmFailure.MissingKey)
             connected shouldBe false
         }
 
@@ -324,7 +325,7 @@ class OpenAiCompatibleLlmClientTest :
             val server = serve(404, Recorded(), path = "/v1/models")
             try {
                 OpenAiCompatibleLlmClient().listModels(custom(base(server), "m"), "sk-test") shouldBe
-                    LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
+                    LlmModelsResult.Failed(LlmFailure.Unsupported)
             } finally {
                 server.stop(0)
             }
@@ -334,7 +335,7 @@ class OpenAiCompatibleLlmClientTest :
             val server = serve(200, Recorded(), "<html>not json</html>", path = "/v1/models")
             try {
                 OpenAiCompatibleLlmClient().listModels(custom(base(server), "m"), "sk-test") shouldBe
-                    LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
+                    LlmModelsResult.Failed(LlmFailure.Unsupported)
             } finally {
                 server.stop(0)
             }
@@ -344,7 +345,7 @@ class OpenAiCompatibleLlmClientTest :
             val server = serve(200, Recorded(), """{"object":"list","data":[]}""", path = "/v1/models")
             try {
                 OpenAiCompatibleLlmClient().listModels(custom(base(server), "m"), "sk-test") shouldBe
-                    LlmModelsResult.Failed(LlmModelsResult.EMPTY)
+                    LlmModelsResult.Failed(LlmFailure.Empty)
             } finally {
                 server.stop(0)
             }
@@ -357,8 +358,8 @@ class OpenAiCompatibleLlmClientTest :
             try {
                 val result = OpenAiCompatibleLlmClient().listModels(custom(base(server), "m"), echoed)
 
-                result shouldBe LlmModelsResult.Failed(LlmConnectionResult.REJECTED_KEY)
-                (result as LlmModelsResult.Failed).message shouldNotContain echoed
+                result shouldBe LlmModelsResult.Failed(LlmFailure.RejectedKey)
+                result.toString() shouldNotContain echoed
             } finally {
                 server.stop(0)
             }
@@ -368,7 +369,7 @@ class OpenAiCompatibleLlmClientTest :
             val client = OpenAiCompatibleLlmClient(connect = { throw IOException("connection refused") })
 
             client.listModels(LlmProviderConfig(LlmProvider.OPENAI, "m"), "sk-test") shouldBe
-                LlmModelsResult.Failed(LlmConnectionResult.UNREACHABLE)
+                LlmModelsResult.Failed(LlmFailure.Unreachable)
         }
 
         test("a configuration with no base URL refuses to list before any request is sent") {
@@ -381,7 +382,7 @@ class OpenAiCompatibleLlmClientTest :
             )
 
             client.listModels(LlmProviderConfig(LlmProvider.CUSTOM, "m"), "sk-test") shouldBe
-                LlmModelsResult.Failed(LlmModelsResult.INCOMPLETE)
+                LlmModelsResult.Failed(LlmFailure.ModelsIncomplete)
             connected shouldBe false
         }
 
@@ -419,7 +420,7 @@ class OpenAiCompatibleLlmClientTest :
                     .translate(translationRequest(custom(base(server), "m")))
                     .toList()
 
-                events shouldBe listOf(LlmTranslationEvent.Failed(LlmConnectionResult.REJECTED_KEY))
+                events shouldBe listOf(LlmTranslationEvent.Failed(LlmFailure.RejectedKey))
             } finally {
                 server.stop(0)
             }
@@ -434,8 +435,9 @@ class OpenAiCompatibleLlmClientTest :
                     .translate(translationRequest(custom(base(server), "m"), echoed))
                     .toList()
 
-                events shouldBe listOf(LlmTranslationEvent.Failed(LlmConnectionResult.REJECTED_KEY))
-                (events.single() as LlmTranslationEvent.Failed).message shouldNotContain echoed
+                events shouldBe listOf(LlmTranslationEvent.Failed(LlmFailure.RejectedKey))
+                (events.single() as LlmTranslationEvent.Failed).failure shouldBe LlmFailure.RejectedKey
+                events.toString() shouldNotContain echoed
             } finally {
                 server.stop(0)
             }
@@ -445,7 +447,7 @@ class OpenAiCompatibleLlmClientTest :
             val client = OpenAiCompatibleLlmClient(connect = { throw IOException("connection refused") })
 
             client.translate(translationRequest(custom("http://127.0.0.1:1/v1", "m"))).toList() shouldBe
-                listOf(LlmTranslationEvent.Failed(LlmConnectionResult.UNREACHABLE))
+                listOf(LlmTranslationEvent.Failed(LlmFailure.Unreachable))
         }
 
         test("an incomplete translation configuration is refused before any request is sent") {
@@ -463,7 +465,7 @@ class OpenAiCompatibleLlmClientTest :
             )
 
             client.translate(request).toList() shouldBe
-                listOf(LlmTranslationEvent.Failed(LlmConnectionResult.INCOMPLETE))
+                listOf(LlmTranslationEvent.Failed(LlmFailure.Incomplete))
             connected shouldBe false
         }
 

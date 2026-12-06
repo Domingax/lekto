@@ -114,7 +114,7 @@ class VaultTransferControllerTest {
         controller.import()
         advanceUntilIdle()
 
-        assertEquals(AppMessage.core("permission denied"), controller.state.value.error)
+        assertEquals(AppMessage.external("permission denied"), controller.state.value.error)
     }
 
     @Test
@@ -142,7 +142,7 @@ class VaultTransferControllerTest {
         controller.export()
         advanceUntilIdle()
 
-        assertEquals(AppMessage.core("disk full"), controller.state.value.error)
+        assertEquals(AppMessage.external("disk full"), controller.state.value.error)
         assertTrue(!controller.state.value.transferring)
     }
 

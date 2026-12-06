@@ -36,8 +36,10 @@ import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionarySense
 import app.lekto.core.dictionary.DictionaryShortcut
 import app.lekto.core.dictionary.DictionarySource
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
+import app.lekto.core.speech.SpeechFailure
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
@@ -100,7 +102,7 @@ class WordLookupPanelSemanticsTest {
 
     @Test
     fun `an offline lookup keeps its message and still offers the references`() {
-        compose.setContent { Panel(WordLookup.Unavailable("The offline dictionary isn't installed yet.")) }
+        compose.setContent { Panel(WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)) }
 
         compose.onNodeWithText("isn't installed yet", substring = true).assertIsDisplayed()
         DictionarySource.entries.forEach { source ->
@@ -224,7 +226,7 @@ class WordLookupPanelSemanticsTest {
         compose.setContent {
             Panel(
                 WordLookup.NotInDictionary("zzzz", "en"),
-                speech = SpeechResult.Unavailable("No speech engine is available on this device."),
+                speech = SpeechResult.Unavailable(SpeechFailure.NoEngine),
             )
         }
 
@@ -252,7 +254,7 @@ class WordLookupPanelSemanticsTest {
         var openedSettings = false
         compose.setContent {
             Panel(
-                WordLookup.Unavailable("The offline dictionary isn't installed yet."),
+                WordLookup.Unavailable(DictionaryUnavailable.NotInstalled),
                 onOpenSettings = { openedSettings = true },
             )
         }
@@ -277,7 +279,7 @@ class WordLookupPanelSemanticsTest {
     fun `a missing dictionary still allows the save and says so`() {
         var saved: MasteryLevel? = null
         compose.setContent {
-            Panel(WordLookup.Unavailable("The offline dictionary isn't installed yet."), onSave = { saved = it })
+            Panel(WordLookup.Unavailable(DictionaryUnavailable.NotInstalled), onSave = { saved = it })
         }
 
         compose.onNodeWithText("isn't installed yet", substring = true).assertIsDisplayed()

@@ -2,8 +2,8 @@ package app.lekto.vocabulary
 
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
-import app.lekto.core.dictionary.DictionaryLookup
 import app.lekto.core.dictionary.DictionarySense
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
@@ -45,7 +45,7 @@ class PackTranslationsTest {
     @Test
     fun `an entry with no pack installed keeps no derived gloss`() {
         val glosses = packTranslations(listOf(lantern)) { _, _ ->
-            WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED)
+            WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)
         }
 
         assertEquals(emptyMap(), glosses)

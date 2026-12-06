@@ -22,6 +22,7 @@ import app.lekto.core.secret.SecretStore
 import app.lekto.settings.ProviderController
 import app.lekto.text.AppMessage
 import app.lekto.text.TextKey
+import app.lekto.text.textKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -381,7 +382,7 @@ class PhraseTranslationController(
             is LlmTranslationEvent.Delta -> append(event.text)
 
             is LlmTranslationEvent.Failed -> _state.update { current ->
-                current.copy(state = PhraseTranslationState.Failed(AppMessage.core(event.message)))
+                current.copy(state = PhraseTranslationState.Failed(AppMessage.of(event.failure.textKey())))
             }
         }
     }

@@ -225,7 +225,7 @@ class ArtifactInstallControllerTest {
         controller.dismissError(difficultyArtifact("en").name)
 
         assertNull(controller.states.value.getValue(difficultyArtifact("en").name).error)
-        assertEquals(AppMessage.core("down"), controller.states.value.getValue(difficultyArtifact("fr").name).error)
+        assertEquals(AppMessage.external("down"), controller.states.value.getValue(difficultyArtifact("fr").name).error)
     }
 
     @Test

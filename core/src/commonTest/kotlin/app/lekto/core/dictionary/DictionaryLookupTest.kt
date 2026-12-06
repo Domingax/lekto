@@ -38,12 +38,12 @@ class DictionaryLookupTest :
 
         test("a lookup with no pack installed degrades to unavailable") {
             lookup(pack = null).lookup("blorple", "en") shouldBe
-                WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED)
+                WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)
         }
 
         test("a word with no language cannot be keyed and says so honestly") {
             lookup().lookup("blorple", null) shouldBe
-                WordLookup.Unavailable(DictionaryLookup.UNKNOWN_LANGUAGE)
+                WordLookup.Unavailable(DictionaryUnavailable.UnknownLanguage)
         }
 
         test("the pack is resolved by the book's reading language") {
@@ -52,7 +52,7 @@ class DictionaryLookupTest :
             val lookup = DictionaryLookup { code -> if (code == "en") InMemoryDictionaryPack() else null }
 
             lookup.lookup("blorple", "en-US").shouldBeInstanceOf<WordLookup.Found>()
-            lookup.lookup("bonjour", "fr") shouldBe WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED)
+            lookup.lookup("bonjour", "fr") shouldBe WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)
         }
 
         // The first gloss is the rule both the translation a save keeps (issue #22)
@@ -69,7 +69,7 @@ class DictionaryLookupTest :
 
         test("a lookup that found nothing has no first gloss") {
             WordLookup.NotInDictionary("zzzz", "en").firstGloss() shouldBe null
-            WordLookup.Unavailable("offline").firstGloss() shouldBe null
+            WordLookup.Unavailable(DictionaryUnavailable.NotInstalled).firstGloss() shouldBe null
         }
 
         test("a found entry with no translation has no first gloss rather than an empty string") {
