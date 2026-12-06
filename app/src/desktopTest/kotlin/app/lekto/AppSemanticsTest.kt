@@ -75,6 +75,8 @@ import app.lekto.core.language.OfferedArtifact
 import app.lekto.core.llm.LlmModelsResult
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
+import app.lekto.core.offline.JsonTranslationEngineStore
+import app.lekto.core.offline.OfflineModelInstaller
 import app.lekto.core.reading.ReadingPreferencesStore
 import app.lekto.core.readinglevel.ReaderLevels
 import app.lekto.core.sample.SampleCatalogContent
@@ -143,6 +145,7 @@ import app.lekto.navigation.ShellSection
 import app.lekto.navigation.shellSectionTag
 import app.lekto.platform.AppEnvironment
 import app.lekto.platform.LlmServices
+import app.lekto.platform.OfflineTranslationServices
 import app.lekto.platform.PickedFile
 import app.lekto.reader.READER_BACK_TAG
 import app.lekto.reader.READER_BACK_TO_LIBRARY_TAG
@@ -184,6 +187,7 @@ import app.lekto.settings.SYNC_USERNAME_FIELD_TAG
 import app.lekto.settings.SyncController
 import app.lekto.settings.SyncServices
 import app.lekto.settings.TRANSLATION_LINK_TAG
+import app.lekto.settings.TRANSLATION_MODEL_TITLE_TAG
 import app.lekto.settings.TRANSLATION_OFFLINE_ROW_TAG
 import app.lekto.settings.TRANSLATION_PROVIDER_ROW_TAG
 import app.lekto.settings.VAULT_LINK_TAG
@@ -195,6 +199,7 @@ import app.lekto.testkit.FakeAnkiBridge
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.FakeDifficultyFiles
 import app.lekto.testkit.FakeLlmClient
+import app.lekto.testkit.FakeOfflineModelDownloader
 import app.lekto.testkit.FakePronouncer
 import app.lekto.testkit.FlakyVaultFileSystem
 import app.lekto.testkit.InMemoryAppThemeStore
@@ -2034,6 +2039,17 @@ class AppSemanticsTest {
     }
 
     @Test
+    fun theOfflineModelScreenOpensFromTheTranslationSettings() = runComposeUiTest {
+        setContent { App(environment(InMemoryLibrary(), offlineTranslation = offlineTranslationServices())) }
+
+        tapSection(ShellSection.SETTINGS)
+        onNodeWithTag(TRANSLATION_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).performScrollTo().performClick()
+
+        onNodeWithTag(TRANSLATION_MODEL_TITLE_TAG).assertIsDisplayed()
+    }
+
+    @Test
     fun reachesTheLanguagesSurfaceFromSettings() = runComposeUiTest {
         setContent { App(environment(InMemoryLibrary(), languages = languageCatalog())) }
 
@@ -2871,6 +2887,7 @@ internal fun environment(
     lemmas: LemmaLookup = LemmaLookup.None,
     secrets: SecretStore? = null,
     llm: LlmServices? = null,
+    offlineTranslation: OfflineTranslationServices? = null,
     sync: SyncServices? = null,
     anki: AnkiBridge? = null,
     ankiSettings: AnkiSettingsStore? = null,
@@ -2900,11 +2917,21 @@ internal fun environment(
     vaultTransfer = vaultTransfer,
     secrets = secrets,
     llm = llm,
+    offlineTranslation = offlineTranslation,
     sync = sync,
     anki = anki,
     ankiSettings = ankiSettings,
     onResume = onResume,
 )
+
+/** An **Offline translator** wiring whose model screen a settings flow can open (issue #370). */
+private fun offlineTranslationServices(): OfflineTranslationServices {
+    val derived = DerivedAssetStore(InMemoryVaultFileSystem())
+    return OfflineTranslationServices(
+        models = OfflineModelInstaller(models = derived, downloader = FakeOfflineModelDownloader(derived)),
+        engineSettings = JsonTranslationEngineStore(InMemoryVaultFileSystem()),
+    )
+}
 
 /** A vocabulary with two words ready for a bulk send (ticket #351). */
 private fun inMemoryVocabularyForBulkSend(): Vocabulary = inMemoryVocabulary().apply {
