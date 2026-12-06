@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
  */
 @Suppress("LongParameterList") // The book, the funnel, the seam, the writer, the dispatcher, the refresh.
 internal class ReadingSessionController(
-    private val session: ReadingSession,
+    val session: ReadingSession,
     private val writer: VocabularyWriter,
     private val books: BookSessions,
     private val progress: ReadingProgressWriter,

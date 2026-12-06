@@ -407,6 +407,9 @@ fails `check` rather than the next review:
 - A settings screen that takes an `actions` parameter declares its own
   `*Actions` type beside it, named after the screen, and takes it with no
   default, so the screen cannot be composed without its actions.
+- In `app` production code, only the composition root (`App.kt`) and the
+  `platform` package name `AppEnvironment`; a screen takes the services it
+  consumes (ADR-0063).
 - Every manifest the repository ships has a `.github/dependabot.yml` entry.
 
 A settings action type keeps `= {}` on its callbacks, so a test names only the

@@ -3,6 +3,7 @@ package app.lekto
 import app.lekto.core.llm.JsonLlmSettingsStore
 import app.lekto.core.llm.OpenAiCompatibleLlmClient
 import app.lekto.core.vault.JvmVaultFileSystem
+import app.lekto.platform.LlmServices
 import java.io.File
 
 /**

@@ -18,6 +18,7 @@ import app.lekto.core.vault.DeviceIdFile
 import app.lekto.core.vault.JsonVaultStore
 import app.lekto.core.vault.JvmVaultFileSystem
 import app.lekto.core.vault.VaultStore
+import app.lekto.platform.PickedFile
 import app.lekto.settings.VaultTransfer
 import java.io.File
 

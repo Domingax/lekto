@@ -1,7 +1,7 @@
 package app.lekto.settings
 
-import app.lekto.PickedFile
 import app.lekto.core.vault.VaultStore
+import app.lekto.platform.PickedFile
 
 /**
  * The vault's whole-file transfer seam (issue #20): the [vault] to export and

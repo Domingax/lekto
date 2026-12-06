@@ -1,6 +1,5 @@
 package app.lekto.offline
 
-import app.lekto.OfflineTranslationServices
 import app.lekto.core.offline.JsonTranslationEngineStore
 import app.lekto.core.offline.OfflineDownloadResult
 import app.lekto.core.offline.OfflineModel
@@ -11,6 +10,7 @@ import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.offline.TranslationEngineSettings
 import app.lekto.core.offline.TranslationEngineStore
 import app.lekto.core.vault.DerivedAssetStore
+import app.lekto.platform.OfflineTranslationServices
 import app.lekto.testkit.FakeOfflineModelDownloader
 import app.lekto.testkit.InMemoryVaultFileSystem
 import kotlinx.coroutines.ExperimentalCoroutinesApi

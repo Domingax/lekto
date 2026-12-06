@@ -1,4 +1,4 @@
-package app.lekto
+package app.lekto.reader
 
 import app.lekto.core.speech.Pronouncer
 import app.lekto.core.speech.SpeechResult

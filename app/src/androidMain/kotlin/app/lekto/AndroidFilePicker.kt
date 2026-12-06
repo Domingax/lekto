@@ -3,6 +3,7 @@ package app.lekto
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import app.lekto.platform.PickedFile
 import kotlinx.coroutines.CompletableDeferred
 
 /**

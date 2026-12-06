@@ -24,6 +24,7 @@ import app.lekto.core.vault.VaultRecord
 import app.lekto.core.vault.VaultStore
 import app.lekto.navigation.ShellSection
 import app.lekto.navigation.shellSectionTag
+import app.lekto.platform.PickedFile
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
 import app.lekto.testkit.InMemoryTombstoneStore
