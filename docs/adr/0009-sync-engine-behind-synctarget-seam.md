@@ -20,3 +20,6 @@ official Syncthing Android app is retired — and it forbids the app from owning
 **Google Drive** as a first target (no documented conditional write, no refresh token on
 Android without a server, and data bound to the OAuth client ID, which structurally breaks
 forks) — deferred, perhaps permanently. See `docs/research/cloud-sync-backends.md`.
+
+**Update (issue #124)** — the deferral is closed: ADR-0064 records Google Drive as out of
+scope, with the conditions that would reopen it.
