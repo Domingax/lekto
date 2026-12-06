@@ -87,7 +87,7 @@ Desktop uses the installed-app flow: **loopback IP redirect** (`http://127.0.0.1
 
 I found **no `If-Match`/ETag conditional-write header** in the Drive v3 `files.update` reference, and no precondition/412 semantics documented for it ([files.update](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update)). Drive exposes `version` (monotonically increasing) and `headRevisionId` on `files` ([files resource](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)), which allow **detection** but not an atomic compare-and-swap. **[Absence of documentation]** — I did not find a documented CAS primitive. Consequence: LWW on Drive has a genuine lost-update race window; you would write, then verify `version`, then repair.
 
-**Drive verdict:** workable scope (`drive.file`), usable cursor (`changes`), but weak on conditional writes, crippled on Android offline auth, and structurally hostile to forks. **Effort: high for the value.**
+**Drive verdict:** workable scope (`drive.file`), usable cursor (`changes`), but weak on conditional writes, crippled on Android offline auth, and structurally hostile to forks. **Effort: high for the value.** **Status: out of scope** — ADR-0064 closes Google Drive as a sync target, and the conditions in this report are its reopening criteria.
 
 ---
 
@@ -337,7 +337,7 @@ A single remote `manifest.json` is tempting as the id→revision index, but it b
 2. **Dropbox second.** Best consumer UX and the most OSS-friendly OAuth: PKCE with no secret, documented refresh tokens, an official Kotlin Android SDK, a cursor delta, and `WriteMode.update(rev)` CAS ([OAuth guide](https://www.dropbox.com/developers/reference/oauthguide); [SDK README](https://github.com/dropbox/dropbox-sdk-java); [files/upload](https://docs.dropboxapi.com/dropbox-api/api-reference/user-endpoints/files/upload)).
 3. **OneDrive/Graph third** (delta + `If-Match` + AppFolder are all there; pay the SDK/Entra cost only if demand exists).
 4. **S3-compatible** for the developer persona (CAS, zero registration; no cursor).
-5. **Google Drive last** — the Android refresh-token dependency on a backend, the client-ID fork lock-in, and the missing CAS make it the least honest fit despite being the most requested.
+5. **Google Drive, out of scope** — the Android refresh-token dependency on a backend, the client-ID fork lock-in, and the missing CAS make it the least honest fit despite being the most requested. ADR-0064 records the closure and its reopening conditions.
 
 Structure the engine per §8: per-record files as truth, tombstones for deletes, per-record LWW, conditional writes where available, a driver-level capability query (does this target have a cursor? does it have CAS?), and a capability-degraded path (write-and-verify + repair) only where necessary.
 
@@ -353,7 +353,7 @@ Structure the engine per §8: per-record files as truth, tombstones for deletes,
 2. Add the **sync seam** (`SyncTarget` capability interface) so a driver can be added later without touching the vault or storage layer.
 3. Ship **at most one driver, WebDAV**, because it carries no OAuth/secret/verification burden and is the only one that maps cleanly onto the self-hoster persona.
 
-Revisit ADR-0002/0003 only after the reading + vocabulary loop is proven and users are actually asking for built-in sync; then the order above (WebDAV → Dropbox → OneDrive/Graph → S3 → Drive) is the low-regret path. **Built-in Google Drive sync is the one to defer longest.**
+Revisit ADR-0002/0003 only after the reading + vocabulary loop is proven and users are actually asking for built-in sync; then the order above (WebDAV → Dropbox → OneDrive/Graph → S3 → Drive) is the low-regret path. Built-in Google Drive sync is **closed, not deferred** (ADR-0064).
 
 ---
 
