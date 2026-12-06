@@ -8,10 +8,10 @@ import app.lekto.core.MasteryLevel
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.sample.Sample
 import app.lekto.core.text.TextSegmenter
-import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.reader.MasteryController
 import app.lekto.reader.WordTap
+import app.lekto.vocabulary.VocabularyWriter
 
 /** The guide's screens, in the order a first launch walks them (issue #277). */
 @Suppress("MagicNumber") // The positions are the step numbers the five marks show.
@@ -41,7 +41,8 @@ enum class GuideStage(val position: Int) {
  * choice (the owner's second review reverses the earlier "no band until tapped"
  * rule). Tapping another band makes it both the painted and the written one;
  * [tapped] is the word the reader touched, so the sheet answers **that** word;
- * [savedKey] and [savedLevel] are the save the page recolours by.
+ * [savedEntry] is the save the page recolours by, and the entry the sheet states
+ * its level from.
  */
 data class GuideUiState(
     val stage: GuideStage = GuideStage.LANGUAGE,
@@ -52,8 +53,7 @@ data class GuideUiState(
     val plain: Boolean = true,
     val lookupOpen: Boolean = false,
     val tapped: GuideNote? = null,
-    val savedKey: WordKey? = null,
-    val savedLevel: MasteryLevel? = null,
+    val savedEntry: VocabularyEntry? = null,
     val saveFailed: Boolean = false,
 )
 
@@ -77,6 +77,7 @@ class GuideController(
     private val materialise: (String) -> Unit = {},
     private val startDownload: (String) -> Unit = {},
     private val mastery: MasteryController? = null,
+    private val writer: VocabularyWriter,
     private val segmenter: TextSegmenter,
     private val translationLanguage: () -> String? = { null },
 ) {
@@ -132,8 +133,7 @@ class GuideController(
                     stage = GuideStage.TAP,
                     lookupOpen = false,
                     tapped = null,
-                    savedKey = demonstrated?.key,
-                    savedLevel = demonstrated?.let { note -> mastery?.entryFor(note.key)?.mastery },
+                    savedEntry = demonstrated?.let { note -> mastery?.entryFor(note.key) },
                 )
             }
 
@@ -171,37 +171,34 @@ class GuideController(
     }
 
     /**
-     * Saves the word the sheet is open on at [level] to the real **Vocabulary**,
-     * with the sample as the book it was saved from, and states it. The saved
-     * level then overrides that word's mastery on the page, so the reader sees the
-     * demonstration's point — a known word (level 4) reads as normal ink, with no
-     * rule. A refused write says so and leaves the word unsaved.
+     * Saves the word the sheet is open on at [level] to the real **Vocabulary**
+     * through the one write funnel, with the sample as the book it was saved
+     * from, and states it. The saved level then overrides that word's mastery on
+     * the page, so the reader sees the demonstration's point — a known word
+     * (level 4) reads as normal ink, with no rule. A refused write says so and
+     * leaves the word unsaved. Returns whether the write landed, so the caller
+     * can speak the level after the write (issue #339).
      */
-    @Suppress("ReturnCount") // Three guards name the three ways there is no word to save; one happy path follows.
-    fun save(level: MasteryLevel) {
-        val sample = state.sample ?: return
+    @Suppress("ReturnCount") // Two guards name the two ways there is no word to save; one happy path follows.
+    suspend fun save(level: MasteryLevel): Boolean {
+        val sample = state.sample ?: return false
         val note = state.tapped
-            ?: state.sample?.let { chosen ->
-                guideNotes(chosen, state.band, segmenter, translationLanguage()).firstOrNull()
-            }
-            ?: return
-        val writer = mastery ?: run {
-            state = state.copy(saveFailed = true)
-            return
-        }
-        val entry = VocabularyEntry.saved(
+            ?: guideNotes(sample, state.band, segmenter, translationLanguage()).firstOrNull()
+            ?: return false
+        val saved = writer.save(
             key = note.key,
             surface = note.surface,
             translation = note.meaning,
             contextSentence = note.context,
-            mastery = level,
+            level = level,
+            bookId = sample.identity,
         )
-        val landed = writer.save(entry, sample.identity)
-        state = if (landed) {
-            state.copy(savedKey = note.key, savedLevel = level, saveFailed = false)
+        state = if (saved != null) {
+            state.copy(savedEntry = saved, saveFailed = false)
         } else {
             state.copy(saveFailed = true)
         }
+        return saved != null
     }
 
     /** Writes [band] as the reader's level for the chosen language and repaints the page. */

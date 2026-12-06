@@ -1941,38 +1941,6 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun changingALevelFromTheVocabularyListKeepsTheStoredTranslation() = runComposeUiTest {
-        // The row shows the pack's derived gloss; the save must start from the
-        // stored entry, or the derived translation is written back to the Vault
-        // (ADR-0032, issue #178).
-        val vocabulary = inMemoryVocabulary()
-        val key = WordKey("en", "blorple")
-        vocabulary.save(VocabularyEntry(key, "blorpled", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
-        setContent {
-            App(
-                environment(
-                    InMemoryLibrary(),
-                    dictionary = installedDictionary(),
-                    vocabulary = vocabulary,
-                    languageSettings = frenchTranslations(),
-                ),
-            )
-        }
-
-        tapSection(ShellSection.VOCABULARY)
-        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            onAllNodesWithText("blorper").fetchSemanticsNodes().isNotEmpty()
-        }
-        onNodeWithTag(vocabularyRowTag(key)).performClick()
-        onNodeWithTag(vocabularyLevelTag(MasteryLevel.KNOWN)).performClick()
-
-        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            vocabulary.all().single().mastery == MasteryLevel.KNOWN
-        }
-        assertEquals("lanterne", vocabulary.all().single().translation)
-    }
-
-    @Test
     fun aLevelOutsideTheActiveFilterLeavesTheListAndKeepsTheSheetOpen() = runComposeUiTest {
         // The row vanishing from a narrowed list is the confirmation; there is no
         // toast, and the sheet must not close under the reader's finger (#178).

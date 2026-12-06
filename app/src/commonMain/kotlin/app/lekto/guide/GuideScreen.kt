@@ -49,7 +49,6 @@ import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.text.TextSegmenter
 import app.lekto.core.text.baseLanguage
-import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
 import app.lekto.dictionary.WordLookupActions
@@ -309,7 +308,7 @@ private fun ColumnScope.GuideStepHost(
         },
         label = "guide-step",
     ) { shown ->
-        val document = remember(shown.sample, shown.band, shown.plain, shown.savedKey, shown.savedLevel) {
+        val document = remember(shown.sample, shown.band, shown.plain, shown.savedEntry) {
             guideDocumentOf(shown, segmenter)
         }
         val notes = remember(shown.sample, shown.band, translationLanguage) {
@@ -338,7 +337,7 @@ private fun ColumnScope.GuideStepHost(
 /** The page [state] shows, with the demonstrated save folded into its colours. */
 private fun guideDocumentOf(state: GuideUiState, segmenter: TextSegmenter): ReaderDocument? =
     state.sample?.let { sample ->
-        val saved = state.savedKey?.let { key -> state.savedLevel?.let { level -> key to level } }
+        val saved = state.savedEntry?.let { entry -> entry.key to entry.mastery }
         guideDocument(sample, state.band, state.plain, segmenter, saved = saved)
     }
 
@@ -647,9 +646,7 @@ private fun TapSheet(
             onSpeak = { actions.onSpeakWord(note.surface, note.key.language) },
         ),
         vocabulary = VocabularyPanel(
-            entry = state.savedLevel?.takeIf { state.savedKey == note.key }?.let { level ->
-                savedEntry(note, level)
-            },
+            entry = state.savedEntry?.takeIf { entry -> entry.key == note.key },
             onSave = actions.onSaveWord,
             saveFailed = state.saveFailed,
         ),
@@ -659,15 +656,6 @@ private fun TapSheet(
         open = open,
     )
 }
-
-/** The entry the footer reads its saved level from; the vault holds the real one. */
-private fun savedEntry(note: GuideNote, level: MasteryLevel): VocabularyEntry = VocabularyEntry.saved(
-    key = note.key,
-    surface = note.surface,
-    translation = note.meaning,
-    contextSentence = note.context,
-    mastery = level,
-)
 
 /**
  * Screen 4: the same page above the six CEFR bands, one line each. Choosing a band

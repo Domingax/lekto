@@ -24,7 +24,10 @@ import app.lekto.core.text.WordToken
 import app.lekto.dictionary.LOOKUP_PANEL_TAG
 import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
+import app.lekto.reader.Lookup
+import app.lekto.reader.LookupOverlays
 import app.lekto.reader.PhraseSelection
+import app.lekto.reader.WordSelection
 import app.lekto.reader.WordTap
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
