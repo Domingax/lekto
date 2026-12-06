@@ -24,8 +24,10 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -108,7 +110,7 @@ class LibraryResumeBlockSemanticsTest {
 
     @Test
     fun theBlockShowsTheSnippetAtTheSavedPosition() {
-        compose.setContent { Library(resumable(), snippets = { SNIPPET }) }
+        compose.setContent { Library(resumable(snippet = SNIPPET)) }
 
         compose.onNodeWithText(SNIPPET).assertIsDisplayed()
     }
@@ -135,7 +137,7 @@ class LibraryResumeBlockSemanticsTest {
         val covers = BookCoverLoader {
             Bitmap.createBitmap(COVER_WIDTH, COVER_HEIGHT, Bitmap.Config.ARGB_8888).asImageBitmap()
         }
-        compose.setContent { Library(resumable(), covers = covers) }
+        compose.setContent { Library(resumable(coverPath = "covers/${resumeBook.id}"), covers = covers) }
 
         compose.waitUntil(timeoutMillis = COVER_TIMEOUT_MILLIS) {
             compose.onAllNodesWithTag(libraryCoverTag(resumeBook.id), useUnmergedTree = true)
@@ -177,9 +179,14 @@ class LibraryResumeBlockSemanticsTest {
             Library(
                 LibraryUiState(
                     listing = LibraryListing(
-                        others = listOf(resumeBook),
-                        progressByBook = mapOf(resumeBook.id to BookProgress.Measured(MEASURED_PERCENT)),
-                        readingStateByBook = mapOf(resumeBook.id to ReadingState.FINISHED),
+                        others = listOf(
+                            LibraryRow(
+                                book = resumeBook,
+                                owner = BookOwner.Vault,
+                                progress = BookProgress.Measured(MEASURED_PERCENT),
+                                state = ReadingState.FINISHED,
+                            ),
+                        ),
                     ),
                     selectedStates = ReadingState.entries.toSet(),
                 ),
@@ -192,7 +199,17 @@ class LibraryResumeBlockSemanticsTest {
 
     @Test
     fun aShelfWithoutAReadingHistoryKeepsItsPlainList() {
-        compose.setContent { Library(LibraryUiState(listing = LibraryListing(others = listOf(resumeBook)))) }
+        compose.setContent {
+            Library(
+                LibraryUiState(
+                    listing = LibraryListing(
+                        others = listOf(
+                            LibraryRow(resumeBook, BookOwner.Vault, BookProgress.NotStarted, ReadingState.UNREAD),
+                        ),
+                    ),
+                ),
+            )
+        }
 
         compose.onNodeWithTag(libraryResumeBlockTag(resumeBook.id)).assertDoesNotExist()
         compose.onNodeWithTag(LIBRARY_IN_PROGRESS_HEADING_TAG).assertDoesNotExist()
@@ -266,18 +283,32 @@ class LibraryResumeBlockSemanticsTest {
         selectedStates: Set<ReadingState> = LibraryUiState.DEFAULT_STATES,
         chapter: String? = CHAPTER,
         measured: Boolean = true,
+        snippet: String? = null,
+        coverPath: String? = null,
         lastRead: List<Book> = listOf(resumeBook),
         others: List<Book> = listOf(otherBook),
     ): LibraryUiState {
-        val listing = LibraryListing(
-            lastRead = lastRead,
-            others = others,
-            progressByBook = lastRead.associate { book ->
-                book.id to if (measured) BookProgress.Measured(MEASURED_PERCENT) else BookProgress.Unmeasured
-            },
-            readingStateByBook = lastRead.associate { book -> book.id to ReadingState.IN_PROGRESS },
-        ).copy(chapterTitleByBook = chapter?.let { name -> mapOf(resumeBook.id to name) }.orEmpty())
-        return LibraryUiState(listing = listing, query = query, selectedStates = selectedStates)
+        val progress = if (measured) BookProgress.Measured(MEASURED_PERCENT) else BookProgress.Unmeasured
+        return LibraryUiState(
+            listing = LibraryListing(
+                lastRead = lastRead.map { book ->
+                    LibraryRow(
+                        book = book,
+                        owner = BookOwner.Vault,
+                        progress = progress,
+                        state = ReadingState.IN_PROGRESS,
+                        chapterTitle = if (book.id == resumeBook.id) chapter else null,
+                        snippet = snippet,
+                        coverPath = coverPath,
+                    )
+                },
+                others = others.map { book ->
+                    LibraryRow(book, BookOwner.Vault, BookProgress.NotStarted, ReadingState.UNREAD)
+                },
+            ),
+            query = query,
+            selectedStates = selectedStates,
+        )
     }
 
     @Composable
@@ -287,7 +318,6 @@ class LibraryResumeBlockSemanticsTest {
         onOpen: (Book) -> Unit = {},
         onDelete: (Book) -> Unit = {},
         covers: BookCoverLoader = BookCoverLoader.None,
-        snippets: BookSnippetLoader = BookSnippetLoader.None,
     ) {
         MaterialTheme {
             LibraryScreen(
@@ -297,7 +327,6 @@ class LibraryResumeBlockSemanticsTest {
                 // window still scrolls to a group when it must.
                 modifier = Modifier.size(width = 360.dp, height = 1000.dp),
                 covers = covers,
-                snippets = snippets,
             )
         }
     }

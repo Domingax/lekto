@@ -31,10 +31,12 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleBookRow
+import app.lekto.testkit.listingOf
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -164,7 +166,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun theHeaderImportIsDisabledWhileImporting() {
         compose.setContent {
-            Library(LibraryUiState(listing = LibraryListing(others = listOf(book)), importing = true))
+            Library(LibraryUiState(listing = listingOf(others = listOf(book)), importing = true))
         }
 
         compose.onNodeWithText("Import").assertIsNotEnabled()
@@ -237,7 +239,7 @@ class LibraryScreenSemanticsTest {
         var cleared = false
         compose.setContent {
             Library(
-                LibraryUiState(listing = LibraryListing(others = listOf(book)), query = "zzz"),
+                LibraryUiState(listing = listingOf(others = listOf(book)), query = "zzz"),
                 onClearSearch = { cleared = true },
             )
         }
@@ -350,8 +352,7 @@ class LibraryScreenSemanticsTest {
     }
 
     /** A state whose books are all unread, so only the title list shows. */
-    private fun books(vararg books: Book): LibraryUiState =
-        LibraryUiState(listing = LibraryListing(others = books.toList()))
+    private fun books(vararg books: Book): LibraryUiState = LibraryUiState(listing = listingOf(others = books.toList()))
 
     @Test
     fun theReadingStateChipsOpenOnUnreadAndInProgress() {
@@ -375,7 +376,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun aFinishedRowIsHiddenUntilTheFinishedChipIsSelected() {
         val state = LibraryUiState(
-            listing = LibraryListing(
+            listing = listingOf(
                 others = listOf(book, otherBook),
                 readingStateByBook = mapOf(
                     book.id to ReadingState.FINISHED,
@@ -394,7 +395,7 @@ class LibraryScreenSemanticsTest {
         compose.setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(book),
                         progressByBook = mapOf(book.id to BookProgress.Measured(MEASURED_PERCENT)),
                         readingStateByBook = mapOf(book.id to ReadingState.FINISHED),
@@ -415,7 +416,7 @@ class LibraryScreenSemanticsTest {
         compose.setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(book),
                         readingStateByBook = mapOf(book.id to ReadingState.FINISHED),
                     ),
@@ -435,7 +436,7 @@ class LibraryScreenSemanticsTest {
         compose.setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(book),
                         readingStateByBook = mapOf(book.id to ReadingState.UNREAD),
                     ),
@@ -451,7 +452,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun aSearchWithNoMatchOffersClearSearchAndShowAll() {
         compose.setContent {
-            Library(LibraryUiState(listing = LibraryListing(others = listOf(book)), query = "zzz"))
+            Library(LibraryUiState(listing = listingOf(others = listOf(book)), query = "zzz"))
         }
 
         compose.onNodeWithText("No books match \"zzz\".").assertIsDisplayed()
@@ -464,8 +465,7 @@ class LibraryScreenSemanticsTest {
         compose.setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(others = listOf(book)),
-                    sample = sampleBookRow,
+                    listing = listingOf(others = listOf(book)).copy(lastRead = listOf(sampleBookRow)),
                 ),
             )
         }
@@ -481,7 +481,7 @@ class LibraryScreenSemanticsTest {
     fun aVaultWithNoBookAndASampleReadsAsOneSentenceAndOneRow() {
         // One sentence and the sample as the first row, not the empty state's two
         // more sets of words (issue #278; docs/design.md §7.1).
-        compose.setContent { Library(LibraryUiState(sample = sampleBookRow)) }
+        compose.setContent { Library(LibraryUiState(listing = LibraryListing(lastRead = listOf(sampleBookRow)))) }
 
         compose.onNodeWithTag(LIBRARY_FIRST_RUN_TAG).assertIsDisplayed()
         compose.onNodeWithTag(libraryRowTag(sampleBookRow.book.id)).assertIsDisplayed()
@@ -502,7 +502,11 @@ class LibraryScreenSemanticsTest {
     @Test
     fun removingTheSampleAsksOnceAndRemovesOnlyOnConfirm() {
         var removed = 0
-        compose.setContent { Library(LibraryUiState(sample = sampleBookRow), onDismissSample = { removed++ }) }
+        compose.setContent {
+            Library(LibraryUiState(listing = LibraryListing(lastRead = listOf(sampleBookRow))), onDismissSample = {
+                removed++
+            })
+        }
 
         compose.onNodeWithTag(libraryDeleteTag(sampleBookRow.book.id)).assertDoesNotExist()
         // The thumb swipes a touch lane: the row uncovers Delete, which asks.
@@ -519,7 +523,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun aFailedMaterialisationLeavesOneLineAndTheEmptyState() {
         compose.setContent {
-            Library(LibraryUiState(sampleFailure = AppMessage.of(TextKey.LIBRARY_SAMPLE_FAILED)))
+            Library(LibraryUiState(), sampleFailure = AppMessage.of(TextKey.LIBRARY_SAMPLE_FAILED))
         }
 
         compose.onNodeWithTag(LIBRARY_SAMPLE_FAILED_TAG).assertIsDisplayed()
@@ -530,7 +534,8 @@ class LibraryScreenSemanticsTest {
     }
 
     /** The shelf's one **Sample book** card, for the cases above (issue #278). */
-    private val sampleBookRow = SampleBookRow(
+    private val sampleBookRow = LibraryRow(
+        owner = BookOwner.Sample,
         book = Book(
             id = "sample:en",
             title = "A Test Sample",
@@ -556,10 +561,12 @@ class LibraryScreenSemanticsTest {
         onToggleState: (ReadingState) -> Unit = {},
         onShowAllBooks: () -> Unit = {},
         onDismissSample: () -> Unit = {},
+        sampleFailure: AppMessage? = null,
     ) {
         MaterialTheme {
             LibraryScreen(
                 state = state,
+                sampleFailure = sampleFailure,
                 actions = LibraryActions(
                     onImport = onImport,
                     onOpen = onOpen,

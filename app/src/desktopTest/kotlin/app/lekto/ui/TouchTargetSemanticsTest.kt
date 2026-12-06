@@ -27,7 +27,6 @@ import app.lekto.catalogue.CatalogueUiState
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.BookProgress
-import app.lekto.core.book.LibraryListing
 import app.lekto.core.book.ReadingState
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueListing
@@ -87,6 +86,7 @@ import app.lekto.settings.VaultSettingsScreen
 import app.lekto.settings.VaultUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
 import app.lekto.testkit.guideSample
+import app.lekto.testkit.listingOf
 import app.lekto.testkit.testVocabularyEntry
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
@@ -574,7 +574,7 @@ class TouchTargetSemanticsTest {
         LektoTheme {
             LibraryScreen(
                 state = LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         lastRead = listOf(readingBook),
                         others = listOf(shelfBook),
                         progressByBook = mapOf(readingBook.id to BookProgress.Measured(MEASURED_PERCENT)),

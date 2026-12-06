@@ -93,7 +93,7 @@ class DesktopVaultTest {
     fun theVaultTransferCarriesWhatTheLibraryWrote() {
         val root = Files.createTempDirectory("lekto-desktop-transfer").toFile().resolve("vault")
         try {
-            val library = desktopBookLibrary(root)
+            val library = desktopBookLibrary(root, LocalChanges())
             library.import("article.txt", "Bonjour le monde.".encodeToByteArray())
             var exported: ByteArray? = null
             val transfer = desktopVaultTransfer(root, save = { _, bytes ->

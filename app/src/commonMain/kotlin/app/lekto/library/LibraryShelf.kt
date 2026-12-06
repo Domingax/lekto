@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
-import app.lekto.core.book.Book
+import app.lekto.core.book.LibraryRow
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -67,22 +67,18 @@ internal fun LevelNotSetLine(message: AppMessage) {
 internal fun LazyGridScope.shelfGroups(context: ShelfContext, texts: AppTexts, startIndex: Int) {
     var index = startIndex
     val state = context.state
-    val resume = state.resumeBook
+    val resume = state.resumeRow
     if (resume != null) {
         val resumeIndex = index++
-        fullWidthItem(key = resumeBlockKey(resume.id)) {
+        fullWidthItem(key = resumeBlockKey(resume.book.id)) {
             ResumeBlock(
-                book = resume,
-                facts = ResumeFacts(
-                    progress = state.listing.progressOf(resume),
-                    chapter = state.listing.chapterTitleOf(resume),
-                ),
+                row = resume,
                 actions = context.actions,
                 modifier = Modifier.shelfEntrance(context.entrance, resumeIndex),
             )
         }
     }
-    val recent = state.visibleLastRead.filterNot { book -> book.id == resume?.id }
+    val recent = state.visibleLastRead.filterNot { row -> row.book.id == resume?.book?.id }
     val rest = state.visibleOthers
     if (recent.isNotEmpty()) {
         headingItem(
@@ -121,13 +117,10 @@ private fun LazyGridScope.headingItem(key: String, tag: String, text: String, to
 }
 
 /** A group's cards, each keyed by its book so the lazy grid can reuse them, and each in the entrance. */
-internal fun LazyGridScope.bookItems(books: List<Book>, context: ShelfContext, startIndex: Int) {
-    itemsIndexed(books, key = { _, book -> book.id }) { offset, book ->
-        val state = context.state
+internal fun LazyGridScope.bookItems(rows: List<LibraryRow>, context: ShelfContext, startIndex: Int) {
+    itemsIndexed(rows, key = { _, row -> row.book.id }) { offset, row ->
         BookCard(
-            book = book,
-            progress = state.listing.progressOf(book),
-            state = state.listing.readingStateOf(book),
+            row = row,
             actions = context.actions,
             modifier = Modifier.shelfEntrance(context.entrance, startIndex + offset),
         )

@@ -31,10 +31,12 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleBookRow
+import app.lekto.testkit.listingOf
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
@@ -153,7 +155,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun theHeaderImportIsDisabledWhileImporting() = runComposeUiTest {
         setContent {
-            Library(LibraryUiState(listing = LibraryListing(others = listOf(book)), importing = true))
+            Library(LibraryUiState(listing = listingOf(others = listOf(book)), importing = true))
         }
 
         onNodeWithText("Import").assertIsNotEnabled()
@@ -248,7 +250,7 @@ class LibraryScreenSemanticsTest {
         var cleared = false
         setContent {
             Library(
-                LibraryUiState(listing = LibraryListing(others = listOf(book)), query = "zzz"),
+                LibraryUiState(listing = listingOf(others = listOf(book)), query = "zzz"),
                 onClearSearch = { cleared = true },
             )
         }
@@ -342,8 +344,7 @@ class LibraryScreenSemanticsTest {
     }
 
     /** A state whose books are all unread, so only the title list shows. */
-    private fun books(vararg books: Book): LibraryUiState =
-        LibraryUiState(listing = LibraryListing(others = books.toList()))
+    private fun books(vararg books: Book): LibraryUiState = LibraryUiState(listing = listingOf(others = books.toList()))
 
     /**
      * The screen at a desktop's width: the lazy grid needs a real wide measure, so
@@ -385,7 +386,7 @@ class LibraryScreenSemanticsTest {
     @Test
     fun aFinishedCardIsHiddenUntilTheFinishedChipIsSelected() = runComposeUiTest {
         val state = LibraryUiState(
-            listing = LibraryListing(
+            listing = listingOf(
                 others = listOf(book, otherBook),
                 readingStateByBook = mapOf(
                     book.id to ReadingState.FINISHED,
@@ -404,7 +405,7 @@ class LibraryScreenSemanticsTest {
         setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(book),
                         progressByBook = mapOf(book.id to BookProgress.Measured(MEASURED_PERCENT)),
                         readingStateByBook = mapOf(book.id to ReadingState.FINISHED),
@@ -425,7 +426,7 @@ class LibraryScreenSemanticsTest {
         setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(book),
                         readingStateByBook = mapOf(book.id to ReadingState.FINISHED),
                     ),
@@ -445,7 +446,7 @@ class LibraryScreenSemanticsTest {
         setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(book),
                         readingStateByBook = mapOf(book.id to ReadingState.UNREAD),
                     ),
@@ -462,7 +463,7 @@ class LibraryScreenSemanticsTest {
     fun aSearchWithNoMatchOffersClearSearchAndShowAll() = runComposeUiTest {
         setContent {
             Library(
-                LibraryUiState(listing = LibraryListing(others = listOf(book)), query = "zzz"),
+                LibraryUiState(listing = listingOf(others = listOf(book)), query = "zzz"),
             )
         }
 
@@ -476,8 +477,7 @@ class LibraryScreenSemanticsTest {
         setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(others = listOf(book)),
-                    sample = sampleBookRow,
+                    listing = listingOf(others = listOf(book)).copy(lastRead = listOf(sampleBookRow)),
                 ),
             )
         }
@@ -493,7 +493,7 @@ class LibraryScreenSemanticsTest {
     fun aVaultWithNoBookAndASampleReadsAsOneSentenceAndOneCard() = runComposeUiTest {
         // One sentence and the sample as the first card, not the empty state's two
         // more sets of words (issue #278; docs/design.md §7.1).
-        setContent { Library(LibraryUiState(sample = sampleBookRow)) }
+        setContent { Library(LibraryUiState(listing = LibraryListing(lastRead = listOf(sampleBookRow)))) }
 
         onNodeWithTag(LIBRARY_FIRST_RUN_TAG).assertIsDisplayed()
         onNodeWithTag(libraryRowTag(sampleBookRow.book.id)).assertIsDisplayed()
@@ -515,7 +515,11 @@ class LibraryScreenSemanticsTest {
     @Test
     fun removingTheSampleAsksOnceAndRemovesOnlyOnConfirm() = runComposeUiTest {
         var removed = 0
-        setContent { Library(LibraryUiState(sample = sampleBookRow), onDismissSample = { removed++ }) }
+        setContent {
+            Library(LibraryUiState(listing = LibraryListing(lastRead = listOf(sampleBookRow))), onDismissSample = {
+                removed++
+            })
+        }
 
         onNodeWithTag(libraryDeleteTag(sampleBookRow.book.id)).assertDoesNotExist()
         onNodeWithTag(libraryRowTag(sampleBookRow.book.id)).performMouseInput { moveTo(center) }
@@ -533,7 +537,8 @@ class LibraryScreenSemanticsTest {
     fun aFailedMaterialisationLeavesOneLineAndTheEmptyState() = runComposeUiTest {
         setContent {
             Library(
-                LibraryUiState(sampleFailure = AppMessage.of(app.lekto.text.TextKey.LIBRARY_SAMPLE_FAILED)),
+                LibraryUiState(),
+                sampleFailure = AppMessage.of(app.lekto.text.TextKey.LIBRARY_SAMPLE_FAILED),
             )
         }
 
@@ -545,7 +550,8 @@ class LibraryScreenSemanticsTest {
     }
 
     /** The shelf's one **Sample book** card, for the cases above (issue #278). */
-    private val sampleBookRow = SampleBookRow(
+    private val sampleBookRow = LibraryRow(
+        owner = BookOwner.Sample,
         book = Book(
             id = "sample:en",
             title = "A Test Sample",
@@ -571,10 +577,12 @@ class LibraryScreenSemanticsTest {
         onToggleState: (ReadingState) -> Unit = {},
         onShowAllBooks: () -> Unit = {},
         onDismissSample: () -> Unit = {},
+        sampleFailure: AppMessage? = null,
     ) {
         MaterialTheme {
             LibraryScreen(
                 state = state,
+                sampleFailure = sampleFailure,
                 actions = app.lekto.library.LibraryActions(
                     onImport = onImport,
                     onOpen = onOpen,

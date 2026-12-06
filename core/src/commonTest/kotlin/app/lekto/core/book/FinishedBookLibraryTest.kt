@@ -75,7 +75,7 @@ class FinishedBookLibraryTest :
             library.finished(book.id) shouldBe FinishedBook(book.id, clock.now())
             library.position(book.id) shouldBe ReadingPosition(book.id, 42)
             vault.get(ReadingPositionRecord.idOf(book.id))?.updatedAt shouldBe lastRead
-            library.listing().readingStateOf(book) shouldBe ReadingState.FINISHED
+            library.listing().rowOf(book.id)?.state shouldBe ReadingState.FINISHED
         }
 
         test("declaring a finished book unfinished removes the record and leaves a tombstone") {
@@ -92,7 +92,7 @@ class FinishedBookLibraryTest :
             vault.get(FinishedBookRecord.idOf(book.id)) shouldBe null
             tombstones.get(FinishedBookRecord.idOf(book.id)) shouldNotBe null
             library.position(book.id) shouldBe ReadingPosition(book.id, 42)
-            library.listing().readingStateOf(book) shouldBe ReadingState.IN_PROGRESS
+            library.listing().rowOf(book.id)?.state shouldBe ReadingState.IN_PROGRESS
         }
 
         test("declaring an unfinished book unfinished leaves no tombstone") {
@@ -113,8 +113,8 @@ class FinishedBookLibraryTest :
             library.savePosition(ReadingPosition(started.id, offset = 3))
 
             library.finished(unread.id) shouldBe null
-            library.listing().readingStateOf(unread) shouldBe ReadingState.UNREAD
-            library.listing().readingStateOf(started) shouldBe ReadingState.IN_PROGRESS
+            library.listing().rowOf(unread.id)?.state shouldBe ReadingState.UNREAD
+            library.listing().rowOf(started.id)?.state shouldBe ReadingState.IN_PROGRESS
         }
 
         test("the reading state is Finished whatever the position says") {
@@ -127,8 +127,8 @@ class FinishedBookLibraryTest :
 
             val listing = library.listing()
 
-            listing.readingStateOf(unread) shouldBe ReadingState.FINISHED
-            listing.readingStateOf(started) shouldBe ReadingState.FINISHED
+            listing.rowOf(unread.id)?.state shouldBe ReadingState.FINISHED
+            listing.rowOf(started.id)?.state shouldBe ReadingState.FINISHED
         }
 
         test("a finished book is never in the leading group, even when it was read last") {
@@ -147,8 +147,8 @@ class FinishedBookLibraryTest :
 
             val listing = library.listing()
 
-            listing.lastRead.map { book -> book.title } shouldBe listOf("Bravo", "Alpha")
-            listing.others shouldContainExactly listOf(charlie)
+            listing.lastRead.map { row -> row.book.title } shouldBe listOf("Bravo", "Alpha")
+            listing.others.map { row -> row.book } shouldContainExactly listOf(charlie)
         }
 
         test("deleting a book removes its finished record and leaves its tombstone") {
@@ -158,7 +158,7 @@ class FinishedBookLibraryTest :
             val book = library.import("Lantern.epub", byteArrayOf(1))
             library.markFinished(book.id)
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             vault.get(FinishedBookRecord.idOf(book.id)) shouldBe null
             tombstones.get(FinishedBookRecord.idOf(book.id)) shouldNotBe null

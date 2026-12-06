@@ -1,14 +1,12 @@
 package app.lekto.library
 
-import app.lekto.LocalChanges
 import app.lekto.core.book.Book
-import app.lekto.core.book.BookLibrary
-import app.lekto.core.book.BookProgress
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.ImportProgress
+import app.lekto.core.book.Library
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleBookRow
-import app.lekto.core.book.SampleLibrary
 import app.lekto.text.AppMessage
 import app.lekto.text.TextKey
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,20 +26,17 @@ import kotlinx.coroutines.sync.withLock
  * every state — empty, loading, importing, failed, searching — is directly
  * testable.
  *
- * [listing] is the split the vault hands over: the recently read books first,
- * then the rest by title (issue #188). [query] is the reader's title search, view
- * state that never reaches the vault (issue #173). [loading] is true while a
- * re-read of the vault is in flight, so an empty shelf shows skeleton rows
- * rather than the empty message it would claim (issue #208; docs/design.md §8).
- * [selectedStates] is the **Reading state** filter (issue #200): a multi-select
- * view state that opens on Unread and In progress, survives leaving the Library
- * and returning, resets on app restart, and never reaches the vault.
- *
- * [sample] is the **Sample book** projected beside the vault's books (issue
- * #278): one row above them, never one of them, so it is absent from
- * [books] and from the **Languages** counts. [sampleFailure] is the one line a
- * failed materialisation leaves, so the shelf stays in its empty state rather
- * than showing a row that points at files it could not write.
+ * [listing] is the split the **Library** module hands over: the **Sample book**
+ * and the recently read books first, then the rest by title (issues #188, #408).
+ * Each row carries its owner and its derived facts, so the screen reads one
+ * value and never pairs a book with another's progress. [query] is the reader's
+ * title search, view state that never reaches the vault (issue #173). [loading]
+ * is true while a re-read of the shelf is in flight, so an empty shelf shows
+ * skeleton rows rather than the empty message it would claim (issue #208;
+ * docs/design.md §8). [selectedStates] is the **Reading state** filter (issue
+ * #200): a multi-select view state that opens on Unread and In progress,
+ * survives leaving the Library and returning, resets on app restart, and never
+ * reaches the vault.
  */
 data class LibraryUiState(
     val listing: LibraryListing = LibraryListing(),
@@ -51,70 +46,78 @@ data class LibraryUiState(
     val importing: Boolean = false,
     val progress: Float = 0f,
     val error: AppMessage? = null,
-    val sample: SampleBookRow? = null,
-    val sampleFailure: AppMessage? = null,
 ) {
+
+    /** Every row the **Vault** owns, in the order the listing hands them over. */
+    val vaultRows: List<LibraryRow> get() = listing.rows.filter { row -> row.owner == BookOwner.Vault }
+
+    /** The **Sample book**'s row, or `null` when this device holds none (issue #278). */
+    val sample: LibraryRow? get() = listing.rows.firstOrNull { row -> row.owner == BookOwner.Sample }
+
     /**
      * Every book the vault lists, in the order it hands them over. Stays the whole
      * set whatever the query or the filter says: it is what the Languages surface
      * counts, and a filter must not hide the search field (issues #173, #200).
+     * The sample is never one of them (issue #278, #408).
      */
-    val books: List<Book> get() = listing.lastRead + listing.others
+    val books: List<Book> get() = vaultRows.map { row -> row.book }
 
     /**
-     * The books the screen shows: the query's matches, then the **Reading state**
-     * filter. The two apply together, so a book the filter hides stays hidden by
-     * a query that matches it (#173, #200).
+     * The vault rows the screen shows: the query's matches, then the **Reading
+     * state** filter. The two apply together, so a row the filter hides stays
+     * hidden by a query that matches it (#173, #200).
      */
-    val visibleBooks: List<Book>
-        get() = listing.matching(query).filter { book -> listing.readingStateOf(book) in selectedStates }
+    val visibleRows: List<LibraryRow>
+        get() = listing.matching(query)
+            .filter { row -> row.owner == BookOwner.Vault && row.state in selectedStates }
 
-    /** The recently read group after the filter, so a hidden book takes no heading with it. */
-    val visibleLastRead: List<Book>
-        get() = listing.lastRead.filter { book -> listing.readingStateOf(book) in selectedStates }
+    /** The recently read group after the filter, so a hidden row takes no heading with it. */
+    val visibleLastRead: List<LibraryRow>
+        get() = listing.lastRead.filter { row -> row.owner == BookOwner.Vault && row.state in selectedStates }
 
     /** The title-ordered rest after the filter, finished books included when their chip is on. */
-    val visibleOthers: List<Book>
-        get() = listing.others.filter { book -> listing.readingStateOf(book) in selectedStates }
+    val visibleOthers: List<LibraryRow>
+        get() = listing.others.filter { row -> row.state in selectedStates }
 
     /**
-     * The book the **Resume block** leads with (issue #288): the most recently
-     * read unfinished book, when the block is shown. The block obeys the same two
-     * narrowings as the list under it, so it is absent while a query is non-empty
-     * and when the filter excludes **In progress**. `null` is today's shelf: the
-     * books keep their rows and their headings.
+     * The row the **Resume block** leads with (issue #288): the most recently
+     * read unfinished vault book, when the block is shown. The block obeys the
+     * same two narrowings as the list under it, so it is absent while a query is
+     * non-empty and when the filter excludes **In progress**. `null` is today's
+     * shelf: the books keep their rows and their headings.
      */
-    val resumeBook: Book?
+    val resumeRow: LibraryRow?
         get() = when {
             searching -> null
             ReadingState.IN_PROGRESS !in selectedStates -> null
-            else -> visibleLastRead.firstOrNull { book -> listing.readingStateOf(book) == ReadingState.IN_PROGRESS }
+            else -> visibleLastRead.firstOrNull { row -> row.state == ReadingState.IN_PROGRESS }
         }
 
     /** Whether a query narrows the list, so the screen drops the grouped shelf. */
     val searching: Boolean get() = query.isNotBlank()
 
-    /** Whether the query matches no title at all, whatever the filter would then hide. */
-    val queryMatchesNothing: Boolean get() = searching && listing.matching(query).isEmpty()
+    /** Whether the query matches no vault title at all, whatever the filter would then hide. */
+    val queryMatchesNothing: Boolean
+        get() = searching && listing.matching(query).none { row -> row.owner == BookOwner.Vault }
 
-    /** Whether every listed book is **Finished**, which is why the filter hides them all. */
+    /** Whether every listed vault book is **Finished**, which is why the filter hides them all. */
     val everyBookIsFinished: Boolean
-        get() = books.isNotEmpty() && books.all { book -> listing.readingStateOf(book) == ReadingState.FINISHED }
+        get() = vaultRows.isNotEmpty() && vaultRows.all { row -> row.state == ReadingState.FINISHED }
 
     /**
      * Whether the vault holds no book at all — a query cannot have emptied it.
      *
-     * It reads the vault's own listing, not a narrowed view: a filter that hides
+     * It reads the vault's own rows, not a narrowed view: a filter that hides
      * every book must not hide the search field too.
      */
-    val vaultEmpty: Boolean get() = listing.lastRead.isEmpty() && listing.others.isEmpty()
+    val vaultEmpty: Boolean get() = vaultRows.isEmpty()
 
     /**
      * Whether the shelf holds a row at all — a vault book or the **Sample book**
      * (issue #278). It is the value the empty state and the header's `Import`
      * word read: a vault with no book but a sample is a shelf, not an empty one.
      */
-    val hasRows: Boolean get() = books.isNotEmpty() || sample != null
+    val hasRows: Boolean get() = listing.rows.isNotEmpty()
 
     companion object {
 
@@ -127,49 +130,40 @@ data class LibraryUiState(
 }
 
 /**
- * The library's state holder: it lists the vault's books, runs imports off the
- * main thread (issue #15), and deletes a book (issue #131).
+ * The library's state holder: it lists the shelf, runs imports off the main
+ * thread (issue #15), and removes a book (issue #131).
  *
- * Import and delete are occasional actions that must not block the app, so each
- * launches on an injected [dispatcher], reports its outcome, and lands a failure
- * in [LibraryUiState.error] rather than throwing. The [dispatcher] is injected
- * because a hard-coded one cannot be driven by virtual time (docs/development.md,
- * "Deterministic seams").
+ * The **Library** module owns the shelf's write and its sync signal (issue
+ * #408), so this holder is a view adapter: it launches the momentary actions on
+ * an injected [dispatcher], reports their outcome, and lands a failure in
+ * [LibraryUiState.error] rather than throwing. The [dispatcher] is injected
+ * because a hard-coded one cannot be driven by virtual time
+ * (docs/development.md, "Deterministic seams").
  *
- * A book with a **Reading position** whose rendered length is still missing is
- * measured on that same dispatcher, so constructing the controller never parses
- * a book and the row moves from `…` to its percentage when the measurement lands
- * (issue #196). A derived write is not a sync trigger, so no [LocalChanges]
- * signal is raised.
+ * Constructing the controller never measures a book: the **Library** repairs a
+ * missing rendered length off this dispatcher, so a row moves from `…` to its
+ * percentage when the repair lands (issue #196). A derived write is not a sync
+ * trigger, so no change signal is raised from here.
  */
 @Suppress("TooManyFunctions") // One function per Library action; they share the one state and splitting scatters it.
 class LibraryController(
-    private val library: BookLibrary,
-    /** Notified after an import lands, so sync pushes the new book (issue #121). */
-    private val changes: LocalChanges,
+    private val library: Library,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher),
-    /**
-     * The **Sample book** this build can materialise, or `null` when the platform
-     * wires none (issue #278). It is observed here, never prepended to the
-     * vault's listing: the shelf shows one row above the books, and nothing the
-     * vault counts or syncs can see it.
-     */
-    private val samples: SampleLibrary? = null,
 ) {
 
-    private val _state = MutableStateFlow(LibraryUiState(listing = library.listing(), sample = samples?.row()))
+    private val _state = MutableStateFlow(LibraryUiState(listing = library.listing()))
     private val refreshMutex = Mutex()
 
-    /**
-     * Books whose length was already measured or whose measurement failed, so a
-     * book that cannot be parsed is not re-parsed on every return to the Library.
-     */
-    private val attempted = MutableStateFlow<Set<String>>(emptySet())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
     init {
-        measureMissingLengths(_state.value.listing)
+        // The first listing is cheap; the repair that measures a missing length is
+        // the one that must not block the composition.
+        scope.launch {
+            val listing = library.repairProgress()
+            _state.update { current -> current.copy(listing = listing) }
+        }
     }
 
     /** Imports [bytes] as [fileName], reporting progress and catching failure. */
@@ -180,12 +174,9 @@ class LibraryController(
         scope.launch {
             try {
                 library.import(fileName, bytes, onProgress = { progress -> report(progress) })
-                changes.contentChanged()
-                val listing = loadListing()
                 _state.update { current ->
                     current.copy(
-                        listing = listing,
-                        sample = samples?.row(),
+                        listing = library.listing(),
                         importing = false,
                         progress = 1f,
                         error = null,
@@ -202,52 +193,6 @@ class LibraryController(
     /** Dismisses the current error, so the app stays usable after a failure. */
     fun dismissError() {
         _state.update { current -> current.copy(error = null) }
-    }
-
-    /**
-     * Materialises [language]'s **Sample book** off the main thread (issue #278):
-     * the first launch's language answer calls it, and the shelf then shows one
-     * row above the vault's books. A second call — the reader adding a language
-     * in Settings — writes nothing, because the device already holds its one
-     * sample. A write that fails lands one line in [LibraryUiState.sampleFailure]
-     * and leaves the shelf in its empty state, never a row pointing at files that
-     * could not be written.
-     */
-    @Suppress("TooGenericExceptionCaught") // Any write failure becomes one line; the shelf stays usable.
-    fun materialiseSample(language: String) {
-        val source = samples ?: return
-        scope.launch {
-            try {
-                source.materialise(language)
-                _state.update { current -> current.copy(sample = source.row(), sampleFailure = null) }
-            } catch (_: Exception) { // The failure is the fact, not its reason: the reader gets one honest line.
-                _state.update { current ->
-                    current.copy(sample = null, sampleFailure = AppMessage.of(TextKey.LIBRARY_SAMPLE_FAILED))
-                }
-            }
-        }
-    }
-
-    /**
-     * Removes the **Sample book** from the shelf (issue #278): one confirmation is
-     * asked by the screen, and this writes the dismissal, deletes its files and
-     * clears the row. A failure leaves the row and says so, because the sample is
-     * still there. Nothing the reader authored is touched.
-     */
-    @Suppress("TooGenericExceptionCaught") // Any delete failure becomes one line; the shelf stays usable.
-    fun dismissSample() {
-        val source = samples ?: return
-        val row = _state.value.sample ?: return
-        scope.launch {
-            try {
-                source.dismiss(row.book.id)
-                _state.update { current -> current.copy(sample = source.row()) }
-            } catch (_: Exception) { // The row is still there, so the line says the removal did not happen.
-                _state.update { current ->
-                    current.copy(sampleFailure = AppMessage.of(TextKey.LIBRARY_SAMPLE_REMOVE_FAILED))
-                }
-            }
-        }
     }
 
     /**
@@ -293,20 +238,18 @@ class LibraryController(
     }
 
     /**
-     * Deletes the book with [bookId] from the vault — its record, its original,
+     * Removes the book with [bookId] from the shelf — its record, its original,
      * its cached text and its reading position — off the main thread, refreshes
-     * the list and notifies the local-change signal so sync pushes the deletion
-     * (issue #131). A failure lands in [LibraryUiState.error] rather than
-     * throwing, exactly as an import does.
+     * the list and lets the **Library** raise the sync signal so sync pushes the
+     * deletion (issue #131, #408). A failure lands in [LibraryUiState.error]
+     * rather than throwing, exactly as an import does.
      */
     @Suppress("TooGenericExceptionCaught") // Any delete failure becomes a message; the app stays usable.
     fun delete(bookId: String) {
         scope.launch {
             try {
-                library.delete(bookId)
-                changes.contentChanged()
-                val listing = loadListing()
-                _state.update { current -> current.copy(listing = listing, sample = samples?.row(), error = null) }
+                library.remove(bookId)
+                _state.update { current -> current.copy(listing = library.listing(), error = null) }
             } catch (failure: Exception) { // Any delete failure must surface as a message, not a crash.
                 _state.update { current ->
                     current.copy(error = AppMessage.failure(failure, TextKey.MESSAGE_BOOK_DELETE_FAILED))
@@ -316,8 +259,8 @@ class LibraryController(
     }
 
     /**
-     * Re-reads the vault's books. Called after a vault import replaces the store
-     * (issue #20) so the library shows the restored books rather than the ones it
+     * Re-reads the shelf. Called after a vault import replaces the store (issue
+     * #20) so the library shows the restored books rather than the ones it
      * listed before, and when the reader returns (issue #188) so the book just
      * read leads the list.
      *
@@ -334,44 +277,12 @@ class LibraryController(
             refreshMutex.withLock {
                 _state.update { current -> current.copy(loading = true) }
                 try {
-                    val listing = loadListing()
-                    _state.update { current -> current.copy(listing = listing, sample = samples?.row()) }
+                    val listing = library.repairProgress()
+                    _state.update { current -> current.copy(listing = listing) }
                 } finally {
                     _state.update { current -> current.copy(loading = false) }
                 }
             }
-        }
-    }
-
-    /**
-     * Lists the vault and repairs every **Reading progress** whose rendered
-     * length is missing (issue #196). The listing itself is cheap: it reads a
-     * position record and a tiny length entry per book, never the parsed text.
-     */
-    private fun loadListing(): LibraryListing {
-        val listing = library.listing()
-        measureMissingLengths(listing)
-        return listing
-    }
-
-    /**
-     * Measures each positioned book whose length is still unknown, off the
-     * caller's thread, and re-lists once so the rows move from `…` to their
-     * percentage. A book that cannot be parsed keeps `…`: no length is invented
-     * and the row never falls back to `Not started`. Each book is attempted once
-     * per controller, so a permanent failure does not re-parse on every refresh.
-     * Nothing is signalled to sync, because a **Derived asset** is not
-     * user-authored data.
-     */
-    private fun measureMissingLengths(listing: LibraryListing) {
-        val pending = (listing.lastRead + listing.others).filter { book ->
-            listing.progressOf(book) is BookProgress.Unmeasured && book.id !in attempted.value
-        }
-        if (pending.isEmpty()) return
-        scope.launch {
-            val measured = pending.mapNotNull { book -> runCatching { library.measure(book.id) }.getOrNull() }
-            attempted.update { ids -> ids + pending.map { book -> book.id } }
-            if (measured.isNotEmpty()) refresh()
         }
     }
 

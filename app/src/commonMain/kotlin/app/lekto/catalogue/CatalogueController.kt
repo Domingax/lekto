@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.lekto.LocalChanges
 import app.lekto.core.book.Book
-import app.lekto.core.book.BookLibrary
+import app.lekto.core.book.Library
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueIdentity
@@ -108,7 +108,7 @@ private fun CatalogueListing.ownedState(entry: CatalogueEntry): CatalogueEntrySt
  * Cancelling stops waiting at once and leaves nothing written. Once the body is
  * whole the entry is completing: the import follows, `Cancel` is gone, and a
  * cancel that arrives then cannot lose the book. On success the bytes go through
- * the ordinary [BookLibrary.import] with the entry's [CatalogueOrigin], the
+ * the ordinary [Library.import] with the entry's [CatalogueOrigin], the
  * local-change signal tells **Sync** and export, the library is re-read, and the
  * entry becomes [CatalogueEntryState.InLibrary]. A failure is the dismissible
  * block and leaves the entry retryable.
@@ -127,7 +127,7 @@ private fun CatalogueListing.ownedState(entry: CatalogueEntry): CatalogueEntrySt
 class CatalogueController(
     private val entries: List<CatalogueEntry>,
     readingLanguages: List<String> = emptyList(),
-    private val library: BookLibrary? = null,
+    private val library: Library? = null,
     private val changes: LocalChanges = LocalChanges(),
     private val downloader: BookDownloader? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -228,7 +228,7 @@ class CatalogueController(
         key: CatalogueIdentity,
         token: Any,
         source: BookDownloader,
-        books: BookLibrary,
+        books: Library,
     ) {
         val job = currentCoroutineContext()[Job]
         try {
@@ -354,7 +354,7 @@ class CatalogueController(
 
     /** Whether the vault still holds [id]; a build with no vault cannot prove it gone, so it is kept. */
     private fun stillInVault(id: String): Boolean = library
-        ?.let { books -> runCatching { books.books() }.getOrNull() }
+        ?.let { books -> runCatching { books.listing().rows.map { row -> row.book } }.getOrNull() }
         ?.any { book -> book.id == id }
         ?: true
 
@@ -368,8 +368,8 @@ class CatalogueController(
     }
 
     /** The Library's books after the import, with the imported book kept even when the re-read fails. */
-    private fun reload(library: BookLibrary, importedBook: Book): List<Book> {
-        val listed = runCatching { library.books() }.getOrDefault(emptyList())
+    private fun reload(library: Library, importedBook: Book): List<Book> {
+        val listed = runCatching { library.listing().rows.map { row -> row.book } }.getOrDefault(emptyList())
         return (listed + importedBook).distinctBy(Book::id)
     }
 

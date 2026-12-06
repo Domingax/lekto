@@ -25,13 +25,13 @@ class DesktopLibraryTest {
     fun theLibraryImportsAndOpensABookOverTheDesktopVault() {
         val root = Files.createTempDirectory("lekto-desktop-library").toFile().resolve("vault")
         try {
-            val library = desktopBookLibrary(root)
+            val library = desktopBookLibrary(root, LocalChanges())
 
             val book = library.import("article.txt", "Bonjour le monde.".encodeToByteArray())
 
-            assertEquals(listOf(book), library.books())
+            assertEquals(listOf(book), library.listing().rows.map { row -> row.book })
             assertEquals(BookFormat.TXT, book.format)
-            assertEquals("Bonjour le monde.", library.open(book.id)?.text?.plainText())
+            assertEquals("Bonjour le monde.", library.sessions.open(book.id)?.text?.plainText())
         } finally {
             root.parentFile.deleteRecursively()
         }
@@ -91,12 +91,12 @@ class DesktopLibraryTest {
     fun theDeviceIdIsStableAndStoredBesideTheVault() {
         val root = Files.createTempDirectory("lekto-desktop-device").toFile().resolve("vault")
         try {
-            desktopBookLibrary(root)
+            desktopBookLibrary(root, LocalChanges())
             val deviceIdFile = File(root.parentFile, "device-id")
 
             val first = deviceIdFile.readText()
 
-            desktopBookLibrary(root)
+            desktopBookLibrary(root, LocalChanges())
             assertEquals(first, deviceIdFile.readText())
             assertTrue(first.isNotBlank())
         } finally {

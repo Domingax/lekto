@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import app.lekto.core.book.Book
-import app.lekto.core.book.BookLibrary
 import app.lekto.platform.PickedFile
 import app.lekto.reader.MasteryController
 import app.lekto.text.AppMessage
@@ -21,24 +20,23 @@ import kotlinx.coroutines.launch
  * the **Catalogue**'s owned marks, the Anki library, Settings' **Reading
  * language**s and the **Guide**'s gate (issue #390's rule, restated in ADR-0063).
  * Everything else is the module's own: the controller the shelf drives, the
- * platform picker its **Import** calls, and the two derived-asset loaders its
- * rows resolve their cover and **Resume snippet** through.
+ * platform picker its **Import** calls, and the **SampleWriter** the guide and
+ * the shelf's removal share (issue #408).
  */
-@Suppress("LongParameterList") // The shelf's controller, its state, its loaders and the platform picker.
+@Suppress("LongParameterList") // The shelf's controller, its state and the platform picker.
 internal class LibrarySession(
     val state: LibraryUiState,
     val controller: LibraryController,
     val mastery: MasteryController?,
     val scope: CoroutineScope,
     val pickFile: (suspend () -> PickedFile?)?,
-    val covers: LibraryBookCovers,
-    val snippets: LibraryBookSnippets,
+    val sampleWriter: SampleWriter,
 )
 
 /**
- * Builds the Library's session once, above the router, so its loaders and the
- * shelf's identity survive leaving and returning to the screen. The root calls
- * this from the shell it owns; the destination below only renders.
+ * Builds the Library's session once, above the router, so the shelf's identity
+ * survives leaving and returning to the screen. The root calls this from the
+ * shell it owns; the destination below only renders.
  */
 @Suppress("LongParameterList") // The session's own inputs, each one the shelf names.
 @Composable
@@ -46,23 +44,18 @@ internal fun rememberLibrarySession(
     controller: LibraryController,
     state: LibraryUiState,
     mastery: MasteryController?,
-    library: BookLibrary,
     pickFile: (suspend () -> PickedFile?)?,
     scope: CoroutineScope,
-): LibrarySession {
-    val covers = remember(library) { LibraryBookCovers(library) }
-    val snippets = remember(library) { LibraryBookSnippets(library) }
-    return remember(controller, state, mastery, scope, pickFile, covers, snippets) {
-        LibrarySession(
-            state = state,
-            controller = controller,
-            mastery = mastery,
-            scope = scope,
-            pickFile = pickFile,
-            covers = covers,
-            snippets = snippets,
-        )
-    }
+    sampleWriter: SampleWriter,
+): LibrarySession = remember(controller, state, mastery, scope, pickFile, sampleWriter) {
+    LibrarySession(
+        state = state,
+        controller = controller,
+        mastery = mastery,
+        scope = scope,
+        pickFile = pickFile,
+        sampleWriter = sampleWriter,
+    )
 }
 
 /**
@@ -76,9 +69,8 @@ internal fun LibraryDestination(session: LibrarySession, navigation: LibraryNavi
     LibraryScreen(
         state = session.state,
         actions = libraryActions(session, navigation),
-        covers = session.covers,
-        snippets = session.snippets,
         levelLine = levelLine(session.state, session.mastery),
+        sampleFailure = session.sampleWriter.failure,
         modifier = Modifier.fillMaxSize(),
     )
 }
@@ -88,9 +80,8 @@ internal class LibraryNavigation(val onOpen: (Book) -> Unit)
 
 /**
  * The library's actions: import through the platform picker, open a book or the
- * **Sample book**, dismiss a failure, remove the sample. Opening asks the sample
- * first (issue #278): its identity is not a vault record, so the vault library
- * cannot answer for it, and everything else is the vault's as before.
+ * **Sample book**, dismiss a failure, remove the sample through its one writer
+ * (issue #408).
  */
 private fun libraryActions(session: LibrarySession, navigation: LibraryNavigation): LibraryActions = LibraryActions(
     onImport = {
@@ -103,7 +94,9 @@ private fun libraryActions(session: LibrarySession, navigation: LibraryNavigatio
     },
     onOpen = navigation.onOpen,
     onDelete = { book -> session.controller.delete(book.id) },
-    onDismissSample = session.controller::dismissSample,
+    onDismissSample = {
+        session.state.sample?.let { row -> session.sampleWriter.dismiss(row.book.id) }
+    },
     onDismissError = session.controller::dismissError,
     onSearch = session.controller::search,
     onClearSearch = session.controller::clearSearch,

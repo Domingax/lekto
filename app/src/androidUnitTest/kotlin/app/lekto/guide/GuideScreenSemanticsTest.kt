@@ -29,9 +29,11 @@ import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
+import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleBookRow
 import app.lekto.core.language.SampleRoster
 import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.sample.Sample
@@ -871,7 +873,7 @@ class GuideScreenSemanticsTest {
             CompositionLocalProvider(LocalAppTexts provides texts) {
                 LektoTheme {
                     LibraryScreen(
-                        state = LibraryUiState(sample = sampleBookRow()),
+                        state = LibraryUiState(listing = LibraryListing(lastRead = listOf(sampleBookRow()))),
                         levelLine = AppMessage.of(TextKey.GUIDE_LEVEL_NOT_SET),
                     )
                 }
@@ -949,7 +951,8 @@ class GuideScreenSemanticsTest {
         }
     }
 
-    private fun sampleBookRow(): SampleBookRow = SampleBookRow(
+    private fun sampleBookRow(): LibraryRow = LibraryRow(
+        owner = BookOwner.Sample,
         book = Book(
             id = Sample.identityOf("en"),
             title = "A Guide Sample",

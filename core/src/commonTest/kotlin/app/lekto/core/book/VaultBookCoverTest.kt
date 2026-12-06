@@ -118,7 +118,7 @@ class VaultBookCoverTest :
             val library = libraryOver(files)
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             DerivedAssetStore(files).paths() shouldBe emptyList()
         }
@@ -178,7 +178,7 @@ class VaultBookCoverTest :
 
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            library.books() shouldBe listOf(book)
+            library.listing().rows.map { row -> row.book } shouldBe listOf(book)
             library.open(book.id)?.text shouldBe text
             backing.listFiles().none { path -> path.endsWith("/cover") } shouldBe true
         }

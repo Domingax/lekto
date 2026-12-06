@@ -16,7 +16,8 @@ import app.lekto.core.vault.VaultStore
 import kotlin.time.Instant
 
 /**
- * The [BookLibrary] over a [VaultStore] and a [DerivedAssetStore] (issue #15).
+ * The **Vault**'s side of the **Library** (issue #15): the books, their import,
+ * their derived assets and their reading facts.
  *
  * A book is a vault record of kind [BookRecord.KIND] plus its original bytes as
  * that record's attachment (ADR-0016). The parser turns the original into
@@ -29,60 +30,92 @@ import kotlin.time.Instant
  * The composition root supplies the [parsers] and the installation's stable
  * [deviceId] (ADR-0003); the domain reads neither a platform nor a global.
  *
- * A [delete] removes the book with its original and cached text **and** leaves a
+ * A [remove] removes the book with its original and cached text **and** leaves a
  * [Tombstone] in the engine's own store (ADR-0015), so the deletion survives a
  * sync instead of being copied back from a device that has not seen it — the same
  * pattern [VaultVocabulary][app.lekto.core.vocabulary.VaultVocabulary] uses. The
  * store is the same one the sync engine reads, so it is the composition root's
  * job to point both at it.
  *
+ * It is the vault's own adapter, not the shelf's contract: [bookLibrary]'s router
+ * merges its rows with the sample's and is what a surface sees (issue #408).
+ *
  * @param parsers the parser for each supported [BookFormat]; a missing format is
  *   refused rather than guessed.
  */
-@Suppress("LongParameterList", "TooManyFunctions") // Seams, and one function per BookLibrary operation, not a grab bag.
-class VaultBookLibrary(
+@Suppress("LongParameterList", "TooManyFunctions") // Seams, and one function per vault operation, not a grab bag.
+internal class VaultBookLibrary(
     private val vault: VaultStore,
     derived: DerivedAssetStore,
     private val parsers: Map<BookFormat, BookTextParser>,
     private val tombstones: TombstoneStore,
     private val seams: Seams,
     private val deviceId: DeviceId,
-) : BookLibrary {
+) : BookSessions {
 
     private val assets = BookDerivedAssets(derived)
 
-    override fun books(): List<Book> = booksIn(vault.all())
+    /**
+     * Books whose length was already measured or whose measurement failed, so a
+     * book that cannot be parsed is not re-parsed on every return to the shelf
+     * (issue #196, moved here from the controller by issue #408).
+     */
+    private val attempted = mutableSetOf<String>()
 
-    override fun listing(): LibraryListing {
+    /**
+     * The vault's rows, split by the Library's rule (issue #188): the three most
+     * recently read unfinished books first, most recent first, then every other
+     * book by title. Each row carries its **Reading progress**, its **Reading
+     * state**, the **Chapter** its **Reading position** sits in and its
+     * **Resume snippet** and cover address (issues #196, #258, #259, #260).
+     * The parsed text is never decoded to list a shelf.
+     */
+    fun listing(): LibraryListing {
         val records = vault.all()
-        // Only the position, finished, tiny length and chapter entries are read
-        // here: the parsed text is never decoded to list a shelf (issues #196,
-        // #200, #260).
+        // Only the position, finished, tiny length, chapter, snippet and cover
+        // size entries are read here: the parsed text is never decoded to list a
+        // shelf (issues #196, #200, #260).
         val positions = positionsIn(records)
         val finished = finishedIn(records).keys
-        val progress = positions.mapValues { (bookId, position) ->
-            BookProgress.forPosition(position, assets.lengthOf(bookId))
+        val rows = booksIn(records).map { book ->
+            val position = positions[book.id]
+            LibraryRow(
+                book = book,
+                owner = BookOwner.Vault,
+                progress = position
+                    ?.let { saved -> BookProgress.forPosition(saved, assets.lengthOf(book.id)) }
+                    ?: BookProgress.NotStarted,
+                state = ReadingState.of(hasPosition = position != null, finished = book.id in finished),
+                chapterTitle = position?.let { saved -> assets.chaptersOf(book.id)?.chapterTitleAt(saved.offset) },
+                snippet = assets.snippetOf(book.id),
+                coverPath = assets.coverPathOf(book.id),
+            )
         }
-        val chapters = positions.mapNotNull { (bookId, position) ->
-            assets.chaptersOf(bookId)?.chapterTitleAt(position.offset)?.let { title -> bookId to title }
-        }.toMap()
-        val books = booksIn(records)
-        val states = books.associate { book ->
-            book.id to ReadingState.of(hasPosition = book.id in positions, finished = book.id in finished)
-        }
-        return LibraryListing.of(
-            books = books,
-            lastReadByBook = lastReadIn(records),
-            progressByBook = progress,
-            readingStateByBook = states,
-        ).copy(chapterTitleByBook = chapters)
+        return LibraryListing.of(rows = rows, lastReadByBook = lastReadIn(records))
     }
 
-    override fun import(
+    /**
+     * Measures every positioned book whose rendered length is missing, once,
+     * and returns the refreshed listing (issue #196). A book that cannot be
+     * parsed keeps `…` and is not attempted again, so a permanent failure costs
+     * one parse rather than one per refresh.
+     */
+    fun repairProgress(): LibraryListing {
+        val rows = listing()
+        val pending = rows.rows.filter { row ->
+            row.progress is BookProgress.Unmeasured && row.book.id !in attempted
+        }
+        if (pending.isEmpty()) return rows
+        pending.forEach { row -> runCatching { measure(row.book.id) } }
+        attempted += pending.map { row -> row.book.id }
+        return listing()
+    }
+
+    fun import(
         fileName: String,
         bytes: ByteArray,
-        onProgress: (ImportProgress) -> Unit,
-        origin: CatalogueOrigin?,
+        onProgress: (ImportProgress) -> Unit = {},
+        origin: CatalogueOrigin? = null,
     ): Book {
         val name = displayName(fileName)
         val format = BookFormat.ofFileName(name)
@@ -119,15 +152,23 @@ class VaultBookLibrary(
             // shelf can name the chapter as soon as the book has been opened once
             // (issue #260).
             assets.ensureChapters(book.id, text)
-            ReadingSession(book, text, position(book.id), finished(book.id))
+            ReadingSession(
+                book = book,
+                text = text,
+                position = position(book.id),
+                finished = finished(book.id),
+                pictures = BookPictures { name -> assets.imagePath(book.id, name) },
+            )
         } else {
             null
         }
     }
 
-    override fun cover(bookId: String): ByteArray? = assets.coverOf(bookId) ?: deriveCover(bookId)
+    /** The cover bytes stored for [bookId], re-derived from the original when missing (issue #259). */
+    fun cover(bookId: String): ByteArray? = assets.coverOf(bookId) ?: deriveCover(bookId)
 
-    override fun imagePath(bookId: String, name: String): String? = assets.imagePath(bookId, name)
+    /** The app-private platform path of [name]'s image for [bookId], or `null` when unaddressable (issue #389). */
+    fun imagePath(bookId: String, name: String): String? = assets.imagePath(bookId, name)
 
     /**
      * Re-derives a cover this device has never stored — a book that arrived by
@@ -145,12 +186,15 @@ class VaultBookLibrary(
         return cover?.also { bytes -> assets.putCover(bookId, bytes) }
     }
 
-    override fun position(bookId: String): ReadingPosition? = vault.get(ReadingPositionRecord.idOf(bookId))
+    /** Where the user left off in the book with [bookId], or `null` when unread. */
+    fun position(bookId: String): ReadingPosition? = vault.get(ReadingPositionRecord.idOf(bookId))
         ?.let { record -> runCatching { ReadingPositionRecord.positionOf(record) }.getOrNull() }
 
-    override fun snippet(bookId: String): String? = assets.snippetOf(bookId)
+    /** The **Resume snippet** stored for [bookId], or `null` when the last save had none. */
+    fun snippet(bookId: String): String? = assets.snippetOf(bookId)
 
-    override fun finished(bookId: String): FinishedBook? = vault.get(FinishedBookRecord.idOf(bookId))
+    /** The reader's **Finished** declaration for [bookId], or `null` when they have not declared it (ADR-0038). */
+    fun finished(bookId: String): FinishedBook? = vault.get(FinishedBookRecord.idOf(bookId))
         ?.let { record -> runCatching { FinishedBookRecord.finishedOf(record) }.getOrNull() }
 
     override fun savePosition(position: ReadingPosition, blocks: List<TextBlock>) {
@@ -165,10 +209,19 @@ class VaultBookLibrary(
     }
 
     /**
+     * Declares or undoes [bookId]'s **Finished** fact through this vault's split
+     * methods, so the ownership seam sees one operation while the vault keeps
+     * its tombstone on an undo (ADR-0038).
+     */
+    override fun setFinished(bookId: String, finished: Boolean) {
+        if (finished) markFinished(bookId) else markUnfinished(bookId)
+    }
+
+    /**
      * Writes the finished record with the clock's now. The position record is
      * deliberately untouched, so **Last read** does not move (ADR-0038).
      */
-    override fun markFinished(bookId: String) {
+    fun markFinished(bookId: String) {
         if (vault.get(bookId) == null) return
         val finished = FinishedBook(bookId, seams.clock.now())
         vault.put(FinishedBookRecord.of(finished, finished.finishedAt, deviceId))
@@ -180,7 +233,7 @@ class VaultBookLibrary(
      * ADR-0038). A book that was not declared finished is a no-op: no record
      * exists to delete, so there is nothing for a tombstone to out-vote.
      */
-    override fun markUnfinished(bookId: String) {
+    fun markUnfinished(bookId: String) {
         removeWithTombstone(FinishedBookRecord.idOf(bookId), seams.clock.now())
     }
 
@@ -189,8 +242,11 @@ class VaultBookLibrary(
      * survives, and from the original otherwise — the re-parse re-caches both
      * ([BookTextCache.put]). A read or write that fails leaves the length
      * absent, so the row keeps `…`; it never becomes `Not started`.
+     *
+     * It is the one measurement [repairProgress] runs; it is not part of the
+     * shelf's contract (issue #408).
      */
-    override fun measure(bookId: String): ReadingProgress? {
+    fun measure(bookId: String): ReadingProgress? {
         /** The cached text's length, or the original's when the cache is gone. */
         fun renderedLength(book: Book): Int? =
             assets.textOf(book.id)?.renderedLength() ?: reparse(book)?.renderedLength()
@@ -219,7 +275,7 @@ class VaultBookLibrary(
      * with it (ADR-0016). An unknown [id] is a no-op, matching the vocabulary's
      * own "deleting an unsaved word is not an error".
      */
-    override fun delete(id: String) {
+    fun remove(id: String) {
         if (vault.get(id) == null) return
         val now = seams.clock.now()
         assets.remove(id)
@@ -291,7 +347,7 @@ private fun displayName(fileName: String): String = fileName.substringAfterLast(
 private fun booksIn(records: List<VaultRecord>): List<Book> = records
     .filter { record -> record.kind == BookRecord.KIND }
     .mapNotNull { record -> runCatching { BookRecord.bookOf(record) }.getOrNull() }
-    .inTitleOrder()
+    .sortedBy { book -> book.title.lowercase() }
 
 /**
  * Where each book was left off: the position record's body, keyed by its book id

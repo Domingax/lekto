@@ -25,13 +25,14 @@ internal val BOOK_PLATE_WIDTH = 56.dp
 internal val BOOK_PLATE_HEIGHT = 76.dp
 
 /**
- * The book's cover, decoded off the main thread, or `null` while it loads or when
- * the book has none. A cover is a **Derived asset** the app decodes with its own
- * platform (ADR-0005, ADR-0011), never a dependency the reader has to wait for.
+ * The book's cover, decoded off the main thread from the row's address, or
+ * `null` while it loads or when the book has none. A cover is a **Derived asset**
+ * the app decodes with its own platform (ADR-0005, ADR-0011, issue #408), never
+ * a dependency the reader has to wait for.
  */
 @Composable
-internal fun rememberCover(bookId: String, covers: BookCoverLoader): ImageBitmap? =
-    rememberDerivedAsset(bookId, covers) { covers.load(bookId) }.value
+internal fun rememberCover(coverPath: String?, covers: BookCoverLoader): ImageBitmap? =
+    rememberDerivedAsset(coverPath, covers) { covers.load(coverPath) }.value
 
 /**
  * The book's plate (docs/design.md §7.1; issue #259): its cover when one decoded,

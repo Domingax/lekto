@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import app.lekto.core.book.Book
-import app.lekto.core.book.SampleBookRow
+import app.lekto.core.book.LibraryRow
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
@@ -43,15 +43,13 @@ internal fun FirstRunShelf() {
  */
 @Composable
 internal fun SampleShelfCard(
-    row: SampleBookRow,
+    row: LibraryRow,
     onOpen: (Book) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BookCard(
-        book = row.book,
-        progress = row.progress,
-        state = row.state,
+        row = row,
         actions = BookCardActions(onOpen = onOpen, onDelete = { onDelete() }),
         modifier = modifier,
         covers = BookCoverLoader.None,

@@ -77,7 +77,6 @@ internal class ReaderSession(
     val pronouncer: Pronouncer?,
     val dictionary: DictionaryServices?,
     val segmenter: TextSegmenter,
-    val bookImages: BookImageStore?,
     val openUrl: (String) -> Unit,
     val llm: LlmServices?,
     val secrets: SecretStore?,
@@ -113,7 +112,6 @@ internal fun rememberReaderSession(
     pronouncer: Pronouncer?,
     dictionary: DictionaryServices?,
     segmenter: TextSegmenter,
-    bookImages: BookImageStore?,
     openUrl: (String) -> Unit,
     llm: LlmServices?,
     secrets: SecretStore?,
@@ -137,7 +135,6 @@ internal fun rememberReaderSession(
     pronouncer,
     dictionary,
     segmenter,
-    bookImages,
     openUrl,
     llm,
     secrets,
@@ -162,7 +159,6 @@ internal fun rememberReaderSession(
         pronouncer = pronouncer,
         dictionary = dictionary,
         segmenter = segmenter,
-        bookImages = bookImages,
         openUrl = openUrl,
         llm = llm,
         secrets = secrets,
@@ -344,6 +340,9 @@ internal fun ReaderSurface(
     // The word sheet's measured height, so the page can lift under it and keep
     // the touched word visible without repaginating (issue #210).
     var wordPanelHeightPx by remember { mutableStateOf(0) }
+    // The session's picture loader is held once (issue #408): a fresh lambda each
+    // composition would re-key the page and reset its pagination.
+    val pictures = remember(opened.pictures) { opened.pictures.loader() }
     ReaderScreen(
         document = ReaderDocument(
             text = text,
@@ -358,7 +357,7 @@ internal fun ReaderSurface(
             } ?: lookup.phrase?.range,
             masteryRevision = session.mastery?.revision ?: 0,
             preferences = session.readingPreferences?.preferences ?: ReadingPreferences.DEFAULT,
-            images = session.bookImages?.loaderFor(opened.book.id) ?: BookImageLoader.None,
+            images = pictures,
         ),
         actions = ReaderActions(
             onWordTap = lookup.onWordTap,

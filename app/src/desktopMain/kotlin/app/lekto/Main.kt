@@ -34,8 +34,10 @@ fun main() {
     // GTK's chooser must not bind its fonts to Skiko's bundled FreeType (issue #219).
     preloadSystemFreeType()
     application {
-        val library = remember { desktopBookLibrary() }
-        val samples = remember { desktopSampleLibrary() }
+        // The one signal the shelf raises its import and removal on (issue #408),
+        // created here so the library and the app hold the same instance.
+        val changes = remember { LocalChanges() }
+        val library = remember(changes) { desktopBookLibrary(changes = changes) }
         val catalogue = remember { shippedCatalogue().orEmpty() }
         // The Catalogue's one HTTP seam (issue #361): one tap, one request, no queue.
         val bookDownloader = remember { JvmBookDownloader() }
@@ -88,7 +90,7 @@ fun main() {
                 AppEnvironment(
                     segmenter = IcuTextSegmenter(),
                     library = library,
-                    samples = samples,
+                    changes = changes,
                     catalogue = catalogue,
                     bookDownloader = bookDownloader,
                     catalogueCovers = desktopCatalogueCovers(),
@@ -98,7 +100,6 @@ fun main() {
                     languageSettings = languageSettings,
                     systemLanguage = systemLanguage,
                     readingPreferences = readingPreferences,
-                    bookImages = desktopBookImages(library),
                     appTheme = appTheme,
                     pickFile = {
                         withContext(dialogDispatcher()) {

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookProgress
+import app.lekto.core.book.LibraryRow
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -74,10 +75,15 @@ private val TITLE_TO_AUTHOR = 2.dp
 /**
  * What the block states about its book: the **Reading progress**, the
  * **Chapter** the **Reading position** sits in (or `null` when no chapter is
- * known), and the **Resume snippet** once it is read. Independent facts, bundled
- * so the block's signatures stay short.
+ * known), and the **Resume snippet**. It is read from the row (issue #408), so
+ * the block no longer loads the snippet itself.
  */
-internal data class ResumeFacts(val progress: BookProgress, val chapter: String?, val snippet: String? = null)
+internal data class ResumeFacts(val progress: BookProgress, val chapter: String?, val snippet: String? = null) {
+    companion object {
+        /** The facts [row] carries. */
+        fun of(row: LibraryRow): ResumeFacts = ResumeFacts(row.progress, row.chapterTitle, row.snippet)
+    }
+}
 
 /**
  * The **Resume block**: the most recently read unfinished book leaves the shelf
@@ -99,7 +105,8 @@ internal data class ResumeFacts(val progress: BookProgress, val chapter: String?
  * a shelf with none is exactly what it was.
  */
 @Composable
-internal fun ResumeBlock(book: Book, facts: ResumeFacts, actions: BookCardActions, modifier: Modifier = Modifier) {
+internal fun ResumeBlock(row: LibraryRow, actions: BookCardActions, modifier: Modifier = Modifier) {
+    val book = row.book
     val delete = DeleteAction(tag = libraryResumeDeleteTag(book.id), onDelete = { actions.onDelete(book) })
     DeletingRow(
         delete = delete,
@@ -113,9 +120,7 @@ internal fun ResumeBlock(book: Book, facts: ResumeFacts, actions: BookCardAction
         // The shelf's grid owns the gap between its cells.
         verticalPadding = 0.dp,
     ) { content ->
-        val snippets = LocalBookSnippets.current
-        val snippet by rememberDerivedAsset(book.id, snippets) { snippets.snippet(book.id) }
-        BlockCard(book, facts.copy(snippet = snippet), BlockControls(actions, delete), content)
+        BlockCard(row, ResumeFacts.of(row), BlockControls(actions, delete), content)
     }
 }
 
@@ -127,7 +132,8 @@ private class BlockControls(val actions: BookCardActions, val delete: DeleteActi
  * hairline and the snippet, all on the theme's surface (docs/design.md §7.1).
  */
 @Composable
-private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, modifier: Modifier) {
+private fun BlockCard(row: LibraryRow, facts: ResumeFacts, controls: BlockControls, modifier: Modifier) {
+    val book = row.book
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -155,7 +161,7 @@ private fun BlockCard(book: Book, facts: ResumeFacts, controls: BlockControls, m
         // anywhere on it resumes (docs/design.md §7.1, §8).
         Column(Modifier.fillMaxWidth().padding(LektoSpacing.InsidePanel)) {
             Box(Modifier.fillMaxWidth()) {
-                BlockFacts(book, facts, open)
+                BlockFacts(row, facts, open)
                 // A thumb swipes the card; a mouse gets the row's hover trash, which
                 // is the only way a pointer can reach the delete (issue #288).
                 if (!touchClient && hovered) {
@@ -193,7 +199,8 @@ private fun BlockSnippet(snippet: String) {
  * reaches the book in one stop.
  */
 @Composable
-private fun BlockFacts(book: Book, facts: ResumeFacts, onOpen: () -> Unit) {
+private fun BlockFacts(row: LibraryRow, facts: ResumeFacts, onOpen: () -> Unit) {
+    val book = row.book
     val texts = LocalAppTexts.current
     Column(
         modifier = Modifier
@@ -207,7 +214,7 @@ private fun BlockFacts(book: Book, facts: ResumeFacts, onOpen: () -> Unit) {
             .testTag(libraryResumeBlockTag(book.id)),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            BlockCover(book)
+            BlockCover(row)
             BlockTexts(book, facts)
         }
         FilledAction(
@@ -259,8 +266,9 @@ private fun RowScope.BlockTexts(book: Book, facts: ResumeFacts) {
  * #288).
  */
 @Composable
-private fun BlockCover(book: Book) {
-    val cover = rememberCover(book.id, LocalBookCovers.current)
+private fun BlockCover(row: LibraryRow) {
+    val book = row.book
+    val cover = rememberCover(row.coverPath, LocalBookCovers.current)
     if (cover == null) {
         LanguageVignette(book.language, width = RESUME_COVER_WIDTH, height = RESUME_COVER_HEIGHT)
         return

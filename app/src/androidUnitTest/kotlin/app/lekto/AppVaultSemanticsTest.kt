@@ -12,9 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
-import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.BookRecord
-import app.lekto.core.book.VaultBookLibrary
+import app.lekto.core.book.Library
+import app.lekto.core.book.bookLibrary
 import app.lekto.core.text.BookTextParser
 import app.lekto.core.text.TxtParser
 import app.lekto.core.vault.DerivedAssetStore
@@ -149,16 +149,20 @@ private fun androidx.compose.ui.test.junit4.ComposeTestRule.openVault() {
     onNodeWithTag(VAULT_LINK_TAG).performScrollTo().performClick()
 }
 
-/** The real vault-backed library over [vault], with the [parsers] a given test needs. */
-private fun libraryOver(vault: VaultStore, parsers: Map<BookFormat, BookTextParser> = emptyMap()): BookLibrary =
-    VaultBookLibrary(
-        vault = vault,
-        derived = DerivedAssetStore(InMemoryVaultFileSystem()),
-        parsers = parsers,
-        tombstones = InMemoryTombstoneStore(),
-        seams = deterministicSeams(),
-        deviceId = DeviceId("test-device"),
-    )
+/** The real **Library** over [vault], with the [parsers] a given test needs. */
+private fun libraryOver(
+    vault: VaultStore,
+    parsers: Map<BookFormat, BookTextParser> = emptyMap(),
+    changes: LocalChanges = LocalChanges(),
+): Library = bookLibrary(
+    vault = vault,
+    derived = DerivedAssetStore(InMemoryVaultFileSystem()),
+    parsers = parsers,
+    tombstones = InMemoryTombstoneStore(),
+    seams = deterministicSeams(),
+    deviceId = DeviceId("test-device"),
+    changes = changes,
+)
 
 /** A book record the way an import stores it, so the library can list it. */
 private fun bookRecord(id: String, title: String): VaultRecord = BookRecord.of(

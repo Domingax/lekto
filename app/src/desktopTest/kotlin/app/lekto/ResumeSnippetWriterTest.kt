@@ -2,8 +2,9 @@ package app.lekto
 
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.Library
 import app.lekto.core.book.ReadingPosition
-import app.lekto.core.book.VaultBookLibrary
+import app.lekto.core.book.bookLibrary
 import app.lekto.core.text.BLOCK_SEPARATOR
 import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TxtParser
@@ -28,22 +29,23 @@ import kotlin.test.assertNull
 @Suppress("InjectDispatcher") // The test is the caller: Unconfined makes the save land before the assertion.
 class ResumeSnippetWriterTest {
 
-    private fun library(): Pair<VaultBookLibrary, Book> {
-        val library = VaultBookLibrary(
+    private fun library(): Pair<Library, Book> {
+        val library = bookLibrary(
             vault = InMemoryVaultStore(),
             derived = DerivedAssetStore(InMemoryVaultFileSystem()),
             parsers = mapOf(BookFormat.TXT to TxtParser()),
             tombstones = InMemoryTombstoneStore(),
             seams = deterministicSeams(),
             deviceId = DeviceId("device-a"),
+            changes = LocalChanges(),
         )
         val book = library.import("Lantern.txt", "First paragraph.\n\nSecond paragraph.".encodeToByteArray())
         return library to book
     }
 
-    private fun writerOver(library: VaultBookLibrary): ReadingProgressWriter {
+    private fun writerOver(library: Library): ReadingProgressWriter {
         val save: suspend (ReadingPosition, List<TextBlock>) -> Unit = { position, blocks ->
-            library.savePosition(position, blocks)
+            library.sessions.savePosition(position, blocks)
         }
         return ReadingProgressWriter(
             CoroutineScope(Dispatchers.Unconfined),
@@ -55,12 +57,12 @@ class ResumeSnippetWriterTest {
     @Test
     fun aPositionSaveWritesTheParagraphTheReaderLandedIn() {
         val (library, book) = library()
-        val blocks = requireNotNull(library.open(book.id)).text.blocks
+        val blocks = requireNotNull(library.sessions.open(book.id)).text.blocks
         val second = blocks[0].text.length + BLOCK_SEPARATOR.length
 
         writerOver(library).record(ReadingPosition(book.id, second), blocks)
 
-        assertEquals("Second paragraph.", library.snippet(book.id))
+        assertEquals("Second paragraph.", library.listing().rowOf(book.id)?.snippet)
     }
 
     @Test
@@ -69,6 +71,6 @@ class ResumeSnippetWriterTest {
 
         writerOver(library).record(ReadingPosition(book.id, 0))
 
-        assertNull(library.snippet(book.id))
+        assertNull(library.listing().rowOf(book.id)?.snippet)
     }
 }

@@ -46,22 +46,10 @@ import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.artifact.ArtifactInstaller
-import app.lekto.core.book.Book
-import app.lekto.core.book.BookFormat
-import app.lekto.core.book.BookLibrary
-import app.lekto.core.book.BookProgress
-import app.lekto.core.book.FinishedBook
-import app.lekto.core.book.ImportProgress
-import app.lekto.core.book.LibraryListing
-import app.lekto.core.book.ReadingPosition
-import app.lekto.core.book.ReadingProgress
-import app.lekto.core.book.ReadingSession
+import app.lekto.core.book.Library
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleLibrary
-import app.lekto.core.book.paragraphAt
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
-import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.dictionary.DictionaryPackFormat
 import app.lekto.core.difficulty.DifficultyFormat
 import app.lekto.core.guide.GuideProgress
@@ -79,6 +67,7 @@ import app.lekto.core.offline.JsonTranslationEngineStore
 import app.lekto.core.offline.OfflineModelInstaller
 import app.lekto.core.reading.ReadingPreferencesStore
 import app.lekto.core.readinglevel.ReaderLevels
+import app.lekto.core.sample.Sample
 import app.lekto.core.sample.SampleCatalogContent
 import app.lekto.core.secret.SecretResult
 import app.lekto.core.secret.SecretStore
@@ -86,12 +75,7 @@ import app.lekto.core.speech.Pronouncer
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.sync.SyncEngine
 import app.lekto.core.sync.SyncSettings
-import app.lekto.core.text.BlockKind
-import app.lekto.core.text.Chapter
 import app.lekto.core.text.LemmaLookup
-import app.lekto.core.text.StructuredText
-import app.lekto.core.text.TextBlock
-import app.lekto.core.text.TextRun
 import app.lekto.core.text.WordKey
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.AppThemeStore
@@ -206,11 +190,11 @@ import app.lekto.testkit.InMemoryAppThemeStore
 import app.lekto.testkit.InMemoryGuideProgressStore
 import app.lekto.testkit.InMemoryLanguageCatalog
 import app.lekto.testkit.InMemoryLanguageSettingsStore
+import app.lekto.testkit.InMemoryLibrary
 import app.lekto.testkit.InMemoryLlmSettingsStore
 import app.lekto.testkit.InMemoryReaderLevels
 import app.lekto.testkit.InMemoryReadingPreferencesStore
 import app.lekto.testkit.InMemoryRemoteIndexStore
-import app.lekto.testkit.InMemorySampleDismissedStore
 import app.lekto.testkit.InMemorySecretStore
 import app.lekto.testkit.InMemorySyncOutcomeStore
 import app.lekto.testkit.InMemorySyncSettingsStore
@@ -261,7 +245,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 /**
  * The application's reading-loop flow through semantics (issues #15 and #16): it
@@ -2295,7 +2278,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                     languages = InMemoryLanguageCatalog(
                         LanguageCatalogState.Available(listOf(testOfferedLanguage("en"))),
@@ -2315,7 +2298,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                 ),
             )
@@ -2333,7 +2316,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                     pronouncer = pronouncer,
                 ),
@@ -2357,7 +2340,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                     pronouncer = pronouncer,
                 ),
@@ -2384,7 +2367,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                     vocabulary = vocabulary,
                     readerLevels = InMemoryReaderLevels(),
@@ -2421,7 +2404,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(GuideProgress.SEEN),
                 ),
             )
@@ -2442,7 +2425,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = JsonGuideProgressStore(files),
                 ),
             )
@@ -2459,7 +2442,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     library,
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                 ),
             )
@@ -2477,7 +2460,7 @@ class AppSemanticsTest {
             App(
                 environment(
                     InMemoryLibrary(),
-                    samples = guideSamples(),
+                    samples = guideCatalog(),
                     guide = InMemoryGuideProgressStore(),
                 ),
             )
@@ -2495,7 +2478,7 @@ class AppSemanticsTest {
     fun theSettingsRowReopensTheGuideAtTheQuestion() = runComposeUiTest {
         val library = InMemoryLibrary().apply { import("book.txt", ByteArray(0), onProgress = {}) }
 
-        setContent { App(environment(library, samples = guideSamples())) }
+        setContent { App(environment(library, samples = guideCatalog())) }
 
         tapSection(ShellSection.SETTINGS)
         onNodeWithTag(GUIDE_LINK_TAG).performScrollTo().performClick()
@@ -2512,10 +2495,10 @@ class AppSemanticsTest {
     fun aRelaunchMidGuideOpensOnTheQuestion() = runComposeUiTest {
         // The language answer materialised a sample, but no progress document was
         // completed: the guide records completion only, so the relaunch starts over.
-        val samples = guideSamples().apply { materialise("en") }
+        val library = InMemoryLibrary(samples = guideCatalog()).apply { materialise("en") }
 
         setContent {
-            App(environment(InMemoryLibrary(), samples = samples, guide = InMemoryGuideProgressStore()))
+            App(environment(library, guide = InMemoryGuideProgressStore()))
         }
 
         onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
@@ -2523,20 +2506,17 @@ class AppSemanticsTest {
 
     @Test
     fun aReplayReplacesTheSampleWithTheAnsweredLanguage() = runComposeUiTest {
-        val samples = SampleLibrary(
-            catalogue = SampleCatalogContent(
+        val library = InMemoryLibrary(
+            samples = SampleCatalogContent(
                 listOf(guideSample("en"), guideSample("fr").copy(title = "Échantillon français")),
             ),
-            derived = DerivedAssetStore(InMemoryVaultFileSystem()),
-            dismissed = InMemorySampleDismissedStore(),
         )
-        samples.materialise("en")
+        library.materialise("en")
 
         setContent {
             App(
                 environment(
-                    InMemoryLibrary(),
-                    samples = samples,
+                    library,
                     guide = InMemoryGuideProgressStore(GuideProgress.SEEN),
                 ),
             )
@@ -2547,7 +2527,7 @@ class AppSemanticsTest {
         onNodeWithTag(guideLanguageRowTag("fr")).performScrollTo().performClick()
         onNodeWithTag(GUIDE_CONTINUE_TAG).performClick()
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            samples.row()?.book?.language == "fr"
+            library.listing().rowOf(Sample.identityOf("fr"))?.book?.language == "fr"
         }
         onNodeWithTag(GUIDE_SKIP_TAG).performClick()
 
@@ -2784,7 +2764,7 @@ private fun guideDownloadRig(failingTable: Boolean = false): GuideDownloadRig {
     )
     val environment = environment(
         InMemoryLibrary(),
-        samples = guideSamples(),
+        samples = guideCatalog(),
         guide = InMemoryGuideProgressStore(),
         languages = catalog,
         difficulty = DifficultyServices { language ->
@@ -2800,11 +2780,7 @@ private fun guideDownloadRig(failingTable: Boolean = false): GuideDownloadRig {
 }
 
 /** The one sample every guide test materialises, so the first launch has a language to answer. */
-private fun guideSamples(): SampleLibrary = SampleLibrary(
-    catalogue = SampleCatalogContent(listOf(guideSample())),
-    derived = DerivedAssetStore(InMemoryVaultFileSystem()),
-    dismissed = InMemorySampleDismissedStore(),
-)
+private fun guideCatalog(): SampleCatalogContent = SampleCatalogContent(listOf(guideSample()))
 
 /** An **in-memory catalog** offering English, so the Languages surface lists something. */
 private fun languageCatalog(): LanguageCatalog =
@@ -2865,8 +2841,8 @@ private fun difficultyServices(): DifficultyServices {
 
 @Suppress("LongParameterList") // The environment's inputs are independent; a bundle would only hide that.
 internal fun environment(
-    library: BookLibrary,
-    samples: SampleLibrary? = null,
+    library: Library,
+    samples: SampleCatalogContent? = null,
     catalogue: List<CatalogueEntry> = emptyList(),
     bookDownloader: BookDownloader? = null,
     catalogueCovers: CatalogueCoverLoader? = null,
@@ -2894,8 +2870,9 @@ internal fun environment(
     onResume: Flow<Unit> = emptyFlow(),
 ) = AppEnvironment(
     segmenter = WhitespaceTextSegmenter(),
-    library = library,
-    samples = samples,
+    library = library.let { shelf ->
+        if (shelf is InMemoryLibrary && samples != null) shelf.apply { shipSamples(samples) } else shelf
+    },
     catalogue = catalogue,
     bookDownloader = bookDownloader,
     catalogueCovers = catalogueCovers,
@@ -3148,9 +3125,6 @@ private fun installedDictionary(): DictionaryServices = dictionaryServices().als
     services.installer("en", "fr").install(MANIFEST_PACK)
 }
 
-/** Enough paragraphs to span several pages at any test viewport. */
-private const val PARAGRAPHS = 8
-
 /**
  * The budget for a wait that follows work on the app's injected dispatcher.
  * That work crosses a real thread, so the wait has to outlast a busy machine
@@ -3164,147 +3138,3 @@ private const val AWAIT_DISPATCHED_WORK_MILLIS: Long = 10_000
  * runs — the window CI lost the reload test in — and short enough to be free.
  */
 private const val FIRST_FETCH_MILLIS: Long = 300
-
-/**
- * A [BookLibrary] held in memory: import, open and reading progress without a
- * vault. Shared with `AppWindowInsetsSemanticsTest`, which needs a book to open
- * without standing a vault up.
- */
-@Suppress("TooManyFunctions") // It stands in for the whole BookLibrary seam; one function per member.
-internal class InMemoryLibrary(
-    private val chapters: Boolean = false,
-    private val covers: Map<String, ByteArray> = emptyMap(),
-) : BookLibrary {
-
-    private var stored: List<Book> = emptyList()
-    private val positions = mutableMapOf<String, Int>()
-    private val lastRead = mutableMapOf<String, Long>()
-    private val finished = mutableMapOf<String, FinishedBook>()
-    private val snippets = mutableMapOf<String, String>()
-    private var reads = 0L
-
-    @Synchronized override fun books(): List<Book> = stored
-
-    @Synchronized override fun listing(): LibraryListing = LibraryListing.of(
-        books = stored,
-        lastReadByBook = lastRead.mapValues { (_, order) -> Instant.fromEpochMilliseconds(order) },
-        progressByBook = stored.mapNotNull { book ->
-            positions[book.id]?.let { offset ->
-                book.id to BookProgress.forPosition(
-                    ReadingPosition(book.id, offset),
-                    longText(book).renderedLength(),
-                )
-            }
-        }.toMap(),
-        readingStateByBook = stored.associate { book ->
-            book.id to ReadingState.of(hasPosition = book.id in positions, finished = book.id in finished)
-        },
-    )
-
-    @Synchronized override fun measure(bookId: String): ReadingProgress? {
-        val book = stored.firstOrNull { it.id == bookId }
-        val offset = positions[bookId]
-        return if (book != null && offset != null) ReadingProgress(offset, longText(book).renderedLength()) else null
-    }
-
-    @Synchronized override fun import(
-        fileName: String,
-        bytes: ByteArray,
-        onProgress: (ImportProgress) -> Unit,
-        origin: CatalogueOrigin?,
-    ): Book {
-        val book = Book(
-            id = "b${stored.size + 1}",
-            title = "The Lantern Keeper",
-            language = "en",
-            format = BookFormat.ofFileName(fileName) ?: BookFormat.TXT,
-            fileName = fileName,
-            catalogueSource = origin?.source,
-            catalogueSourceId = origin?.sourceId,
-            cataloguePageUrl = origin?.pageUrl,
-            catalogueLicence = origin?.licence,
-        )
-        stored = stored + book
-        return book
-    }
-
-    @Synchronized override fun open(id: String): ReadingSession? {
-        val book = stored.firstOrNull { it.id == id } ?: return null
-        return ReadingSession(
-            book = book,
-            text = longText(book),
-            position = positions[book.id]?.let { offset -> ReadingPosition(book.id, offset) },
-            finished = finished[book.id],
-        )
-    }
-
-    @Synchronized override fun cover(bookId: String): ByteArray? = covers[bookId]
-
-    @Synchronized override fun imagePath(bookId: String, name: String): String? = null
-
-    @Synchronized override fun snippet(bookId: String): String? = snippets[bookId]
-
-    @Synchronized override fun delete(id: String) {
-        stored = stored.filterNot { book -> book.id == id }
-        positions.remove(id)
-        lastRead.remove(id)
-        finished.remove(id)
-        snippets.remove(id)
-    }
-
-    @Synchronized
-    override fun position(bookId: String): ReadingPosition? =
-        positions[bookId]?.let { offset -> ReadingPosition(bookId, offset) }
-
-    @Synchronized override fun finished(bookId: String): FinishedBook? = finished[bookId]
-
-    @Synchronized override fun markFinished(bookId: String) {
-        if (stored.none { book -> book.id == bookId }) return
-        finished[bookId] = FinishedBook(bookId, Instant.fromEpochMilliseconds(++reads))
-    }
-
-    @Synchronized override fun markUnfinished(bookId: String) {
-        finished.remove(bookId)
-    }
-
-    @Synchronized override fun savePosition(position: ReadingPosition, blocks: List<TextBlock>) {
-        positions[position.bookId] = position.offset
-        lastRead[position.bookId] = ++reads
-        if (blocks.isEmpty()) return
-        val snippet = blocks.paragraphAt(position.offset)?.text
-        if (snippet == null) snippets.remove(position.bookId) else snippets[position.bookId] = snippet
-    }
-
-    /** The last snippet written, so a test can wait for the asynchronous save. */
-    @Synchronized fun savedSnippet(): String? = snippets.values.firstOrNull()
-
-    /** The last offset written, so a test can wait for the asynchronous save. */
-    @Synchronized fun savedOffset(): Int? = positions.values.firstOrNull()
-
-    /** Test hook: opens the book at [offset], so a test can resume on its last page. */
-    @Synchronized fun readAt(bookId: String, offset: Int) {
-        positions[bookId] = offset
-    }
-
-    /** Enough paragraphs to span several pages at any test viewport. */
-    private fun longText(book: Book): StructuredText = StructuredText(
-        title = book.title,
-        language = book.language,
-        chapters = if (chapters) {
-            listOf(Chapter("First", startBlock = 0), Chapter("Second", startBlock = PARAGRAPHS / 2))
-        } else {
-            emptyList()
-        },
-        blocks = List(PARAGRAPHS) {
-            TextBlock(
-                BlockKind.PARAGRAPH,
-                listOf(
-                    TextRun(
-                        "On the quiet evening when the harbour lights came on, the keeper lit the lantern " +
-                            "and waited for the boats, and the sea beyond the headland was larger than any map.",
-                    ),
-                ),
-            )
-        },
-    )
-}

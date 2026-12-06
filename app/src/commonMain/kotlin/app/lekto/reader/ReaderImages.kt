@@ -17,6 +17,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import app.lekto.core.book.BookPictures
 import app.lekto.core.text.IMAGE_PLACEHOLDER
 import app.lekto.core.text.ImageRef
 import app.lekto.core.text.blockOffsets
@@ -38,6 +39,32 @@ fun interface BookImageLoader {
         val None: BookImageLoader = BookImageLoader { null }
     }
 }
+
+/**
+ * The reader's [BookImageLoader] over the open session's pictures (issue #408):
+ * the session carries the app-private address of each picture, and this app
+ * decodes it with its own platform.
+ */
+internal fun BookPictures.loader(): BookImageLoader = BookImageLoader { name ->
+    path(name)?.let { stored -> runCatching { decodeImageBitmap(stored) }.getOrNull() }
+}
+
+/**
+ * Decodes the picture at the app-private [path], or `null` when it is not an
+ * image this platform can read.
+ *
+ * It is a platform seam rather than a library: Android has `BitmapFactory` and
+ * the desktop client already carries Skia through Compose, so no dependency is
+ * added and the licence gate (ADR-0011) is untouched.
+ */
+internal expect fun decodeImageBitmap(path: String): ImageBitmap?
+
+/**
+ * Decodes [bytes] when they are an image this platform can read, or `null`
+ * otherwise. The small, already-materialised counterpart of the file seam above,
+ * used for a book's cover in the Library (issue #259).
+ */
+internal expect fun decodeImageBitmap(bytes: ByteArray): ImageBitmap?
 
 /**
  * The room an image may take: the text column's width and the height one page

@@ -16,7 +16,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
-import app.lekto.core.book.LibraryListing
+import app.lekto.testkit.listingOf
 import app.lekto.theme.LocalReduceMotion
 import app.lekto.theme.MotionPolicy
 import kotlin.test.Test
@@ -159,7 +159,7 @@ class ShelfEntranceTest {
     }
 
     private fun unreadShelf(): LibraryUiState =
-        LibraryUiState(listing = LibraryListing(others = listOf(FIRST_BOOK, SECOND_BOOK)))
+        LibraryUiState(listing = listingOf(others = listOf(FIRST_BOOK, SECOND_BOOK)))
 
     private fun ComposeUiTest.cardTop(bookId: String) = onNodeWithTag(libraryRowTag(bookId)).getBoundsInRoot().top
 

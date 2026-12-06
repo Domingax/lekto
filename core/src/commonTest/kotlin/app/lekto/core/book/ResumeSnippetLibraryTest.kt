@@ -93,7 +93,7 @@ class ResumeSnippetLibraryTest :
             val book = library.import("Lantern.txt", "The lantern burned.".encodeToByteArray())
             library.savePosition(ReadingPosition(book.id, offset = 0), paragraphs)
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             derived.paths() shouldBe emptyList()
             library.snippet(book.id) shouldBe null

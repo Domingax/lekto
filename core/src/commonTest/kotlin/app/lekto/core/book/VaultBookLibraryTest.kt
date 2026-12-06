@@ -71,7 +71,7 @@ class VaultBookLibraryTest :
 
             val book = library.import("Lantern.epub", byteArrayOf(1, 2, 3))
 
-            library.books() shouldContainExactly listOf(book)
+            library.listing().rows.map { row -> row.book } shouldContainExactly listOf(book)
             book.title shouldBe "An EPUB"
             book.format shouldBe BookFormat.EPUB
             book.language shouldBe "en"
@@ -109,7 +109,7 @@ class VaultBookLibraryTest :
 
             book.catalogueOrigin shouldBe origin
             BookRecord.bookOf(checkNotNull(vault.get(book.id))).catalogueOrigin shouldBe origin
-            library.books() shouldContainExactly listOf(book)
+            library.listing().rows.map { row -> row.book } shouldContainExactly listOf(book)
         }
 
         test("a book record written before the author field still opens, with no author") {
@@ -131,7 +131,7 @@ class VaultBookLibraryTest :
 
             val book = library.import("Article.txt", "Un texte.\n\nLa suite.".encodeToByteArray())
 
-            library.books() shouldContainExactly listOf(book)
+            library.listing().rows.map { row -> row.book } shouldContainExactly listOf(book)
             book.title shouldBe "Article"
             book.format shouldBe BookFormat.TXT
             book.language shouldBe null
@@ -191,7 +191,7 @@ class VaultBookLibraryTest :
             library.savePosition(ReadingPosition(book.id, offset = 10))
 
             vault.get(book.id)?.kind shouldBe BookRecord.KIND
-            library.books() shouldContainExactly listOf(book)
+            library.listing().rows.map { row -> row.book } shouldContainExactly listOf(book)
         }
 
         test("the listing counts a saved position, even at its first page, as read") {
@@ -211,8 +211,8 @@ class VaultBookLibraryTest :
             // Read last, then turned back to its first page: still the most recent.
             library.savePosition(ReadingPosition(delta.id, offset = 0))
 
-            library.listing().lastRead.map { book -> book.title } shouldBe listOf("Delta", "Charlie", "Bravo")
-            library.listing().others.map { book -> book.title } shouldBe listOf("Alpha")
+            library.listing().lastRead.map { row -> row.book.title } shouldBe listOf("Delta", "Charlie", "Bravo")
+            library.listing().others.map { row -> row.book.title } shouldBe listOf("Alpha")
         }
 
         test("the listing orders books by when their position last moved") {
@@ -231,8 +231,8 @@ class VaultBookLibraryTest :
             clock.advanceBy(1.minutes)
             library.savePosition(ReadingPosition(bravo.id, offset = 10))
 
-            library.listing().lastRead.map { book -> book.title } shouldBe listOf("Bravo", "Charlie", "Alpha")
-            library.listing().others.map { book -> book.title } shouldBe listOf("Delta")
+            library.listing().lastRead.map { row -> row.book.title } shouldBe listOf("Bravo", "Charlie", "Alpha")
+            library.listing().others.map { row -> row.book.title } shouldBe listOf("Delta")
         }
 
         test("a book with an unreadable position record is not recently read") {
@@ -248,7 +248,7 @@ class VaultBookLibraryTest :
             )
 
             library.listing().lastRead shouldBe emptyList()
-            library.listing().others shouldContainExactly listOf(book)
+            library.listing().others.map { row -> row.book } shouldContainExactly listOf(book)
         }
 
         test("a book with an unreadable progress record still opens") {
@@ -306,7 +306,7 @@ class VaultBookLibraryTest :
             derived.get("books/${book.id}/length")?.decodeToString()?.toInt() shouldBe
                 epubText.renderedLength()
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             derived.paths() shouldBe emptyList()
         }
@@ -327,7 +327,7 @@ class VaultBookLibraryTest :
             val book = library.import("Lantern.epub", byteArrayOf(1))
             library.savePosition(ReadingPosition(book.id, offset = 5))
 
-            library.listing().progressOf(book) shouldBe
+            library.listing().rowOf(book.id)?.progress shouldBe
                 BookProgress.Measured(ReadingProgress(offset = 5, length = epubText.renderedLength()).percent)
         }
 
@@ -338,11 +338,11 @@ class VaultBookLibraryTest :
             library.savePosition(ReadingPosition(book.id, offset = 6))
             derived.remove("books/${book.id}/length")
 
-            library.listing().progressOf(book) shouldBe BookProgress.Unmeasured
+            library.listing().rowOf(book.id)?.progress shouldBe BookProgress.Unmeasured
 
             library.measure(book.id) shouldBe ReadingProgress(offset = 6, length = epubText.renderedLength())
             derived.get("books/${book.id}/length")?.decodeToString()?.toInt() shouldBe epubText.renderedLength()
-            library.listing().progressOf(book) shouldBe BookProgress.Measured(
+            library.listing().rowOf(book.id)?.progress shouldBe BookProgress.Measured(
                 ReadingProgress(offset = 6, length = epubText.renderedLength()).percent,
             )
         }
@@ -353,7 +353,7 @@ class VaultBookLibraryTest :
             val book = library.import("Lantern.epub", byteArrayOf(1))
 
             library.measure(book.id) shouldBe null
-            library.listing().progressOf(book) shouldBe BookProgress.NotStarted
+            library.listing().rowOf(book.id)?.progress shouldBe BookProgress.NotStarted
         }
 
         test("a book whose text cannot be parsed stays unmeasured, never Not started") {
@@ -372,7 +372,7 @@ class VaultBookLibraryTest :
             )
 
             broken.measure(book.id) shouldBe null
-            broken.listing().progressOf(book) shouldBe BookProgress.Unmeasured
+            broken.listing().rowOf(book.id)?.progress shouldBe BookProgress.Unmeasured
         }
 
         test("import reports progress from zero to one, never backwards") {
@@ -391,7 +391,7 @@ class VaultBookLibraryTest :
             val failure = assertFailsWith<ImportException> { library.import("Notes.pdf", byteArrayOf(1)) }
 
             failure.message!!.contains("Notes.pdf") shouldBe true
-            library.books() shouldBe emptyList()
+            library.listing().rows.map { row -> row.book } shouldBe emptyList()
             vault.all() shouldBe emptyList()
         }
 
@@ -439,7 +439,8 @@ class VaultBookLibraryTest :
             library.import("Zeta.epub", byteArrayOf(1))
             library.import("Alpha.txt", "Text.".encodeToByteArray())
 
-            library.books().map { it.title } shouldContainExactly listOf("Alpha", "An EPUB")
+            library.listing().rows.map { row -> row.book }.map { it.title } shouldContainExactly
+                listOf("Alpha", "An EPUB")
         }
 
         test("deleting a book removes its record, its original, its cached text and its position") {
@@ -449,9 +450,9 @@ class VaultBookLibraryTest :
             val book = library.import("Lantern.epub", byteArrayOf(1, 2, 3))
             library.savePosition(ReadingPosition(book.id, offset = 42))
 
-            library.delete(book.id)
+            library.remove(book.id)
 
-            library.books() shouldBe emptyList()
+            library.listing().rows.map { row -> row.book } shouldBe emptyList()
             vault.get(book.id) shouldBe null
             vault.getAttachment(book.id) shouldBe null
             vault.get(ReadingPositionRecord.idOf(book.id)) shouldBe null
@@ -465,7 +466,7 @@ class VaultBookLibraryTest :
             val book = library.import("Lantern.epub", byteArrayOf(1))
             library.savePosition(ReadingPosition(book.id, offset = 7))
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             tombstones.get(book.id) shouldNotBe null
             tombstones.get(ReadingPositionRecord.idOf(book.id)) shouldNotBe null
@@ -476,7 +477,7 @@ class VaultBookLibraryTest :
             val library = newLibrary(tombstones = tombstones)
             val book = library.import("Lantern.epub", byteArrayOf(1))
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             tombstones.all().map { tombstone -> tombstone.id } shouldContainExactly listOf(book.id)
         }
@@ -487,16 +488,16 @@ class VaultBookLibraryTest :
             val kept = library.import("Alpha.epub", byteArrayOf(1))
             val removed = library.import("Lantern.epub", byteArrayOf(2))
 
-            library.delete(removed.id)
+            library.remove(removed.id)
 
-            library.books() shouldContainExactly listOf(kept)
+            library.listing().rows.map { row -> row.book } shouldContainExactly listOf(kept)
             vault.getAttachment(kept.id) shouldBe byteArrayOf(1)
         }
 
         test("deleting an unknown book is a no-op and leaves no tombstone") {
             val tombstones = InMemoryTombstoneStore()
 
-            newLibrary(tombstones = tombstones).delete("absent")
+            newLibrary(tombstones = tombstones).remove("absent")
 
             tombstones.all() shouldBe emptyList()
         }
@@ -505,9 +506,9 @@ class VaultBookLibraryTest :
             val vault = InMemoryVaultStore()
             val book = newLibrary(vault = vault).import("Lantern.epub", byteArrayOf(1))
 
-            newLibrary(vault = vault).delete(book.id)
+            newLibrary(vault = vault).remove(book.id)
 
-            newLibrary(vault = vault).books() shouldBe emptyList()
+            newLibrary(vault = vault).listing().rows.map { row -> row.book } shouldBe emptyList()
         }
 
         test("a failure before the last step leaves the book listed and re-deletable") {
@@ -529,17 +530,17 @@ class VaultBookLibraryTest :
             // The book record's removal is the last step and it fails: the book
             // must stay fully listed, its position gone and both tombstones — the
             // write-ahead marks — already written.
-            assertFailsWith<IllegalStateException> { failing.delete(book.id) }
+            assertFailsWith<IllegalStateException> { failing.remove(book.id) }
 
-            library.books() shouldContainExactly listOf(book)
+            library.listing().rows.map { row -> row.book } shouldContainExactly listOf(book)
             vault.get(ReadingPositionRecord.idOf(book.id)) shouldBe null
             tombstones.get(ReadingPositionRecord.idOf(book.id)) shouldNotBe null
             tombstones.get(book.id) shouldNotBe null
 
             // Replaying the delete over a working vault completes it.
-            library.delete(book.id)
+            library.remove(book.id)
 
-            library.books() shouldBe emptyList()
+            library.listing().rows.map { row -> row.book } shouldBe emptyList()
             vault.get(book.id) shouldBe null
             tombstones.get(book.id) shouldNotBe null
         }
@@ -552,12 +553,12 @@ class VaultBookLibraryTest :
 
             // The book's tombstone is written before its record is removed, so a
             // failed write leaves the record for the replay to key on.
-            assertFailsWith<IllegalStateException> { failing.delete(book.id) }
+            assertFailsWith<IllegalStateException> { failing.remove(book.id) }
 
             vault.get(book.id) shouldNotBe null
             tombstones.get(book.id) shouldBe null
 
-            newLibrary(vault = vault, tombstones = tombstones).delete(book.id)
+            newLibrary(vault = vault, tombstones = tombstones).remove(book.id)
 
             vault.get(book.id) shouldBe null
             tombstones.get(book.id) shouldNotBe null
@@ -586,7 +587,7 @@ private fun failedImportLeavesNothing(
     vault: InMemoryVaultStore,
     derived: DerivedAssetStore,
 ) {
-    library.books() shouldBe emptyList()
+    library.listing().rows.map { row -> row.book } shouldBe emptyList()
     vault.all() shouldBe emptyList()
     derived.paths() shouldBe emptyList()
 }

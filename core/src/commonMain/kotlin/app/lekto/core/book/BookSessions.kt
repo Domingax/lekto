@@ -14,6 +14,10 @@ import app.lekto.core.vault.VaultChangeListener
  * prefix belongs to the sample for ever, so it is never routed to the vault —
  * even when the sample is absent, corrupt or dismissed (CONTEXT.md, "Sample
  * book"; ADR-0005).
+ *
+ * The **Library** module owns the same two owners for the shelf (issue #408) and
+ * exposes this seam as [Library.sessions]; the two contracts stay separate so
+ * neither grows the other's members.
  */
 interface BookSessions {
 
@@ -32,16 +36,16 @@ interface BookSessions {
 }
 
 /**
- * The one seam over [vault] and the optional [sample] (issue #387). It routes
- * by identity and raises [changes] only for a vault write, so the sample's
- * derived facts never wake **Sync** (ADR-0005).
+ * The one seam over [vault] and the optional [sample] (issue #387). It routes by
+ * identity and raises [changes] only for a vault write, so the sample's derived
+ * facts never wake **Sync** (ADR-0005).
  */
-fun bookSessions(vault: BookSessions, sample: SampleLibrary?, changes: VaultChangeListener): BookSessions =
+fun bookSessions(vault: BookSessions, sample: BookSessions?, changes: VaultChangeListener): BookSessions =
     OwnedBookSessions(vault, sample, changes)
 
 private class OwnedBookSessions(
     private val vault: BookSessions,
-    private val sample: SampleLibrary?,
+    private val sample: BookSessions?,
     private val changes: VaultChangeListener,
 ) : BookSessions {
 
@@ -58,7 +62,7 @@ private class OwnedBookSessions(
 
     override fun setFinished(bookId: String, finished: Boolean) {
         if (Sample.isIdentity(bookId)) {
-            sample?.markFinished(bookId, finished)
+            sample?.setFinished(bookId, finished)
         } else {
             vault.setFinished(bookId, finished)
             changes.contentChanged()

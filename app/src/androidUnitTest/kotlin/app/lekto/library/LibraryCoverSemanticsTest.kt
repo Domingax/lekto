@@ -16,7 +16,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
+import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
+import app.lekto.core.book.ReadingState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,10 +88,22 @@ class LibraryCoverSemanticsTest {
     }
 
     @Composable
-    private fun Library(covers: BookCoverLoader = BookCoverLoader.None) {
+    private fun Library(covers: BookCoverLoader = BookCoverLoader.None, coverPath: String? = null) {
         MaterialTheme {
             LibraryScreen(
-                state = LibraryUiState(listing = LibraryListing(others = listOf(book))),
+                state = LibraryUiState(
+                    listing = LibraryListing(
+                        others = listOf(
+                            LibraryRow(
+                                book = book,
+                                owner = BookOwner.Vault,
+                                progress = BookProgress.NotStarted,
+                                state = ReadingState.UNREAD,
+                                coverPath = coverPath,
+                            ),
+                        ),
+                    ),
+                ),
                 covers = covers,
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
             )

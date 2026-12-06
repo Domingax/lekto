@@ -13,6 +13,7 @@ import app.lekto.library.LIBRARY_TITLE_TAG
 import app.lekto.navigation.SHELL_NAV_TAG
 import app.lekto.reader.READER_BACK_TAG
 import app.lekto.reader.READER_POSITION_TAG
+import app.lekto.testkit.InMemoryLibrary
 import kotlin.test.Test
 import kotlin.test.assertTrue
 

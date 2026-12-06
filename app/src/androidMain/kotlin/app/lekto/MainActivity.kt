@@ -14,8 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import app.lekto.catalogue.androidCatalogueCovers
-import app.lekto.core.book.BookLibrary
-import app.lekto.core.book.SampleLibrary
+import app.lekto.core.book.Library
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.secret.AndroidSecretStore
@@ -55,8 +54,10 @@ class MainActivity : ComponentActivity() {
         // place before the activity's content is created.
         setTheme(androidWindowTheme(androidAppTheme(this).load(), resources.configuration))
         super.onCreate(savedInstanceState)
-        val library = androidBookLibrary(this)
-        val samples = androidSampleLibrary(this)
+        // The one signal the shelf raises its import and removal on (issue #408),
+        // created here so the library and the app hold the same instance.
+        val changes = LocalChanges()
+        val library = androidBookLibrary(this, changes)
         val catalogue = androidCatalogue(this)
         val vocabulary = androidVocabulary(this)
         pronouncer = AndroidPronouncer(this)
@@ -71,7 +72,7 @@ class MainActivity : ComponentActivity() {
         ankiPermission = permission
         val anki = AnkiDroidBridge(applicationContext, permission)
         setContent {
-            LektoApp(library, samples, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
+            LektoApp(library, changes, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
         }
     }
 
@@ -109,8 +110,8 @@ private const val LIGHT_PAPER_LUMINANCE: Double = 0.5
 @Suppress("LongMethod", "LongParameterList") // The composition root wires each seam once; splitting scatters it.
 @Composable
 private fun LektoApp(
-    library: BookLibrary,
-    samples: SampleLibrary?,
+    library: Library,
+    changes: LocalChanges,
     catalogue: List<CatalogueEntry>,
     vocabulary: Vocabulary,
     speech: AndroidPronouncer?,
@@ -150,7 +151,7 @@ private fun LektoApp(
         AppEnvironment(
             segmenter = segmenter,
             library = library,
-            samples = samples,
+            changes = changes,
             catalogue = catalogue,
             bookDownloader = bookDownloader,
             catalogueCovers = remember { androidCatalogueCovers(context) },
@@ -160,7 +161,6 @@ private fun LektoApp(
             languageSettings = languageSettings,
             systemLanguage = systemLanguage,
             readingPreferences = readingPreferences,
-            bookImages = androidBookImages(library),
             appTheme = appTheme,
             pickFile = {
                 // Arm the picker before launching, then park the import until

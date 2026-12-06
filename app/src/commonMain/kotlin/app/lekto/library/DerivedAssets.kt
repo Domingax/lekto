@@ -12,12 +12,12 @@ import kotlinx.coroutines.withContext
  * runs off the main thread, and a surface shows the asset's absence until it
  * lands.
  *
- * [loader] is part of the key as well as [bookId], so swapping the composition
- * root's loader recomputes instead of keeping the previous store's answer.
+ * [key] is the asset's own address as well as [loader], so a row whose cover
+ * moved recomputes instead of keeping the previous book's answer.
  */
 @Suppress("InjectDispatcher") // The read is the point: a store lookup must not block the shelf.
 @Composable
-internal fun <T> rememberDerivedAsset(bookId: String, loader: Any, load: suspend () -> T): State<T?> =
-    produceState<T?>(initialValue = null, bookId, loader) {
+internal fun <T> rememberDerivedAsset(key: Any?, loader: Any, load: suspend () -> T): State<T?> =
+    produceState<T?>(initialValue = null, key, loader) {
         value = withContext(Dispatchers.Default) { load() }
     }
