@@ -76,21 +76,25 @@ internal fun BoxScope.snackbarSlot(): Modifier = Modifier
  * A snackbar with no action is a success: it leaves after
  * [SNACKBAR_AUTO_DISMISS_MILLIS]. A failure, and any snackbar that offers an
  * action, is shown with a `null` [autoDismissMillis] and stays until the reader
- * acts or dismisses it — a failure must not vanish before it is read. One
- * snackbar is shown at a time; the screen owns which one and the queue.
+ * acts or dismisses it — a failure must not vanish before it is read. An action
+ * dismisses the snackbar after it runs; a call site whose action replaces the
+ * snackbar's state passes `dismissOnAction = false`, so a failure that returns at
+ * once is not dismissed by the action that caused it. One snackbar is shown at a
+ * time; the screen owns which one and the queue.
  *
  * The message is announced through the app's one live region, not a second one.
  * [actionTag] and [closeTag] let a screen keep the test tags its own controls
  * had before they moved into the bar.
  */
 @Composable
-@Suppress("LongParameterList") // The message, its optional action, its duration and its two tags are independent.
+@Suppress("LongParameterList") // The message, its action and dismissal, its duration and its two tags are independent.
 internal fun Snackbar(
     message: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    dismissOnAction: Boolean = true,
     autoDismissMillis: Long? = null,
     tag: String = SNACKBAR_TAG,
     actionTag: String = SNACKBAR_ACTION_TAG,
@@ -111,6 +115,7 @@ internal fun Snackbar(
         closeLabel = texts[TextKey.CLOSE],
         actionLabel = actionLabel,
         onAction = onAction,
+        dismissOnAction = dismissOnAction,
         tag = tag,
         actionTag = actionTag,
         closeTag = closeTag,
@@ -126,6 +131,7 @@ private class SnackbarSpec(
     val closeLabel: String,
     val actionLabel: String?,
     val onAction: (() -> Unit)?,
+    val dismissOnAction: Boolean,
     val tag: String,
     val actionTag: String,
     val closeTag: String,
@@ -178,7 +184,7 @@ private fun SnackbarContent(spec: SnackbarSpec, modifier: Modifier) {
             {
                 SnackbarActionButton(label, spec.actionTag) {
                     spec.onAction?.invoke()
-                    spec.onDismiss()
+                    if (spec.dismissOnAction) spec.onDismiss()
                 }
             }
         },

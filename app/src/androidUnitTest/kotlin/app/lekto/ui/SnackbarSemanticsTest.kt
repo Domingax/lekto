@@ -16,6 +16,7 @@ import androidx.compose.ui.test.swipeLeft
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +58,25 @@ class SnackbarSemanticsTest {
 
         assertTrue(acted)
         assertTrue(dismissed)
+    }
+
+    @Test
+    fun anActionCanLeaveTheDismissalToTheCallSite() {
+        var acted = false
+        var dismissed = false
+        compose.setContent {
+            Host(
+                actionLabel = "Retry",
+                onAction = { acted = true },
+                onDismiss = { dismissed = true },
+                dismissOnAction = false,
+            )
+        }
+
+        compose.onNodeWithTag(SNACKBAR_ACTION_TAG).assertIsDisplayed().performClick()
+
+        assertTrue(acted)
+        assertFalse(dismissed)
     }
 
     @Test
@@ -135,6 +155,7 @@ class SnackbarSemanticsTest {
         autoDismissMillis: Long? = null,
         onAction: () -> Unit = {},
         onDismiss: () -> Unit = {},
+        dismissOnAction: Boolean = true,
     ) {
         if (!shown) return
         CompositionLocalProvider(LocalAppTexts provides appTextsFor("en")) {
@@ -143,6 +164,7 @@ class SnackbarSemanticsTest {
                 onDismiss = onDismiss,
                 actionLabel = actionLabel,
                 onAction = onAction,
+                dismissOnAction = dismissOnAction,
                 autoDismissMillis = autoDismissMillis,
             )
         }
