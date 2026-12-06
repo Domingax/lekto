@@ -5,13 +5,8 @@ import app.lekto.artifact.ArtifactStatusLabels
 import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.artifact.ArtifactState
-import app.lekto.core.dictionary.DictionaryLookup
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.language.readingLanguageName
-import app.lekto.core.llm.LlmConnectionResult
-import app.lekto.core.llm.LlmModelsResult
-import app.lekto.core.secret.SecretStore
-import app.lekto.core.speech.Pronouncer
 import app.lekto.core.text.baseLanguage
 import app.lekto.core.theme.AppTheme
 import app.lekto.integrations.anki.AnkiCards
@@ -50,7 +45,7 @@ class AppTexts internal constructor(
     /** The reader-facing text of [message] in this language. */
     fun message(message: AppMessage): String = when (message) {
         is AppMessage.Text -> format(this[message.key], message.args)
-        is AppMessage.Core -> coreMessage(message.text)
+        is AppMessage.External -> message.text
         is AppMessage.SyncReportText -> syncReport(message)
     }
 
@@ -61,13 +56,6 @@ class AppTexts internal constructor(
      */
     fun count(count: Int, one: TextKey, many: TextKey): String =
         if (count == 1) this[one] else message(AppMessage.of(many, count))
-
-    /**
-     * A domain outcome's text: a known constant reads in this language, and
-     * anything else — a free-text reason a transport or the platform supplied —
-     * passes through, because it is not ours to translate.
-     */
-    fun coreMessage(text: String): String = CORE_KEYS[text]?.let { key -> this[key] } ?: text
 
     /** A **Mastery level**'s readable name, so the list and filter name it, not only its colour. */
     fun masteryName(level: MasteryLevel): String = this[MASTERY_KEYS.getValue(level)]
@@ -194,30 +182,6 @@ class AppTexts internal constructor(
             AnkiCards.BOTH to TextKey.ANKI_CARDS_BOTH_DETAIL,
             AnkiCards.RECOGNITION to TextKey.ANKI_CARDS_RECOGNITION_DETAIL,
             AnkiCards.CONTEXT to TextKey.ANKI_CARDS_CONTEXT_DETAIL,
-        )
-
-        val CORE_KEYS: Map<String, TextKey> = mapOf(
-            SecretStore.UNAVAILABLE to TextKey.CORE_SECRET_UNAVAILABLE,
-            LlmConnectionResult.INCOMPLETE to TextKey.CORE_LLM_INCOMPLETE,
-            LlmConnectionResult.UNREACHABLE to TextKey.CORE_LLM_UNREACHABLE,
-            LlmConnectionResult.REJECTED_KEY to TextKey.CORE_LLM_REJECTED_KEY,
-            LlmConnectionResult.NOT_FOUND to TextKey.CORE_LLM_NOT_FOUND,
-            LlmConnectionResult.RATE_LIMITED to TextKey.CORE_LLM_RATE_LIMITED,
-            LlmConnectionResult.BAD_REQUEST to TextKey.CORE_LLM_BAD_REQUEST,
-            LlmConnectionResult.UNKNOWN_MODEL to TextKey.CORE_LLM_UNKNOWN_MODEL,
-            LlmConnectionResult.MISSING_SESSION to TextKey.CORE_LLM_MISSING_SESSION,
-            LlmConnectionResult.NO_FUNDS to TextKey.CORE_LLM_NO_FUNDS,
-            LlmConnectionResult.SERVER_ERROR to TextKey.CORE_LLM_SERVER_ERROR,
-            LlmModelsResult.INCOMPLETE to TextKey.CORE_MODELS_INCOMPLETE,
-            LlmModelsResult.MISSING_KEY to TextKey.CORE_MODELS_MISSING_KEY,
-            LlmModelsResult.UNSUPPORTED to TextKey.CORE_MODELS_UNSUPPORTED,
-            LlmModelsResult.EMPTY to TextKey.CORE_MODELS_EMPTY,
-            DictionaryLookup.NOT_INSTALLED to TextKey.CORE_DICTIONARY_NOT_INSTALLED,
-            DictionaryLookup.UNKNOWN_LANGUAGE to TextKey.CORE_DICTIONARY_UNKNOWN_LANGUAGE,
-            Pronouncer.UNKNOWN_LANGUAGE to TextKey.CORE_SPEECH_UNKNOWN_LANGUAGE,
-            Pronouncer.NO_ENGINE to TextKey.CORE_SPEECH_NO_ENGINE,
-            Pronouncer.FAILED to TextKey.CORE_SPEECH_FAILED,
-            Pronouncer.STARTING to TextKey.CORE_SPEECH_STARTING,
         )
     }
 }

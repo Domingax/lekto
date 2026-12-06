@@ -141,7 +141,7 @@ class LibraryScreenSemanticsTest {
         var dismissed = false
         setContent {
             Library(
-                LibraryUiState(error = AppMessage.core("Could not read 'broken.epub'.")),
+                LibraryUiState(error = AppMessage.external("Could not read 'broken.epub'.")),
                 onDismissError = { dismissed = true },
             )
         }

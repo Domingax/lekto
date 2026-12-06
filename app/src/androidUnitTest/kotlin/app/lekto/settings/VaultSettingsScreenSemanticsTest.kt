@@ -65,7 +65,7 @@ class VaultSettingsScreenSemanticsTest {
         var exported = false
         var imported = false
         render(
-            vault = VaultUiState(available = true, message = AppMessage.core("Vault exported.")),
+            vault = VaultUiState(available = true, message = AppMessage.external("Vault exported.")),
             actions = VaultSettingsActions(onExportVault = { exported = true }, onImportVault = { imported = true }),
         )
 
@@ -92,7 +92,7 @@ class VaultSettingsScreenSemanticsTest {
     fun aVaultErrorRendersAndDismisses() {
         var dismissed = false
         render(
-            vault = VaultUiState(available = true, error = AppMessage.core("That file isn't a Lekto vault.")),
+            vault = VaultUiState(available = true, error = AppMessage.external("That file isn't a Lekto vault.")),
             actions = VaultSettingsActions(onDismissVaultMessage = { dismissed = true }),
         )
 
@@ -240,7 +240,7 @@ class VaultSettingsScreenSemanticsTest {
                 available = true,
                 config = configured(enabled = true),
                 lastSync = SyncResult.Failure(
-                    AppMessage.core("The last sync didn't finish: the server is unreachable"),
+                    AppMessage.external("The last sync didn't finish: the server is unreachable"),
                 ),
             ),
         )
@@ -250,7 +250,7 @@ class VaultSettingsScreenSemanticsTest {
 
     @Test
     fun aSyncResultIsReported() {
-        render(sync = SyncUiState(available = true, result = SyncResult.Success(AppMessage.core("Saved."))))
+        render(sync = SyncUiState(available = true, result = SyncResult.Success(AppMessage.external("Saved."))))
 
         compose.onNodeWithText("Saved.").performScrollTo().assertIsDisplayed()
     }

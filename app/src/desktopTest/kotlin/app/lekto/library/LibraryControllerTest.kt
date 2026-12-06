@@ -68,7 +68,7 @@ class LibraryControllerTest {
         advanceUntilIdle()
 
         assertEquals(false, controller.state.value.importing)
-        assertEquals(AppMessage.core("Could not read 'broken.epub'."), controller.state.value.error)
+        assertEquals(AppMessage.external("Could not read 'broken.epub'."), controller.state.value.error)
     }
 
     @Test
@@ -224,7 +224,7 @@ class LibraryControllerTest {
         controller.delete("b1")
         advanceUntilIdle()
 
-        assertEquals(AppMessage.core("Could not delete 'Lantern'."), controller.state.value.error)
+        assertEquals(AppMessage.external("Could not delete 'Lantern'."), controller.state.value.error)
         assertEquals(listOf("b1"), controller.state.value.books.map { book -> book.id })
     }
 

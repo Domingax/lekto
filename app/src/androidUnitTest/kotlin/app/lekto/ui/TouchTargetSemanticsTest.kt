@@ -31,6 +31,7 @@ import app.lekto.core.book.BookProgress
 import app.lekto.core.book.ReadingState
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueListing
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
 import app.lekto.core.dictionary.translationShortcut
@@ -299,7 +300,7 @@ class TouchTargetSemanticsTest {
             Phone {
                 LektoTheme {
                     WordLookupPanel(
-                        result = WordLookup.Unavailable("The offline dictionary isn't installed yet."),
+                        result = WordLookup.Unavailable(DictionaryUnavailable.NotInstalled),
                         term = "zzzz",
                         shortcuts = dictionaryShortcuts("zzzz", "en", "fr"),
                         actions = WordLookupActions(onOpenShortcut = {}, onDismiss = {}),

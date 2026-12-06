@@ -43,8 +43,10 @@ import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionarySense
 import app.lekto.core.dictionary.DictionaryShortcut
 import app.lekto.core.dictionary.DictionarySource
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.dictionary.dictionaryShortcuts
+import app.lekto.core.speech.SpeechFailure
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
@@ -96,7 +98,7 @@ class WordLookupPanelSemanticsTest {
 
     @Test
     fun anOfflineLookupKeepsItsMessageAndStillOffersTheReferences() = runComposeUiTest {
-        setContent { Panel(WordLookup.Unavailable("The offline dictionary isn't installed yet.")) }
+        setContent { Panel(WordLookup.Unavailable(DictionaryUnavailable.NotInstalled)) }
 
         onNodeWithText("isn't installed yet", substring = true).assertIsDisplayed()
         DictionarySource.entries.forEach { source ->
@@ -212,7 +214,7 @@ class WordLookupPanelSemanticsTest {
         setContent {
             Panel(
                 WordLookup.NotInDictionary("zzzz", "en"),
-                speech = SpeechResult.Unavailable("No speech engine is available on this device."),
+                speech = SpeechResult.Unavailable(SpeechFailure.NoEngine),
             )
         }
 
@@ -238,7 +240,7 @@ class WordLookupPanelSemanticsTest {
         var openedSettings = false
         setContent {
             Panel(
-                WordLookup.Unavailable("The offline dictionary isn't installed yet."),
+                WordLookup.Unavailable(DictionaryUnavailable.NotInstalled),
                 onOpenSettings = { openedSettings = true },
             )
         }
@@ -263,7 +265,7 @@ class WordLookupPanelSemanticsTest {
     fun aMissingDictionaryStillAllowsTheSaveAndSaysSo() = runComposeUiTest {
         var saved: MasteryLevel? = null
         setContent {
-            Panel(WordLookup.Unavailable("The offline dictionary isn't installed yet."), onSave = { saved = it })
+            Panel(WordLookup.Unavailable(DictionaryUnavailable.NotInstalled), onSave = { saved = it })
         }
 
         onNodeWithText("isn't installed yet", substring = true).assertIsDisplayed()

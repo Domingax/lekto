@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.text.WordToken
@@ -123,7 +124,7 @@ class LookupSwitchSemanticsTest {
                 token = WordToken("lantern", start = 0, end = 7, key = WordKey("en", "lantern")),
                 contextSentence = null,
             ),
-            result = WordLookup.Unavailable("The offline dictionary isn't installed yet."),
+            result = WordLookup.Unavailable(DictionaryUnavailable.NotInstalled),
         )
         val PHRASE = PhraseSelection("the lantern glows", range = 0..17, sentence = null)
     }

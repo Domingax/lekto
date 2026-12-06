@@ -2,6 +2,7 @@ package app.lekto.translation
 
 import app.lekto.core.llm.LlmClient
 import app.lekto.core.llm.LlmConnectionResult
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.llm.LlmModelsResult
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
@@ -21,6 +22,7 @@ import app.lekto.testkit.FakeOfflineTranslator
 import app.lekto.testkit.InMemoryLlmSettingsStore
 import app.lekto.testkit.InMemorySecretStore
 import app.lekto.text.AppMessage
+import app.lekto.text.textKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -118,14 +120,14 @@ class PhraseTranslationControllerTest {
 
     @Test
     fun `a provider failure is reported inline`() = runTest {
-        val client = FakeLlmClient(translationFailure = LlmConnectionResult.REJECTED_KEY)
+        val client = FakeLlmClient(translationFailure = LlmFailure.RejectedKey)
         val controller = controller(secrets = keyedSecrets(), client = client)
 
         controller.translate("the lantern", null, "fr")
         advanceUntilIdle()
 
         assertEquals(
-            PhraseTranslationState.Failed(AppMessage.core(LlmConnectionResult.REJECTED_KEY)),
+            PhraseTranslationState.Failed(AppMessage.of(LlmFailure.RejectedKey.textKey())),
             controller.state.value.state,
         )
     }
@@ -139,7 +141,7 @@ class PhraseTranslationControllerTest {
                 LlmConnectionResult.Connected
 
             override fun listModels(config: LlmProviderConfig, apiKey: String): LlmModelsResult =
-                LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
+                LlmModelsResult.Failed(LlmFailure.Unsupported)
 
             override fun translate(request: LlmTranslationRequest): Flow<LlmTranslationEvent> = flow {
                 try {

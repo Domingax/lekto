@@ -40,7 +40,7 @@ class JvmSecretStore internal constructor(private val keychain: SecretKeychain) 
      * error (issue #24, acceptance criterion 3).
      */
     private fun guarded(operation: () -> SecretResult): SecretResult = secretResultOf {
-        if (keychain.isOsBacked) operation() else SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+        if (keychain.isOsBacked) operation() else SecretResult.Unavailable
     }
 }
 

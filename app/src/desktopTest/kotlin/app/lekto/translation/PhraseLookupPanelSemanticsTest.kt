@@ -23,8 +23,10 @@ import androidx.compose.ui.unit.sp
 import app.lekto.core.dictionary.DictionarySource
 import app.lekto.core.dictionary.TranslationShortcut
 import app.lekto.core.dictionary.translationShortcut
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.text.AppMessage
+import app.lekto.text.textKey
 import app.lekto.theme.PanelSentence
 import app.lekto.ui.Announcer
 import app.lekto.ui.LocalAnnouncer
@@ -513,7 +515,7 @@ class PhraseLookupPanelSemanticsTest {
                 translation = PhraseTranslationUiState(
                     engine = TranslationEngine.PROVIDER,
                     providerName = "OpenAI",
-                    state = PhraseTranslationState.Failed(AppMessage.core("The provider rejected the API key.")),
+                    state = PhraseTranslationState.Failed(AppMessage.of(LlmFailure.RejectedKey.textKey())),
                 ),
             )
         }

@@ -2,6 +2,7 @@ package app.lekto.settings
 
 import app.lekto.core.llm.LlmClient
 import app.lekto.core.llm.LlmConnectionResult
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.llm.LlmModelsResult
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
@@ -10,6 +11,7 @@ import app.lekto.core.secret.SecretResult
 import app.lekto.core.secret.SecretStore
 import app.lekto.text.AppMessage
 import app.lekto.text.TextKey
+import app.lekto.text.textKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -165,7 +167,7 @@ class ProviderController(
             val outcome = withContext(dispatcher) { client.testConnection(config, keyFor(apiKey, config.provider)) }
             val result = when (outcome) {
                 LlmConnectionResult.Connected -> persistSuccessfulConnection(apiKey, config)
-                is LlmConnectionResult.Failed -> ProviderResult.Failure(AppMessage.core(outcome.message))
+                is LlmConnectionResult.Failed -> ProviderResult.Failure(AppMessage.of(outcome.failure.textKey()))
             }
             _state.update { current ->
                 current.copy(
@@ -182,7 +184,7 @@ class ProviderController(
         settings.save(config)
         if (apiKey.isBlank()) return ProviderResult.Success(CONNECTED)
         return when (val outcome = secrets.put(providerSecretKey(config.provider), apiKey)) {
-            is SecretResult.Unavailable -> ProviderResult.Failure(AppMessage.core(outcome.message))
+            is SecretResult.Unavailable -> ProviderResult.Failure(AppMessage.of(outcome.textKey()))
             else -> ProviderResult.Success(CONNECTED)
         }
     }
@@ -214,11 +216,11 @@ class ProviderController(
                     outcome is LlmModelsResult.Loaded ->
                         current.copy(loadingModels = false, models = outcome.models, result = null, modelsHint = null)
 
-                    outcome is LlmModelsResult.Failed && outcome.message == LlmModelsResult.MISSING_KEY ->
+                    outcome is LlmModelsResult.Failed && outcome.failure == LlmFailure.MissingKey ->
                         current.copy(
                             loadingModels = false,
                             models = emptyList(),
-                            modelsHint = AppMessage.core(outcome.message),
+                            modelsHint = AppMessage.of(outcome.failure.textKey()),
                         )
 
                     silent -> current.copy(loadingModels = false, models = emptyList())
@@ -226,7 +228,9 @@ class ProviderController(
                     else -> current.copy(
                         loadingModels = false,
                         models = emptyList(),
-                        result = ProviderResult.Failure(AppMessage.core((outcome as LlmModelsResult.Failed).message)),
+                        result = ProviderResult.Failure(
+                            AppMessage.of((outcome as LlmModelsResult.Failed).failure.textKey()),
+                        ),
                     )
                 }
             }
@@ -242,7 +246,7 @@ class ProviderController(
         when (val outcome = secrets.delete(providerSecretKey(provider))) {
             is SecretResult.Unavailable ->
                 _state.update { current ->
-                    current.copy(result = ProviderResult.Failure(AppMessage.core(outcome.message)))
+                    current.copy(result = ProviderResult.Failure(AppMessage.of(outcome.textKey())))
                 }
 
             else ->

@@ -1,8 +1,8 @@
 package app.lekto.dictionary
 
 import app.lekto.core.artifact.ArtifactInstaller
-import app.lekto.core.dictionary.DictionaryLookup
 import app.lekto.core.dictionary.DictionaryPackFormat
+import app.lekto.core.dictionary.DictionaryUnavailable
 import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.text.WordToken
@@ -39,7 +39,7 @@ class WordTapHandlerTest {
             null,
         ) { _, lookup -> result = lookup }(tap)
 
-        assertEquals(WordLookup.Unavailable(DictionaryLookup.NOT_INSTALLED), result)
+        assertEquals(WordLookup.Unavailable(DictionaryUnavailable.NotInstalled), result)
     }
 
     @Test

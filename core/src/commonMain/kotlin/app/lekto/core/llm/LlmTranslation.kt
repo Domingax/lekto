@@ -22,15 +22,15 @@ sealed interface LlmTranslationEvent {
     /** A chunk of the translation as it arrives from the provider. */
     data class Delta(val text: String) : LlmTranslationEvent
 
-    /** The provider or the transport failed; [message] is safe to show and never carries the **API key**. */
-    data class Failed(val message: String) : LlmTranslationEvent
+    /** The provider or the transport failed; [failure] names why and never carries the **API key**. */
+    data class Failed(val failure: LlmFailure) : LlmTranslationEvent
 }
 
 /**
  * The request the adapter transports (issue #89): the active provider [config],
  * the **API key** it authenticates with, and the [messages] the domain built.
  * The key is carried only as far as the socket and never enters the **Vault**, a
- * log or a **Secret store** message (ADR-0021, ADR-0022).
+ * log or a **Secret store** outcome (ADR-0021, ADR-0022).
  */
 data class LlmTranslationRequest(val config: LlmProviderConfig, val apiKey: String, val messages: List<LlmMessage>)
 

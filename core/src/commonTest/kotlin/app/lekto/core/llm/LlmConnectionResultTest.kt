@@ -19,26 +19,26 @@ class LlmConnectionResultTest :
         }
 
         test("a rejected key is named as such") {
-            connectionResultFor(401) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY)
-            connectionResultFor(403) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY)
+            connectionResultFor(401) shouldBe LlmConnectionResult.Failed(LlmFailure.RejectedKey)
+            connectionResultFor(403) shouldBe LlmConnectionResult.Failed(LlmFailure.RejectedKey)
         }
 
         test("a missing endpoint points at the base URL") {
-            connectionResultFor(404) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.NOT_FOUND)
+            connectionResultFor(404) shouldBe LlmConnectionResult.Failed(LlmFailure.NotFound)
         }
 
         test("rate limiting is reported as retryable") {
-            connectionResultFor(429) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.RATE_LIMITED)
+            connectionResultFor(429) shouldBe LlmConnectionResult.Failed(LlmFailure.RateLimited)
         }
 
         test("another 4xx points at the request, usually the model") {
-            connectionResultFor(400) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.BAD_REQUEST)
-            connectionResultFor(422) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.BAD_REQUEST)
+            connectionResultFor(400) shouldBe LlmConnectionResult.Failed(LlmFailure.BadRequest)
+            connectionResultFor(422) shouldBe LlmConnectionResult.Failed(LlmFailure.BadRequest)
         }
 
         test("a server error is reported as an error") {
-            connectionResultFor(500) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.SERVER_ERROR)
-            connectionResultFor(503) shouldBe LlmConnectionResult.Failed(LlmConnectionResult.SERVER_ERROR)
+            connectionResultFor(500) shouldBe LlmConnectionResult.Failed(LlmFailure.ServerError)
+            connectionResultFor(503) shouldBe LlmConnectionResult.Failed(LlmFailure.ServerError)
         }
 
         test("an OpenCode Go MissingSessionID envelope names the missing session") {
@@ -46,7 +46,7 @@ class LlmConnectionResultTest :
 
             errorIdentifier(body) shouldBe "MissingSessionID"
             connectionResult(400, errorIdentifier(body)) shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.MISSING_SESSION)
+                LlmConnectionResult.Failed(LlmFailure.MissingSession)
         }
 
         test("a specific error code is preferred over the generic type") {
@@ -54,37 +54,37 @@ class LlmConnectionResultTest :
 
             errorIdentifier(body) shouldBe "invalid_api_key"
             connectionResult(401, errorIdentifier(body)) shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY)
+                LlmConnectionResult.Failed(LlmFailure.RejectedKey)
         }
 
         test("a model error names the model") {
             connectionResult(404, "model_not_found") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.UNKNOWN_MODEL)
+                LlmConnectionResult.Failed(LlmFailure.UnknownModel)
             connectionResult(400, "ModelError") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.UNKNOWN_MODEL)
+                LlmConnectionResult.Failed(LlmFailure.UnknownModel)
         }
 
         test("a quota error names the billing") {
             connectionResult(400, "insufficient_quota") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.NO_FUNDS)
+                LlmConnectionResult.Failed(LlmFailure.NoFunds)
             connectionResult(400, "insufficient_funds") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.NO_FUNDS)
+                LlmConnectionResult.Failed(LlmFailure.NoFunds)
         }
 
         test("an unknown identifier falls back to the status mapping") {
             connectionResult(400, "SomeUnknownError") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.BAD_REQUEST)
+                LlmConnectionResult.Failed(LlmFailure.BadRequest)
             connectionResult(500, "server_error") shouldBe
-                LlmConnectionResult.Failed(LlmConnectionResult.SERVER_ERROR)
+                LlmConnectionResult.Failed(LlmFailure.ServerError)
         }
 
-        test("an identifier is only a lookup key and never reaches the message") {
+        test("an identifier is only a lookup key and never reaches the kind") {
             val echoed = "sk-secret-and-a-hostile-sentence"
 
             val result = connectionResult(400, echoed)
 
-            (result as LlmConnectionResult.Failed).message shouldBe LlmConnectionResult.BAD_REQUEST
-            result.message shouldNotContain echoed
+            (result as LlmConnectionResult.Failed).failure shouldBe LlmFailure.BadRequest
+            result.toString() shouldNotContain echoed
         }
 
         test("a malformed, empty or unexpected body yields no identifier") {

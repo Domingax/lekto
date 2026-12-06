@@ -36,7 +36,7 @@ class AndroidSecretStoreHostTest {
         val store = AndroidSecretStore(File(filesDir(), "unreachable"), FailingCipher())
 
         assertEquals(
-            SecretResult.Unavailable(SecretStore.UNAVAILABLE),
+            SecretResult.Unavailable,
             store.put(API_KEY, "sk-live-0123456789"),
         )
     }

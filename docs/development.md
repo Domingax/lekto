@@ -401,6 +401,9 @@ fails `check` rather than the next review:
   (ADR-0062).
 - In `app` production code, only `SampleWriter` calls `Library.materialise`;
   every **Sample book** write goes through the one funnel (ADR-0064).
+- In `app` production code, no file outside the text tables and
+  `FailureKey.kt` names a `CORE_*` `TextKey`; a core failure reaches copy only
+  through its typed mapping (ADR-0065).
 - Every clickable control carries the hand cursor.
 - Every press goes through `Pressable` or its two variants: a raw Material
   `Button`, `IconButton`, `DropdownMenuItem` or a raw `clickable`/`toggleable`/

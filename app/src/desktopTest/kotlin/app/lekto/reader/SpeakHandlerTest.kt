@@ -1,6 +1,6 @@
 package app.lekto.reader
 
-import app.lekto.core.speech.Pronouncer
+import app.lekto.core.speech.SpeechFailure
 import app.lekto.core.speech.SpeechResult
 import app.lekto.testkit.FakePronouncer
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +27,7 @@ class SpeakHandlerTest {
 
         speak("lantern", "en")
 
-        assertEquals(SpeechResult.Unavailable(Pronouncer.NO_ENGINE), result)
+        assertEquals(SpeechResult.Unavailable(SpeechFailure.NoEngine), result)
     }
 
     @Test

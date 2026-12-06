@@ -33,6 +33,7 @@ import app.lekto.core.book.ReadingSession
 import app.lekto.core.reading.ReadingPreferences
 import app.lekto.core.secret.SecretStore
 import app.lekto.core.speech.Pronouncer
+import app.lekto.core.speech.SpeechFailure
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.TextSegmenter
@@ -476,7 +477,7 @@ internal fun speakHandler(
     onResult: (SpeechResult) -> Unit,
 ): (String, String?) -> Unit = { text, language ->
     if (pronouncer == null) {
-        onResult(SpeechResult.Unavailable(Pronouncer.NO_ENGINE))
+        onResult(SpeechResult.Unavailable(SpeechFailure.NoEngine))
     } else {
         scope.launch { onResult(withContext(dispatcher) { pronouncer.speak(text, language) }) }
     }

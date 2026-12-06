@@ -34,7 +34,7 @@ class SecretStoreIsolationTest :
             val store = InMemorySecretStore(available = false)
             val marker = "sk-live-never-in-a-message"
 
-            store.put(API_KEY, marker) shouldBe SecretResult.Unavailable(SecretStore.UNAVAILABLE)
+            store.put(API_KEY, marker) shouldBe SecretResult.Unavailable
             store.get(API_KEY).toString() shouldNotContain marker
             store.delete(API_KEY).toString() shouldNotContain marker
         }

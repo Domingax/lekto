@@ -1,15 +1,16 @@
 package app.lekto.settings
 
 import app.lekto.core.llm.LlmConnectionResult
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.llm.LlmModelsResult
 import app.lekto.core.llm.LlmProvider
 import app.lekto.core.llm.LlmProviderConfig
 import app.lekto.core.secret.SecretResult
-import app.lekto.core.secret.SecretStore
 import app.lekto.testkit.FakeLlmClient
 import app.lekto.testkit.InMemoryLlmSettingsStore
 import app.lekto.testkit.InMemorySecretStore
 import app.lekto.text.AppMessage
+import app.lekto.text.textKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -117,7 +118,10 @@ class ProviderControllerTest {
         controller.connect("sk-live-123")
         advanceUntilIdle()
 
-        assertEquals(ProviderResult.Failure(AppMessage.core(SecretStore.UNAVAILABLE)), controller.state.value.result)
+        assertEquals(
+            ProviderResult.Failure(AppMessage.of(SecretResult.Unavailable.textKey())),
+            controller.state.value.result,
+        )
         assertFalse(controller.state.value.hasStoredKey)
     }
 
@@ -152,14 +156,14 @@ class ProviderControllerTest {
     @Test
     fun `a failed connection is reported inline and stores nothing`() = runTest {
         val secrets = InMemorySecretStore()
-        val client = FakeLlmClient(LlmConnectionResult.Failed(LlmConnectionResult.REJECTED_KEY))
+        val client = FakeLlmClient(LlmConnectionResult.Failed(LlmFailure.RejectedKey))
         val controller = controller(secrets = secrets, client = client)
 
         controller.connect("sk-wrong")
         advanceUntilIdle()
 
         assertEquals(
-            ProviderResult.Failure(AppMessage.core(LlmConnectionResult.REJECTED_KEY)),
+            ProviderResult.Failure(AppMessage.of(LlmFailure.RejectedKey.textKey())),
             controller.state.value.result,
         )
         assertEquals(SecretResult.Absent, secrets.get(key(LlmProvider.OPENAI)))
@@ -221,7 +225,10 @@ class ProviderControllerTest {
 
         controller.removeKey()
 
-        assertEquals(ProviderResult.Failure(AppMessage.core(SecretStore.UNAVAILABLE)), controller.state.value.result)
+        assertEquals(
+            ProviderResult.Failure(AppMessage.of(SecretResult.Unavailable.textKey())),
+            controller.state.value.result,
+        )
     }
 
     @Test
@@ -275,14 +282,14 @@ class ProviderControllerTest {
 
     @Test
     fun `a failed model list is reported inline and stores no list`() = runTest {
-        val client = FakeLlmClient(models = LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED))
+        val client = FakeLlmClient(models = LlmModelsResult.Failed(LlmFailure.Unsupported))
         val controller = controller(client = client)
 
         controller.loadModels("sk-typed")
         advanceUntilIdle()
 
         assertEquals(
-            ProviderResult.Failure(AppMessage.core(LlmModelsResult.UNSUPPORTED)),
+            ProviderResult.Failure(AppMessage.of(LlmFailure.Unsupported.textKey())),
             controller.state.value.result,
         )
         assertTrue(controller.state.value.models.isEmpty())
@@ -291,20 +298,20 @@ class ProviderControllerTest {
 
     @Test
     fun `a missing key is a discreet hint, not an inline failure`() = runTest {
-        val client = FakeLlmClient(models = LlmModelsResult.Failed(LlmModelsResult.MISSING_KEY))
+        val client = FakeLlmClient(models = LlmModelsResult.Failed(LlmFailure.MissingKey))
         val controller = controller(client = client)
 
         controller.loadModels("")
         advanceUntilIdle()
 
         assertNull(controller.state.value.result)
-        assertEquals(AppMessage.core(LlmModelsResult.MISSING_KEY), controller.state.value.modelsHint)
+        assertEquals(AppMessage.of(LlmFailure.MissingKey.textKey()), controller.state.value.modelsHint)
         assertTrue(controller.state.value.models.isEmpty())
     }
 
     @Test
     fun `choosing a provider stays quiet when the model list cannot load`() = runTest {
-        val client = FakeLlmClient(models = LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED))
+        val client = FakeLlmClient(models = LlmModelsResult.Failed(LlmFailure.Unsupported))
         val controller = controller(client = client)
 
         controller.selectProvider(LlmProvider.OPENAI)
@@ -379,13 +386,13 @@ class ProviderControllerTest {
         advanceUntilIdle()
         assertEquals(listOf("gpt-4o-mini"), controller.state.value.models)
 
-        client.models = LlmModelsResult.Failed(LlmModelsResult.UNSUPPORTED)
+        client.models = LlmModelsResult.Failed(LlmFailure.Unsupported)
         controller.loadModels("sk-typed")
         advanceUntilIdle()
 
         assertTrue(controller.state.value.models.isEmpty())
         assertEquals(
-            ProviderResult.Failure(AppMessage.core(LlmModelsResult.UNSUPPORTED)),
+            ProviderResult.Failure(AppMessage.of(LlmFailure.Unsupported.textKey())),
             controller.state.value.result,
         )
     }

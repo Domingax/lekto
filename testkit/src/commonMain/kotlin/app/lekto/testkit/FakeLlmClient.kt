@@ -2,6 +2,7 @@ package app.lekto.testkit
 
 import app.lekto.core.llm.LlmClient
 import app.lekto.core.llm.LlmConnectionResult
+import app.lekto.core.llm.LlmFailure
 import app.lekto.core.llm.LlmModelsResult
 import app.lekto.core.llm.LlmProviderConfig
 import app.lekto.core.llm.LlmTranslationEvent
@@ -25,7 +26,7 @@ class FakeLlmClient(
     /** The text deltas `translate` emits, in order. */
     var translation: List<String> = emptyList(),
     /** When set, a failure `translate` emits after the deltas; `null` means the stream completes. */
-    var translationFailure: String? = null,
+    var translationFailure: LlmFailure? = null,
 ) : LlmClient {
 
     /** Every `(config, apiKey)` the adapter was asked to test, in order. */
@@ -50,6 +51,6 @@ class FakeLlmClient(
     override fun translate(request: LlmTranslationRequest): Flow<LlmTranslationEvent> = flow {
         translated += request
         translation.forEach { delta -> emit(LlmTranslationEvent.Delta(delta)) }
-        translationFailure?.let { message -> emit(LlmTranslationEvent.Failed(message)) }
+        translationFailure?.let { failure -> emit(LlmTranslationEvent.Failed(failure)) }
     }
 }

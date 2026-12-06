@@ -1,8 +1,8 @@
 package app.lekto.text
 
 import app.lekto.core.CefrLevel
-import app.lekto.core.llm.LlmConnectionResult
-import app.lekto.core.secret.SecretStore
+import app.lekto.core.llm.LlmFailure
+import app.lekto.core.secret.SecretResult
 import app.lekto.core.theme.AppTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -177,20 +177,20 @@ class AppTextsTest {
     }
 
     @Test
-    fun `a known domain outcome reads in the app language`() {
+    fun `a core failure reads in the app language through its mapping`() {
         assertEquals(
             "Le fournisseur a refusé la clé API.",
-            appTextsFor("fr").coreMessage(LlmConnectionResult.REJECTED_KEY),
+            appTextsFor("fr")[LlmFailure.RejectedKey.textKey()],
         )
         assertEquals(
             "Le stockage sécurisé n'est pas disponible sur cet appareil.",
-            appTextsFor("fr").coreMessage(SecretStore.UNAVAILABLE),
+            appTextsFor("fr")[SecretResult.Unavailable.textKey()],
         )
     }
 
     @Test
-    fun `an unknown domain text passes through unchanged`() {
-        assertEquals("a transport failure", appTextsFor("fr").coreMessage("a transport failure"))
+    fun `an external text passes through unchanged`() {
+        assertEquals("a transport failure", appTextsFor("fr").message(AppMessage.external("a transport failure")))
     }
 
     @Test
@@ -216,6 +216,6 @@ class AppTextsTest {
 
     @Test
     fun `a stored form this build does not know reads back as its raw text`() {
-        assertEquals(AppMessage.Core("Synced: uploaded 3."), AppMessage.decode("Synced: uploaded 3."))
+        assertEquals(AppMessage.External("Synced: uploaded 3."), AppMessage.decode("Synced: uploaded 3."))
     }
 }

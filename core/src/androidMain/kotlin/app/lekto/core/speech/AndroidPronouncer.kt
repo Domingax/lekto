@@ -12,10 +12,10 @@ import java.util.concurrent.atomic.AtomicReference
  * gets an honest message rather than silence or a crash. It is the Android twin
  * of the desktop [JvmPronouncer]; both answer through the same [Pronouncer] seam.
  *
- * The engine starts asynchronously, so [speak] reports [Pronouncer.STARTING]
+ * The engine starts asynchronously, so [speak] reports [SpeechFailure.Starting]
  * until the platform has answered — the reader taps a word seconds after the app
  * opens, by which point it is ready. An engine that never starts is
- * [Pronouncer.NO_ENGINE], not a spinner forever. [shutdown] releases it when the
+ * [SpeechFailure.NoEngine], not a spinner forever. [shutdown] releases it when the
  * host's lifecycle ends.
  */
 class AndroidPronouncer(context: Context) : Pronouncer {
@@ -30,9 +30,9 @@ class AndroidPronouncer(context: Context) : Pronouncer {
         val status = initStatus.get()
         return when {
             word.isEmpty() -> SpeechResult.Spoken(text)
-            code == null -> SpeechResult.Unavailable(Pronouncer.UNKNOWN_LANGUAGE)
-            status == null -> SpeechResult.Unavailable(Pronouncer.STARTING)
-            status != TextToSpeech.SUCCESS -> SpeechResult.Unavailable(Pronouncer.NO_ENGINE)
+            code == null -> SpeechResult.Unavailable(SpeechFailure.UnknownLanguage)
+            status == null -> SpeechResult.Unavailable(SpeechFailure.Starting)
+            status != TextToSpeech.SUCCESS -> SpeechResult.Unavailable(SpeechFailure.NoEngine)
             else -> pronounce(word, language, code)
         }
     }
@@ -48,7 +48,7 @@ class AndroidPronouncer(context: Context) : Pronouncer {
         return if (spoken == TextToSpeech.SUCCESS) {
             SpeechResult.Spoken(word)
         } else {
-            SpeechResult.Unavailable(Pronouncer.FAILED)
+            SpeechResult.Unavailable(SpeechFailure.Failed)
         }
     }
 
