@@ -369,6 +369,7 @@ Every change lands with a test at the level its surface demands.
 | A driver under `integrations/` | the tests its seam demands — a contract suite, a containerised run or the Android host lane | `integrations/<name>/jvmTest`, `integrations/<name>/androidHostTest` |
 | A parser — EPUB, TXT, PDF | golden over a generated corpus, plus one awkward real fixture | `jvmTest` |
 | UI behaviour in `app` | Compose UI-semantics test on desktop and the same-named Android host twin | `app/desktopTest`, `app/androidUnitTest` |
+| Logic in `app` with no Compose — a controller or holder | plain JVM test, no Android twin (the twin rule covers `*SemanticsTest` only) | `app/desktopTest` |
 | A visual or layout change | + screenshot golden | `app`, on the PR lane |
 | Android platform glue | Robolectric host test | `androidHostTest` (core), `androidUnitTest` (app) |
 | An architectural boundary or naming convention | architecture rule test, plus a synthetic violation | `architecture/src/test` |
@@ -395,6 +396,9 @@ fails `check` rather than the next review:
   `testkit`, not in a test source set.
 - A desktop `*SemanticsTest` has a same-named twin under `app/src/androidUnitTest`,
   same package, different lane.
+- In `app` production code, only `VocabularyWriter` calls
+  `VocabularyEntry.saved`; every vocabulary save goes through the one funnel
+  (ADR-0062).
 - Every clickable control carries the hand cursor.
 - Every press goes through `Pressable` or its two variants: a raw Material
   `Button`, `IconButton`, `DropdownMenuItem` or a raw `clickable`/`toggleable`/

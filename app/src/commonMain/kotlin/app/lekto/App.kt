@@ -67,7 +67,6 @@ import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.BookSessions
-import app.lekto.core.book.ReadingPosition
 import app.lekto.core.book.ReadingSession
 import app.lekto.core.book.SampleLibrary
 import app.lekto.core.book.bookSessions
@@ -75,9 +74,6 @@ import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.DictionaryLookup
 import app.lekto.core.dictionary.WordLookup
-import app.lekto.core.dictionary.dictionaryShortcuts
-import app.lekto.core.dictionary.firstGloss
-import app.lekto.core.dictionary.translationShortcut
 import app.lekto.core.guide.GuideProgressStore
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.language.LanguageCatalog
@@ -104,7 +100,6 @@ import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.TextSegmenter
 import app.lekto.core.text.WordKey
-import app.lekto.core.text.baseLanguage
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.AppThemeStore
 import app.lekto.core.vocabulary.BookWords
@@ -113,8 +108,6 @@ import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.dictionary.DictionaryServices
 import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
-import app.lekto.dictionary.WordLookupActions
-import app.lekto.dictionary.WordLookupPanel
 import app.lekto.difficulty.DifficultyServices
 import app.lekto.guide.GuideActions
 import app.lekto.guide.GuideController
@@ -145,8 +138,9 @@ import app.lekto.offline.TranslationProviderStatus
 import app.lekto.offline.TranslationUiState
 import app.lekto.reader.BookImageLoader
 import app.lekto.reader.BookImageStore
+import app.lekto.reader.Lookup
+import app.lekto.reader.LookupOverlays
 import app.lekto.reader.MasteryController
-import app.lekto.reader.PhraseSelection
 import app.lekto.reader.ReaderActions
 import app.lekto.reader.ReaderContext
 import app.lekto.reader.ReaderDocument
@@ -155,6 +149,8 @@ import app.lekto.reader.ReaderScreen
 import app.lekto.reader.ReaderText
 import app.lekto.reader.ReaderTitle
 import app.lekto.reader.ReadingPreferencesController
+import app.lekto.reader.ReadingSessionController
+import app.lekto.reader.WordSelection
 import app.lekto.reader.WordTap
 import app.lekto.settings.AboutActions
 import app.lekto.settings.AboutScreen
@@ -196,9 +192,6 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.WIDE_WINDOW_BREAKPOINT
 import app.lekto.theme.appThemeScheme
-import app.lekto.translation.PhraseLookupActions
-import app.lekto.translation.PhraseLookupPanel
-import app.lekto.translation.PhraseTranslationUiState
 import app.lekto.translation.rememberTranslation
 import app.lekto.ui.Announcements
 import app.lekto.ui.Announcer
@@ -219,6 +212,7 @@ import app.lekto.vocabulary.VocabularyOrder
 import app.lekto.vocabulary.VocabularyScreen
 import app.lekto.vocabulary.VocabularySelectionView
 import app.lekto.vocabulary.VocabularyUiState
+import app.lekto.vocabulary.VocabularyWriter
 import app.lekto.vocabulary.filterByBook
 import app.lekto.vocabulary.filterByMastery
 import app.lekto.vocabulary.packTranslations
@@ -487,6 +481,12 @@ fun App(
             )
         }
     }
+    // The one vocabulary write funnel (issue #388): the reader's panel, the
+    // Guide's demonstrated save and the Vocabulary list's level change all come
+    // through it, so the entry is built and dispatched once.
+    val writer = remember(mastery, environment.dispatcher) {
+        VocabularyWriter(mastery, environment.dispatcher)
+    }
     // The manifest-published artifacts' one state holder (issue #386): the
     // **Difficulty table** and the **Dictionary pack** share one map, keyed by the
     // manifest's artifact name, so the Languages surface and the Guide read the
@@ -666,7 +666,7 @@ fun App(
         val manifest = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
         offeredLanguages(sampleRosterLanguages(), manifest)
     }
-    val guide = remember(environment.samples, environment.segmenter, guideDownload, mastery, guideLanguages) {
+    val guide = remember(environment.samples, environment.segmenter, guideDownload, mastery, writer, guideLanguages) {
         environment.samples?.let { samples ->
             GuideController(
                 languages = guideLanguages,
@@ -674,6 +674,7 @@ fun App(
                 materialise = controller::materialiseSample,
                 startDownload = { language -> guideDownload?.start(language) },
                 mastery = mastery,
+                writer = writer,
                 segmenter = environment.segmenter,
                 translationLanguage = { languageSettings?.translationLanguage },
             )
@@ -756,6 +757,7 @@ fun App(
                         state,
                         scope,
                         progress,
+                        writer,
                         books,
                         settings,
                         mastery,
@@ -805,6 +807,7 @@ private fun AppScreens(
     libraryState: LibraryUiState,
     scope: CoroutineScope,
     progress: ReadingProgressWriter,
+    writer: VocabularyWriter,
     books: BookSessions,
     settings: Settings,
     mastery: MasteryController?,
@@ -1057,6 +1060,7 @@ private fun AppScreens(
                             is Destination.Vocabulary -> VocabularyDestination(
                                 mastery = mastery,
                                 environment = environment,
+                                writer = writer,
                                 languageSettings = languageSettings,
                                 scope = scope,
                                 book = target.book,
@@ -1089,6 +1093,7 @@ private fun AppScreens(
                     settings.dictionary,
                     scope,
                     progress,
+                    writer,
                     mastery,
                     languageSettings,
                     readingPreferences,
@@ -1097,18 +1102,10 @@ private fun AppScreens(
                     ankiState,
                     ankiLibrary,
                     books,
+                    onLibraryChanged = controller::refresh,
                     onTranslationChanged = { settings.translation?.refresh() },
                     onBack = { stack = stack.back() },
                     onOpenSettings = { stack = stack.replace(Destination.Settings) },
-                    onMarkFinished = {
-                        setFinished(books, environment.dispatcher, controller, scope, bookId, finished = true)
-                        // The end panel flips to its marked face; the one live
-                        // region says the same fact to a screen reader (issue #339).
-                        announce?.announce(texts[TextKey.READING_STATE_FINISHED])
-                    },
-                    onMarkUnfinished = {
-                        setFinished(books, environment.dispatcher, controller, scope, bookId, finished = false)
-                    },
                     // The book does not stay behind the list: the reader leaves the book
                     // for its words, and Back lands on the Library (issue #280).
                     onSeeWords = {
@@ -1175,11 +1172,10 @@ private fun GuideDestination(
                 onTapWord = guide::tapWord,
                 onDismissLookup = guide::dismissLookup,
                 onSaveWord = { level ->
-                    guide.save(level)
-                    // `save` folds the outcome into its state: a landed write names
-                    // the level, a refusal leaves the old one.
-                    if (guide.state.savedLevel == level && !guide.state.saveFailed) {
-                        announce?.announce(texts.masteryName(level))
+                    scope.launch {
+                        // `save` folds the outcome into its state: a landed write
+                        // names the level, a refusal leaves the old one.
+                        if (guide.save(level)) announce?.announce(texts.masteryName(level))
                     }
                 },
                 onChooseBand = guide::chooseBand,
@@ -1226,16 +1222,13 @@ private fun guideKey(event: KeyEvent, guide: GuideController, onFinish: () -> Un
     }
 }
 
-/** The word whose lookup panel is open: the tapped word and its offline result. */
-internal data class WordSelection(val tap: WordTap, val result: WordLookup)
-
 /**
  * The reader destination: its screen is already on its way when the shelf is
  * tapped, and the text arrives a moment later and fills the page, so the push is
  * never delayed by a vault read or a parse. A destination that already carries its
  * session — a test or a future restore — skips the load.
  */
-@Suppress("LongParameterList") // The reader's independent pieces, passed through to its loaded screen.
+@Suppress("LongParameterList", "LongMethod") // The reader's pieces, and the open-book holder its load builds.
 @Composable
 private fun ReaderDestination(
     reading: Destination.Reading,
@@ -1243,6 +1236,7 @@ private fun ReaderDestination(
     dictionary: DictionaryServices?,
     scope: CoroutineScope,
     progress: ReadingProgressWriter,
+    writer: VocabularyWriter,
     mastery: MasteryController?,
     languageSettings: LanguageSettingsController?,
     readingPreferences: ReadingPreferencesController?,
@@ -1251,11 +1245,10 @@ private fun ReaderDestination(
     ankiState: AnkiUiState,
     ankiLibrary: AnkiLibrary,
     books: BookSessions,
+    onLibraryChanged: () -> Unit,
     onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
-    onMarkFinished: () -> Unit,
-    onMarkUnfinished: () -> Unit,
     onSeeWords: () -> Unit,
 ) {
     val book = reading.book
@@ -1273,12 +1266,24 @@ private fun ReaderDestination(
     if (session == null) {
         ReaderOpening(book, onBack = onBack, failed = failed)
     } else {
+        // The open book's one holder (issue #388): it owns the live lookup and the
+        // book's two writes, and survives the loading frame's recompositions.
+        val reader = remember(session.book.id, writer, books, progress, onLibraryChanged) {
+            ReadingSessionController(
+                session = session,
+                writer = writer,
+                books = books,
+                progress = progress,
+                dispatcher = environment.dispatcher,
+                onLibraryChanged = onLibraryChanged,
+            )
+        }
         ReaderLoaded(
+            reader = reader,
             session = session,
             environment = environment,
             dictionary = dictionary,
             scope = scope,
-            progress = progress,
             mastery = mastery,
             languageSettings = languageSettings,
             readingPreferences = readingPreferences,
@@ -1289,22 +1294,20 @@ private fun ReaderDestination(
             onTranslationChanged = onTranslationChanged,
             onBack = onBack,
             onOpenSettings = onOpenSettings,
-            onMarkFinished = onMarkFinished,
-            onMarkUnfinished = onMarkUnfinished,
             onSeeWords = onSeeWords,
         )
     }
 }
 
-/** The reader over an opened session, with the lookup panel it owns. */
+/** The reader over an opened session, with the lookup panel its holder owns. */
 @Suppress("LongParameterList", "LongMethod") // The reader's independent pieces.
 @Composable
 private fun ReaderLoaded(
+    reader: ReadingSessionController,
     session: ReadingSession,
     environment: AppEnvironment,
     dictionary: DictionaryServices?,
     scope: CoroutineScope,
-    progress: ReadingProgressWriter,
     mastery: MasteryController?,
     languageSettings: LanguageSettingsController?,
     readingPreferences: ReadingPreferencesController?,
@@ -1315,8 +1318,6 @@ private fun ReaderLoaded(
     onTranslationChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
-    onMarkFinished: () -> Unit,
-    onMarkUnfinished: () -> Unit,
     onSeeWords: () -> Unit,
 ) {
     // The reader's frame preceded this content while the text loaded; when the
@@ -1324,16 +1325,10 @@ private fun ReaderLoaded(
     // control rather than being lost with the skeleton's title band.
     val entry = LocalScreenEntry.current
     LaunchedEffect(entry) { entry?.requestFocus() }
-    var selection by remember { mutableStateOf<WordSelection?>(null) }
-    var phrase by remember { mutableStateOf<PhraseSelection?>(null) }
     var speech by remember { mutableStateOf<SpeechResult?>(null) }
-    // The last save's outcome (issue #279): a refused vault write is stated by the
-    // footer instead of vanishing as an unhandled coroutine failure. Cleared when
-    // another word is tapped and before each new attempt.
-    var saveFailed by remember { mutableStateOf(false) }
     // The send's own transient state (ticket #350) lives in the AnkiWordSend
-    // below, beside the save's: the word in flight and the one line the panel
-    // shows afterwards both clear when another word is tapped or the sheet closes.
+    // below: the word in flight and the one line the panel shows afterwards both
+    // clear when another word is tapped or the sheet closes.
     // The one live region and its words: a landed level write speaks the saved
     // level's name, once per write (issue #339).
     val announce = LocalAnnouncer.current
@@ -1363,25 +1358,21 @@ private fun ReaderLoaded(
         AnkiWordSend(anki, { latestSendLibrary.value }, scope, announce, texts)
     }
     val lookup = Lookup(
-        selection = selection,
-        phrase = phrase,
-        pronunciation = pronunciationFor(selection, speech, speak),
+        selection = reader.selection,
+        phrase = reader.phrase,
+        pronunciation = pronunciationFor(reader.selection, speech, speak),
         vocabulary = VocabularyPanel(
-            entry = selection?.let { selected -> mastery?.entryFor(selected.tap.token.key) },
+            entry = reader.selection?.let { selected -> mastery?.entryFor(selected.tap.token.key) },
             onSave = { level ->
-                selection?.let { chosen ->
-                    saveFailed = false
-                    saveWord(mastery, scope, environment, chosen, level, session.book.id) { landed ->
-                        saveFailed = !landed
-                        // The footer states the fact; the one live region says the
-                        // level, and only for a write that landed (issue #339).
-                        if (landed) announce?.announce(texts.masteryName(level))
-                    }
+                scope.launch {
+                    // The footer states the fact; the one live region says the
+                    // level, and only for a write that landed (issue #339).
+                    if (reader.save(level)) announce?.announce(texts.masteryName(level))
                 }
             },
-            suggestedLevel = selection?.let { selected -> mastery?.freshSaveLevel(selected.tap.token.key) },
-            saveFailed = saveFailed,
-            anki = selection?.let { selected ->
+            suggestedLevel = reader.selection?.let { selected -> mastery?.freshSaveLevel(selected.tap.token.key) },
+            saveFailed = reader.saveFailed,
+            anki = reader.selection?.let { selected ->
                 val stored = mastery?.entryFor(selected.tap.token.key)
                 stored?.let { entry ->
                     ankiPanel(ankiState, sendLibrary, entry, send.sending, send.feedback, send::invoke)
@@ -1396,29 +1387,25 @@ private fun ReaderLoaded(
         onUseProvider = translation::useProvider,
         onOpenSettings = onOpenSettings,
         onWordTap = wordTapHandler(dictionary, environment.dispatcher, scope, chosenLanguage) { tap, result ->
-            phrase = null
+            reader.select(WordSelection(tap, result))
             translation.dismiss()
-            selection = WordSelection(tap, result)
             speech = null
-            saveFailed = false
             send.clear()
         },
         onPhraseSelected = { chosen ->
-            selection = null
-            phrase = chosen
+            reader.selectPhrase(chosen)
             translation.start(chosen)
             send.clear()
         },
         onDismiss = {
-            selection = null
-            phrase = null
+            reader.dismiss()
             translation.dismiss()
             send.clear()
         },
     )
     // The sheet host owns Back while a lookup is open, so a lookup never costs
     // the reader their page (issue #185).
-    ReaderSession(
+    ReaderSurface(
         session = session,
         environment = environment,
         mastery = wordMastery,
@@ -1428,12 +1415,15 @@ private fun ReaderLoaded(
         readingPreferences = readingPreferences,
         bookWords = mastery?.let { controller -> BookWords.of(controller.all(), session.book.id) },
         onBack = onBack,
-        onMarkFinished = onMarkFinished,
-        onMarkUnfinished = onMarkUnfinished,
-        onSeeWords = onSeeWords,
-        onPositionChange = { offset ->
-            progress.record(ReadingPosition(session.book.id, offset), session.text.blocks)
+        onMarkFinished = {
+            // The end panel flips to its marked face; the one live region says the
+            // same fact to a screen reader (issue #339).
+            announce?.announce(texts[TextKey.READING_STATE_FINISHED])
+            scope.launch { reader.setFinished(true) }
         },
+        onMarkUnfinished = { scope.launch { reader.setFinished(false) } },
+        onSeeWords = onSeeWords,
+        onPositionChange = reader::positionChanged,
     )
 }
 
@@ -1548,66 +1538,6 @@ private fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String {
             )
         }
     return texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).key]
-}
-
-/**
- * Saves the word behind [selection] at [level] (issue #22): the entry carries the
- * token's identity — the lemma when the dictionary knew one — its translation
- * and context sentence, so an inflected form updates its lemma's entry. [bookId]
- * is the book being read, which the entry remembers as a book it was saved from
- * (issue #280; ADR-0050). The vault write is blocking, so it runs on the
- * environment's dispatcher, and its outcome reaches [onOutcome] on the
- * composition's thread so the footer can state a refusal (issue #279).
- */
-@Suppress("LongParameterList") // The save's inputs are the reader's own pieces; a bundle would only hide that.
-private fun saveWord(
-    mastery: MasteryController?,
-    scope: CoroutineScope,
-    environment: AppEnvironment,
-    selection: WordSelection,
-    level: MasteryLevel,
-    bookId: String,
-    onOutcome: (Boolean) -> Unit,
-) {
-    mastery ?: return
-    val entry = VocabularyEntry.saved(
-        key = selection.tap.token.key,
-        surface = selection.tap.token.surface,
-        translation = selection.result.firstGloss(),
-        contextSentence = selection.tap.contextSentence,
-        mastery = level,
-    )
-    scope.launch {
-        val landed = withContext(environment.dispatcher) { mastery.save(entry, bookId) }
-        onOutcome(landed)
-    }
-}
-
-/**
- * The lookup panel's live state and events, bundled so the reader's signature
- * stays small: the word or phrase whose panel is open, its pronunciation and
- * vocabulary controls, and the taps that open and close it (issues #19, #21, #22
- * and #87).
- */
-@Suppress("LongParameterList") // The reader's own pieces, bundled as one value; a second bundle only hides them.
-internal class Lookup(
-    val selection: WordSelection?,
-    val phrase: PhraseSelection?,
-    val pronunciation: Pronunciation,
-    val vocabulary: VocabularyPanel,
-    val translation: PhraseTranslationUiState,
-    val translationLanguage: String?,
-    val onTranslateCancel: () -> Unit,
-    val onTranslateRetry: () -> Unit = {},
-    val onDownloadModel: () -> Unit = {},
-    val onUseProvider: () -> Unit,
-    val onOpenSettings: () -> Unit,
-    val onWordTap: (WordTap) -> Unit,
-    val onPhraseSelected: (PhraseSelection) -> Unit,
-    val onDismiss: () -> Unit,
-) {
-    /** Whether a word or phrase panel is open above the reader, for the page's dismiss scrim. */
-    val hasPanel: Boolean get() = selection != null || phrase != null
 }
 
 /** The first installed **Dictionary pack**'s metadata, found through the offered pairs. */
@@ -1772,13 +1702,14 @@ private fun levelLine(state: LibraryUiState, mastery: MasteryController?): AppMe
  *
  * The open word is read from the **unfiltered** list, so a level the active filter
  * excludes lets the row leave while the panel stays open, and the write goes
- * through the **stored** entry (see [raiseLevel]).
+ * through the **stored** entry (see [VocabularyWriter.raise]).
  */
 @Suppress("LongParameterList", "LongMethod") // The composition's inputs; a bundle would only hide that.
 @Composable
 private fun VocabularyDestination(
     mastery: MasteryController?,
     environment: AppEnvironment,
+    writer: VocabularyWriter,
     languageSettings: LanguageSettingsController?,
     scope: CoroutineScope,
     book: VocabularyBook?,
@@ -1820,7 +1751,7 @@ private fun VocabularyDestination(
     // than leaving a stale one over the list.
     LaunchedEffect(openKey, vanished) { if (vanished) openKey = null }
     // Sends go through the Vault's own record, never the row's pack-derived copy
-    // (ticket #350; the same trap `raiseLevel` avoids).
+    // (ticket #350; the same trap the writer's raise avoids).
     val openStored = openKey?.let { key -> mastery?.entryFor(key) }
     val latestAnkiLibrary = rememberUpdatedState(ankiLibrary)
     val send = remember(anki, scope, announce, texts) {
@@ -1875,7 +1806,7 @@ private fun VocabularyDestination(
         onClearSearch = { query = "" },
         onClearBook = onClearBook,
         onDelete = { entry ->
-            scope.launch { withContext(environment.dispatcher) { mastery?.delete(entry.key) } }
+            scope.launch { writer.delete(entry.key) }
         },
         onOpen = { entry, origin ->
             openKey = entry.key
@@ -1898,10 +1829,10 @@ private fun VocabularyDestination(
         onExitSelection = selection::exit,
     )
     val raise: (VocabularyEntry, MasteryLevel) -> Unit = { entry, level ->
-        raiseLevel(mastery, environment, scope, entry, level) { saved ->
+        scope.launch {
             // The row's dot and name change at once; the live region says the
-            // level to a screen reader, once per write (issue #339).
-            announce?.announce(texts.masteryName(saved))
+            // level to a screen reader, once per landed write (issue #339).
+            if (writer.raise(entry.key, level) != null) announce?.announce(texts.masteryName(level))
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1919,33 +1850,6 @@ private fun VocabularyDestination(
         )
         if (maxWidth >= WIDE_WINDOW_BREAKPOINT) WideVocabulary(list) else NarrowVocabulary(list)
         AnkiResultSheet(result = bulkResult, onDismiss = { bulkResult = null })
-    }
-}
-
-/**
- * Saves [level] onto [entry]'s **stored** record (issue #178): the same save the
- * reader's panel makes, so the change signal fires and sync pushes it (ADR-0028),
- * and it starts from the stored entry, never the row's pack-derived copy, so a
- * derived translation never reaches the **Vault** (ADR-0032). [onSaved] runs only
- * for a write that landed, so the live region never announces a level the vault
- * refused (issue #339).
- */
-@Suppress("LongParameterList") // The composition's inputs and the write's receipt; a bundle would only hide that.
-private fun raiseLevel(
-    mastery: MasteryController?,
-    environment: AppEnvironment,
-    scope: CoroutineScope,
-    entry: VocabularyEntry,
-    level: MasteryLevel,
-    onSaved: (MasteryLevel) -> Unit = {},
-) {
-    val levelWriter = mastery ?: return
-    val stored = levelWriter.entryFor(entry.key) ?: return
-    scope.launch {
-        val landed = withContext(environment.dispatcher) {
-            levelWriter.save(stored.copy(mastery = level))
-        }
-        if (landed) onSaved(level)
     }
 }
 
@@ -2157,37 +2061,10 @@ private fun libraryActions(
 /** Where the library's taps lead, bundled so [libraryActions] stays within the parameter bound. */
 private class LibraryNavigation(val onOpen: (Book) -> Unit)
 
-/**
- * Declares or undoes a book's **Finished** fact from the reader (issue #200;
- * ADR-0038). The write is blocking, so it runs on the dispatcher; the ownership
- * seam then raises the discrete vault signal for a vault book and keeps a
- * **Sample book**'s declaration beside itself (issue #387). The Library is
- * re-listed so its filter sees the new state on return. A failed write is
- * swallowed like a failed position save: losing one declaration is better than
- * bringing the reader down.
- */
-@Suppress("LongParameterList") // The caller's wiring and the fact it records; a bundle would only hide them.
-private fun setFinished(
-    books: BookSessions,
-    dispatcher: CoroutineDispatcher,
-    controller: LibraryController,
-    scope: CoroutineScope,
-    bookId: String,
-    finished: Boolean,
-) {
-    scope.launch {
-        runCatching {
-            withContext(dispatcher) { books.setFinished(bookId, finished) }
-        }.onSuccess {
-            controller.refresh()
-        }
-    }
-}
-
 /** The reader over an opened [session], with a way back to the library and the lookup panel. */
 @Suppress("LongParameterList", "LongMethod") // The reader's independent inputs and its one wiring.
 @Composable
-private fun ReaderSession(
+private fun ReaderSurface(
     session: ReadingSession,
     environment: AppEnvironment,
     mastery: MasteryLookup,
@@ -2264,259 +2141,6 @@ private fun ReaderSession(
                 )
             },
         ),
-    )
-}
-
-/**
- * The two lookup panels the reader may show, and the switch between them: one
- * kind leaves on its own 240 ms exit before the other mounts, so no panel is
- * disposed mid-flight and two are never open together (ADR-0053).
- */
-private class LookupPanels(initialWord: WordSelection?, initialPhrase: PhraseSelection?) {
-    var word by mutableStateOf(initialWord)
-    var wordOpen by mutableStateOf(initialWord != null)
-    var phrase by mutableStateOf(initialPhrase)
-    var phraseOpen by mutableStateOf(initialPhrase != null)
-    private var pendingWord by mutableStateOf<WordSelection?>(null)
-    private var pendingPhrase by mutableStateOf<PhraseSelection?>(null)
-
-    /** Follows the app's live lookup, keeping the outgoing panel until its exit reports. */
-    fun sync(nextWord: WordSelection?, nextPhrase: PhraseSelection?) {
-        when {
-            nextWord != null -> showWord(nextWord)
-            nextPhrase != null -> showPhrase(nextPhrase)
-            else -> close()
-        }
-    }
-
-    /** A word is live: replace it in place, or queue it behind a leaving phrase. */
-    private fun showWord(next: WordSelection) {
-        when {
-            word != null -> {
-                word = next
-                wordOpen = true
-                pendingWord = null
-            }
-
-            phrase != null || phraseOpen -> {
-                pendingWord = next
-                phraseOpen = false
-            }
-
-            else -> {
-                word = next
-                wordOpen = true
-            }
-        }
-    }
-
-    /** A phrase is live: replace it in place, or queue it behind a leaving word. */
-    private fun showPhrase(next: PhraseSelection) {
-        when {
-            phrase != null -> {
-                phrase = next
-                phraseOpen = true
-                pendingPhrase = null
-            }
-
-            word != null || wordOpen -> {
-                pendingPhrase = next
-                wordOpen = false
-            }
-
-            else -> {
-                phrase = next
-                phraseOpen = true
-            }
-        }
-    }
-
-    /** Nothing is live: let whichever panel is mounted leave, and forget what was queued. */
-    private fun close() {
-        wordOpen = false
-        phraseOpen = false
-        pendingWord = null
-        pendingPhrase = null
-    }
-
-    /** The word sheet finished its exit; show the phrase that was waiting for it, if still live. */
-    fun wordClosed(livePhrase: PhraseSelection?) {
-        word = null
-        wordOpen = false
-        pendingPhrase?.let { next ->
-            if (livePhrase == next) {
-                phrase = next
-                phraseOpen = true
-            }
-            pendingPhrase = null
-        }
-    }
-
-    /** The phrase sheet finished its exit; show the word that was waiting for it, if still live. */
-    fun phraseClosed(liveWord: WordSelection?) {
-        phrase = null
-        phraseOpen = false
-        pendingWord?.let { next ->
-            if (liveWord == next) {
-                word = next
-                wordOpen = true
-            }
-            pendingWord = null
-        }
-    }
-}
-
-/** The panel for the open word or phrase, in the context column or bottom-aligned over the reader. */
-@Suppress("LongParameterList", "LongMethod") // The lookup, its host and its measured height; its two retained panels.
-@Composable
-internal fun LookupOverlays(
-    lookup: Lookup,
-    language: String?,
-    openUrl: (String) -> Unit,
-    inColumn: Boolean,
-    modifier: Modifier,
-    origin: FocusRequester,
-    onWordPanelHeight: (Int) -> Unit,
-) {
-    // The sheet keeps the last word or phrase through its exit. A lookup of the
-    // other kind waits in a pending slot until the outgoing sheet reports that its
-    // exit finished, so neither panel is disposed mid-flight and two are never
-    // open together.
-    val panels = remember { LookupPanels(lookup.selection, lookup.phrase) }
-    panels.sync(lookup.selection, lookup.phrase)
-    panels.word?.let { selected ->
-        LookupPanel(
-            selected = selected,
-            pronunciation = lookup.pronunciation,
-            vocabulary = lookup.vocabulary,
-            translationLanguage = lookup.translationLanguage,
-            openUrl = openUrl,
-            onOpenSettings = lookup.onOpenSettings,
-            onDismiss = lookup.onDismiss,
-            onPanelHeight = onWordPanelHeight,
-            inColumn = inColumn,
-            origin = origin,
-            open = panels.wordOpen,
-            modifier = modifier,
-            onClosed = { panels.wordClosed(lookup.phrase) },
-        )
-    }
-    panels.phrase?.let { selected ->
-        PhrasePanel(
-            phrase = selected,
-            language = language,
-            translationLanguage = lookup.translationLanguage,
-            openUrl = openUrl,
-            translation = lookup.translation,
-            onOpenSettings = lookup.onOpenSettings,
-            onCancel = lookup.onTranslateCancel,
-            onRetry = lookup.onTranslateRetry,
-            onDownloadModel = lookup.onDownloadModel,
-            onUseProvider = lookup.onUseProvider,
-            onDismiss = lookup.onDismiss,
-            inColumn = inColumn,
-            origin = origin,
-            open = panels.phraseOpen,
-            modifier = modifier,
-            onClosed = { panels.phraseClosed(lookup.selection) },
-        )
-    }
-}
-
-/** The lookup panel for [selected], with the book's reference shortcuts built for its language. */
-@Suppress("LongParameterList") // The panel's inputs are independent; a bundle would only hide that.
-@Composable
-private fun LookupPanel(
-    selected: WordSelection,
-    pronunciation: Pronunciation,
-    vocabulary: VocabularyPanel,
-    translationLanguage: String?,
-    openUrl: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    onDismiss: () -> Unit,
-    onPanelHeight: (Int) -> Unit,
-    inColumn: Boolean,
-    origin: FocusRequester,
-    open: Boolean,
-    modifier: Modifier = Modifier,
-    onClosed: () -> Unit = {},
-) {
-    val token = selected.tap.token
-    val language = token.key.language?.let { code -> baseLanguage(code) }
-    val shortcuts = remember(token, language, translationLanguage) {
-        dictionaryShortcuts(token.surface, language, translationLanguage)
-    }
-    WordLookupPanel(
-        result = selected.result,
-        term = token.surface,
-        shortcuts = shortcuts,
-        actions = WordLookupActions(
-            onOpenShortcut = { shortcut -> openUrl(shortcut.url) },
-            onDismiss = onDismiss,
-        ),
-        pronunciation = pronunciation,
-        vocabulary = vocabulary,
-        onOpenSettings = onOpenSettings,
-        modifier = modifier,
-        inColumn = inColumn,
-        open = open,
-        origin = origin,
-        onHeight = onPanelHeight,
-        onClosed = onClosed,
-    )
-}
-
-/**
- * The phrase panel for [phrase] (issue #87): the book's zero-configuration
- * **Translation shortcut**, built from the book's language and the pack's target
- * language. It needs no provider and no key, so the panel always offers it.
- */
-@Suppress("LongParameterList") // The panel's inputs are independent; a bundle would only hide that.
-@Composable
-private fun PhrasePanel(
-    phrase: PhraseSelection,
-    language: String?,
-    translationLanguage: String?,
-    openUrl: (String) -> Unit,
-    translation: PhraseTranslationUiState,
-    onOpenSettings: () -> Unit,
-    onCancel: () -> Unit,
-    onRetry: () -> Unit,
-    onDownloadModel: () -> Unit,
-    onUseProvider: () -> Unit,
-    onDismiss: () -> Unit,
-    inColumn: Boolean,
-    origin: FocusRequester,
-    open: Boolean,
-    modifier: Modifier = Modifier,
-    onClosed: () -> Unit = {},
-) {
-    val shortcut = remember(phrase, language, translationLanguage) {
-        translationShortcut(
-            phrase.text,
-            language?.let { code -> baseLanguage(code) },
-            translationLanguage,
-        )
-    }
-    PhraseLookupPanel(
-        phrase = phrase.text,
-        shortcut = shortcut,
-        actions = PhraseLookupActions(
-            onOpenShortcut = { chosen -> openUrl(chosen.url) },
-            onDismiss = onDismiss,
-            onCancel = onCancel,
-            onUseProvider = onUseProvider,
-            onDownloadModel = onDownloadModel,
-            onRetry = onRetry,
-        ),
-        translation = translation,
-        sentence = phrase.sentence,
-        onOpenSettings = onOpenSettings,
-        modifier = modifier,
-        inColumn = inColumn,
-        open = open,
-        origin = origin,
-        onClosed = onClosed,
     )
 }
 

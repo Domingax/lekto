@@ -36,6 +36,7 @@ import app.lekto.core.book.SampleBookRow
 import app.lekto.core.language.SampleRoster
 import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.sample.Sample
+import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.dictionary.LOOKUP_CLOSE_TAG
 import app.lekto.dictionary.LOOKUP_INSTALL_TAG
 import app.lekto.dictionary.LOOKUP_PANEL_TAG
@@ -45,6 +46,7 @@ import app.lekto.library.LibraryUiState
 import app.lekto.testkit.WhitespaceTextSegmenter
 import app.lekto.testkit.guideSample
 import app.lekto.testkit.testOfferedArtifact
+import app.lekto.testkit.testVocabularyEntry
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -557,7 +559,7 @@ class GuideScreenSemanticsTest {
 
     @Test
     fun tappingALevelSavesTheWordAndStatesIt() = runComposeUiTest {
-        val saved = mutableStateOf<MasteryLevel?>(null)
+        val saved = mutableStateOf<VocabularyEntry?>(null)
         render(
             GuideUiState(
                 stage = GuideStage.TAP,
@@ -565,10 +567,9 @@ class GuideScreenSemanticsTest {
                 plain = false,
                 lookupOpen = true,
                 tapped = note("calm"),
-                savedKey = note("calm").key,
             ),
-            actions = GuideActions(onSaveWord = { level -> saved.value = level }),
-            savedLevel = saved,
+            actions = GuideActions(onSaveWord = { level -> saved.value = entry(note("calm"), level) }),
+            savedEntry = saved,
         )
 
         onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
@@ -881,13 +882,13 @@ class GuideScreenSemanticsTest {
         actions: GuideActions = GuideActions(),
         download: GuideDownloadUiState = GuideDownloadUiState(),
         downloadState: androidx.compose.runtime.MutableState<GuideDownloadUiState> = mutableStateOf(download),
-        savedLevel: androidx.compose.runtime.MutableState<MasteryLevel?> = mutableStateOf(state.savedLevel),
+        savedEntry: androidx.compose.runtime.MutableState<VocabularyEntry?> = mutableStateOf(state.savedEntry),
     ) {
         setContent {
             CompositionLocalProvider(LocalAppTexts provides texts) {
                 LektoTheme {
                     GuideScreen(
-                        state = state.copy(sample = sample, savedLevel = savedLevel.value),
+                        state = state.copy(sample = sample, savedEntry = savedEntry.value),
                         languages = languages,
                         segmenter = segmenter,
                         download = downloadState.value,
@@ -904,6 +905,16 @@ class GuideScreenSemanticsTest {
     /** The note the covered word would produce, for the sheet and its save. */
     private fun note(surface: String): GuideNote = guideNotes(sample, GUIDE_DEFAULT_BAND, segmenter, "fr")
         .first { note -> note.surface == surface }
+
+    /** The entry a landed save of [note] at [level] writes, for the sheet's footer. */
+    private fun entry(note: GuideNote, level: MasteryLevel): VocabularyEntry = testVocabularyEntry(
+        language = note.key.language,
+        surface = note.surface,
+        key = note.key.key,
+        translation = note.meaning,
+        contextSentence = note.context,
+        mastery = level,
+    )
 
     /** The point at the centre of [word] on the embedded page, in the page block's own coordinates. */
     private fun ComposeUiTest.guideWordTapPoint(word: String): Offset {

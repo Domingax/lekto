@@ -5,17 +5,31 @@ import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.text.WordKey
 import app.lekto.core.text.WordToken
+import app.lekto.core.vault.DeviceId
+import app.lekto.core.vault.JsonVaultStore
+import app.lekto.core.vocabulary.VaultVocabulary
 import app.lekto.reader.MasteryController
 import app.lekto.reader.WordTap
+import app.lekto.testkit.FlakyVaultFileSystem
 import app.lekto.testkit.InMemoryReaderLevels
+import app.lekto.testkit.InMemoryTombstoneStore
 import app.lekto.testkit.WhitespaceTextSegmenter
+import app.lekto.testkit.deterministicSeams
 import app.lekto.testkit.guideSample
 import app.lekto.testkit.inMemoryVocabulary
 import app.lekto.testkit.testOfferedLanguage
 import app.lekto.vocabulary.VocabularyController
+import app.lekto.vocabulary.VocabularyWriter
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -26,6 +40,7 @@ import kotlin.test.assertTrue
  * Languages surface's own action. A sheet closed without choosing writes nothing.
  */
 @Suppress("TooManyFunctions") // One behaviour per flow step; splitting the flow would hide it.
+@OptIn(ExperimentalCoroutinesApi::class)
 class GuideControllerTest {
 
     private val vocabulary = inMemoryVocabulary()
@@ -36,18 +51,21 @@ class GuideControllerTest {
         { null },
         LocalChanges(),
     )
+    private val writer = VocabularyWriter(mastery, UnconfinedTestDispatcher())
     private val materialised = mutableListOf<String>()
     private val downloads = mutableListOf<String>()
     private val languages = listOf(testOfferedLanguage("en"), testOfferedLanguage("fr"))
 
     private fun controller(
         languages: List<app.lekto.core.language.OfferedLanguage> = this.languages,
+        writer: VocabularyWriter = this.writer,
     ): GuideController = GuideController(
         languages = languages,
         sampleOf = { language -> guideSample(language).takeIf { it.language == language } },
         materialise = { language -> materialised += language },
         startDownload = { language -> downloads += language },
         mastery = mastery,
+        writer = writer,
         segmenter = WhitespaceTextSegmenter(),
         translationLanguage = { "fr" },
     )
@@ -165,7 +183,7 @@ class GuideControllerTest {
     }
 
     @Test
-    fun savingTheTappedWordRecoloursThatWord() {
+    fun savingTheTappedWordRecoloursThatWord() = runTest {
         val guide = controller()
         guide.answer("en")
         guide.advance()
@@ -174,8 +192,8 @@ class GuideControllerTest {
 
         guide.save(MasteryLevel.LEARNED)
 
-        assertEquals(app.lekto.core.text.WordKey("en", "calm"), guide.state.savedKey)
-        assertEquals(MasteryLevel.LEARNED, guide.state.savedLevel)
+        assertEquals(app.lekto.core.text.WordKey("en", "calm"), guide.state.savedEntry?.key)
+        assertEquals(MasteryLevel.LEARNED, guide.state.savedEntry?.mastery)
         assertEquals(
             MasteryLevel.LEARNED,
             vocabulary.entryFor(app.lekto.core.text.WordKey("en", "calm"))?.mastery,
@@ -183,7 +201,7 @@ class GuideControllerTest {
     }
 
     @Test
-    fun aLevelSavesTheWordAndStatesIt() {
+    fun aLevelSavesTheWordAndStatesIt() = runTest {
         val guide = controller()
         guide.answer("en")
         guide.advance()
@@ -191,7 +209,7 @@ class GuideControllerTest {
 
         guide.save(MasteryLevel.FAMILIAR)
 
-        assertEquals(MasteryLevel.FAMILIAR, guide.state.savedLevel)
+        assertEquals(MasteryLevel.FAMILIAR, guide.state.savedEntry?.mastery)
         assertFalse(guide.state.saveFailed)
         assertEquals(
             MasteryLevel.FAMILIAR,
@@ -218,8 +236,50 @@ class GuideControllerTest {
         guide.advance()
         guide.advance()
 
-        assertEquals(MasteryLevel.LEARNED, guide.state.savedLevel)
-        assertEquals(key, guide.state.savedKey, "the sheet states the word it is showing")
+        assertEquals(MasteryLevel.LEARNED, guide.state.savedEntry?.mastery)
+        assertEquals(key, guide.state.savedEntry?.key, "the sheet states the word it is showing")
+    }
+
+    @Test
+    fun aRefusedWriteStatesTheFailureAndLeavesTheWordUnsaved() = runTest {
+        val files = FlakyVaultFileSystem().apply { failOn = { path -> path.startsWith("vocabulary/") } }
+        val failing = VaultVocabulary(
+            JsonVaultStore(files),
+            InMemoryTombstoneStore(),
+            deterministicSeams(),
+            DeviceId("device-a"),
+        )
+        val failingMastery = MasteryController(
+            VocabularyController(failing, LocalChanges()),
+            levels,
+            { null },
+            LocalChanges(),
+        )
+        val guide = controller(writer = VocabularyWriter(failingMastery, UnconfinedTestDispatcher()))
+        guide.answer("en")
+        guide.advance()
+        guide.advance()
+
+        val landed = guide.save(MasteryLevel.FAMILIAR)
+
+        assertFalse(landed)
+        assertTrue(guide.state.saveFailed)
+        assertNull(guide.state.savedEntry)
+        assertTrue(failing.all().isEmpty(), "the refused write must not leave an entry")
+    }
+
+    @Test
+    fun theSaveWaitsForTheInjectedDispatcher() = runTest {
+        val guide = controller(writer = VocabularyWriter(mastery, StandardTestDispatcher(testScheduler)))
+        guide.answer("en")
+        guide.advance()
+        guide.advance()
+
+        launch(UnconfinedTestDispatcher(testScheduler)) { guide.save(MasteryLevel.FAMILIAR) }
+
+        assertNull(guide.state.savedEntry, "the Guide states nothing before the write lands")
+        advanceUntilIdle()
+        assertNotNull(guide.state.savedEntry)
     }
 
     @Test
@@ -233,7 +293,7 @@ class GuideControllerTest {
         guide.dismissLookup()
 
         assertFalse(guide.state.lookupOpen)
-        assertNull(guide.state.savedLevel)
+        assertNull(guide.state.savedEntry)
         assertTrue(vocabulary.all().isEmpty(), "dismissing the sheet is not a save")
     }
 
