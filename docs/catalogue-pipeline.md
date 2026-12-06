@@ -74,8 +74,13 @@ hand when the sources move.
    `schema:abstract`), the canonical page URL, the edition's `schema:license`
    mapped from its URL to an SPDX id, and the **compatible** EPUB href.
 5. **Resolved file address.** Emit the href with `?source=download`. The bare
-   href returns an XHTML interstitial, not an EPUB; the app's one request per tap
-   needs the resolved URL. `fileName` is the href's real basename.
+   href returns an XHTML interstitial, not an EPUB; the resolved URL is the
+   address the app stores. Since 2026-12-06 the source wraps even that address
+   in a second, per-request interstitial: its meta refresh adds a short-lived
+   `download-token`, and only the tokened same-path URL serves the EPUB. The
+   token cannot be written into the asset (it is minted per request), so the
+   app's downloader follows that one same-path handshake at download time
+   (ADR-0063). `fileName` is the href's real basename.
 6. **Small cover.** Read the page's own portrait `<img>` inside
    `section#read-free figure.realistic-ebook picture`, preferring its
    `cover@2x.jpg` srcset variant and resolving it against the page URL, and store
@@ -173,6 +178,6 @@ The pipeline builds both v1 sources: Standard Ebooks for English and Liber Liber
 for Italian, the two the research accepted
 ([`research/public-domain-ebook-sources.md`](research/public-domain-ebook-sources.md);
 ADR-0055). The app's download seam, `BookDownloader`, and the surfaces that read
-this asset are described by ADR-0055 and `docs/design.md` §7.9. Adding a source
+this asset are described by ADR-0055, ADR-0063 and `docs/design.md` §7.9. Adding a source
 is an adapter in this module plus a walk here; the app maps the `source` id and
 renders its entries like any other.

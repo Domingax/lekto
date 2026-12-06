@@ -32,6 +32,14 @@ sealed interface BookDownloadResponse {
      */
     data class Redirect(val target: Complete) : BookDownloadResponse
 
+    /**
+     * The source's own HTML download interstitial: a 200 page whose meta
+     * refresh points back at the same address with a short-lived token, which
+     * alone serves [target]. The seam must follow exactly that one handshake and
+     * return [target]'s bytes (ADR-0063).
+     */
+    data class Interstitial(val target: Complete) : BookDownloadResponse
+
     /** A connection that closes after [delivered] of [declaredLength] bytes. */
     data class Truncated(val declaredLength: Int, val delivered: ByteArray) : BookDownloadResponse
 
