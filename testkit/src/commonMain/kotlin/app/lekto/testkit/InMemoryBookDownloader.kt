@@ -14,8 +14,9 @@ import kotlinx.coroutines.yield
  * the shared [BookDownloaderContract] run against without a socket. It records
  * each request, feeds a configured body's bytes and progress, answers each
  * failure with the matching [BookDownloadException] — a redirect included, which
- * is never followed — and stalls a [Slow] response so a test can cancel while it
- * is in flight and observe the read stop.
+ * is never followed — follows the source's own one-hop interstitial as the seam
+ * promises (ADR-0063), and stalls a [Slow] response so a test can cancel while
+ * it is in flight and observe the read stop.
  *
  * It is a test double of the seam, not a copy of the JVM driver's wire logic:
  * [BookDownloadResponse] says what the source answers, and the fake turns that
@@ -36,6 +37,7 @@ class InMemoryBookDownloader(private val response: BookDownloadResponse) : BookD
         return when (response) {
             is BookDownloadResponse.Complete -> complete(response, onProgress)
             is BookDownloadResponse.Slow -> slow(response, onProgress)
+            is BookDownloadResponse.Interstitial -> interstitial(url, response, onProgress)
             else -> error("a refused answer must not reach the transfer")
         }
     }
@@ -45,7 +47,7 @@ class InMemoryBookDownloader(private val response: BookDownloadResponse) : BookD
         is BookDownloadResponse.Status -> BookDownloadException.HttpStatus(answer.code)
         is BookDownloadResponse.Redirect -> BookDownloadException.HttpStatus(REDIRECT)
         is BookDownloadResponse.Truncated -> BookDownloadException.Transport()
-        is BookDownloadResponse.Complete, is BookDownloadResponse.Slow -> null
+        is BookDownloadResponse.Complete, is BookDownloadResponse.Slow, is BookDownloadResponse.Interstitial -> null
     }
 
     /** Suspends until a [BookDownloadResponse.Slow] answer has reported its first chunk. */
@@ -95,11 +97,24 @@ class InMemoryBookDownloader(private val response: BookDownloadResponse) : BookD
         }
     }
 
+    /** The one permitted second request: the fake names it as the same address with a token. */
+    private suspend fun interstitial(
+        url: String,
+        answer: BookDownloadResponse.Interstitial,
+        onProgress: (DownloadProgress) -> Unit,
+    ): ByteArray {
+        requests += BookDownloadRequest("$url$TOKEN_QUERY", BookDownloader.USER_AGENT)
+        return complete(answer.target, onProgress)
+    }
+
     private companion object {
         const val CHUNK_BYTES = 64 * 1024
 
         /** The status a redirect answers with; the fake never follows it. */
         const val REDIRECT = 302
+
+        /** The tokened query the source's interstitial points at; the fake never parses HTML. */
+        const val TOKEN_QUERY = "?download-token=test"
     }
 }
 

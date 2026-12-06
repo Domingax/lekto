@@ -18,11 +18,12 @@ import kotlinx.coroutines.launch
  * The cases pin the acceptance criteria the Catalogue depends on: the body's
  * bytes and a progress sequence ending at the whole length, one request that
  * names the app, a redirect that fails the download rather than becoming a
- * second request, and a distinct failure for a 404, a missing length, an empty
- * body, a non-EPUB body and a closed connection. Cancellation is observed
- * through the seam alone: the coroutine is cancelled once the client itself has
- * reported progress — not merely once the source started writing — the call
- * returns nothing, and the source sees the read stop.
+ * second request, the source's own same-path download interstitial that is
+ * followed exactly once (ADR-0063), and a distinct failure for a 404, a missing
+ * length, an empty body, a non-EPUB body and a closed connection. Cancellation
+ * is observed through the seam alone: the coroutine is cancelled once the client
+ * itself has reported progress — not merely once the source started writing —
+ * the call returns nothing, and the source sees the read stop.
  *
  * Each case prepares a fresh seam and answer from [fixture], so cases cannot
  * leak state into one another.
@@ -38,6 +39,7 @@ class BookDownloaderContract(private val fixture: BookDownloaderFixture) {
         SuspendContractCase("a body that is not an EPUB is refused") { rejectsNonEpub() },
         SuspendContractCase("an HTTP error status fails as a status") { rejectsStatus() },
         SuspendContractCase("a redirect fails without a second request") { rejectsRedirect() },
+        SuspendContractCase("the source's own download interstitial is followed once") { followsInterstitial() },
         SuspendContractCase("a closed connection fails as a transport failure") { rejectsClosed() },
         SuspendContractCase("cancelling stops the transfer and returns nothing") { cancels() },
     )
@@ -113,6 +115,31 @@ class BookDownloaderContract(private val fixture: BookDownloaderFixture) {
         }
         expectEquals(REDIRECT, failure.status, "the redirect's status")
         expectEquals(1, fixture.requests().size - before, "a redirect must not cost a second request")
+    }
+
+    private suspend fun followsInterstitial() {
+        val prepared = fixture.prepare(
+            BookDownloadResponse.Interstitial(BookDownloadResponse.Complete(TEST_EPUB_BYTES)),
+        )
+        val steps = mutableListOf<DownloadProgress>()
+
+        val bytes = prepared.downloader.download(prepared.url) { progress -> steps += progress }
+
+        expectTrue(bytes.contentEquals(TEST_EPUB_BYTES), "the downloaded bytes")
+        val requests = fixture.requests().filter { request ->
+            request.url == prepared.url || request.url.startsWith("${prepared.url}?")
+        }
+        expectEquals(2, requests.size, "the interstitial and the tokened file")
+        expectTrue(requests[0].url == prepared.url, "the first request is the entry's address")
+        expectTrue(requests[1].url != requests[0].url, "the follow must use the interstitial's own address")
+        expectEquals(BookDownloader.USER_AGENT, requests[1].userAgent.orEmpty(), "the follow's User-Agent")
+        expectTrue(steps.isNotEmpty(), "a completed handshake must report progress")
+        expectTrue(
+            steps.all { step -> step.bytesRead <= TEST_EPUB_BYTES.size },
+            "progress must count the EPUB, never the interstitial page",
+        )
+        val whole = DownloadProgress(TEST_EPUB_BYTES.size.toLong(), TEST_EPUB_BYTES.size.toLong())
+        expectEquals(whole, steps.last(), "the last progress step")
     }
 
     private suspend fun rejectsClosed() {

@@ -13,8 +13,9 @@ import java.net.URI
  * [followRedirects] is the caller's decision, on purpose: the pack and manifest
  * callers follow one, because a GitHub release's stable
  * `releases/latest/download/…` alias answers with one, while the **Catalogue**'s
- * downloader refuses it — one tap is one request, and a source that redirects is
- * a failure the app reports rather than a second request it makes.
+ * downloader refuses it — an HTTP redirect is a failure the app reports rather
+ * than a second request it makes. The downloader's one same-path meta-refresh
+ * handshake is a separate rule in the driver, not a redirect (ADR-0063).
  *
  * [userAgent], when given, is sent as the request's `User-Agent`; the pack and
  * manifest callers leave it out and keep the JVM's default. [headers] carries any
@@ -42,11 +43,12 @@ internal fun <T> withHttpResponse(
     try {
         val status = connection.responseCode
         val contentLength = connection.contentLengthLong
+        val contentType = connection.contentType
         if (status !in HTTP_OK until HTTP_REDIRECT) {
-            return body(HttpGetResponse(status, contentLength, EMPTY_BODY))
+            return body(HttpGetResponse(status, contentLength, contentType, EMPTY_BODY))
         }
         return connection.inputStream.buffered().use { stream ->
-            body(HttpGetResponse(status, contentLength, stream))
+            body(HttpGetResponse(status, contentLength, contentType, stream))
         }
     } finally {
         connection.disconnect()

@@ -29,6 +29,14 @@ editions. One work EPUB and one translated EPUB were downloaded. No
 > barrier to avoid, not a membership: one request to it bans the IP for 24
 > hours.
 
+> **Update 2026-12-06:** the resolved `?source=download` address now hands back
+> the interstitial too. It carries `<meta http-equiv="refresh" content="0;
+> url=…?download-token=<epoch>.<hash>">`, and only that tokened same-path URL
+> returns `application/epub+zip`. The token changes per request and the page
+> declares no `Content-Length`, so the pipeline cannot store a working address:
+> the app follows the one same-path refresh at download time (ADR-0063). The
+> “meta refresh is the fallback” note below is what happened.
+
 ## What the sitemap enumerates
 
 `https://standardebooks.org/robots.txt` points at
