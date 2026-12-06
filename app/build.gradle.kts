@@ -113,6 +113,10 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
+            // The AWT workaround for non-reparenting Linux window managers
+            // (JDK-8058197): it sets the documented environment variable through
+            // JNA before AWT reads it. See DesktopWindowManager.kt.
+            implementation(libs.jna)
             // The WebDAV sync driver (issue #28; ADR-0025): the desktop client is
             // the one composition root that owns a real sync target for now, so
             // the driver is wired here and contributes the settings screen's sync
