@@ -1,4 +1,4 @@
-package app.lekto
+package app.lekto.platform
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

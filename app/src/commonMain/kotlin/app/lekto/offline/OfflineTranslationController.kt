@@ -1,6 +1,5 @@
 package app.lekto.offline
 
-import app.lekto.OfflineTranslationServices
 import app.lekto.core.offline.OfflineDownloadProgress
 import app.lekto.core.offline.OfflineModel
 import app.lekto.core.offline.OfflineModelState
@@ -10,6 +9,7 @@ import app.lekto.core.offline.TranslationEngineSettings
 import app.lekto.core.offline.afterModelInstalled
 import app.lekto.core.offline.afterModelRemoved
 import app.lekto.core.offline.withChoice
+import app.lekto.platform.OfflineTranslationServices
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

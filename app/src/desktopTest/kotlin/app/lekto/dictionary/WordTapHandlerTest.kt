@@ -1,4 +1,4 @@
-package app.lekto
+package app.lekto.dictionary
 
 import app.lekto.core.artifact.ArtifactInstaller
 import app.lekto.core.dictionary.DictionaryLookup
@@ -7,7 +7,6 @@ import app.lekto.core.dictionary.WordLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.text.WordToken
 import app.lekto.core.vault.DerivedAssetStore
-import app.lekto.dictionary.DictionaryServices
 import app.lekto.reader.WordTap
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.InMemoryVaultFileSystem

@@ -11,6 +11,7 @@ import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.JvmVaultFileSystem
 import app.lekto.integrations.offlinetranslation.offlineTranslator
 import app.lekto.offline.ModelRelease
+import app.lekto.platform.OfflineTranslationServices
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.io.File

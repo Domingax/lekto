@@ -4,47 +4,48 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import app.lekto.AppEnvironment
+import app.lekto.core.secret.SecretStore
 import app.lekto.language.LanguageSettingsController
+import app.lekto.platform.LlmServices
+import app.lekto.platform.OfflineTranslationServices
 import app.lekto.reader.PhraseSelection
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * The phrase-translation state holder the reader owns, wired from the
- * [AppEnvironment]'s provider and **Offline translator** services (issues #89,
- * #371). Kept beside the controller so the reader destination only names the
- * bundle rather than rebuilding it. The [languageSettings]' **Translation
- * language** (ADR-0034) is read at the moment of a request, so the prompt asks for
- * the language the reader wants.
+ * The phrase-translation state holder the reader owns, wired from the provider
+ * and **Offline translator** services (issues #89, #371). It takes those services
+ * explicitly rather than the whole [app.lekto.platform.AppEnvironment] (issue #392): a
+ * screen module names what it consumes, and nothing below the composition root
+ * depends on the platform's bundle.
+ *
+ * The [languageSettings]' **Translation language** (ADR-0034) is read at the
+ * moment of a request, so the prompt asks for the language the reader wants.
  */
+@Suppress("LongParameterList") // The provider and offline services, the dispatcher, the scope and the language.
 @Composable
 internal fun rememberTranslation(
-    environment: AppEnvironment,
+    llm: LlmServices?,
+    secrets: SecretStore?,
+    offlineTranslation: OfflineTranslationServices?,
+    dispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
     languageSettings: LanguageSettingsController?,
     onEngineChanged: () -> Unit = {},
 ): Translation {
     val changed = rememberUpdatedState(onEngineChanged)
-    val controller = remember(
-        environment.llm,
-        environment.secrets,
-        environment.offlineTranslation,
-        environment.dispatcher,
-        scope,
-    ) {
-        val llm = environment.llm
-        val offline = environment.offlineTranslation
-        if (llm != null || offline != null) {
+    val controller = remember(llm, secrets, offlineTranslation, dispatcher, scope) {
+        if (llm != null || offlineTranslation != null) {
             PhraseTranslationController(
                 settings = llm?.settings,
-                secrets = environment.secrets,
+                secrets = secrets,
                 client = llm?.client,
-                engineSettings = offline?.engineSettings,
-                translator = offline?.translator,
-                installer = offline?.let { services -> OfflineModelInstall { services.models.install() } },
-                runMarker = offline?.runMarker,
+                engineSettings = offlineTranslation?.engineSettings,
+                translator = offlineTranslation?.translator,
+                installer = offlineTranslation?.let { services -> OfflineModelInstall { services.models.install() } },
+                runMarker = offlineTranslation?.runMarker,
                 onEngineChanged = { changed.value() },
-                dispatcher = environment.dispatcher,
+                dispatcher = dispatcher,
                 scope = scope,
             )
         } else {

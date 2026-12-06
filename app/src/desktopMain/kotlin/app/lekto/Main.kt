@@ -13,6 +13,7 @@ import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.catalogue.shippedCatalogue
 import app.lekto.core.speech.JvmPronouncer
 import app.lekto.core.text.IcuTextSegmenter
+import app.lekto.platform.AppEnvironment
 import app.lekto.text.appTextsFor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

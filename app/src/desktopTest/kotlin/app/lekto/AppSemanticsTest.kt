@@ -141,6 +141,9 @@ import app.lekto.library.libraryStateTag
 import app.lekto.navigation.SHELL_NAV_TAG
 import app.lekto.navigation.ShellSection
 import app.lekto.navigation.shellSectionTag
+import app.lekto.platform.AppEnvironment
+import app.lekto.platform.LlmServices
+import app.lekto.platform.PickedFile
 import app.lekto.reader.READER_BACK_TAG
 import app.lekto.reader.READER_BACK_TO_LIBRARY_TAG
 import app.lekto.reader.READER_END_PANEL_TAG

@@ -35,7 +35,7 @@ import kotlin.time.Instant
  * The pieces a platform entry point supplies so sync can be configured from the
  * settings screen (issue #28): where the non-secret configuration is kept, and
  * how to build a driver — and the engine over it — for a configuration. Bundled
- * like [app.lekto.LlmServices], so the root composable's signature grows in one
+ * like [app.lekto.platform.LlmServices], so the root composable's signature grows in one
  * named place.
  *
  * A platform with no driver supplies no [SyncServices], so the section says so

@@ -1,5 +1,6 @@
 package app.lekto
 
+import app.lekto.platform.PickedFile
 import app.lekto.text.AppTexts
 import app.lekto.text.TextKey
 import java.awt.FileDialog

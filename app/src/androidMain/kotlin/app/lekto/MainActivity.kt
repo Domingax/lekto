@@ -24,6 +24,7 @@ import app.lekto.core.text.IcuTextSegmenter
 import app.lekto.core.vocabulary.Vocabulary
 import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.AnkiDroidBridge
+import app.lekto.platform.AppEnvironment
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

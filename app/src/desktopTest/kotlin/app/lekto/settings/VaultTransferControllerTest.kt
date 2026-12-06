@@ -1,8 +1,8 @@
 package app.lekto.settings
 
-import app.lekto.PickedFile
 import app.lekto.core.vault.VaultCodec
 import app.lekto.core.vault.VaultStore
+import app.lekto.platform.PickedFile
 import app.lekto.testkit.InMemoryVaultStore
 import app.lekto.testkit.testVaultRecord
 import app.lekto.text.AppMessage
