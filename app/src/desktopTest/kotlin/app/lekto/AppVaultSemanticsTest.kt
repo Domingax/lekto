@@ -14,6 +14,7 @@ import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.BookRecord
 import app.lekto.core.book.Library
+import app.lekto.core.book.VaultServices
 import app.lekto.core.book.bookLibrary
 import app.lekto.core.text.BookTextParser
 import app.lekto.core.text.TxtParser
@@ -142,12 +143,14 @@ private fun libraryOver(
     parsers: Map<BookFormat, BookTextParser> = emptyMap(),
     changes: LocalChanges = LocalChanges(),
 ): Library = bookLibrary(
-    vault = vault,
-    derived = DerivedAssetStore(InMemoryVaultFileSystem()),
-    parsers = parsers,
-    tombstones = InMemoryTombstoneStore(),
-    seams = deterministicSeams(),
-    deviceId = DeviceId("test-device"),
+    vault = VaultServices(
+        vault = vault,
+        derived = DerivedAssetStore(InMemoryVaultFileSystem()),
+        parsers = parsers,
+        tombstones = InMemoryTombstoneStore(),
+        seams = deterministicSeams(),
+        deviceId = DeviceId("test-device"),
+    ),
     changes = changes,
 ).library
 

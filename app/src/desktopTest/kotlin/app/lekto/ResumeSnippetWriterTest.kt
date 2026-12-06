@@ -4,6 +4,7 @@ import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.LibraryServices
 import app.lekto.core.book.ReadingPosition
+import app.lekto.core.book.VaultServices
 import app.lekto.core.book.bookLibrary
 import app.lekto.core.text.BLOCK_SEPARATOR
 import app.lekto.core.text.TextBlock
@@ -31,12 +32,14 @@ class ResumeSnippetWriterTest {
 
     private fun library(): Pair<LibraryServices, Book> {
         val services = bookLibrary(
-            vault = InMemoryVaultStore(),
-            derived = DerivedAssetStore(InMemoryVaultFileSystem()),
-            parsers = mapOf(BookFormat.TXT to TxtParser()),
-            tombstones = InMemoryTombstoneStore(),
-            seams = deterministicSeams(),
-            deviceId = DeviceId("device-a"),
+            vault = VaultServices(
+                vault = InMemoryVaultStore(),
+                derived = DerivedAssetStore(InMemoryVaultFileSystem()),
+                parsers = mapOf(BookFormat.TXT to TxtParser()),
+                tombstones = InMemoryTombstoneStore(),
+                seams = deterministicSeams(),
+                deviceId = DeviceId("device-a"),
+            ),
             changes = LocalChanges(),
         )
         val book = services.library.import("Lantern.txt", "First paragraph.\n\nSecond paragraph.".encodeToByteArray())

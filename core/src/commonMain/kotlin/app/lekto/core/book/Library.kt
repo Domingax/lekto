@@ -102,6 +102,24 @@ interface Library {
 }
 
 /**
+ * The **Vault** side a composition root wires: the store, the derived store, the
+ * parsers, the tombstones and the two deterministic seams.
+ *
+ * It is one value so [bookLibrary]'s signature names three things — the vault,
+ * the change signal and the sample — rather than restating the vault's own
+ * constructor (issue #408).
+ */
+@Suppress("LongParameterList") // The vault's own collaborators, each named once here.
+class VaultServices(
+    val vault: VaultStore,
+    val derived: DerivedAssetStore,
+    val parsers: Map<BookFormat, BookTextParser>,
+    val tombstones: TombstoneStore,
+    val seams: Seams,
+    val deviceId: DeviceId,
+)
+
+/**
  * What a build ships for its first launch: the **Sample catalogue** and where
  * the reader's dismissal of one is recorded.
  *
@@ -134,22 +152,19 @@ class LibraryServices(val library: Library, val sessions: BookSessions)
  * This value merges their rows, routes an id by its owner, and raises the sync
  * signal for a vault import or removal only.
  */
-@Suppress("LongParameterList") // The composition root's stores and seams; each one is named once.
-fun bookLibrary(
-    vault: VaultStore,
-    derived: DerivedAssetStore,
-    parsers: Map<BookFormat, BookTextParser>,
-    tombstones: TombstoneStore,
-    seams: Seams,
-    deviceId: DeviceId,
-    changes: VaultChangeListener,
-    sample: SampleServices? = null,
-): LibraryServices {
-    val books = VaultBookLibrary(vault, derived, parsers, tombstones, seams, deviceId)
+fun bookLibrary(vault: VaultServices, changes: VaultChangeListener, sample: SampleServices? = null): LibraryServices {
+    val books = VaultBookLibrary(
+        vault = vault.vault,
+        derived = vault.derived,
+        parsers = vault.parsers,
+        tombstones = vault.tombstones,
+        seams = vault.seams,
+        deviceId = vault.deviceId,
+    )
     val samples = sample?.let { services ->
         SampleLibrary(
             catalogue = services.catalogue,
-            derived = derived,
+            derived = vault.derived,
             dismissed = services.dismissed,
             clock = services.clock,
         )

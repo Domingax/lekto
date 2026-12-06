@@ -5,6 +5,7 @@ import app.lekto.core.book.BookFormat
 import app.lekto.core.book.JsonSampleDismissedStore
 import app.lekto.core.book.LibraryServices
 import app.lekto.core.book.SampleServices
+import app.lekto.core.book.VaultServices
 import app.lekto.core.book.bookLibrary
 import app.lekto.core.epub.EpubParser
 import app.lekto.core.sample.shippedSampleCatalogue
@@ -39,12 +40,14 @@ import java.io.File
  *   same instance.
  */
 fun desktopBookLibrary(root: File = desktopVaultRoot(), changes: VaultChangeListener): LibraryServices = bookLibrary(
-    vault = JsonVaultStore(JvmVaultFileSystem(root)),
-    derived = DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))),
-    parsers = desktopParsers(),
-    tombstones = JsonTombstoneStore(JvmVaultFileSystem(File(root.parentFile, "sync"))),
-    seams = Seams.system(),
-    deviceId = DeviceIdFile(File(root.parentFile, "device-id")).get(),
+    vault = VaultServices(
+        vault = JsonVaultStore(JvmVaultFileSystem(root)),
+        derived = DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))),
+        parsers = desktopParsers(),
+        tombstones = JsonTombstoneStore(JvmVaultFileSystem(File(root.parentFile, "sync"))),
+        seams = Seams.system(),
+        deviceId = DeviceIdFile(File(root.parentFile, "device-id")).get(),
+    ),
     changes = changes,
     sample = desktopSampleServices(root),
 )

@@ -44,12 +44,14 @@ class LibraryTest :
             dismissed: InMemorySampleDismissedStore = InMemorySampleDismissedStore(),
             parsers: Map<BookFormat, BookTextParser> = mapOf(BookFormat.TXT to TxtParser()),
         ): LibraryServices = bookLibrary(
-            vault = vault,
-            derived = DerivedAssetStore(derivedFiles),
-            parsers = parsers,
-            tombstones = tombstones,
-            seams = deterministicSeams(),
-            deviceId = DeviceId("device-a"),
+            vault = VaultServices(
+                vault = vault,
+                derived = DerivedAssetStore(derivedFiles),
+                parsers = parsers,
+                tombstones = tombstones,
+                seams = deterministicSeams(),
+                deviceId = DeviceId("device-a"),
+            ),
             changes = changes,
             sample = SampleServices(
                 catalogue = SampleCatalogContent(
