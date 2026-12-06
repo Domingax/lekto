@@ -26,6 +26,8 @@ import java.util.Locale
 
 @Suppress("LongMethod") // The desktop composition root wires each independent seam once; splitting scatters it.
 fun main() {
+    // Must run before anything touches AWT: it reads the setting once.
+    treatWindowManagerAsNonReparenting()
     // The device's language is read before composition and handed in, so the
     // first-launch default is a value rather than a locale read in a composable.
     val systemLanguage = Locale.getDefault().language

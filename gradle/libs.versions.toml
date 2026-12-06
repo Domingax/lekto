@@ -80,6 +80,13 @@ kotlinx-serialization = "1.9.0"
 # permissive; the licence gate is the authority. See docs/development.md.
 ksafe = "3.3.0"
 
+# Window-manager fix (desktop). JNA (Apache-2.0) already reaches the desktop
+# runtime through KSafe's keychain bridge; declaring it here lets the app's
+# AWT workaround set `_JAVA_AWT_WM_NONREPARENTING` against a named version
+# instead of leaning on that transitive. See
+# `app/src/desktopMain/kotlin/app/lekto/DesktopWindowManager.kt` and JDK-8058197.
+jna = "5.19.1"
+
 # Measurement (ticket #8). Kover (Apache-2.0) is JetBrains' Kotlin coverage
 # engine and the KMP-native alternative to JaCoCo; it writes a
 # JaCoCo-compatible XML report. SonarCloud is a hosted service, not a build
@@ -163,6 +170,9 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 # Secret storage (issue #24): see the versions block above. The plain KMP
 # coordinate resolves to the `-jvm` variant on the desktop target.
 ksafe = { module = "eu.anifantakis:ksafe", version.ref = "ksafe" }
+
+# Window-manager fix (desktop): see the versions block above.
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 
 # Offline translator engine (ticket #369). Android-only: the desktop build must
 # never carry the AAR, so it is declared only under the integration's androidMain.

@@ -139,6 +139,15 @@ modules `:app:suggestRuntimeModules` reports — `java.sql` for sqlite-jdbc,
 `java.net.http` for the desktop WebDAV transport, `jdk.unsupported` for JNA — plus
 `jdk.accessibility`, which makes the Java Access Bridge reachable on Windows.
 
+On Linux, AWT assumes a **reparenting** X11 window manager and otherwise keeps
+the window at the size it first requested, so a tiling or scrolling compositor
+(Umbriel, Niri, Sway, Hyprland) would tile a window whose client still paints
+only an 800 × 600 corner. The JDK only recognises a short hard-coded list of
+non-reparenting managers (JDK-8058197), so the desktop client sets the documented
+`_JAVA_AWT_WM_NONREPARENTING` environment variable itself, through JNA, before
+anything loads AWT (`app.lekto.treatWindowManagerAsNonReparenting`). Reparenting
+managers keep their decorations; the hint is harmless there.
+
 The desktop's accessibility is limited by Compose Desktop, not by a Lekto
 setting: macOS is fully supported, Windows works through the Java Access Bridge
 (off by default; the user enables it with `jabswitch /enable`), and Linux is
