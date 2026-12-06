@@ -33,6 +33,7 @@ import app.lekto.reader.READER_PAGE_TEXT_TAG
 import app.lekto.reader.READER_POSITION_TAG
 import app.lekto.settings.LANGUAGES_LINK_TAG
 import app.lekto.settings.SETTINGS_TITLE_TAG
+import app.lekto.testkit.InMemoryLibrary
 import app.lekto.testkit.inMemoryVocabulary
 import app.lekto.vocabulary.VOCABULARY_LEVEL_SHEET_TAG
 import app.lekto.vocabulary.VOCABULARY_TITLE_TAG

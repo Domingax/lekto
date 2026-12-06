@@ -28,7 +28,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.App
-import app.lekto.InMemoryLibrary
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.origin
 import app.lekto.environment
@@ -38,6 +37,7 @@ import app.lekto.reader.READER_BACK_TAG
 import app.lekto.reader.READER_TITLE_TAG
 import app.lekto.testkit.BookDownloadResponse
 import app.lekto.testkit.InMemoryBookDownloader
+import app.lekto.testkit.InMemoryLibrary
 import app.lekto.testkit.TEST_EPUB_BYTES
 import app.lekto.theme.Dark
 import app.lekto.theme.LanguageHues

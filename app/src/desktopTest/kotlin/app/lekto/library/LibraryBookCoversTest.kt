@@ -1,25 +1,31 @@
 package app.lekto.library
 
-import app.lekto.InMemoryLibrary
+import java.io.File
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * The real [LibraryBookCovers] over a book's stored bytes (issue #259): a valid
- * image decodes through the desktop's Skia seam, and a book with no cover asks
- * for its language plaque instead. The UI suite uses a stand-in loader; this one
- * crosses the decode the app actually performs.
+ * The real [BookCoverLoader.Decoding] over a stored cover's address (issue #259,
+ * #408): a valid image decodes through the desktop's Skia seam, and a row with no
+ * address — or one that is not an image — keeps its language plaque. The UI
+ * suite uses a stand-in loader; this one crosses the decode the app performs.
  */
 class LibraryBookCoversTest {
 
     @Test
-    fun aStoredCoverDecodesAndABookWithoutOneStaysNull() {
-        val covers = LibraryBookCovers(InMemoryLibrary(covers = mapOf("b1" to ONE_PIXEL_PNG)))
+    fun aStoredCoverDecodesAndAnAbsentAddressStaysNull() {
+        val cover = File.createTempFile("lekto-cover", ".bin")
+        try {
+            cover.writeBytes(ONE_PIXEL_PNG)
 
-        assertNotNull(covers.load("b1"))
-        assertNull(covers.load("b2"))
+            assertNotNull(BookCoverLoader.Decoding.load(cover.absolutePath))
+            assertNull(BookCoverLoader.Decoding.load(null))
+            assertNull(BookCoverLoader.Decoding.load("${cover.absolutePath}.missing"))
+        } finally {
+            cover.delete()
+        }
     }
 
     private companion object {

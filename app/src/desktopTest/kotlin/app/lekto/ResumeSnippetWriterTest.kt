@@ -2,8 +2,10 @@ package app.lekto
 
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.LibraryServices
 import app.lekto.core.book.ReadingPosition
-import app.lekto.core.book.VaultBookLibrary
+import app.lekto.core.book.VaultServices
+import app.lekto.core.book.bookLibrary
 import app.lekto.core.text.BLOCK_SEPARATOR
 import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TxtParser
@@ -28,22 +30,25 @@ import kotlin.test.assertNull
 @Suppress("InjectDispatcher") // The test is the caller: Unconfined makes the save land before the assertion.
 class ResumeSnippetWriterTest {
 
-    private fun library(): Pair<VaultBookLibrary, Book> {
-        val library = VaultBookLibrary(
-            vault = InMemoryVaultStore(),
-            derived = DerivedAssetStore(InMemoryVaultFileSystem()),
-            parsers = mapOf(BookFormat.TXT to TxtParser()),
-            tombstones = InMemoryTombstoneStore(),
-            seams = deterministicSeams(),
-            deviceId = DeviceId("device-a"),
+    private fun library(): Pair<LibraryServices, Book> {
+        val services = bookLibrary(
+            vault = VaultServices(
+                vault = InMemoryVaultStore(),
+                derived = DerivedAssetStore(InMemoryVaultFileSystem()),
+                parsers = mapOf(BookFormat.TXT to TxtParser()),
+                tombstones = InMemoryTombstoneStore(),
+                seams = deterministicSeams(),
+                deviceId = DeviceId("device-a"),
+            ),
+            changes = LocalChanges(),
         )
-        val book = library.import("Lantern.txt", "First paragraph.\n\nSecond paragraph.".encodeToByteArray())
-        return library to book
+        val book = services.library.import("Lantern.txt", "First paragraph.\n\nSecond paragraph.".encodeToByteArray())
+        return services to book
     }
 
-    private fun writerOver(library: VaultBookLibrary): ReadingProgressWriter {
+    private fun writerOver(library: LibraryServices): ReadingProgressWriter {
         val save: suspend (ReadingPosition, List<TextBlock>) -> Unit = { position, blocks ->
-            library.savePosition(position, blocks)
+            library.sessions.savePosition(position, blocks)
         }
         return ReadingProgressWriter(
             CoroutineScope(Dispatchers.Unconfined),
@@ -54,21 +59,21 @@ class ResumeSnippetWriterTest {
 
     @Test
     fun aPositionSaveWritesTheParagraphTheReaderLandedIn() {
-        val (library, book) = library()
-        val blocks = requireNotNull(library.open(book.id)).text.blocks
+        val (services, book) = library()
+        val blocks = requireNotNull(services.sessions.open(book.id)).text.blocks
         val second = blocks[0].text.length + BLOCK_SEPARATOR.length
 
-        writerOver(library).record(ReadingPosition(book.id, second), blocks)
+        writerOver(services).record(ReadingPosition(book.id, second), blocks)
 
-        assertEquals("Second paragraph.", library.snippet(book.id))
+        assertEquals("Second paragraph.", services.library.listing().rowOf(book.id)?.snippet)
     }
 
     @Test
     fun aLegacySaveWithoutTextWritesNoSnippet() {
-        val (library, book) = library()
+        val (services, book) = library()
 
-        writerOver(library).record(ReadingPosition(book.id, 0))
+        writerOver(services).record(ReadingPosition(book.id, 0))
 
-        assertNull(library.snippet(book.id))
+        assertNull(services.library.listing().rowOf(book.id)?.snippet)
     }
 }

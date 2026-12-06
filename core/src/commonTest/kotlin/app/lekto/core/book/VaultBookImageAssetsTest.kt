@@ -62,7 +62,7 @@ class VaultBookImageAssetsTest :
             val library = libraryOver(files)
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             DerivedAssetStore(files).get("books/${book.id}/images/abc.png") shouldBe null
         }

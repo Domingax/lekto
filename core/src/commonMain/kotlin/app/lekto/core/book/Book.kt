@@ -59,6 +59,26 @@ data class Book(
 }
 
 /**
+ * The pictures a reading session can open, by the name its text refers to
+ * (issue #408).
+ *
+ * A picture is a **Derived asset** (ADR-0005) and is opened in place rather than
+ * read into memory (ADR-0017), so the domain answers with its app-private
+ * address and the platform decodes it. The sample carries [None]: it ships no
+ * images, and its identity is not a vault-derived path.
+ */
+fun interface BookPictures {
+
+    /** The app-private address of [name]'s picture, or `null` when the book has none. */
+    fun path(name: String): String?
+
+    companion object {
+        /** The pictures of a session that has none: every image shows its alt. */
+        val None: BookPictures = BookPictures { null }
+    }
+}
+
+/**
  * A book opened for reading: the [book] and the [text] the reader renders. The
  * reader consumes this and never learns where either came from.
  *
@@ -67,10 +87,17 @@ data class Book(
  * [finished] is the reader's declaration, or `null` when they have not made one:
  * the reader shows its end-of-book state from the fact, and always opens at
  * [position], never on that state (ADR-0038).
+ *
+ * [pictures] is where the book's images live (issue #408). The session is
+ * deliberately not a value-equal `data class`, because [pictures] is a function
+ * value: two sessions over the same book would compare unequal and rebuild a
+ * holder for nothing, exactly as [app.lekto.core.reading.ReadingPreferences]'s
+ * reader context does.
  */
-data class ReadingSession(
+class ReadingSession(
     val book: Book,
     val text: StructuredText,
     val position: ReadingPosition? = null,
     val finished: FinishedBook? = null,
+    val pictures: BookPictures = BookPictures.None,
 )

@@ -21,10 +21,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleBookRow
+import app.lekto.testkit.listingOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -144,7 +146,7 @@ class BookCardSemanticsTest {
         compose.setContent {
             Library(
                 LibraryUiState(
-                    listing = LibraryListing(
+                    listing = listingOf(
                         others = listOf(authoredBook),
                         readingStateByBook = mapOf(authoredBook.id to ReadingState.FINISHED),
                     ),
@@ -169,7 +171,14 @@ class BookCardSemanticsTest {
 
     @Test
     fun aSampleCardCarriesItsMark() {
-        compose.setContent { Library(LibraryUiState(sample = sampleBookRow)) }
+        compose.setContent {
+            Library(
+                LibraryUiState(
+                    listing = LibraryListing(lastRead = listOf(sampleBookRow)),
+                    selectedStates = ReadingState.entries.toSet(),
+                ),
+            )
+        }
 
         compose.onNodeWithTag(librarySampleMarkTag(sampleBookRow.book.id), useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag(libraryRowTag(sampleBookRow.book.id))
@@ -189,33 +198,34 @@ class BookCardSemanticsTest {
         compose.onNodeWithText("Delete « The Lantern Keeper »?").assertIsDisplayed()
     }
 
+    /** A vault row for [book] with [progress] and [state], so a test can render each card case. */
+    private fun row(
+        book: Book,
+        progress: BookProgress = BookProgress.NotStarted,
+        state: ReadingState = ReadingState.UNREAD,
+    ): LibraryRow = LibraryRow(book = book, owner = BookOwner.Vault, progress = progress, state = state)
+
     /** A state whose books are all unread, so only the title list shows. */
     private fun books(vararg books: Book): LibraryUiState =
-        LibraryUiState(listing = LibraryListing(others = books.toList()))
+        LibraryUiState(listing = LibraryListing(others = books.map { book -> row(book) }))
 
     /** A state whose one book carries [progress], so a test can render each card state. */
     private fun stateWith(progress: BookProgress): LibraryUiState =
-        LibraryUiState(listing = LibraryListing(others = listOf(book), progressByBook = mapOf(book.id to progress)))
+        LibraryUiState(listing = LibraryListing(others = listOf(row(book, progress))))
 
     /** A state whose one authored book carries [progress]. */
-    private fun authoredStateWith(progress: BookProgress): LibraryUiState = LibraryUiState(
-        listing = LibraryListing(
-            others = listOf(authoredBook),
-            progressByBook = mapOf(authoredBook.id to progress),
-        ),
-    )
+    private fun authoredStateWith(progress: BookProgress): LibraryUiState =
+        LibraryUiState(listing = LibraryListing(others = listOf(row(authoredBook, progress))))
 
     /** A state whose one book is declared finished, with its own book so the chips stay on. */
     private fun finishedState(book: Book): LibraryUiState = LibraryUiState(
-        listing = LibraryListing(
-            others = listOf(book),
-            readingStateByBook = mapOf(book.id to ReadingState.FINISHED),
-        ),
+        listing = LibraryListing(others = listOf(row(book, state = ReadingState.FINISHED))),
         selectedStates = ReadingState.entries.toSet(),
     )
 
     /** The shelf's one **Sample book** card (issue #278). */
-    private val sampleBookRow = SampleBookRow(
+    private val sampleBookRow = LibraryRow(
+        owner = BookOwner.Sample,
         book = Book(
             id = "sample:en",
             title = "A Test Sample",

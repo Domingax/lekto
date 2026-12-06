@@ -30,6 +30,7 @@ object Rules {
     const val HAND_CURSOR = "hand-cursor"
     const val PRESS_ANSWER = "press-answer"
     const val VOCABULARY_SAVE_FUNNEL = "vocabulary-save-funnel"
+    const val SAMPLE_WRITE_FUNNEL = "sample-write-funnel"
     const val APP_ENVIRONMENT = "app-environment"
     const val DEPENDABOT_WATCH = "dependabot-watch"
     const val ENGINE_ISOLATION = "engine-isolation"
@@ -156,6 +157,7 @@ object LektoArchitecture {
         addAll(UiTestParityRules.check(repository))
         addAll(ScreenActionRules.check(repository))
         addAll(VocabularySaveRules.check(repository))
+        addAll(SampleWriteRules.check(repository))
         addAll(AppEnvironmentRules.check(repository))
         addAll(HandCursorRules.check(repository))
         addAll(PressAnswerRules.check(repository))

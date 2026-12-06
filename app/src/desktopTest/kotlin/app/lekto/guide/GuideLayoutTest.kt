@@ -18,9 +18,11 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import app.lekto.core.CefrLevel
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
+import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
-import app.lekto.core.book.SampleBookRow
 import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.sample.Sample
 import app.lekto.dictionary.LOOKUP_PANEL_TAG
@@ -313,13 +315,14 @@ class GuideLayoutTest {
     @Composable
     private fun ArrivalStage() {
         LibraryScreen(
-            state = LibraryUiState(sample = sampleBookRow()),
+            state = LibraryUiState(listing = LibraryListing(lastRead = listOf(sampleBookRow()))),
             levelLine = AppMessage.of(TextKey.GUIDE_LEVEL_NOT_SET),
             modifier = Modifier.fillMaxSize(),
         )
     }
 
-    private fun sampleBookRow(): SampleBookRow = SampleBookRow(
+    private fun sampleBookRow(): LibraryRow = LibraryRow(
+        owner = BookOwner.Sample,
         book = Book(
             id = Sample.identityOf("en"),
             title = "A Guide Sample",

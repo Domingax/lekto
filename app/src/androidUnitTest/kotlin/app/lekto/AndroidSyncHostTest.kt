@@ -66,7 +66,7 @@ class AndroidSyncHostTest {
 
     @Test
     fun `the library persists a device id app-privately under filesDir`() {
-        androidBookLibrary(context())
+        androidBookLibrary(context(), LocalChanges()).library
 
         assertTrue(File(context().filesDir, "device-id").isFile)
     }
@@ -76,7 +76,7 @@ class AndroidSyncHostTest {
         val record = testVaultRecord("vocabulary-1")
         androidVaultStore(context()).put(record)
 
-        androidBookLibrary(context()).delete(record.id)
+        androidBookLibrary(context(), LocalChanges()).library.remove(record.id)
 
         assertTrue(File(context().filesDir, "sync/tombstones.json").isFile)
     }

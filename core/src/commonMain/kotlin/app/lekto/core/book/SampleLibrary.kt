@@ -10,17 +10,6 @@ import app.lekto.core.vault.DerivedAssetStore
 import kotlin.time.Clock
 
 /**
- * The one **Sample book** the shelf shows (CONTEXT.md, "Sample book"; issue
- * #278): the book the reader opens — carrying the stable identity
- * `sample:<language>` — and where they are in it.
- *
- * A sample is never a **Vault** record, so this is a projection beside the
- * vault's books rather than one of them: the shelf's book list and the
- * **Languages** counts read the vault, and the shelf shows this above it.
- */
-data class SampleBookRow(val book: Book, val progress: BookProgress, val state: ReadingState)
-
-/**
  * The materialised **Sample book** (issue #278): the catalogue entry chosen at
  * the first launch, written to the derived store under `sample:<language>` and
  * opened as a normal [ReadingSession] — the same text the guide's demonstration
@@ -35,22 +24,26 @@ data class SampleBookRow(val book: Book, val progress: BookProgress, val state: 
  * removing the sample loses nothing the reader authored.
  *
  * A write that fails throws to the caller. A failed materialisation is reported
- * as the shelf's one line and leaves it empty; a failed reading-fact write is
- * swallowed by the reader's own writers, which lose one position or declaration
- * rather than bring the reader down (issue #387). The sample is written
- * atomically, so a failure leaves no row pointing at missing files.
+ * by the caller's writer and leaves the shelf empty; a failed reading-fact write
+ * is swallowed by the reader's own writers, which lose one position or
+ * declaration rather than bring the reader down (issue #387). The sample is
+ * written atomically, so a failure leaves no row pointing at missing files.
+ *
+ * It is the sample's own adapter, never the shelf's contract: [bookLibrary]'s
+ * router merges its row with the vault's and is what a surface sees (issue #408).
  *
  * @param catalogue the **Sample catalogue** this build ships; a language it does
  *   not carry materialises nothing.
  * @param clock the clock the reader's finished declaration is stamped with; a
  *   deterministic seam in tests (docs/development.md, "Deterministic seams").
  */
-class SampleLibrary(
+@Suppress("TooManyFunctions") // One function per sample operation and per ownership-seam member.
+internal class SampleLibrary(
     private val catalogue: SampleCatalogContent,
     derived: DerivedAssetStore,
     private val dismissed: SampleDismissedStore,
     private val clock: Clock = Clock.System,
-) {
+) : BookSessions {
 
     private val cache = SampleCache(derived)
 
@@ -62,7 +55,7 @@ class SampleLibrary(
      * sample at any moment — a reader who answers the guide again gets one row,
      * never a second.
      */
-    fun materialise(language: String): SampleBookRow? = when {
+    fun materialise(language: String): LibraryRow? = when {
         dismissed.load().isDismissed -> null
 
         else -> catalogue.sampleOf(language)?.let { sample ->
@@ -71,8 +64,8 @@ class SampleLibrary(
         }
     }
 
-    /** The shelf's projection of the stored sample, or `null` when there is none or it was dismissed. */
-    fun row(): SampleBookRow? {
+    /** The shelf's row for the stored sample, or `null` when there is none or it was dismissed. */
+    fun row(): LibraryRow? {
         if (dismissed.load().isDismissed) return null
         return cache.storedLanguage()?.let(::rowOf)
     }
@@ -86,7 +79,7 @@ class SampleLibrary(
     fun sample(language: String): Sample? = catalogue.sampleOf(language)
 
     /** The reading session for the sample with [id], or `null` when this device holds no such sample. */
-    fun open(id: String): ReadingSession? {
+    override fun open(id: String): ReadingSession? {
         val document = documentFor(id) ?: return null
         return ReadingSession(
             book = bookOf(document.sample),
@@ -96,21 +89,26 @@ class SampleLibrary(
         )
     }
 
-    /**
-     * Keeps [position] on the sample it belongs to. An id this device does not
-     * hold writes nothing: the ownership seam has already routed by identity,
-     * so a `sample:` id is never the vault's (issue #387).
-     */
+    /** Keeps [position] on the sample it belongs to; an id this device does not hold writes nothing. */
     fun savePosition(position: ReadingPosition) {
         val document = documentFor(position.bookId) ?: return
         cache.update(document.copy(position = position.offset))
     }
 
     /**
-     * Declares or undoes [bookId]'s **Finished** fact on the sample. It is a
-     * derived fact beside the sample, never a vault declaration: removing the
-     * sample removes it too. An id this device does not hold writes nothing.
+     * The ownership seam's write: a sample keeps no **Resume snippet**, so the
+     * reader's [blocks] are deliberately ignored (issue #387, #408).
      */
+    override fun savePosition(position: ReadingPosition, blocks: List<TextBlock>) {
+        savePosition(position)
+    }
+
+    /** Declares or undoes [bookId]'s **Finished** fact on the sample; an unheld id writes nothing. */
+    override fun setFinished(bookId: String, finished: Boolean) {
+        markFinished(bookId, finished)
+    }
+
+    /** Declares or undoes [bookId]'s **Finished** fact on the sample; an unheld id writes nothing. */
     fun markFinished(bookId: String, finished: Boolean) {
         val document = documentFor(bookId) ?: return
         cache.update(document.copy(finishedAt = if (finished) clock.now() else null))
@@ -136,12 +134,13 @@ class SampleLibrary(
         ?.takeIf { stored -> stored.sample.identity == id }
 
     /** The row the shelf shows for [language]'s stored sample, or `null` when it cannot be read. */
-    private fun rowOf(language: String): SampleBookRow? {
+    private fun rowOf(language: String): LibraryRow? {
         val document = cache.document(language) ?: return null
         val length = document.text.renderedLength()
         val position = document.position
-        return SampleBookRow(
+        return LibraryRow(
             book = bookOf(document.sample),
+            owner = BookOwner.Sample,
             progress = position
                 ?.let { offset -> BookProgress.Measured(ReadingProgress(offset, length).percent) }
                 ?: BookProgress.NotStarted,

@@ -58,13 +58,13 @@ class VaultBookLibraryChapterTest :
             val book = library.import("Lantern.epub", byteArrayOf(1))
 
             library.savePosition(ReadingPosition(book.id, offset = 15))
-            library.listing().chapterTitleOf(book) shouldBe "One"
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe "One"
 
             library.savePosition(ReadingPosition(book.id, offset = 0))
-            library.listing().chapterTitleOf(book) shouldBe null
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe null
 
             library.savePosition(ReadingPosition(book.id, offset = 19))
-            library.listing().chapterTitleOf(book) shouldBe "Two"
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe "Two"
         }
 
         test("a book with one chapter names no chapter") {
@@ -78,7 +78,7 @@ class VaultBookLibraryChapterTest :
             val book = library.import("Plain.epub", byteArrayOf(1))
             library.savePosition(ReadingPosition(book.id, offset = 4))
 
-            library.listing().chapterTitleOf(book) shouldBe null
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe null
         }
 
         test("the listing reads the chapter index, never the parsed text") {
@@ -87,7 +87,7 @@ class VaultBookLibraryChapterTest :
             val book = library.import("Lantern.epub", byteArrayOf(1))
             library.savePosition(ReadingPosition(book.id, offset = 15))
 
-            library.listing().chapterTitleOf(book) shouldBe "One"
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe "One"
         }
 
         test("opening a book cached before the chapter index writes it") {
@@ -97,10 +97,10 @@ class VaultBookLibraryChapterTest :
             library.savePosition(ReadingPosition(book.id, offset = 15))
             derived.remove("books/${book.id}/chapters.json")
 
-            library.listing().chapterTitleOf(book) shouldBe null
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe null
 
             library.open(book.id)
-            library.listing().chapterTitleOf(book) shouldBe "One"
+            library.listing().rowOf(book.id)?.chapterTitle shouldBe "One"
         }
 
         test("deleting a book removes its chapter index") {
@@ -110,7 +110,7 @@ class VaultBookLibraryChapterTest :
 
             derived.get("books/${book.id}/chapters.json") shouldNotBe null
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             derived.paths() shouldBe emptyList()
         }

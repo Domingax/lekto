@@ -15,7 +15,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
+import app.lekto.core.book.BookProgress
 import app.lekto.core.book.LibraryListing
+import app.lekto.core.book.LibraryRow
+import app.lekto.core.book.ReadingState
 import kotlin.test.Test
 
 /**
@@ -37,7 +41,7 @@ class LibraryCoverSemanticsTest {
     @Test
     fun aBookWithACoverShowsItInPlaceOfItsLanguagePlaque() = runComposeUiTest {
         val covers = BookCoverLoader { ImageBitmap(width = COVER_WIDTH, height = COVER_HEIGHT) }
-        setContent { Library(covers) }
+        setContent { Library(covers, coverPath = "covers/b1") }
 
         waitUntil(timeoutMillis = COVER_TIMEOUT_MILLIS) {
             onAllNodesWithTag(libraryCoverTag(book.id), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -59,7 +63,7 @@ class LibraryCoverSemanticsTest {
 
     @Test
     fun aCoverThatCannotBeDecodedFallsBackToThePlaque() = runComposeUiTest {
-        setContent { Library(BookCoverLoader { null }) }
+        setContent { Library(BookCoverLoader { null }, coverPath = "covers/b1") }
 
         waitUntil { onAllNodesWithTag(libraryRowTag(book.id)).fetchSemanticsNodes().isNotEmpty() }
 
@@ -68,10 +72,22 @@ class LibraryCoverSemanticsTest {
     }
 
     @Composable
-    private fun Library(covers: BookCoverLoader = BookCoverLoader.None) {
+    private fun Library(covers: BookCoverLoader = BookCoverLoader.None, coverPath: String? = null) {
         MaterialTheme {
             LibraryScreen(
-                state = LibraryUiState(listing = LibraryListing(others = listOf(book))),
+                state = LibraryUiState(
+                    listing = LibraryListing(
+                        others = listOf(
+                            LibraryRow(
+                                book = book,
+                                owner = BookOwner.Vault,
+                                progress = BookProgress.NotStarted,
+                                state = ReadingState.UNREAD,
+                                coverPath = coverPath,
+                            ),
+                        ),
+                    ),
+                ),
                 covers = covers,
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
             )

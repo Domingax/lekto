@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.lekto.App
-import app.lekto.InMemoryLibrary
 import app.lekto.environment
 import app.lekto.library.LIBRARY_TITLE_TAG
 import app.lekto.library.libraryRowTag
@@ -19,6 +18,7 @@ import app.lekto.reader.READER_BACK_TO_LIBRARY_TAG
 import app.lekto.reader.READER_MARK_FINISHED_TAG
 import app.lekto.reader.READER_NEXT_PAGE_TAG
 import app.lekto.reader.READER_PAGE_TAG
+import app.lekto.testkit.InMemoryLibrary
 import kotlin.test.Test
 
 /**

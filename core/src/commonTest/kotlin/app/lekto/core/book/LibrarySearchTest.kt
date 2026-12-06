@@ -11,9 +11,19 @@ import io.kotest.property.arbitrary.map
 import io.kotest.property.forAll
 import kotlin.time.Instant
 
-/** A book whose id and file name are derived from its title, so a case is short to write. */
-private fun book(title: String, language: String = "en", fileName: String = "$title.txt"): Book =
-    Book(id = "$title/$fileName", title = title, language = language, format = BookFormat.TXT, fileName = fileName)
+/** A row whose book's id and file name are derived from its title, so a case is short to write. */
+private fun row(title: String, language: String = "en", fileName: String = "$title.txt"): LibraryRow = LibraryRow(
+    book = Book(
+        id = "$title/$fileName",
+        title = title,
+        language = language,
+        format = BookFormat.TXT,
+        fileName = fileName,
+    ),
+    owner = BookOwner.Vault,
+    progress = BookProgress.NotStarted,
+    state = ReadingState.UNREAD,
+)
 
 /** Titles built from ASCII pieces, so the property's independent filter and the folded one agree. */
 private val asciiTitles: Arb<String> = Arb.list(
@@ -33,38 +43,38 @@ private val queries: Arb<String> = Arb.element("a", "ALPHA", "lph", "Gemma", "de
 class LibrarySearchTest :
     FunSpec({
 
-        test("a blank query lists every book in the order the screen shows them") {
-            val read = book("Zebra")
-            val other = book("Alpha")
+        test("a blank query lists every row in the order the screen shows them") {
+            val read = row("Zebra")
+            val other = row("Alpha")
 
             LibraryListing(lastRead = listOf(read), others = listOf(other)).matching("")
-                .map { it.title } shouldBe listOf("Zebra", "Alpha")
+                .map { it.book.title } shouldBe listOf("Zebra", "Alpha")
         }
 
         test("a query matches a substring of the title anywhere in it") {
-            val listing = LibraryListing(others = listOf(book("The Lantern Keeper")))
+            val listing = LibraryListing(others = listOf(row("The Lantern Keeper")))
 
-            listing.matching("lant").map { it.title } shouldBe listOf("The Lantern Keeper")
+            listing.matching("lant").map { it.book.title } shouldBe listOf("The Lantern Keeper")
         }
 
         test("a query ignores case") {
-            val listing = LibraryListing(others = listOf(book("The Lantern Keeper")))
+            val listing = LibraryListing(others = listOf(row("The Lantern Keeper")))
 
-            listing.matching("LANTERN").map { it.title } shouldBe listOf("The Lantern Keeper")
+            listing.matching("LANTERN").map { it.book.title } shouldBe listOf("The Lantern Keeper")
         }
 
         test("a query ignores accents, whichever side carries them") {
-            val accented = LibraryListing(others = listOf(book("Émile")))
-            val plain = LibraryListing(others = listOf(book("Emile")))
+            val accented = LibraryListing(others = listOf(row("Émile")))
+            val plain = LibraryListing(others = listOf(row("Emile")))
 
-            accented.matching("emile").map { it.title } shouldBe listOf("Émile")
-            accented.matching("EMILE").map { it.title } shouldBe listOf("Émile")
-            plain.matching("émile").map { it.title } shouldBe listOf("Emile")
+            accented.matching("emile").map { it.book.title } shouldBe listOf("Émile")
+            accented.matching("EMILE").map { it.book.title } shouldBe listOf("Émile")
+            plain.matching("émile").map { it.book.title } shouldBe listOf("Emile")
         }
 
         test("a query never matches the file name or the language") {
             val listing = LibraryListing(
-                others = listOf(book("Lantern Keeper", language = "fr", fileName = "proust.epub")),
+                others = listOf(row("Lantern Keeper", language = "fr", fileName = "proust.epub")),
             )
 
             listing.matching("proust") shouldBe emptyList()
@@ -73,33 +83,41 @@ class LibrarySearchTest :
 
         test("a query flattens the two groups into title order") {
             val listing = LibraryListing(
-                lastRead = listOf(book("Zebra")),
-                others = listOf(book("Alpha"), book("Bravo")),
+                lastRead = listOf(row("Zebra")),
+                others = listOf(row("Alpha"), row("Bravo")),
             )
 
-            listing.matching("a").map { it.title } shouldBe listOf("Alpha", "Bravo", "Zebra")
+            listing.matching("a").map { it.book.title } shouldBe listOf("Alpha", "Bravo", "Zebra")
         }
 
         test("a query trims its outer whitespace, and a blank one behaves as no query") {
-            val listing = LibraryListing(others = listOf(book("The Lantern Keeper")))
+            val listing = LibraryListing(others = listOf(row("The Lantern Keeper")))
 
-            listing.matching("  lantern  ").map { it.title } shouldBe listOf("The Lantern Keeper")
-            listing.matching("   ").map { it.title } shouldBe listOf("The Lantern Keeper")
+            listing.matching("  lantern  ").map { it.book.title } shouldBe listOf("The Lantern Keeper")
+            listing.matching("   ").map { it.book.title } shouldBe listOf("The Lantern Keeper")
         }
 
-        test("a query keeps exactly the books whose title contains it, whatever order the vault returns") {
+        test("a query keeps exactly the rows whose title contains it, whatever order the vault returns") {
             forAll(
                 PropTestConfig(seed = 20261020, iterations = 300),
                 Arb.list(asciiTitles, 0..8),
                 queries,
             ) { titles, query ->
-                val books = titles.mapIndexed { index, title ->
-                    Book("b$index", title, "en", BookFormat.TXT, "f$index.txt")
+                val rows = titles.mapIndexed { index, title ->
+                    LibraryRow(
+                        book = Book("b$index", title, "en", BookFormat.TXT, "f$index.txt"),
+                        owner = BookOwner.Vault,
+                        progress = BookProgress.NotStarted,
+                        state = ReadingState.UNREAD,
+                    )
                 }
-                val read = books
+                val read = rows
                     .filterIndexed { index, _ -> index % 2 == 0 }
-                    .associate { book -> book.id to Instant.fromEpochMilliseconds(book.id.removePrefix("b").toLong()) }
-                val listing = LibraryListing.of(books, read)
+                    .associate { row ->
+                        row.book.id to
+                            Instant.fromEpochMilliseconds(row.book.id.removePrefix("b").toLong())
+                    }
+                val listing = LibraryListing.of(rows, read)
                 // A blank query keeps the screen order; a real one flattens it into
                 // title order (issue #173).
                 val shown = listing.lastRead + listing.others
@@ -107,11 +125,11 @@ class LibrarySearchTest :
                     shown
                 } else {
                     shown
-                        .filter { book -> book.title.contains(query.trim(), ignoreCase = true) }
-                        .sortedBy { book -> book.title.lowercase() }
+                        .filter { row -> row.book.title.contains(query.trim(), ignoreCase = true) }
+                        .sortedBy { row -> row.book.title.lowercase() }
                 }
 
-                listing.matching(query).map { book -> book.id } == expected.map { book -> book.id }
+                listing.matching(query).map { row -> row.book.id } == expected.map { row -> row.book.id }
             }
         }
     })

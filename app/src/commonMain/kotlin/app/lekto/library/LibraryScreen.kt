@@ -126,26 +126,31 @@ internal sealed interface PendingDelete {
  * names itself back.
  *
  * The most recently read unfinished book leaves the list for the **Resume
- * block** above it (issue #288); [covers] and [snippets] are the derived assets
- * that block shows, resolved off the main thread so the shelf never waits on a
- * file.
+ * block** above it (issue #288); [covers] is the one derived asset the cards
+ * decode, off the main thread so the shelf never waits on a file. The rows carry
+ * their snippet and cover address themselves (issue #408), so there is no
+ * second lookup.
+ *
+ * [sampleFailure] is the one line a failed sample write leaves (issue #278). It
+ * comes from the **SampleWriter**, not from the shelf's own state: the shelf is
+ * the view, and the writer owns that write.
  */
 @Composable
-@Suppress("LongParameterList") // The state, its actions, the frame, and the two derived-asset loaders are independent.
+@Suppress("LongParameterList") // The state, its actions, its cover loader and the sample's line are independent.
 fun LibraryScreen(
     state: LibraryUiState,
     actions: LibraryActions = LibraryActions(),
     modifier: Modifier = Modifier,
-    covers: BookCoverLoader = BookCoverLoader.None,
-    snippets: BookSnippetLoader = BookSnippetLoader.None,
+    covers: BookCoverLoader = LocalBookCovers.current,
     levelLine: AppMessage? = null,
+    sampleFailure: AppMessage? = null,
 ) {
     var pending by remember { mutableStateOf<PendingDelete?>(null) }
     // The shelf enters once per screen entry, not on every refresh, search or
     // filter: the timeline lives here, above the lazy grid (issue #337).
     val entrance = rememberShelfEntrance(MotionPolicy(LocalReduceMotion.current))
 
-    CompositionLocalProvider(LocalBookCovers provides covers, LocalBookSnippets provides snippets) {
+    CompositionLocalProvider(LocalBookCovers provides covers) {
         Box(modifier.fillMaxSize()) {
             LibraryContent(
                 state = state,
@@ -153,6 +158,7 @@ fun LibraryScreen(
                 entrance = entrance,
                 onPending = { target -> pending = target },
                 levelLine = levelLine,
+                sampleFailure = sampleFailure,
             )
             state.error?.let { message ->
                 LibraryFailureSnackbar(
@@ -186,6 +192,7 @@ private fun LibraryContent(
     entrance: ShelfEntranceState,
     onPending: (PendingDelete) -> Unit,
     levelLine: AppMessage?,
+    sampleFailure: AppMessage?,
 ) {
     val texts = LocalAppTexts.current
     Column(
@@ -197,7 +204,7 @@ private fun LibraryContent(
         LibraryHeader(hasRows = state.hasRows, importing = state.importing, onImport = actions.onImport)
         LibraryNarrowing(state, actions)
         if (state.importing) Importing(state.progress)
-        state.sampleFailure?.let { message -> SampleFailure(texts.message(message)) }
+        sampleFailure?.let { message -> SampleFailure(texts.message(message)) }
         LibraryBody(
             state,
             actions,
@@ -278,7 +285,7 @@ private fun ColumnScope.LibraryBody(
 
         !state.hasRows -> LibraryEmpty(onImport = actions.onImport)
 
-        state.visibleBooks.isEmpty() && state.sample == null -> LibraryNoMatches(state, actions)
+        state.visibleRows.isEmpty() && state.sample == null -> LibraryNoMatches(state, actions)
 
         else -> LibraryList(
             state,
@@ -461,10 +468,10 @@ private fun ColumnScope.LibraryList(
             levelLine?.let { message ->
                 fullWidthItem(key = LEVEL_LINE_KEY) { LevelNotSetLine(message) }
             }
-            if (!state.vaultEmpty && state.visibleBooks.isEmpty()) {
+            if (!state.vaultEmpty && state.visibleRows.isEmpty()) {
                 fullWidthItem(key = NO_MATCHES_KEY) { LibraryNoMatches(state, actions) }
             } else if (state.searching) {
-                bookItems(state.visibleBooks, shelf, firstBookIndex)
+                bookItems(state.visibleRows, shelf, firstBookIndex)
             } else {
                 shelfGroups(shelf, texts, firstBookIndex)
             }

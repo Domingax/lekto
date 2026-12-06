@@ -1,9 +1,10 @@
 package app.lekto.platform
 
+import app.lekto.LocalChanges
 import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.MasteryLookup
-import app.lekto.core.book.BookLibrary
-import app.lekto.core.book.SampleLibrary
+import app.lekto.core.book.BookSessions
+import app.lekto.core.book.Library
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.guide.GuideProgressStore
@@ -29,7 +30,6 @@ import app.lekto.dictionary.DictionaryServices
 import app.lekto.difficulty.DifficultyServices
 import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.AnkiSettingsStore
-import app.lekto.reader.BookImageStore
 import app.lekto.settings.SyncServices
 import app.lekto.settings.VaultTransfer
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,18 +55,29 @@ import kotlinx.coroutines.flow.emptyFlow
  */
 data class AppEnvironment(
     val segmenter: TextSegmenter,
-    val library: BookLibrary,
+    /**
+     * The **Library** module (issue #408): the shelf's read and write over the
+     * **Vault**'s books and the one **Sample book**. `null` is not a state: every
+     * build has a shelf, even one that ships no sample.
+     */
+    val library: Library,
+    /**
+     * The reader's per-book operations over the same owners (issue #387), built
+     * by the same factory as [library] so the two cannot hold different stores
+     * (issue #408).
+     */
+    val books: BookSessions = BookSessions.None,
+    /**
+     * The one signal a local write raises, created by the platform entry point
+     * because the **Library** must hold it when it is built (issue #408). The
+     * root reads it for the readers that still raise their own writes
+     * (vocabulary, reading positions, declared facts).
+     */
+    val changes: LocalChanges = LocalChanges(),
     val mastery: MasteryLookup = MasteryLookup.AllKnown,
     val lemmas: LemmaLookup = LemmaLookup.None,
     val vocabulary: Vocabulary? = null,
     val readerLevels: ReaderLevels? = null,
-    /**
-     * The build's **Sample book** seam (issue #278): the catalogue it ships and
-     * the derived store the first launch materialises one entry into. `null` when
-     * the platform wires none or ships no catalogue, so the shelf simply has no
-     * sample and the app stays usable.
-     */
-    val samples: SampleLibrary? = null,
     /**
      * The **Catalogue** this build ships (issue #362; ADR-0055): the **Entries**
      * read from the committed asset, never fetched. Empty when the platform wires
@@ -107,12 +118,6 @@ data class AppEnvironment(
      * `null` when the platform wires none, so the reader renders the defaults.
      */
     val readingPreferences: ReadingPreferencesStore? = null,
-    /**
-     * The book's pictures, decoded from the derived assets the parser extracted
-     * (issue #263): device-local, never a **Vault** record, so they never sync.
-     * `null` when the platform wires none, and every picture shows its alt.
-     */
-    val bookImages: BookImageStore? = null,
     /**
      * The app-private **App theme** store (ADR-0036): the device-local paper the
      * whole app paints itself in — Light, Dark, Sepia, or System following the

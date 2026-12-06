@@ -33,7 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
@@ -90,6 +92,11 @@ internal data class BookCardActions(val onOpen: (Book) -> Unit, val onDelete: (B
  * chevron. The **Sample book** carries its mark beside the title, and a finished
  * book carries a check and no rule.
  *
+ * The row carries every fact the card states (issue #408): its book, its
+ * **Reading progress**, its **Reading state** and its cover's address. There is
+ * no second lookup keyed by book id, so a card cannot show one book's facts
+ * under another's title.
+ *
  * The card answers a press with all three of the interaction layer's answers
  * (`docs/design.md` §8): the ink wash under the plate and the text, the press-in
  * and the transient shadow. The wash is drawn in [Pressable]'s draw phase, below
@@ -108,20 +115,17 @@ internal data class BookCardActions(val onOpen: (Book) -> Unit, val onDelete: (B
  *
  * @param covers where this card's cover comes from; the sample card passes
  *   [BookCoverLoader.None], because a sample has no cover and its identity is not
- *   a vault record id a cover could be keyed by.
- * @param sample whether this is the **Sample book**, which earns the mark.
+ *   a vault-derived address.
  */
 @Composable
-@Suppress("LongParameterList") // The card's facts, actions, frame, cover source and mark are independent.
+@Suppress("LongParameterList") // The row's facts, its actions, its cover source and its mark are independent.
 internal fun BookCard(
-    book: Book,
-    progress: BookProgress,
-    state: ReadingState,
+    row: LibraryRow,
     actions: BookCardActions,
     modifier: Modifier = Modifier,
     covers: BookCoverLoader = LocalBookCovers.current,
-    sample: Boolean = false,
 ) {
+    val book = row.book
     val delete = DeleteAction(tag = libraryDeleteTag(book.id), onDelete = { actions.onDelete(book) })
     DeletingRow(
         delete = delete,
@@ -131,7 +135,7 @@ internal fun BookCard(
         hoverWash = false,
         verticalPadding = 0.dp,
     ) { content ->
-        BookCardFrame(book, progress, state, actions, covers, sample, delete, content)
+        BookCardFrame(row, actions, covers, delete, content)
     }
 }
 
@@ -141,17 +145,15 @@ internal fun BookCard(
  * too, because a screen reader cannot swipe a card the way a thumb does.
  */
 @Composable
-@Suppress("LongParameterList") // The card's book, its facts, its actions, its cover source, its mark and its delete.
+@Suppress("LongParameterList") // The row, its actions, its cover source, its mark and its delete.
 private fun BookCardFrame(
-    book: Book,
-    progress: BookProgress,
-    state: ReadingState,
+    row: LibraryRow,
     actions: BookCardActions,
     covers: BookCoverLoader,
-    sample: Boolean,
     delete: DeleteAction,
     modifier: Modifier,
 ) {
+    val book = row.book
     val texts = LocalAppTexts.current
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -184,28 +186,26 @@ private fun BookCardFrame(
         lift = true,
         contentAlignment = Alignment.Center,
     ) {
-        CardContent(book, progress, state, covers, sample, delete, hovered)
+        CardContent(row, covers, delete, hovered)
     }
 }
 
 /** The card's ink: its plate, its texts and the trailing slot, inside the pressed surface. */
 @Composable
-@Suppress("LongParameterList") // The same card facts the frame carries, plus the hover its trash answers.
+@Suppress("LongParameterList") // The same row facts the frame carries, plus the hover its trash answers.
 private fun CardContent(
-    book: Book,
-    progress: BookProgress,
-    state: ReadingState,
+    row: LibraryRow,
     covers: BookCoverLoader,
-    sample: Boolean,
     delete: DeleteAction,
     hovered: Boolean,
 ) {
+    val book = row.book
     val theme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth().padding(LektoSpacing.BetweenRows),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val cover = rememberCover(book.id, covers)
+        val cover = rememberCover(row.coverPath, covers)
         BookPlate(
             language = book.language,
             cover = cover,
@@ -216,8 +216,8 @@ private fun CardContent(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
         ) {
-            CardTitle(book, sample)
-            StateLine(book, progress, state)
+            CardTitle(book, row.owner == BookOwner.Sample)
+            StateLine(row)
         }
         // The trailing slot is reserved at the touch target's width, so a mouse
         // revealing the trash never reflows the title beside it.
@@ -263,11 +263,11 @@ private fun CardTitle(book: Book, sample: Boolean) {
  * finished book never shows the progress rule (ADR-0038).
  */
 @Composable
-private fun StateLine(book: Book, progress: BookProgress, state: ReadingState) {
-    if (state == ReadingState.FINISHED) {
-        FinishedLine(book)
+private fun StateLine(row: LibraryRow) {
+    if (row.state == ReadingState.FINISHED) {
+        FinishedLine(row.book)
     } else {
-        ProgressLine(book, progress)
+        ProgressLine(row.book, row.progress)
     }
 }
 

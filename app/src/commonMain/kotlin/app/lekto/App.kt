@@ -40,7 +40,6 @@ import app.lekto.catalogue.CatalogueDestination
 import app.lekto.catalogue.CatalogueNavigation
 import app.lekto.catalogue.rememberCatalogueSession
 import app.lekto.core.book.BookSessions
-import app.lekto.core.book.bookSessions
 import app.lekto.core.language.AppLanguages
 import app.lekto.core.language.LanguageCatalogState
 import app.lekto.core.language.OfferedLanguage
@@ -67,6 +66,7 @@ import app.lekto.library.LibraryController
 import app.lekto.library.LibraryDestination
 import app.lekto.library.LibraryNavigation
 import app.lekto.library.LibraryUiState
+import app.lekto.library.SampleWriter
 import app.lekto.library.rememberLibrarySession
 import app.lekto.navigation.AppShell
 import app.lekto.navigation.BackStack
@@ -163,18 +163,27 @@ fun App(
     onWindowBackgroundChange: (Color) -> Unit = {},
 ) {
     // The one signal the local writers raise and sync subscribes to (issue #121):
-    // a book imported, a word saved or deleted, a reading position moved.
-    val changes = remember { LocalChanges() }
-    // The one ownership seam over the vault and the optional sample (issue #387):
-    // a sample page turn stays beside the sample and raises no vault signal.
-    val books = remember(environment.library, environment.samples, changes) {
-        bookSessions(environment.library, environment.samples, changes)
-    }
-    val controller = remember(environment.library, environment.dispatcher, changes, environment.samples) {
-        LibraryController(environment.library, changes, environment.dispatcher, samples = environment.samples)
+    // a book imported, a word saved or deleted, a reading position moved. The
+    // platform creates it because the **Library** holds it from construction
+    // (issue #408): its import and removal are the writes it must raise.
+    // The platform's one instance, held for this composition: a test builds a new
+    // environment on every recomposition, and a signal that changed identity
+    // would restart every effect that keys on it (issue #408).
+    val changes = remember { environment.changes }
+    // The reader's ownership seam over the same owners (issue #387), built beside
+    // the **Library** module so a sample page turn stays beside the sample.
+    val books = environment.books
+    val controller = remember(environment.library, environment.dispatcher) {
+        LibraryController(environment.library, environment.dispatcher)
     }
     val state by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
+    // The one **Sample book** write funnel (issue #408): the guide materialises
+    // through it and the shelf's removal dismisses through it, so the guide names
+    // no screen controller and a failure is one line rather than an exception.
+    val sampleWriter = remember(environment.library, environment.dispatcher, scope, controller) {
+        SampleWriter(environment.library, environment.dispatcher, scope) { controller.refresh() }
+    }
     val progress = remember(environment.dispatcher, scope, books) {
         ReadingProgressWriter(scope, environment.dispatcher) { position, blocks ->
             books.savePosition(position, blocks)
@@ -377,10 +386,21 @@ fun App(
     val guideProgress = remember(environment.guide) {
         environment.guide?.let { store -> GuideProgressController(store) }
     }
-    val guideDownload = remember(environment.samples, environment.languages, artifacts, scope) {
-        if (environment.samples == null) {
-            null
-        } else {
+    // The roster, corrected by a cached manifest when one is already on the
+    // device: the guide never fetches for its list, so a first launch shows every
+    // language the build ships, and a later one shows what the manifest kept.
+    val guideLanguages = remember(environment.languages) {
+        val manifest = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
+        offeredLanguages(sampleRosterLanguages(), manifest)
+    }
+    // A build with no wired **Sample catalogue** has no guide: the library is the
+    // one that knows, so a platform whose asset is missing never shows five
+    // screens whose writes would silently do nothing (issue #408).
+    val shipsSamples = remember(environment.library, guideLanguages) {
+        guideLanguages.any { language -> environment.library.sample(language.language) != null }
+    }
+    val guideDownload = remember(shipsSamples, environment.languages, artifacts, scope) {
+        if (shipsSamples) {
             GuideDownloadController(
                 catalog = environment.languages,
                 artifacts = artifacts,
@@ -391,21 +411,18 @@ fun App(
                 dispatcher = environment.dispatcher,
                 scope = scope,
             )
+        } else {
+            null
         }
     }
-    // The roster, corrected by a cached manifest when one is already on the
-    // device: the guide never fetches for its list, so a first launch shows every
-    // language the build ships, and a later one shows what the manifest kept.
-    val guideLanguages = remember(environment.languages) {
-        val manifest = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
-        offeredLanguages(sampleRosterLanguages(), manifest)
-    }
-    val guide = remember(environment.samples, environment.segmenter, guideDownload, mastery, writer, guideLanguages) {
-        environment.samples?.let { samples ->
+    val guide = remember(environment.library, environment.segmenter, guideDownload, mastery, writer, guideLanguages) {
+        if (!shipsSamples) {
+            null
+        } else {
             GuideController(
                 languages = guideLanguages,
-                sampleOf = samples::sample,
-                materialise = controller::materialiseSample,
+                sampleOf = environment.library::sample,
+                materialise = sampleWriter::materialise,
                 startDownload = { language -> guideDownload?.start(language) },
                 mastery = mastery,
                 writer = writer,
@@ -504,6 +521,7 @@ fun App(
                         progress,
                         writer,
                         books,
+                        sampleWriter,
                         settings,
                         mastery,
                         language,
@@ -537,6 +555,7 @@ private fun AppScreens(
     progress: ReadingProgressWriter,
     writer: VocabularyWriter,
     books: BookSessions,
+    sampleWriter: SampleWriter,
     settings: SettingsSession,
     mastery: MasteryController?,
     language: LanguageController?,
@@ -581,12 +600,10 @@ private fun AppScreens(
             environment.library,
             environment.bookDownloader,
             environment.dispatcher,
-            changes,
         ) {
             CatalogueController(
                 entries = environment.catalogue,
                 library = environment.library,
-                changes = changes,
                 downloader = environment.bookDownloader,
                 dispatcher = environment.dispatcher,
             )
@@ -599,9 +616,9 @@ private fun AppScreens(
         controller = controller,
         state = libraryState,
         mastery = mastery,
-        library = environment.library,
         pickFile = environment.pickFile,
         scope = scope,
+        sampleWriter = sampleWriter,
     )
     val catalogueSession = rememberCatalogueSession(
         controller = catalogue,
@@ -769,7 +786,6 @@ private fun AppScreens(
                         pronouncer = environment.pronouncer,
                         dictionary = environment.dictionary,
                         segmenter = environment.segmenter,
-                        bookImages = environment.bookImages,
                         openUrl = environment.openUrl,
                         llm = environment.llm,
                         secrets = environment.secrets,

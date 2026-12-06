@@ -45,6 +45,19 @@ internal class BookDerivedAssets(private val derived: DerivedAssetStore) {
     fun snippetOf(bookId: String): String? = derived.get(BookDerivedPaths.snippet(bookId))?.decodeToString()
 
     /**
+     * The app-private address of [bookId]'s stored cover, or `null` when the
+     * derived store holds none (issue #408).
+     *
+     * It measures the stored file rather than reading it, so listing a shelf
+     * never loads cover bytes; a book whose cover was never derived — one that
+     * arrived by **Sync** — keeps its language plaque until it is opened.
+     */
+    fun coverPathOf(bookId: String): String? = runCatching {
+        val path = BookDerivedPaths.cover(bookId)
+        if (derived.size(path) == null) null else derived.storedPath(path)
+    }.getOrNull()
+
+    /**
      * Writes everything a parse produced for [bookId]: its images (replacing the
      * directory), its cover best-effort, then its text with its length and
      * chapter starts. The cover is decoration, so its failure never fails the

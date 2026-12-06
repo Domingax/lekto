@@ -3,10 +3,11 @@ package app.lekto
 import android.content.Context
 import app.lekto.core.Seams
 import app.lekto.core.book.BookFormat
-import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.JsonSampleDismissedStore
-import app.lekto.core.book.SampleLibrary
-import app.lekto.core.book.VaultBookLibrary
+import app.lekto.core.book.LibraryServices
+import app.lekto.core.book.SampleServices
+import app.lekto.core.book.VaultServices
+import app.lekto.core.book.bookLibrary
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueRead
 import app.lekto.core.catalogue.readCatalogue
@@ -21,14 +22,14 @@ import app.lekto.core.vault.DeviceId
 import app.lekto.core.vault.DeviceIdFile
 import app.lekto.core.vault.JsonVaultStore
 import app.lekto.core.vault.JvmVaultFileSystem
+import app.lekto.core.vault.VaultChangeListener
 import app.lekto.core.vocabulary.VaultVocabulary
 import app.lekto.core.vocabulary.Vocabulary
-import app.lekto.reader.BookImageStore
-import app.lekto.reader.DerivedBookImages
 import java.io.File
 
 /**
- * The Android wiring of the reading loop: the vault-backed library and the
+ * The Android wiring of the reading loop (issue #408): the one **Library** over
+ * the vault-backed books and the **Sample book** this build ships, plus the
  * user's vocabulary, over `Context.filesDir` (ADR-0010).
  *
  * The parser set and the stable device id are the pieces the domain cannot reach
@@ -36,33 +37,39 @@ import java.io.File
  * needs a permission or a user-chosen folder. The library's tombstones live
  * under the same `sync/` directory the engine uses (ADR-0015), so a deleted book
  * is propagated rather than resurrected.
+ *
+ * @param changes the one local-change signal the **Library** raises an import
+ *   or a removal on, created by the entry point so the signal and the shelf hold
+ *   the same instance.
  */
-fun androidBookLibrary(context: Context): BookLibrary = VaultBookLibrary(
-    vault = JsonVaultStore(JvmVaultFileSystem(androidVaultRoot(context))),
-    derived = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived"))),
-    parsers = androidParsers(),
-    tombstones = JsonTombstoneStore(JvmVaultFileSystem(File(context.filesDir, "sync"))),
-    seams = Seams.system(),
-    deviceId = androidDeviceId(context),
+fun androidBookLibrary(context: Context, changes: VaultChangeListener): LibraryServices = bookLibrary(
+    vault = VaultServices(
+        vault = JsonVaultStore(JvmVaultFileSystem(androidVaultRoot(context))),
+        derived = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived"))),
+        parsers = androidParsers(),
+        tombstones = JsonTombstoneStore(JvmVaultFileSystem(File(context.filesDir, "sync"))),
+        seams = Seams.system(),
+        deviceId = androidDeviceId(context),
+    ),
+    changes = changes,
+    sample = androidSampleServices(context),
 )
 
 /**
- * The Android **Sample book** (issue #278), over `Context.filesDir`: the
- * catalogue read from the assets the build packages beside the app
- * (`app/build.gradle.kts` points that source at `core`'s committed resources, so
- * there is one copy of the bytes), the materialised sample in `derived/`, and the
- * reader's dismissal in `settings/`. `null` when the asset is missing or this
- * build's reader refuses it, so a stripped build simply has no sample.
+ * The Android **Sample book**'s shelf (issue #278): the catalogue read from the
+ * assets the build packages beside the app (`app/build.gradle.kts` points that
+ * source at `core`'s committed resources, so there is one copy of the bytes) and
+ * the reader's dismissal in `settings/`. `null` when the asset is missing or
+ * this build's reader refuses it, so a stripped build simply has no sample.
  */
-fun androidSampleLibrary(context: Context): SampleLibrary? {
+private fun androidSampleServices(context: Context): SampleServices? {
     val catalogue = runCatching {
         context.assets.open(SAMPLE_CATALOGUE_ASSET).use { stream ->
             (readSampleCatalog(stream.readBytes()) as? SampleCatalogRead.Read)?.catalogue
         }
     }.getOrNull() ?: return null
-    return SampleLibrary(
+    return SampleServices(
         catalogue = catalogue,
-        derived = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived"))),
         dismissed = JsonSampleDismissedStore(JvmVaultFileSystem(File(context.filesDir, "settings"))),
     )
 }
@@ -101,13 +108,6 @@ fun androidVocabulary(context: Context): Vocabulary = VaultVocabulary(
     seams = Seams.system(),
     deviceId = androidDeviceId(context),
 )
-
-/**
- * The Android reader's pictures, opened in place from the paths the library owns
- * (ADR-0005, ADR-0017). The library is the one owner of a book's derived set, so
- * the app never repeats a storage path.
- */
-fun androidBookImages(library: BookLibrary): BookImageStore = DerivedBookImages(library)
 
 private fun androidDeviceId(context: Context): DeviceId = DeviceIdFile(File(context.filesDir, "device-id")).get()
 

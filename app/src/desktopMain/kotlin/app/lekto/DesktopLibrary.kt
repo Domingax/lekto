@@ -2,10 +2,11 @@ package app.lekto
 
 import app.lekto.core.Seams
 import app.lekto.core.book.BookFormat
-import app.lekto.core.book.BookLibrary
 import app.lekto.core.book.JsonSampleDismissedStore
-import app.lekto.core.book.SampleLibrary
-import app.lekto.core.book.VaultBookLibrary
+import app.lekto.core.book.LibraryServices
+import app.lekto.core.book.SampleServices
+import app.lekto.core.book.VaultServices
+import app.lekto.core.book.bookLibrary
 import app.lekto.core.epub.EpubParser
 import app.lekto.core.sample.shippedSampleCatalogue
 import app.lekto.core.sync.JsonTombstoneStore
@@ -15,14 +16,14 @@ import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.DeviceIdFile
 import app.lekto.core.vault.JsonVaultStore
 import app.lekto.core.vault.JvmVaultFileSystem
+import app.lekto.core.vault.VaultChangeListener
 import app.lekto.core.vocabulary.VaultVocabulary
 import app.lekto.core.vocabulary.Vocabulary
-import app.lekto.reader.BookImageStore
-import app.lekto.reader.DerivedBookImages
 import java.io.File
 
 /**
- * The desktop wiring of the reading loop: the vault-backed library and the
+ * The desktop wiring of the reading loop (issue #408): the one **Library** over
+ * the vault-backed books and the **Sample book** this build ships, plus the
  * user's vocabulary.
  *
  * The vault and derived stores sit under the app-private data directory
@@ -34,28 +35,33 @@ import java.io.File
  *
  * @param root the vault root, defaulting to [desktopVaultRoot]; the parameter is
  *   the test seam, so production never passes one.
+ * @param changes the one local-change signal the **Library** raises an import or
+ *   a removal on, created by the entry point so the signal and the shelf hold the
+ *   same instance.
  */
-fun desktopBookLibrary(root: File = desktopVaultRoot()): BookLibrary = VaultBookLibrary(
-    vault = JsonVaultStore(JvmVaultFileSystem(root)),
-    derived = DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))),
-    parsers = desktopParsers(),
-    tombstones = JsonTombstoneStore(JvmVaultFileSystem(File(root.parentFile, "sync"))),
-    seams = Seams.system(),
-    deviceId = DeviceIdFile(File(root.parentFile, "device-id")).get(),
+fun desktopBookLibrary(root: File = desktopVaultRoot(), changes: VaultChangeListener): LibraryServices = bookLibrary(
+    vault = VaultServices(
+        vault = JsonVaultStore(JvmVaultFileSystem(root)),
+        derived = DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))),
+        parsers = desktopParsers(),
+        tombstones = JsonTombstoneStore(JvmVaultFileSystem(File(root.parentFile, "sync"))),
+        seams = Seams.system(),
+        deviceId = DeviceIdFile(File(root.parentFile, "device-id")).get(),
+    ),
+    changes = changes,
+    sample = desktopSampleServices(root),
 )
 
 /**
- * The desktop **Sample book** (issue #278), over the same derived and settings
- * roots as the rest of the client: the catalogue read from the committed
- * resource beside `core`'s classes, the materialised sample in `derived/`, and the
- * reader's dismissal in `settings/`. `null` when this build ships no readable
- * catalogue, so a stripped build simply has no sample.
+ * The desktop **Sample book**'s shelf (issue #278): the catalogue read from the
+ * committed resource beside `core`'s classes and the reader's dismissal in
+ * `settings/`. `null` when this build ships no readable catalogue, so a stripped
+ * build simply has no sample.
  */
-fun desktopSampleLibrary(root: File = desktopVaultRoot()): SampleLibrary? {
+private fun desktopSampleServices(root: File): SampleServices? {
     val catalogue = shippedSampleCatalogue() ?: return null
-    return SampleLibrary(
+    return SampleServices(
         catalogue = catalogue,
-        derived = DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))),
         dismissed = JsonSampleDismissedStore(JvmVaultFileSystem(File(root.parentFile, "settings"))),
     )
 }
@@ -73,13 +79,6 @@ fun desktopVocabulary(root: File = desktopVaultRoot()): Vocabulary = VaultVocabu
     seams = Seams.system(),
     deviceId = DeviceIdFile(File(root.parentFile, "device-id")).get(),
 )
-
-/**
- * The desktop reader's pictures, opened in place from the paths the library owns
- * (ADR-0005, ADR-0017). The library is the one owner of a book's derived set, so
- * the app never repeats a storage path.
- */
-fun desktopBookImages(library: BookLibrary): BookImageStore = DerivedBookImages(library)
 
 private fun desktopParsers(): Map<BookFormat, BookTextParser> = mapOf(
     BookFormat.EPUB to EpubParser(),

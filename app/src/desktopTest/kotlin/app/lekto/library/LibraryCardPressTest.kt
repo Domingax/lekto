@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.book.BookOwner
 import app.lekto.core.book.BookProgress
+import app.lekto.core.book.LibraryRow
 import app.lekto.core.book.ReadingState
 import app.lekto.theme.LektoTheme
 import app.lekto.theme.Light
@@ -94,9 +96,12 @@ class LibraryCardPressTest {
                 LektoTheme(theme = Light) {
                     Box(Modifier.size(CARD_WIDTH, CARD_HEIGHT).background(Light.background)) {
                         BookCard(
-                            book = book,
-                            progress = BookProgress.Measured(PERCENT),
-                            state = ReadingState.IN_PROGRESS,
+                            row = LibraryRow(
+                                book = book,
+                                owner = BookOwner.Vault,
+                                progress = BookProgress.Measured(PERCENT),
+                                state = ReadingState.IN_PROGRESS,
+                            ),
                             actions = BookCardActions(onOpen = {}, onDelete = {}),
                             modifier = Modifier.testTag(CARD_TAG),
                             covers = BookCoverLoader { COVER },
@@ -129,8 +134,12 @@ class LibraryCardPressTest {
                     CompositionLocalProvider(LocalBookCovers provides BookCoverLoader { COVER }) {
                         Box(Modifier.size(CARD_WIDTH, BLOCK_HEIGHT).background(Light.background)) {
                             ResumeBlock(
-                                book = book,
-                                facts = ResumeFacts(progress = BookProgress.Measured(PERCENT), chapter = null),
+                                row = LibraryRow(
+                                    book = book,
+                                    owner = BookOwner.Vault,
+                                    progress = BookProgress.Measured(PERCENT),
+                                    state = ReadingState.IN_PROGRESS,
+                                ),
                                 actions = BookCardActions(onOpen = {}, onDelete = {}),
                             )
                         }

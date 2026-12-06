@@ -4,7 +4,6 @@ import app.lekto.core.sample.Sample
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,15 +26,13 @@ class AndroidSampleLibraryTest {
 
     @Test
     fun theCatalogueIsPackagedAndMaterialisesOneSample() {
-        val library = androidSampleLibrary(RuntimeEnvironment.getApplication())
-        assertNotNull("the build packages no sample catalogue for Android", library)
-        val samples = requireNotNull(library)
+        val services = androidBookLibrary(RuntimeEnvironment.getApplication(), LocalChanges())
 
-        val row = samples.materialise("fr")
+        val row = services.library.materialise("fr")
 
         assertEquals(Sample.identityOf("fr"), row?.book?.id)
-        assertNotNull(samples.open(Sample.identityOf("fr"))?.text)
-        assertTrue(samples.dismiss(Sample.identityOf("fr")))
-        assertNull(samples.row())
+        assertNotNull(services.sessions.open(Sample.identityOf("fr"))?.text)
+        services.library.remove(Sample.identityOf("fr"))
+        assertNull(services.library.listing().rowOf(Sample.identityOf("fr")))
     }
 }

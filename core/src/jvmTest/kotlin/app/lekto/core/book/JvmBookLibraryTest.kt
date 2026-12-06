@@ -57,7 +57,7 @@ class JvmBookLibraryTest :
 
             val book = library.import("awkward.epub", EpubFixtures.awkward())
 
-            library.books().map { it.id } shouldBe listOf(book.id)
+            library.listing().rows.map { row -> row.book }.map { it.id } shouldBe listOf(book.id)
             val session = library.open(book.id)
             session?.book shouldBe book
             session?.text?.blocks?.joinToString(" ") { it.text }.orEmpty() shouldContain "awkward"
@@ -72,7 +72,7 @@ class JvmBookLibraryTest :
             val images = derived.paths().filter { path -> path.startsWith("books/${book.id}/images/") }
 
             images.size shouldBe 1
-            library.delete(book.id)
+            library.remove(book.id)
             derived.paths().none { path -> path.startsWith("books/${book.id}/images/") } shouldBe true
         }
 
@@ -87,7 +87,7 @@ class JvmBookLibraryTest :
             cover.isFile shouldBe true
             cover.readBytes().contentEquals(EpubFixtures.coverImageBytes()) shouldBe true
 
-            library.delete(book.id)
+            library.remove(book.id)
             cover.exists() shouldBe false
         }
 
@@ -131,7 +131,7 @@ class JvmBookLibraryTest :
             lengthFile.readText().toInt() shouldBe library.open(book.id)?.text?.renderedLength()
             root.resolve("books/${book.id}/length").exists() shouldBe false
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             lengthFile.isFile shouldBe false
         }
@@ -169,14 +169,14 @@ class JvmBookLibraryTest :
             library.savePosition(ReadingPosition(book.id, offset = 12))
             library.markFinished(book.id)
 
-            library.delete(book.id)
+            library.remove(book.id)
 
             root.resolve("books/${book.id}.json").isFile shouldBe false
             root.resolve("_attachments/${book.id}").isFile shouldBe false
             root.resolve("progress/${ReadingPositionRecord.idOf(book.id)}.json").isFile shouldBe false
             root.resolve("progress/${FinishedBookRecord.idOf(book.id)}.json").isFile shouldBe false
             File(root.parentFile, "${root.name}-derived/books/${book.id}/text.json").isFile shouldBe false
-            library.books() shouldBe emptyList()
+            library.listing().rows.map { row -> row.book } shouldBe emptyList()
             tombstones.get(book.id) shouldNotBe null
             tombstones.get(ReadingPositionRecord.idOf(book.id)) shouldNotBe null
             tombstones.get(FinishedBookRecord.idOf(book.id)) shouldNotBe null
