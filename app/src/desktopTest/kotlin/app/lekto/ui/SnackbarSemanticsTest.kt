@@ -14,6 +14,7 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** How long the test waits for the one-second success timer to fire. */
@@ -42,6 +43,25 @@ class SnackbarSemanticsTest {
 
         assertTrue(acted)
         assertTrue(dismissed)
+    }
+
+    @Test
+    fun anActionCanLeaveTheDismissalToTheCallSite() = runComposeUiTest {
+        var acted = false
+        var dismissed = false
+        setContent {
+            Host(
+                actionLabel = "Retry",
+                onAction = { acted = true },
+                onDismiss = { dismissed = true },
+                dismissOnAction = false,
+            )
+        }
+
+        onNodeWithTag(SNACKBAR_ACTION_TAG).assertIsDisplayed().performClick()
+
+        assertTrue(acted)
+        assertFalse(dismissed)
     }
 
     @Test
@@ -105,6 +125,7 @@ class SnackbarSemanticsTest {
         autoDismissMillis: Long? = null,
         onAction: () -> Unit = {},
         onDismiss: () -> Unit = {},
+        dismissOnAction: Boolean = true,
     ) {
         if (!shown) return
         CompositionLocalProvider(LocalAppTexts provides appTextsFor("en")) {
@@ -113,6 +134,7 @@ class SnackbarSemanticsTest {
                 onDismiss = onDismiss,
                 actionLabel = actionLabel,
                 onAction = onAction,
+                dismissOnAction = dismissOnAction,
                 autoDismissMillis = autoDismissMillis,
             )
         }

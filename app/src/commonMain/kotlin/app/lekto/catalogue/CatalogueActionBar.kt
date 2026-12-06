@@ -178,6 +178,7 @@ private fun FailedState(actions: CatalogueBookActions) {
         actionLabel = texts[TextKey.RETRY],
         onAction = actions.onRetry,
         onDismiss = actions.onDismissFailure,
+        dismissOnAction = false,
         tag = CATALOGUE_FAILURE_TAG,
         actionTag = CATALOGUE_RETRY_TAG,
         closeTag = CATALOGUE_DISMISS_TAG,
