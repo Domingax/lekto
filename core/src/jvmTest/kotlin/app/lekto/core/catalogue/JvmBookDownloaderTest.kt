@@ -8,6 +8,7 @@ import app.lekto.testkit.PreparedBookDownload
 import app.lekto.testkit.TEST_EPUB_BYTES
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
@@ -24,9 +25,10 @@ import java.util.concurrent.Executors
  * The JVM [BookDownloader] against an in-process HTTP server: the shared
  * [BookDownloaderContract] every future source's driver must pass, plus the real
  * socket behaviour the fake cannot show — a redirect that fails without a second
- * request, a truncated connection, a stalled read that cancellation stops before
- * its timeout, the request's User-Agent, and a cancellation that stops the
- * server's writes (issue #361).
+ * request, the source's same-path download-token handshake, a truncated
+ * connection, a stalled read that cancellation stops before its timeout, the
+ * request's User-Agent, and a cancellation that stops the server's writes
+ * (issue #361; ADR-0063).
  */
 class JvmBookDownloaderTest :
     FunSpec({
@@ -49,6 +51,39 @@ class JvmBookDownloaderTest :
             val downloaded = prepared.downloader.download(prepared.url)
 
             downloaded.contentEquals(body) shouldBe true
+        }
+
+        test("an interstitial that leaves the file's own path is refused without a second request") {
+            val prepared = fixture.preparePage(
+                page = """
+                    <!DOCTYPE html>
+                    <html><head>
+                    <meta http-equiv="refresh" content="0; url=/honeypot?download-token=test" />
+                    </head><body>Your Download Has Started!</body></html>
+                """.trimIndent(),
+            )
+
+            shouldThrow<BookDownloadException.NotAnEpub> { prepared.downloader.download(prepared.url) }
+
+            fixture.requests().count { request ->
+                request.url == prepared.url || request.url.startsWith("${prepared.url}?")
+            } shouldBe 1
+        }
+
+        test("an HTML page with no refresh is not an EPUB") {
+            val prepared = fixture.preparePage("<!DOCTYPE html><html><body>Not a download.</body></html>")
+
+            shouldThrow<BookDownloadException.NotAnEpub> { prepared.downloader.download(prepared.url) }
+        }
+
+        test("a second interstitial is refused rather than followed again") {
+            val prepared = fixture.prepareLoopingInterstitial()
+
+            shouldThrow<BookDownloadException.NotAnEpub> { prepared.downloader.download(prepared.url) }
+
+            fixture.requests().count { request ->
+                request.url == prepared.url || request.url.startsWith("${prepared.url}?")
+            } shouldBe 2
         }
 
         test("a stalled read is stopped by cancellation, well inside the read timeout") {
@@ -103,6 +138,7 @@ private class HttpBookDownloaderFixture : BookDownloaderFixture {
             is BookDownloadResponse.Complete -> serveComplete(name, response)
             is BookDownloadResponse.Status -> serveStatus(name, response.code)
             is BookDownloadResponse.Redirect -> serveRedirect(name, response.target)
+            is BookDownloadResponse.Interstitial -> serveInterstitial(name, response)
             is BookDownloadResponse.Truncated -> serveTruncated(name, response)
             is BookDownloadResponse.Slow -> serveSlow(name, response, deferreds)
         }
@@ -157,23 +193,81 @@ private class HttpBookDownloaderFixture : BookDownloaderFixture {
     override fun requests(): List<BookDownloadRequest> = requests.toList()
 
     private fun serveComplete(name: String, answer: BookDownloadResponse.Complete) {
-        context(name) { exchange ->
-            val length = answer.declaredLength
-            when {
-                length == null -> {
-                    exchange.sendResponseHeaders(HTTP_OK, CHUNKED)
-                    exchange.responseBody.use { body -> body.write(answer.bytes) }
-                }
+        context(name) { exchange -> writeComplete(exchange, answer) }
+    }
 
-                length == 0 -> exchange.sendResponseHeaders(HTTP_OK, NO_BODY)
+    private fun writeComplete(exchange: HttpExchange, answer: BookDownloadResponse.Complete) {
+        val length = answer.declaredLength
+        when {
+            length == null -> {
+                exchange.sendResponseHeaders(HTTP_OK, CHUNKED)
+                exchange.responseBody.use { body -> body.write(answer.bytes) }
+            }
 
-                else -> {
-                    exchange.sendResponseHeaders(HTTP_OK, length.toLong())
-                    exchange.responseBody.use { body -> body.write(answer.bytes) }
-                }
+            length == 0 -> exchange.sendResponseHeaders(HTTP_OK, NO_BODY)
+
+            else -> {
+                exchange.sendResponseHeaders(HTTP_OK, length.toLong())
+                exchange.responseBody.use { body -> body.write(answer.bytes) }
             }
         }
     }
+
+    /**
+     * The source's live handshake, exactly as Standard Ebooks answers it: the
+     * same path without a token is a length-less XHTML page whose meta refresh
+     * points back with one; the tokened request is the EPUB.
+     */
+    private fun serveInterstitial(name: String, answer: BookDownloadResponse.Interstitial) {
+        context(name) { exchange ->
+            if (exchange.requestURI.rawQuery?.contains(TOKEN_PARAMETER) == true) {
+                writeComplete(exchange, answer.target)
+            } else {
+                exchange.responseHeaders.add("Content-Type", "application/xhtml+xml; charset=utf-8")
+                exchange.sendResponseHeaders(HTTP_OK, CHUNKED)
+                exchange.responseBody.use { body -> body.write(interstitialPage(name)) }
+            }
+        }
+    }
+
+    /** A page a test wrote itself, to prove an off-path refresh or a second page is refused. */
+    fun preparePage(page: String): PreparedBookDownload {
+        val name = "page-${++prepared}"
+        context(name) { exchange ->
+            exchange.responseHeaders.add("Content-Type", "application/xhtml+xml; charset=utf-8")
+            exchange.sendResponseHeaders(HTTP_OK, CHUNKED)
+            exchange.responseBody.use { body -> body.write(page.encodeToByteArray()) }
+        }
+        return PreparedBookDownload(JvmBookDownloader(), url(name))
+    }
+
+    /** A same-path interstitial that answers even the tokened request with itself. */
+    fun prepareLoopingInterstitial(): PreparedBookDownload {
+        val name = "loop-${++prepared}"
+        val page = """
+            <!DOCTYPE html>
+            <html><head>
+            <meta http-equiv="refresh" content="0; url=/$name?$TOKEN_PARAMETER=test" />
+            </head><body>Your Download Has Started!</body></html>
+        """.trimIndent()
+        context(name) { exchange ->
+            exchange.responseHeaders.add("Content-Type", "application/xhtml+xml; charset=utf-8")
+            exchange.sendResponseHeaders(HTTP_OK, CHUNKED)
+            exchange.responseBody.use { body -> body.write(page.encodeToByteArray()) }
+        }
+        return PreparedBookDownload(JvmBookDownloader(), url(name))
+    }
+
+    private fun interstitialPage(name: String): ByteArray = """
+        <!DOCTYPE html>
+        <html xmlns="http://www.w3.org/1999/xhtml" lang="en-US">
+        <head>
+        <meta http-equiv="refresh" content="0; url=/$name?$TOKEN_PARAMETER=test" />
+        <title>Your Download Has Started!</title>
+        </head>
+        <body><p>Your Download Has Started!</p></body>
+        </html>
+    """.trimIndent().encodeToByteArray()
 
     private fun serveStatus(name: String, status: Int) {
         context(name) { exchange -> exchange.sendResponseHeaders(status, NO_BODY) }
@@ -225,7 +319,9 @@ private class HttpBookDownloaderFixture : BookDownloaderFixture {
     private fun context(name: String, handler: (HttpExchange) -> Unit) {
         val fullUrl = url(name)
         server.createContext("/$name") { exchange ->
-            requests += BookDownloadRequest(fullUrl, exchange.requestHeaders.getFirst("User-Agent"))
+            val query = exchange.requestURI.rawQuery
+            val actual = if (query.isNullOrEmpty()) fullUrl else "$fullUrl?$query"
+            requests += BookDownloadRequest(actual, exchange.requestHeaders.getFirst("User-Agent"))
             try {
                 handler(exchange)
             } finally {
@@ -251,6 +347,7 @@ private const val NO_BODY = -1L
 private const val CHUNKED = 0L
 private const val SLOW_COPIES = 512
 private const val TEST_TIMEOUT_MILLIS = 15_000L
+private const val TOKEN_PARAMETER = "download-token"
 
 /** The stalled answer's first bytes: a ZIP local-file header, then nothing for a long time. */
 private val ZIP_HEAD = byteArrayOf(0x50, 0x4B, 0x03, 0x04)

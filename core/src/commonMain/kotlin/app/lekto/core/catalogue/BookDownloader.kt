@@ -1,12 +1,20 @@
 package app.lekto.core.catalogue
 
 /**
- * Downloads the EPUB a **Catalogue Entry** names (issue #361; ADR-0055). It is
- * the **Catalogue**'s one HTTP seam: the screens call it on a reader's tap, and
- * it never prefetches, retries or walks links. One tap means one request,
- * because the sources rate-limit downloads and one of them bans a client that
- * follows an arbitrary link. A redirect is therefore a failure, not a hop: it is
- * reported as [BookDownloadException.HttpStatus] with a 3xx status.
+ * Downloads the EPUB a **Catalogue Entry** names (issue #361; ADR-0055,
+ * ADR-0063). It is the **Catalogue**'s one HTTP seam: the screens call it on a
+ * reader's tap, and it never prefetches, retries or walks links. One tap means
+ * one request for a source that serves the file directly, because the sources
+ * rate-limit downloads and one of them bans a client that follows an arbitrary
+ * link. A redirect is therefore a failure, not a hop: it is reported as
+ * [BookDownloadException.HttpStatus] with a 3xx status.
+ *
+ * The one exception is the source's own download interstitial: Standard Ebooks
+ * now answers even the resolved `?source=download` address with an HTML page
+ * whose meta refresh points back at the same path with a short-lived
+ * `download-token`. The driver may follow exactly that one same-origin,
+ * same-path refresh; it is not an arbitrary link, and a second page remains
+ * [BookDownloadException.NotAnEpub] rather than a third request (ADR-0063).
  *
  * [download] returns the body's bytes and reports each transfer step to
  * [onProgress]; the last step carries the whole length. The call is suspend and
@@ -22,7 +30,10 @@ package app.lekto.core.catalogue
  *
  * The Standard Ebooks adapter writes the resolved `?source=download` URL into
  * `fileUrl` (the spike's finding); this seam downloads exactly the URL it is
- * given rather than rewriting it for one source.
+ * given rather than rewriting it for one source. Since 2026-12-06 that address
+ * answers with the source's own token handshake, which the driver follows once
+ * as described above; the catalogue pipeline cannot embed the token because it
+ * is minted per request.
  */
 interface BookDownloader {
 

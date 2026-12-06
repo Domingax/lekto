@@ -4,6 +4,10 @@ status: accepted
 
 # The catalogue is bundled and fetches books from their source
 
+> **Superseded in part by [ADR-0063](0063-the-downloader-follows-one-source-handshake.md):**
+> a source that publishes its own same-path download handshake may cost one
+> extra request. The rest of this decision stands.
+
 A reader with no file to import had nothing to read: the only way in was the
 platform's file picker, and a book has to come from somewhere. The **Catalogue**
 closes that gap with a list of public-domain books the reader can download
