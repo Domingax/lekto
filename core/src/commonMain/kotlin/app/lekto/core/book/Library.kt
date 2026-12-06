@@ -24,10 +24,10 @@ import kotlin.time.Clock
  * **Book owner** travels on the row, and an id carrying `sample:` is the
  * sample's for ever (ADR-0005).
  *
- * The reader's path stays separate ([sessions]): opening a session, saving a
- * position and declaring a book **Finished** already have two real adapters, so
- * they keep their own [BookSessions] seam rather than widening this one
- * (issue #387).
+ * The reader's path stays separate ([LibraryServices.sessions]): opening a
+ * session, saving a position and declaring a book **Finished** already have two
+ * real adapters, so they keep their own [BookSessions] seam rather than widening
+ * this one (issue #387).
  *
  * The module takes the [VaultChangeListener] at construction and raises a
  * content change on [import] and [remove] only: materialising or dismissing the
@@ -99,9 +99,6 @@ interface Library {
      * (issue #277). `null` when this build ships no such sample.
      */
     fun sample(language: String): Sample?
-
-    /** The reader's per-book operations over the same owners (issue #387). */
-    val sessions: BookSessions
 }
 
 /**
@@ -111,11 +108,22 @@ interface Library {
  * It is the one value a platform passes to [bookLibrary] for the sample side, so
  * the app never names the sample's own adapter (issue #408).
  */
-class SampleShelf(
+class SampleServices(
     val catalogue: SampleCatalogContent,
     val dismissed: SampleDismissedStore,
     val clock: Clock = Clock.System,
 )
+
+/**
+ * The two seams one composition root gets from the same owners: the shelf's
+ * [library] and the reader's [sessions].
+ *
+ * They stay separate values rather than one interface (issue #408): the shelf has
+ * six operations over both owners, the reader's path has three over the same
+ * two adapters, and folding them together is the wide façade this change
+ * removes.
+ */
+class LibraryServices(val library: Library, val sessions: BookSessions)
 
 /**
  * The one real **Library**: a router over the vault's books and the one sample
@@ -135,14 +143,22 @@ fun bookLibrary(
     seams: Seams,
     deviceId: DeviceId,
     changes: VaultChangeListener,
-    sample: SampleShelf? = null,
-): Library = ShelfLibrary(
-    vault = VaultBookLibrary(vault, derived, parsers, tombstones, seams, deviceId),
-    sample = sample?.let { shelf ->
-        SampleLibrary(catalogue = shelf.catalogue, derived = derived, dismissed = shelf.dismissed, clock = shelf.clock)
-    },
-    changes = changes,
-)
+    sample: SampleServices? = null,
+): LibraryServices {
+    val books = VaultBookLibrary(vault, derived, parsers, tombstones, seams, deviceId)
+    val samples = sample?.let { services ->
+        SampleLibrary(
+            catalogue = services.catalogue,
+            derived = derived,
+            dismissed = services.dismissed,
+            clock = services.clock,
+        )
+    }
+    return LibraryServices(
+        library = ShelfLibrary(books, samples, changes),
+        sessions = bookSessions(books, samples, changes),
+    )
+}
 
 /** The router itself: private, so the only way to a library is [bookLibrary]. */
 private class ShelfLibrary(
@@ -150,8 +166,6 @@ private class ShelfLibrary(
     private val sample: SampleLibrary?,
     private val changes: VaultChangeListener,
 ) : Library {
-
-    override val sessions: BookSessions = bookSessions(vault, sample, changes)
 
     override fun listing(): LibraryListing = merged(vault.listing())
 
@@ -167,8 +181,7 @@ private class ShelfLibrary(
     override fun remove(bookId: String) {
         if (Sample.isIdentity(bookId)) {
             sample?.dismiss(bookId)
-        } else {
-            vault.remove(bookId)
+        } else if (vault.remove(bookId)) {
             changes.contentChanged()
         }
     }

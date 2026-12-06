@@ -4,8 +4,8 @@ import android.content.Context
 import app.lekto.core.Seams
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.JsonSampleDismissedStore
-import app.lekto.core.book.Library
-import app.lekto.core.book.SampleShelf
+import app.lekto.core.book.LibraryServices
+import app.lekto.core.book.SampleServices
 import app.lekto.core.book.bookLibrary
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueRead
@@ -41,7 +41,7 @@ import java.io.File
  *   or a removal on, created by the entry point so the signal and the shelf hold
  *   the same instance.
  */
-fun androidBookLibrary(context: Context, changes: VaultChangeListener): Library = bookLibrary(
+fun androidBookLibrary(context: Context, changes: VaultChangeListener): LibraryServices = bookLibrary(
     vault = JsonVaultStore(JvmVaultFileSystem(androidVaultRoot(context))),
     derived = DerivedAssetStore(JvmVaultFileSystem(File(context.filesDir, "derived"))),
     parsers = androidParsers(),
@@ -49,7 +49,7 @@ fun androidBookLibrary(context: Context, changes: VaultChangeListener): Library 
     seams = Seams.system(),
     deviceId = androidDeviceId(context),
     changes = changes,
-    sample = androidSampleShelf(context),
+    sample = androidSampleServices(context),
 )
 
 /**
@@ -59,13 +59,13 @@ fun androidBookLibrary(context: Context, changes: VaultChangeListener): Library 
  * the reader's dismissal in `settings/`. `null` when the asset is missing or
  * this build's reader refuses it, so a stripped build simply has no sample.
  */
-private fun androidSampleShelf(context: Context): SampleShelf? {
+private fun androidSampleServices(context: Context): SampleServices? {
     val catalogue = runCatching {
         context.assets.open(SAMPLE_CATALOGUE_ASSET).use { stream ->
             (readSampleCatalog(stream.readBytes()) as? SampleCatalogRead.Read)?.catalogue
         }
     }.getOrNull() ?: return null
-    return SampleShelf(
+    return SampleServices(
         catalogue = catalogue,
         dismissed = JsonSampleDismissedStore(JvmVaultFileSystem(File(context.filesDir, "settings"))),
     )

@@ -26,13 +26,13 @@ class AndroidSampleLibraryTest {
 
     @Test
     fun theCatalogueIsPackagedAndMaterialisesOneSample() {
-        val library = androidBookLibrary(RuntimeEnvironment.getApplication(), LocalChanges())
+        val services = androidBookLibrary(RuntimeEnvironment.getApplication(), LocalChanges())
 
-        val row = library.materialise("fr")
+        val row = services.library.materialise("fr")
 
         assertEquals(Sample.identityOf("fr"), row?.book?.id)
-        assertNotNull(library.sessions.open(Sample.identityOf("fr"))?.text)
-        library.remove(Sample.identityOf("fr"))
-        assertNull(library.listing().rowOf(Sample.identityOf("fr")))
+        assertNotNull(services.sessions.open(Sample.identityOf("fr"))?.text)
+        services.library.remove(Sample.identityOf("fr"))
+        assertNull(services.library.listing().rowOf(Sample.identityOf("fr")))
     }
 }

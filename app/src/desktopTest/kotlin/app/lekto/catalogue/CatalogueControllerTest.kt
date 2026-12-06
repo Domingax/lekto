@@ -1,6 +1,5 @@
 package app.lekto.catalogue
 
-import app.lekto.LocalChanges
 import app.lekto.core.book.ImportException
 import app.lekto.core.book.Library
 import app.lekto.core.catalogue.CatalogueEntry
@@ -12,10 +11,8 @@ import app.lekto.testkit.InMemoryLibrary
 import app.lekto.testkit.TEST_EPUB_BYTES
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -53,13 +50,8 @@ class CatalogueControllerTest {
     @Test
     fun aDownloadImportsTheBytesWithTheEntrysNameAndOriginAndMarksItOwned() = runTest {
         val library = InMemoryLibrary()
-        val changes = LocalChanges()
-        val events = mutableListOf<Unit>()
-        val collect = launch(UnconfinedTestDispatcher(testScheduler)) {
-            changes.content.collect { events += it }
-        }
         val controller =
-            controller(library, changes, InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+            controller(library, InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
 
         controller.download(entry)
         advanceUntilIdle()
@@ -69,8 +61,6 @@ class CatalogueControllerTest {
         assertContentEquals(TEST_EPUB_BYTES, imported.bytes)
         assertEquals(entry.origin(), imported.origin)
         assertEquals(CatalogueEntryState.InLibrary, controller.state(library.books()).stateOf(entry))
-        assertTrue(events.isNotEmpty(), "sync and export hear the imported book")
-        collect.cancel()
     }
 
     @Test
@@ -79,7 +69,7 @@ class CatalogueControllerTest {
         val downloader = InMemoryBookDownloader(
             BookDownloadResponse.Slow(firstChunk = TEST_EPUB_BYTES, rest = TEST_EPUB_BYTES),
         )
-        val controller = controller(library, LocalChanges(), downloader)
+        val controller = controller(library, downloader)
 
         controller.download(entry)
         runCurrent()
@@ -98,7 +88,7 @@ class CatalogueControllerTest {
     fun aFailureIsDismissibleAndRetryable() = runTest {
         val library = InMemoryLibrary()
         val downloader = InMemoryBookDownloader(BookDownloadResponse.Status(404))
-        val controller = controller(library, LocalChanges(), downloader)
+        val controller = controller(library, downloader)
 
         controller.download(entry)
         advanceUntilIdle()
@@ -119,7 +109,7 @@ class CatalogueControllerTest {
         val downloader = InMemoryBookDownloader(
             BookDownloadResponse.Slow(firstChunk = TEST_EPUB_BYTES, rest = TEST_EPUB_BYTES),
         )
-        val controller = controller(InMemoryLibrary(), LocalChanges(), downloader)
+        val controller = controller(InMemoryLibrary(), downloader)
 
         controller.download(entry)
         runCurrent()
@@ -137,7 +127,7 @@ class CatalogueControllerTest {
         val downloader = InMemoryBookDownloader(
             BookDownloadResponse.Slow(firstChunk = TEST_EPUB_BYTES, rest = TEST_EPUB_BYTES),
         )
-        val controller = controller(InMemoryLibrary(), LocalChanges(), downloader)
+        val controller = controller(InMemoryLibrary(), downloader)
 
         controller.download(entry)
         runCurrent()
@@ -155,7 +145,7 @@ class CatalogueControllerTest {
     fun aFailedImportLeavesTheEntryFailedRatherThanOwned() = runTest {
         val library = InMemoryLibrary(failure = ImportException("the vault refused it"))
         val controller =
-            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+            controller(library, InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
 
         controller.download(entry)
         advanceUntilIdle()
@@ -168,7 +158,7 @@ class CatalogueControllerTest {
     fun aBookDeletedThroughTheLibraryMakesItsEntryDownloadableAgain() = runTest {
         val library = InMemoryLibrary()
         val downloader = InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES))
-        val controller = controller(library, LocalChanges(), downloader)
+        val controller = controller(library, downloader)
 
         controller.download(entry)
         advanceUntilIdle()
@@ -192,7 +182,7 @@ class CatalogueControllerTest {
     fun aJustImportedBookStaysOwnedWhileTheCallersListStillPredatesIt() = runTest {
         val library = InMemoryLibrary()
         val controller =
-            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+            controller(library, InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
 
         controller.download(entry)
         advanceUntilIdle()
@@ -209,7 +199,7 @@ class CatalogueControllerTest {
     fun anEntrysStateIsReadWithoutFilteringTheWholeList() = runTest {
         val library = InMemoryLibrary()
         val controller =
-            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+            controller(library, InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
 
         controller.download(entry)
         advanceUntilIdle()
@@ -223,7 +213,7 @@ class CatalogueControllerTest {
     fun aCancelAtTheLastByteStillPreventsTheWrite() = runTest {
         val library = InMemoryLibrary()
         val downloader = WholeBodyStalledDownloader()
-        val controller = controller(library, LocalChanges(), downloader)
+        val controller = controller(library, downloader)
 
         controller.download(entry)
         runCurrent()
@@ -243,7 +233,7 @@ class CatalogueControllerTest {
     fun aDownloadedBookIsReadableByItsOriginAfterTheImport() = runTest {
         val library = InMemoryLibrary()
         val controller =
-            controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
+            controller(library, InMemoryBookDownloader(BookDownloadResponse.Complete(TEST_EPUB_BYTES)))
 
         controller.download(entry)
         advanceUntilIdle()
@@ -257,7 +247,7 @@ class CatalogueControllerTest {
     fun anOwnedEntryWithoutADownloadStillResolvesItsBook() = runTest {
         val library = InMemoryLibrary()
         val held = library.import(entry.fileName, TEST_EPUB_BYTES, {}, entry.origin())
-        val controller = controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Status(500)))
+        val controller = controller(library, InMemoryBookDownloader(BookDownloadResponse.Status(500)))
 
         assertEquals(CatalogueEntryState.InLibrary, controller.stateOf(entry, library.books()))
         assertEquals(held, controller.bookFor(entry, library.books()))
@@ -268,7 +258,7 @@ class CatalogueControllerTest {
         val library = InMemoryLibrary()
         val other = entry.copy(sourceId = "another-book")
         library.import(other.fileName, TEST_EPUB_BYTES, {}, other.origin())
-        val controller = controller(library, LocalChanges(), InMemoryBookDownloader(BookDownloadResponse.Status(500)))
+        val controller = controller(library, InMemoryBookDownloader(BookDownloadResponse.Status(500)))
 
         assertEquals(null, controller.bookFor(entry, library.books()))
     }
@@ -286,12 +276,10 @@ class CatalogueControllerTest {
 
     private fun TestScope.controller(
         library: Library,
-        changes: LocalChanges,
         downloader: app.lekto.core.catalogue.BookDownloader?,
     ): CatalogueController = CatalogueController(
         entries = listOf(entry),
         library = library,
-        changes = changes,
         downloader = downloader,
         dispatcher = StandardTestDispatcher(testScheduler),
         scope = this,

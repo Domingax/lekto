@@ -2,7 +2,7 @@ package app.lekto.library
 
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
-import app.lekto.reader.decodeImageBitmap
+import app.lekto.reader.decodeStoredImage
 
 /**
  * The app's book covers, decoded from the row's app-private cover address (issue
@@ -21,9 +21,7 @@ fun interface BookCoverLoader {
         val None: BookCoverLoader = BookCoverLoader { null }
 
         /** The loader every real shelf uses: the platform decodes the row's stored cover path. */
-        val Decoding: BookCoverLoader = BookCoverLoader { path ->
-            path?.let { stored -> runCatching { decodeImageBitmap(stored) }.getOrNull() }
-        }
+        val Decoding: BookCoverLoader = BookCoverLoader { path -> decodeStoredImage(path) }
     }
 }
 

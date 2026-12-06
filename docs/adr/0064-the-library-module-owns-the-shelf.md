@@ -35,9 +35,11 @@ interface Library {
     fun remove(bookId: String)
     fun materialise(language: String): LibraryRow?
     fun sample(language: String): Sample?
-    val sessions: BookSessions
 }
 ```
+
+The factory `bookLibrary(...)` returns a `LibraryServices(library, sessions)`:
+one composition root gets the shelf and the reader's seam from the same owners.
 
 It is a router over `VaultBookLibrary` and `SampleLibrary`, both now `internal`.
 The vault keeps its import, parse, derived-asset and tombstone logic and its 79
@@ -46,7 +48,8 @@ tests; the sample keeps its materialisation, dismissal and reading facts.
 The reader's path stays separate. `BookSessions` already has two real adapters —
 the vault's and the sample's — and folding `open`, `savePosition` and
 `setFinished` into `Library` would rebuild the wide façade this change exists to
-remove. `Library.sessions` hands that seam out; the two contracts remain distinct.
+remove. `LibraryServices.sessions` hands that seam out; the two contracts remain
+distinct.
 
 ### Rows carry their owner and their facts
 

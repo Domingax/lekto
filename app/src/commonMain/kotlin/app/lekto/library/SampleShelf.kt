@@ -53,7 +53,6 @@ internal fun SampleShelfCard(
         actions = BookCardActions(onOpen = onOpen, onDelete = { onDelete() }),
         modifier = modifier,
         covers = BookCoverLoader.None,
-        sample = true,
     )
 }
 

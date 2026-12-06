@@ -77,7 +77,7 @@ data class LibraryUiState(
 
     /** The title-ordered rest after the filter, finished books included when their chip is on. */
     val visibleOthers: List<LibraryRow>
-        get() = listing.others.filter { row -> row.state in selectedStates }
+        get() = listing.others.filter { row -> row.owner == BookOwner.Vault && row.state in selectedStates }
 
     /**
      * The row the **Resume block** leads with (issue #288): the most recently
@@ -160,10 +160,7 @@ class LibraryController(
     init {
         // The first listing is cheap; the repair that measures a missing length is
         // the one that must not block the composition.
-        scope.launch {
-            val listing = library.repairProgress()
-            _state.update { current -> current.copy(listing = listing) }
-        }
+        scope.launch { landShelf() }
     }
 
     /** Imports [bytes] as [fileName], reporting progress and catching failure. */
@@ -174,9 +171,10 @@ class LibraryController(
         scope.launch {
             try {
                 library.import(fileName, bytes, onProgress = { progress -> report(progress) })
+                val listing = library.listing()
                 _state.update { current ->
                     current.copy(
-                        listing = library.listing(),
+                        listing = listing,
                         importing = false,
                         progress = 1f,
                         error = null,
@@ -249,7 +247,8 @@ class LibraryController(
         scope.launch {
             try {
                 library.remove(bookId)
-                _state.update { current -> current.copy(listing = library.listing(), error = null) }
+                val listing = library.listing()
+                _state.update { current -> current.copy(listing = listing, error = null) }
             } catch (failure: Exception) { // Any delete failure must surface as a message, not a crash.
                 _state.update { current ->
                     current.copy(error = AppMessage.failure(failure, TextKey.MESSAGE_BOOK_DELETE_FAILED))
@@ -277,13 +276,22 @@ class LibraryController(
             refreshMutex.withLock {
                 _state.update { current -> current.copy(loading = true) }
                 try {
-                    val listing = library.repairProgress()
-                    _state.update { current -> current.copy(listing = listing) }
+                    landShelf()
                 } finally {
                     _state.update { current -> current.copy(loading = false) }
                 }
             }
         }
+    }
+
+    /**
+     * Repairs the shelf and lands it, off the caller's thread. The blocking store
+     * read happens before [MutableStateFlow.update], never inside it: `update`
+     * retries its block, and a retry must not read the vault twice (issue #408).
+     */
+    private fun landShelf() {
+        val listing = library.repairProgress()
+        _state.update { current -> current.copy(listing = listing) }
     }
 
     private fun report(progress: ImportProgress) {

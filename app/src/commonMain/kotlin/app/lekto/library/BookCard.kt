@@ -116,8 +116,6 @@ internal data class BookCardActions(val onOpen: (Book) -> Unit, val onDelete: (B
  * @param covers where this card's cover comes from; the sample card passes
  *   [BookCoverLoader.None], because a sample has no cover and its identity is not
  *   a vault-derived address.
- * @param sample whether this is the **Sample book**, which earns the mark; it
- *   defaults to the row's owner.
  */
 @Composable
 @Suppress("LongParameterList") // The row's facts, its actions, its cover source and its mark are independent.
@@ -126,7 +124,6 @@ internal fun BookCard(
     actions: BookCardActions,
     modifier: Modifier = Modifier,
     covers: BookCoverLoader = LocalBookCovers.current,
-    sample: Boolean = row.owner == BookOwner.Sample,
 ) {
     val book = row.book
     val delete = DeleteAction(tag = libraryDeleteTag(book.id), onDelete = { actions.onDelete(book) })
@@ -138,7 +135,7 @@ internal fun BookCard(
         hoverWash = false,
         verticalPadding = 0.dp,
     ) { content ->
-        BookCardFrame(row, actions, covers, sample, delete, content)
+        BookCardFrame(row, actions, covers, delete, content)
     }
 }
 
@@ -153,7 +150,6 @@ private fun BookCardFrame(
     row: LibraryRow,
     actions: BookCardActions,
     covers: BookCoverLoader,
-    sample: Boolean,
     delete: DeleteAction,
     modifier: Modifier,
 ) {
@@ -190,7 +186,7 @@ private fun BookCardFrame(
         lift = true,
         contentAlignment = Alignment.Center,
     ) {
-        CardContent(row, covers, sample, delete, hovered)
+        CardContent(row, covers, delete, hovered)
     }
 }
 
@@ -200,7 +196,6 @@ private fun BookCardFrame(
 private fun CardContent(
     row: LibraryRow,
     covers: BookCoverLoader,
-    sample: Boolean,
     delete: DeleteAction,
     hovered: Boolean,
 ) {
@@ -221,7 +216,7 @@ private fun CardContent(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
         ) {
-            CardTitle(book, sample)
+            CardTitle(book, row.owner == BookOwner.Sample)
             StateLine(row)
         }
         // The trailing slot is reserved at the touch target's width, so a mouse

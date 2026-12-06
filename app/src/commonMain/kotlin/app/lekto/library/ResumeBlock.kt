@@ -73,19 +73,6 @@ private const val TITLE_LINES = 2
 private val TITLE_TO_AUTHOR = 2.dp
 
 /**
- * What the block states about its book: the **Reading progress**, the
- * **Chapter** the **Reading position** sits in (or `null` when no chapter is
- * known), and the **Resume snippet**. It is read from the row (issue #408), so
- * the block no longer loads the snippet itself.
- */
-internal data class ResumeFacts(val progress: BookProgress, val chapter: String?, val snippet: String? = null) {
-    companion object {
-        /** The facts [row] carries. */
-        fun of(row: LibraryRow): ResumeFacts = ResumeFacts(row.progress, row.chapterTitle, row.snippet)
-    }
-}
-
-/**
  * The **Resume block**: the most recently read unfinished book leaves the shelf
  * and leads above it (issue #288; docs/design.md §7.1). One card holds its
  * cover, title, **Author**, current **Chapter** and percentage, the row's own
@@ -120,7 +107,7 @@ internal fun ResumeBlock(row: LibraryRow, actions: BookCardActions, modifier: Mo
         // The shelf's grid owns the gap between its cells.
         verticalPadding = 0.dp,
     ) { content ->
-        BlockCard(row, ResumeFacts.of(row), BlockControls(actions, delete), content)
+        BlockCard(row, BlockControls(actions, delete), content)
     }
 }
 
@@ -132,7 +119,7 @@ private class BlockControls(val actions: BookCardActions, val delete: DeleteActi
  * hairline and the snippet, all on the theme's surface (docs/design.md §7.1).
  */
 @Composable
-private fun BlockCard(row: LibraryRow, facts: ResumeFacts, controls: BlockControls, modifier: Modifier) {
+private fun BlockCard(row: LibraryRow, controls: BlockControls, modifier: Modifier) {
     val book = row.book
     val theme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -161,14 +148,14 @@ private fun BlockCard(row: LibraryRow, facts: ResumeFacts, controls: BlockContro
         // anywhere on it resumes (docs/design.md §7.1, §8).
         Column(Modifier.fillMaxWidth().padding(LektoSpacing.InsidePanel)) {
             Box(Modifier.fillMaxWidth()) {
-                BlockFacts(row, facts, open)
+                BlockFacts(row, open)
                 // A thumb swipes the card; a mouse gets the row's hover trash, which
                 // is the only way a pointer can reach the delete (issue #288).
                 if (!touchClient && hovered) {
                     CardDelete(controls.delete, Modifier.align(Alignment.TopEnd))
                 }
             }
-            facts.snippet?.let { snippet -> BlockSnippet(snippet) }
+            row.snippet?.let { snippet -> BlockSnippet(snippet) }
         }
     }
 }
@@ -199,7 +186,7 @@ private fun BlockSnippet(snippet: String) {
  * reaches the book in one stop.
  */
 @Composable
-private fun BlockFacts(row: LibraryRow, facts: ResumeFacts, onOpen: () -> Unit) {
+private fun BlockFacts(row: LibraryRow, onOpen: () -> Unit) {
     val book = row.book
     val texts = LocalAppTexts.current
     Column(
@@ -215,7 +202,7 @@ private fun BlockFacts(row: LibraryRow, facts: ResumeFacts, onOpen: () -> Unit) 
     ) {
         Row(verticalAlignment = Alignment.Top) {
             BlockCover(row)
-            BlockTexts(book, facts)
+            BlockTexts(book, row)
         }
         FilledAction(
             onClick = onOpen,
@@ -233,7 +220,7 @@ private fun BlockFacts(row: LibraryRow, facts: ResumeFacts, onOpen: () -> Unit) 
 
 /** The block's title, **Author** and line, beside the cover. */
 @Composable
-private fun RowScope.BlockTexts(book: Book, facts: ResumeFacts) {
+private fun RowScope.BlockTexts(book: Book, row: LibraryRow) {
     val theme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -256,7 +243,7 @@ private fun RowScope.BlockTexts(book: Book, facts: ResumeFacts) {
                 modifier = Modifier.padding(top = TITLE_TO_AUTHOR),
             )
         }
-        BlockLine(book, facts)
+        BlockLine(book, row)
     }
 }
 
@@ -295,16 +282,16 @@ private fun BlockCover(row: LibraryRow) {
  * percentage beside it never wraps away from its number.
  */
 @Composable
-private fun BlockLine(book: Book, facts: ResumeFacts) {
+private fun BlockLine(book: Book, row: LibraryRow) {
     val texts = LocalAppTexts.current
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    val message = blockLineMessage(facts) ?: return
-    val measuring = facts.progress == BookProgress.Unmeasured
+    val message = blockLineMessage(row) ?: return
+    val measuring = row.progress == BookProgress.Unmeasured
     Row(
         modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
         verticalAlignment = Alignment.Bottom,
     ) {
-        facts.chapter?.let { chapter ->
+        row.chapterTitle?.let { chapter ->
             Text(
                 text = chapter,
                 style = ResumeLine,
@@ -329,7 +316,7 @@ private fun BlockLine(book: Book, facts: ResumeFacts) {
             },
         )
     }
-    if (facts.progress is BookProgress.Measured) ProgressRule(book.id, facts.progress.percent)
+    (row.progress as? BookProgress.Measured)?.let { measured -> ProgressRule(book.id, measured.percent) }
 }
 
 /**
@@ -337,16 +324,16 @@ private fun BlockLine(book: Book, facts: ResumeFacts) {
  * percentage after the chapter, or the measuring placeholder. `null` is a book
  * with no **Reading position**, which the block never leads with.
  */
-private fun blockLineMessage(facts: ResumeFacts): AppMessage? = when (val progress = facts.progress) {
+private fun blockLineMessage(row: LibraryRow): AppMessage? = when (val progress = row.progress) {
     is BookProgress.Measured ->
-        if (facts.chapter == null) {
+        if (row.chapterTitle == null) {
             AppMessage.of(TextKey.LIBRARY_BLOCK_PROGRESS, progress.percent)
         } else {
             AppMessage.of(TextKey.LIBRARY_BLOCK_PROGRESS_AFTER_CHAPTER, progress.percent)
         }
 
     BookProgress.Unmeasured ->
-        if (facts.chapter == null) {
+        if (row.chapterTitle == null) {
             AppMessage.of(TextKey.LIBRARY_BLOCK_MEASURING)
         } else {
             AppMessage.of(TextKey.LIBRARY_BLOCK_MEASURING_AFTER_CHAPTER)

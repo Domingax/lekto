@@ -170,9 +170,9 @@ fun App(
     // environment on every recomposition, and a signal that changed identity
     // would restart every effect that keys on it (issue #408).
     val changes = remember { environment.changes }
-    // The reader's ownership seam over the same owners (issue #387), taken from
-    // the one **Library** module so a sample page turn stays beside the sample.
-    val books = remember(environment.library) { environment.library.sessions }
+    // The reader's ownership seam over the same owners (issue #387), built beside
+    // the **Library** module so a sample page turn stays beside the sample.
+    val books = environment.books
     val controller = remember(environment.library, environment.dispatcher) {
         LibraryController(environment.library, environment.dispatcher)
     }
@@ -386,10 +386,21 @@ fun App(
     val guideProgress = remember(environment.guide) {
         environment.guide?.let { store -> GuideProgressController(store) }
     }
-    val guideDownload = remember(environment.languages, artifacts, scope) {
-        if (sampleRosterLanguages().isEmpty()) {
-            null
-        } else {
+    // The roster, corrected by a cached manifest when one is already on the
+    // device: the guide never fetches for its list, so a first launch shows every
+    // language the build ships, and a later one shows what the manifest kept.
+    val guideLanguages = remember(environment.languages) {
+        val manifest = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
+        offeredLanguages(sampleRosterLanguages(), manifest)
+    }
+    // A build with no wired **Sample catalogue** has no guide: the library is the
+    // one that knows, so a platform whose asset is missing never shows five
+    // screens whose writes would silently do nothing (issue #408).
+    val shipsSamples = remember(environment.library, guideLanguages) {
+        guideLanguages.any { language -> environment.library.sample(language.language) != null }
+    }
+    val guideDownload = remember(shipsSamples, environment.languages, artifacts, scope) {
+        if (shipsSamples) {
             GuideDownloadController(
                 catalog = environment.languages,
                 artifacts = artifacts,
@@ -400,17 +411,12 @@ fun App(
                 dispatcher = environment.dispatcher,
                 scope = scope,
             )
+        } else {
+            null
         }
     }
-    // The roster, corrected by a cached manifest when one is already on the
-    // device: the guide never fetches for its list, so a first launch shows every
-    // language the build ships, and a later one shows what the manifest kept.
-    val guideLanguages = remember(environment.languages) {
-        val manifest = (environment.languages?.status() as? LanguageCatalogState.Available)?.languages
-        offeredLanguages(sampleRosterLanguages(), manifest)
-    }
     val guide = remember(environment.library, environment.segmenter, guideDownload, mastery, writer, guideLanguages) {
-        if (guideLanguages.isEmpty()) {
+        if (!shipsSamples) {
             null
         } else {
             GuideController(
@@ -594,12 +600,10 @@ private fun AppScreens(
             environment.library,
             environment.bookDownloader,
             environment.dispatcher,
-            changes,
         ) {
             CatalogueController(
                 entries = environment.catalogue,
                 library = environment.library,
-                changes = changes,
                 downloader = environment.bookDownloader,
                 dispatcher = environment.dispatcher,
             )

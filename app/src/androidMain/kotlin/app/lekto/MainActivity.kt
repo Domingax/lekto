@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import app.lekto.catalogue.androidCatalogueCovers
-import app.lekto.core.book.Library
+import app.lekto.core.book.LibraryServices
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.secret.AndroidSecretStore
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         // The one signal the shelf raises its import and removal on (issue #408),
         // created here so the library and the app hold the same instance.
         val changes = LocalChanges()
-        val library = androidBookLibrary(this, changes)
+        val books = androidBookLibrary(this, changes)
         val catalogue = androidCatalogue(this)
         val vocabulary = androidVocabulary(this)
         pronouncer = AndroidPronouncer(this)
@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
         ankiPermission = permission
         val anki = AnkiDroidBridge(applicationContext, permission)
         setContent {
-            LektoApp(library, changes, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
+            LektoApp(books, changes, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
         }
     }
 
@@ -110,7 +110,7 @@ private const val LIGHT_PAPER_LUMINANCE: Double = 0.5
 @Suppress("LongMethod", "LongParameterList") // The composition root wires each seam once; splitting scatters it.
 @Composable
 private fun LektoApp(
-    library: Library,
+    books: LibraryServices,
     changes: LocalChanges,
     catalogue: List<CatalogueEntry>,
     vocabulary: Vocabulary,
@@ -150,7 +150,8 @@ private fun LektoApp(
     App(
         AppEnvironment(
             segmenter = segmenter,
-            library = library,
+            library = books.library,
+            books = books.sessions,
             changes = changes,
             catalogue = catalogue,
             bookDownloader = bookDownloader,

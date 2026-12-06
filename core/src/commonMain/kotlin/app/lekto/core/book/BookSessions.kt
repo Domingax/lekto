@@ -33,6 +33,17 @@ interface BookSessions {
 
     /** Declares or undoes [bookId]'s **Finished** fact on its owner. */
     fun setFinished(bookId: String, finished: Boolean)
+
+    companion object {
+        /** A build or a surface with no reading path: every session is absent and every write is a no-op. */
+        val None: BookSessions = object : BookSessions {
+            override fun open(id: String): ReadingSession? = null
+
+            override fun savePosition(position: ReadingPosition, blocks: List<TextBlock>) = Unit
+
+            override fun setFinished(bookId: String, finished: Boolean) = Unit
+        }
+    }
 }
 
 /**

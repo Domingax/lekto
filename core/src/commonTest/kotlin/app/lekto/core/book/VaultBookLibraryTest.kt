@@ -315,8 +315,8 @@ class VaultBookLibraryTest :
             val library = newLibrary()
             val book = library.import("Lantern.epub", byteArrayOf(1))
 
-            library.imagePath(book.id, "one.png") shouldBe "books/${book.id}/images/one.png"
-            library.imagePath("sample:en", "one.png") shouldBe null
+            library.open(book.id)?.pictures?.path("one.png") shouldBe "books/${book.id}/images/one.png"
+            library.open("sample:en")?.pictures?.path("one.png") shouldBe null
         }
 
         test("the listing reports a positioned book's progress without decoding its text") {

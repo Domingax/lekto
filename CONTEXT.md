@@ -243,7 +243,7 @@ imported book whose facts sync, or the **Sample book**, for the one derived text
 the first launch demonstrates. A `sample:` identity belongs to the sample for
 ever, so it is never routed to the vault; the row's owner is what lets a surface
 count or sync the reader's own books without counting the sample.
-_Avoid_: Sample flag, source, origin
+_Avoid_: Sample flag, sample marker, row kind
 
 **Catalogue**:
 The books Lekto offers and does not own: the **Entries** shipped with the app, searched by title

@@ -164,34 +164,9 @@ internal class VaultBookLibrary(
         }
     }
 
-    /** The cover bytes stored for [bookId], re-derived from the original when missing (issue #259). */
-    fun cover(bookId: String): ByteArray? = assets.coverOf(bookId) ?: deriveCover(bookId)
-
-    /** The app-private platform path of [name]'s image for [bookId], or `null` when unaddressable (issue #389). */
-    fun imagePath(bookId: String, name: String): String? = assets.imagePath(bookId, name)
-
-    /**
-     * Re-derives a cover this device has never stored — a book that arrived by
-     * **Sync**, whose original is in the vault but whose derived store is empty —
-     * from the original's bytes, without rendering its text (issue #259). A book
-     * with no usable cover yields `null`, and the row keeps its language plaque.
-     */
-    private fun deriveCover(bookId: String): ByteArray? {
-        val book = vault.get(bookId)?.let { record -> runCatching { BookRecord.bookOf(record) }.getOrNull() }
-        val parser = book?.let { target -> parsers[target.format] }
-        val original = if (parser?.carriesCover == true) vault.getAttachment(book.id) else null
-        val cover = original?.let { bytes ->
-            parser?.let { textParser -> runCatching { textParser.cover(bytes) }.getOrNull() }
-        }
-        return cover?.also { bytes -> assets.putCover(bookId, bytes) }
-    }
-
     /** Where the user left off in the book with [bookId], or `null` when unread. */
     fun position(bookId: String): ReadingPosition? = vault.get(ReadingPositionRecord.idOf(bookId))
         ?.let { record -> runCatching { ReadingPositionRecord.positionOf(record) }.getOrNull() }
-
-    /** The **Resume snippet** stored for [bookId], or `null` when the last save had none. */
-    fun snippet(bookId: String): String? = assets.snippetOf(bookId)
 
     /** The reader's **Finished** declaration for [bookId], or `null` when they have not declared it (ADR-0038). */
     fun finished(bookId: String): FinishedBook? = vault.get(FinishedBookRecord.idOf(bookId))
@@ -275,14 +250,15 @@ internal class VaultBookLibrary(
      * with it (ADR-0016). An unknown [id] is a no-op, matching the vocabulary's
      * own "deleting an unsaved word is not an error".
      */
-    fun remove(id: String) {
-        if (vault.get(id) == null) return
+    fun remove(id: String): Boolean {
+        if (vault.get(id) == null) return false
         val now = seams.clock.now()
         assets.remove(id)
         removeWithTombstone(ReadingPositionRecord.idOf(id), now)
         removeWithTombstone(FinishedBookRecord.idOf(id), now)
         tombstones.put(Tombstone(id = id, updatedAt = now, deviceId = deviceId))
         vault.remove(id)
+        return true
     }
 
     /** Removes [recordId] if it exists, writing its tombstone first so the deletion can sync. */
@@ -347,7 +323,6 @@ private fun displayName(fileName: String): String = fileName.substringAfterLast(
 private fun booksIn(records: List<VaultRecord>): List<Book> = records
     .filter { record -> record.kind == BookRecord.KIND }
     .mapNotNull { record -> runCatching { BookRecord.bookOf(record) }.getOrNull() }
-    .sortedBy { book -> book.title.lowercase() }
 
 /**
  * Where each book was left off: the position record's body, keyed by its book id

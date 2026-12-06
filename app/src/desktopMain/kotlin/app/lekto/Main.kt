@@ -37,7 +37,7 @@ fun main() {
         // The one signal the shelf raises its import and removal on (issue #408),
         // created here so the library and the app hold the same instance.
         val changes = remember { LocalChanges() }
-        val library = remember(changes) { desktopBookLibrary(changes = changes) }
+        val books = remember(changes) { desktopBookLibrary(changes = changes) }
         val catalogue = remember { shippedCatalogue().orEmpty() }
         // The Catalogue's one HTTP seam (issue #361): one tap, one request, no queue.
         val bookDownloader = remember { JvmBookDownloader() }
@@ -89,7 +89,8 @@ fun main() {
             App(
                 AppEnvironment(
                     segmenter = IcuTextSegmenter(),
-                    library = library,
+                    library = books.library,
+                    books = books.sessions,
                     changes = changes,
                     catalogue = catalogue,
                     bookDownloader = bookDownloader,

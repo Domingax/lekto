@@ -53,11 +53,6 @@ class SampleWriter(
         write(TextKey.LIBRARY_SAMPLE_REMOVE_FAILED) { library.remove(bookId) }
     }
 
-    /** Clears the failure line, so the shelf is usable after a refusal. */
-    fun dismissFailure() {
-        failure = null
-    }
-
     @Suppress("TooGenericExceptionCaught") // Any write failure becomes one line; the shelf stays usable.
     private fun write(failed: TextKey, action: () -> Unit) {
         scope.launch {

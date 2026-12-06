@@ -96,8 +96,6 @@ class InMemoryLibrary(
     var readWhileLoading: Boolean = false
         private set
 
-    override val sessions: BookSessions get() = this
-
     @Synchronized
     override fun listing(): LibraryListing {
         readWhileLoading = isLoading()

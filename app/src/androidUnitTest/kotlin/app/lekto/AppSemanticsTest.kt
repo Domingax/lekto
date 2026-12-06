@@ -45,8 +45,10 @@ import app.lekto.core.CefrLevel
 import app.lekto.core.MasteryLevel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.artifact.ArtifactInstaller
+import app.lekto.core.book.BookSessions
 import app.lekto.core.book.Library
 import app.lekto.core.book.ReadingState
+import app.lekto.core.book.bookSessions
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.dictionary.DictionaryPackFormat
@@ -2853,38 +2855,47 @@ internal fun environment(
     anki: AnkiBridge? = null,
     ankiSettings: AnkiSettingsStore? = null,
     onResume: Flow<Unit> = emptyFlow(),
-) = AppEnvironment(
-    segmenter = WhitespaceTextSegmenter(),
-    library = library.let { shelf ->
-        if (shelf is InMemoryLibrary && samples != null) shelf.apply { shipSamples(samples) } else shelf
-    },
-    catalogue = catalogue,
-    bookDownloader = bookDownloader,
-    catalogueCovers = catalogueCovers,
-    guide = guide,
-    mastery = MasteryLookup.AllKnown,
-    lemmas = lemmas,
-    vocabulary = vocabulary,
-    readerLevels = readerLevels,
-    languageSettings = languageSettings,
-    systemLanguage = systemLanguage,
-    readingPreferences = readingPreferences,
-    appTheme = appTheme,
-    pickFile = pickFile,
-    dictionary = dictionary,
-    languages = languages,
-    difficulty = difficulty,
-    pronouncer = pronouncer,
-    openUrl = openUrl,
-    vaultTransfer = vaultTransfer,
-    secrets = secrets,
-    llm = llm,
-    offlineTranslation = offlineTranslation,
-    sync = sync,
-    anki = anki,
-    ankiSettings = ankiSettings,
-    onResume = onResume,
-)
+): AppEnvironment {
+    val changes = LocalChanges()
+    val shelf = library.let { target ->
+        if (target is InMemoryLibrary && samples != null) target.apply { shipSamples(samples) } else target
+    }
+    // The reader's seam over the same fake, built the way the composition root
+    // builds it over the real owners (issue #408).
+    val sessions = (shelf as? BookSessions)?.let { seam -> bookSessions(seam, null, changes) } ?: BookSessions.None
+    return AppEnvironment(
+        segmenter = WhitespaceTextSegmenter(),
+        library = shelf,
+        books = sessions,
+        changes = changes,
+        catalogue = catalogue,
+        bookDownloader = bookDownloader,
+        catalogueCovers = catalogueCovers,
+        guide = guide,
+        mastery = MasteryLookup.AllKnown,
+        lemmas = lemmas,
+        vocabulary = vocabulary,
+        readerLevels = readerLevels,
+        languageSettings = languageSettings,
+        systemLanguage = systemLanguage,
+        readingPreferences = readingPreferences,
+        appTheme = appTheme,
+        pickFile = pickFile,
+        dictionary = dictionary,
+        languages = languages,
+        difficulty = difficulty,
+        pronouncer = pronouncer,
+        openUrl = openUrl,
+        vaultTransfer = vaultTransfer,
+        secrets = secrets,
+        llm = llm,
+        offlineTranslation = offlineTranslation,
+        sync = sync,
+        anki = anki,
+        ankiSettings = ankiSettings,
+        onResume = onResume,
+    )
+}
 
 /** An **Offline translator** wiring whose model screen a settings flow can open (issue #370). */
 private fun offlineTranslationServices(): OfflineTranslationServices {

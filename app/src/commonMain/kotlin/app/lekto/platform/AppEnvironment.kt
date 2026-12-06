@@ -3,6 +3,7 @@ package app.lekto.platform
 import app.lekto.LocalChanges
 import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.MasteryLookup
+import app.lekto.core.book.BookSessions
 import app.lekto.core.book.Library
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
@@ -60,6 +61,12 @@ data class AppEnvironment(
      * build has a shelf, even one that ships no sample.
      */
     val library: Library,
+    /**
+     * The reader's per-book operations over the same owners (issue #387), built
+     * by the same factory as [library] so the two cannot hold different stores
+     * (issue #408).
+     */
+    val books: BookSessions = BookSessions.None,
     /**
      * The one signal a local write raises, created by the platform entry point
      * because the **Library** must hold it when it is built (issue #408). The

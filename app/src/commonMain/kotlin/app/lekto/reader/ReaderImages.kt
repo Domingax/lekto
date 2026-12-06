@@ -45,9 +45,15 @@ fun interface BookImageLoader {
  * the session carries the app-private address of each picture, and this app
  * decodes it with its own platform.
  */
-internal fun BookPictures.loader(): BookImageLoader = BookImageLoader { name ->
-    path(name)?.let { stored -> runCatching { decodeImageBitmap(stored) }.getOrNull() }
-}
+internal fun BookPictures.loader(): BookImageLoader = BookImageLoader { name -> decodeStoredImage(path(name)) }
+
+/**
+ * Decodes the image at [path], or `null` when there is no path or the platform
+ * cannot read it. The one decoding rule the reader's pictures and the shelf's
+ * covers share (issue #408).
+ */
+internal fun decodeStoredImage(path: String?): ImageBitmap? =
+    path?.let { stored -> runCatching { decodeImageBitmap(stored) }.getOrNull() }
 
 /**
  * Decodes the picture at the app-private [path], or `null` when it is not an

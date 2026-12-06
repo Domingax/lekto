@@ -50,7 +50,7 @@ class ResumeSnippetLibraryTest :
 
             library.savePosition(ReadingPosition(book.id, secondParagraphOffset(paragraphs)), paragraphs)
 
-            library.snippet(book.id) shouldBe "The boats came home."
+            library.listing().rowOf(book.id)?.snippet shouldBe "The boats came home."
             derived.get("books/${book.id}/snippet.txt")?.decodeToString() shouldBe "The boats came home."
         }
 
@@ -61,7 +61,7 @@ class ResumeSnippetLibraryTest :
             library.savePosition(ReadingPosition(book.id, secondParagraphOffset(paragraphs)), paragraphs)
             library.savePosition(ReadingPosition(book.id, 0), paragraphs)
 
-            library.snippet(book.id) shouldBe "The lantern burned."
+            library.listing().rowOf(book.id)?.snippet shouldBe "The lantern burned."
         }
 
         test("a position past the last paragraph removes the snippet") {
@@ -73,7 +73,7 @@ class ResumeSnippetLibraryTest :
 
             library.savePosition(ReadingPosition(book.id, blocks.renderedLength() + 1), blocks)
 
-            library.snippet(book.id) shouldBe null
+            library.listing().rowOf(book.id)?.snippet shouldBe null
             derived.get("books/${book.id}/snippet.txt") shouldBe null
         }
 
@@ -84,7 +84,7 @@ class ResumeSnippetLibraryTest :
 
             library.savePosition(ReadingPosition(book.id, offset = 0))
 
-            library.snippet(book.id) shouldBe null
+            library.listing().rowOf(book.id)?.snippet shouldBe null
         }
 
         test("deleting a book removes its snippet with its text") {
@@ -96,7 +96,7 @@ class ResumeSnippetLibraryTest :
             library.remove(book.id)
 
             derived.paths() shouldBe emptyList()
-            library.snippet(book.id) shouldBe null
+            library.listing().rowOf(book.id)?.snippet shouldBe null
         }
 
         test("a snippet never enters a vault export") {
@@ -107,7 +107,7 @@ class ResumeSnippetLibraryTest :
 
             library.savePosition(ReadingPosition(book.id, offset = 0), blocks)
 
-            library.snippet(book.id) shouldBe "SNIPPET-BYTES-MARKER"
+            library.listing().rowOf(book.id)?.snippet shouldBe "SNIPPET-BYTES-MARKER"
             vault.exportBundle().decodeToString().contains("SNIPPET-BYTES-MARKER") shouldBe false
         }
     })

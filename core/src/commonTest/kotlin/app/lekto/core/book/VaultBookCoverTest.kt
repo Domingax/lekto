@@ -15,7 +15,9 @@ import app.lekto.testkit.InMemoryVaultStore
 import app.lekto.testkit.deterministicSeams
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 
 /**
  * A book's cover is a **Derived asset** (ADR-0005): written with its text,
@@ -74,19 +76,21 @@ class VaultBookCoverTest :
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
             DerivedAssetStore(files).get("books/${book.id}/cover") shouldBe null
-            library.cover(book.id) shouldBe null
+            library.listing().rowOf(book.id)?.coverPath shouldBe null
         }
 
-        test("the library hands back the stored cover") {
+        test("the listing hands back the stored cover's address") {
             val files = InMemoryVaultFileSystem()
             val library = libraryOver(files)
             val book = library.import("Book.epub", byteArrayOf(1, 2, 3))
 
-            library.cover(book.id)?.contentEquals(cover) shouldBe true
-            library.cover("absent") shouldBe null
+            val path = library.listing().rowOf(book.id)?.coverPath
+            assertNotNull(path)
+            DerivedAssetStore(files).get("books/${book.id}/cover")?.contentEquals(cover) shouldBe true
+            library.listing().rowOf("absent") shouldBe null
         }
 
-        test("a book synced to a fresh device derives its cover on first read") {
+        test("a book synced to a fresh device gains its cover address when it is first opened") {
             val vault = InMemoryVaultStore()
             val book = libraryOver(InMemoryVaultFileSystem(), vault).import("Book.epub", byteArrayOf(1, 2, 3))
 
@@ -94,8 +98,12 @@ class VaultBookCoverTest :
             val fresh = InMemoryVaultFileSystem()
             val synced = libraryOver(fresh, vault)
             DerivedAssetStore(fresh).get("books/${book.id}/cover") shouldBe null
+            // Listing measures the store; it never re-derives a book's art.
+            synced.listing().rowOf(book.id)?.coverPath shouldBe null
 
-            synced.cover(book.id)?.contentEquals(cover) shouldBe true
+            synced.open(book.id)
+
+            synced.listing().rowOf(book.id)?.coverPath shouldNotBe null
             DerivedAssetStore(fresh).get("books/${book.id}/cover")?.contentEquals(cover) shouldBe true
         }
 

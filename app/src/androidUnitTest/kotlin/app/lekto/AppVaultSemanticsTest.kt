@@ -162,7 +162,7 @@ private fun libraryOver(
     seams = deterministicSeams(),
     deviceId = DeviceId("test-device"),
     changes = changes,
-)
+).library
 
 /** A book record the way an import stores it, so the library can list it. */
 private fun bookRecord(id: String, title: String): VaultRecord = BookRecord.of(

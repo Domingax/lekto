@@ -25,13 +25,13 @@ class DesktopLibraryTest {
     fun theLibraryImportsAndOpensABookOverTheDesktopVault() {
         val root = Files.createTempDirectory("lekto-desktop-library").toFile().resolve("vault")
         try {
-            val library = desktopBookLibrary(root, LocalChanges())
+            val services = desktopBookLibrary(root, LocalChanges())
 
-            val book = library.import("article.txt", "Bonjour le monde.".encodeToByteArray())
+            val book = services.library.import("article.txt", "Bonjour le monde.".encodeToByteArray())
 
-            assertEquals(listOf(book), library.listing().rows.map { row -> row.book })
+            assertEquals(listOf(book), services.library.listing().rows.map { row -> row.book })
             assertEquals(BookFormat.TXT, book.format)
-            assertEquals("Bonjour le monde.", library.sessions.open(book.id)?.text?.plainText())
+            assertEquals("Bonjour le monde.", services.sessions.open(book.id)?.text?.plainText())
         } finally {
             root.parentFile.deleteRecursively()
         }

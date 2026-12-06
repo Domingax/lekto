@@ -3,8 +3,8 @@ package app.lekto
 import app.lekto.core.Seams
 import app.lekto.core.book.BookFormat
 import app.lekto.core.book.JsonSampleDismissedStore
-import app.lekto.core.book.Library
-import app.lekto.core.book.SampleShelf
+import app.lekto.core.book.LibraryServices
+import app.lekto.core.book.SampleServices
 import app.lekto.core.book.bookLibrary
 import app.lekto.core.epub.EpubParser
 import app.lekto.core.sample.shippedSampleCatalogue
@@ -38,7 +38,7 @@ import java.io.File
  *   a removal on, created by the entry point so the signal and the shelf hold the
  *   same instance.
  */
-fun desktopBookLibrary(root: File = desktopVaultRoot(), changes: VaultChangeListener): Library = bookLibrary(
+fun desktopBookLibrary(root: File = desktopVaultRoot(), changes: VaultChangeListener): LibraryServices = bookLibrary(
     vault = JsonVaultStore(JvmVaultFileSystem(root)),
     derived = DerivedAssetStore(JvmVaultFileSystem(File(root.parentFile, "derived"))),
     parsers = desktopParsers(),
@@ -46,7 +46,7 @@ fun desktopBookLibrary(root: File = desktopVaultRoot(), changes: VaultChangeList
     seams = Seams.system(),
     deviceId = DeviceIdFile(File(root.parentFile, "device-id")).get(),
     changes = changes,
-    sample = desktopSampleShelf(root),
+    sample = desktopSampleServices(root),
 )
 
 /**
@@ -55,9 +55,9 @@ fun desktopBookLibrary(root: File = desktopVaultRoot(), changes: VaultChangeList
  * `settings/`. `null` when this build ships no readable catalogue, so a stripped
  * build simply has no sample.
  */
-private fun desktopSampleShelf(root: File): SampleShelf? {
+private fun desktopSampleServices(root: File): SampleServices? {
     val catalogue = shippedSampleCatalogue() ?: return null
-    return SampleShelf(
+    return SampleServices(
         catalogue = catalogue,
         dismissed = JsonSampleDismissedStore(JvmVaultFileSystem(File(root.parentFile, "settings"))),
     )
