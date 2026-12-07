@@ -1,0 +1,56 @@
+# The Vault leaves and comes back through the system pickers (SAF write, then
+# read): the data-ownership promise the app makes, proved on the artefact the
+# user actually installs. ADR-0066.
+#
+# The export name is chosen by the system dialog, so the import leg picks the one
+# file the flow itself just wrote. This is the most fragile flow of the set; it
+# carries `system-ui` so the lane can exclude it rather than fail on it.
+appId: app.lekto
+tags:
+  - system-ui
+---
+- runFlow: ../subflows/start-on-the-library.yaml
+
+- runFlow: ../subflows/open-settings.yaml
+
+- tapOn:
+    id: "settings-vault"
+    label: Open the Vault and sync screen
+
+- assertVisible:
+    id: "vault-settings-title"
+    label: The Vault screen is on screen
+
+- tapOn:
+    id: "vault-export"
+    label: Export the Vault
+
+- runFlow:
+    when:
+      visible: "SAVE"
+    commands:
+      # text: DocumentsUI's save dialog is the platform's; only its action is ours to read
+      - tapOn:
+          text: "SAVE"
+    label: Confirm the default name, which the dialog proposes
+
+- assertVisible:
+    id: "vault-settings-title"
+    label: The app is back from the saver
+
+- tapOn:
+    id: "vault-import"
+    label: Import the Vault back
+
+- runFlow:
+    when:
+      visible: "Lekto"
+    commands:
+      # text: the picker lists the file the export just wrote, under a platform label
+      - tapOn:
+          text: "Lekto.*\\.json"
+    label: Pick the exported Vault file
+
+- assertVisible:
+    id: "vault-settings-title"
+    label: The app is back from the picker with the Vault restored

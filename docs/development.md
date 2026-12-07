@@ -24,6 +24,8 @@ the JDK; a clean checkout needs only a JVM. Change a version in the catalog.
 ./gradlew koverXmlReport                 # merged coverage report
 ./gradlew ktlintFormat                   # format the tree in place
 scripts/ci-wait 123                      # block on a PR's checks, then print them
+scripts/maestro-install                  # the pinned E2E CLI, digest checked
+scripts/maestro-run e2e/flows --include-tags core   # the E2E flows, phone first, emulator else
 ```
 
 `check` builds every module, runs every JVM suite and enforces ktlint and detekt.
@@ -169,6 +171,7 @@ never when it finds issues.
 | Offline translator | `integrations/offline-translation/src/jvmTest` | `:integrations:offline-translation:jvmTest` | a JVM |
 | Offline translator on Android | `integrations/offline-translation/src/androidHostTest` | `:integrations:offline-translation:testAndroidHostTest` | a JVM + an Android SDK |
 | Android instrumented | `app/androidInstrumentedTest` | `:app:connectedCheck` | an emulator (nightly) |
+| E2E flows | `e2e/flows` | `maestro test` in `e2e-android.yml` | an emulator (API 34) |
 
 The Android host lanes require the SDK. Without one, the modules build as JVM-only
 and those lanes are skipped; `check` still runs the rest.
@@ -180,10 +183,10 @@ is:
 
 | Moment | Lanes | How |
 | ------ | ----- | --- |
-| Iteration | touched desktop suite, its Android twin class, architecture, ktlint and detekt | targeted `--tests` calls |
+| Iteration | touched desktop suite, its Android twin class, architecture, ktlint and detekt — plus `scripts/maestro-run` when the question is about the device | targeted `--tests` calls |
 | Landing | every lane plus the goldens | `LEKTO_FINAL_GATE=1 scripts/gradlew-locked check -Proborazzi.test.verify=true` |
 | CI | every lane plus coverage and the unsigned release APK | the `fast` lane in `.github/workflows/ci.yml` |
-| Nightly | instrumented Android | `nightly.yml` on an emulator |
+| Nightly | instrumented Android, and the E2E `core` flows | `nightly.yml` on an emulator |
 
 The Android host lanes are 46 % of the test time (161 s of 351 s on the last full
 run), so iteration runs only the twin class of the screen it touched, not the
@@ -249,6 +252,67 @@ a device run stays manual.
 Robolectric (MIT) and JUnit 4 (EPL-1.0) are test-scope and never linked into the
 shipped application. The first host run downloads Robolectric's `android-all`
 runtime from Maven Central; later runs reuse it.
+
+## E2E lane (Android)
+
+The E2E lane drives the **installed app** on a real Android runtime with Maestro
+(Apache-2.0), through the platform's accessibility tree rather than Compose's test
+APIs (ADR-0066). It reaches what Robolectric cannot, because Robolectric runs
+inside the process: the system file picker, a kill and a relaunch, and the signed
+APK a user downloads.
+
+`e2e/flows/` holds one flow per journey and `e2e/subflows/` the sequences they
+share. Each top-level flow declares `appId` and `tags`; `core` is the three that
+never leave the app and `system-ui` the two that drive DocumentsUI, so
+`--include-tags` can exclude a platform app's failure instead of reading it as the
+app's.
+
+A selector is an `id:` naming a Compose `testTag`, which `MainActivity` publishes
+to the platform with `testTagsAsResourceId`. **App language** is the device's until
+the reader chooses one, so a flow never selects by visible text unless the copy is
+the subject; that exception carries its reason inline as `# text: <reason>`. The
+`architecture` suite enforces the whole contract: a flow outside the two
+directories, a top-level flow with no tags, a subflow with tags, a visible-text
+selector without a reason, and an `id:` no production `_TAG` publishes each fail
+`check`. Every step carries a `label:`, which is what a failing step reads as in
+the JUnit report.
+
+Three things are worth knowing before writing a flow:
+
+- the reader draws a whole page as one `Text` and resolves the word under the
+  finger from its layout, so a word is tapped by **point**, in a flow tagged
+  `geometry`; a layout change moves it, which is the Maestro analogue of a golden.
+  The point is computed on a 1080×2400 Pixel-class screen — the local AVD profile
+  and a Pixel 6a have both run it — so another device moves the coordinates, not
+  the tags;
+- `maestro test` exits zero when `--include-tags` selects nothing, so the lane
+  reads its JUnit report and fails a run that played no flow — the defect
+  `HarnessSelfTest` catches in the Kotlin suites;
+- a failing step leaves a screenshot, the view hierarchy and the logcat under
+  `build/maestro/`, uploaded as `e2e-failure` on a red run.
+
+`e2e/maestro-version.txt` and `e2e/maestro-sha256.txt` pin the CLI;
+`scripts/maestro-install` refuses an archive whose digest disagrees, the way
+`appimage.sh` takes its pinned `appimagetool`. The CLI sits outside the Gradle
+licence gate, which reads dependency metadata only, so the pin is a hand-reviewed
+exception ([dependencies.md](dependencies.md)).
+
+The lane is a **release gate, never a pull-request gate**: `nightly.yml` runs
+`core` on the debug APK, and the same flows join `release.yml` on the signed APK
+once the spike has earned it. The exit criteria are in ADR-0066.
+
+Locally, `scripts/maestro-run` takes the device: a plugged-in phone with USB
+debugging wins over an emulator, because it is the hardware a user holds and needs
+no boot; `lekto-emulator` starts the pinned API 34 profile when nothing is
+attached. A `geometry` flow taps a point computed on a 1080×2400 Pixel-class
+screen, so another device may need the coordinates moved, not the tags.
+
+During a change the lane is an **instrument before it is a gate**: a scratch flow
+under `e2e/spike/` (gitignored, not policed by the rules) reproduces a bug, reads
+the real hierarchy, or proves a behaviour on the device, and `maestro record`
+turns it into a video. It does not replace a targeted Compose suite — seconds
+against tens of seconds, on a question the host lane already answers — and a
+scratch flow either moves to `e2e/flows/` or is deleted.
 
 ## Golden images
 
@@ -372,6 +436,7 @@ Every change lands with a test at the level its surface demands.
 | Logic in `app` with no Compose — a controller or holder | plain JVM test, no Android twin (the twin rule covers `*SemanticsTest` only) | `app/desktopTest` |
 | A visual or layout change | + screenshot golden | `app`, on the PR lane |
 | Android platform glue | Robolectric host test | `androidHostTest` (core), `androidUnitTest` (app) |
+| A journey across screens, or a device-only integration — SAF, the picker, a restart | E2E flow over `id:` tags | `e2e/flows` |
 | An architectural boundary or naming convention | architecture rule test, plus a synthetic violation | `architecture/src/test` |
 | A bug | regression test at the seam where it occurs | wherever that seam lives |
 | The dictionary-pack transform | canonical golden + built-twice byte hash | `tools/dictionaries/src/test` |
@@ -469,6 +534,7 @@ same filter keeps the lanes off a release tag, which `release.yml` covers.
 | `guide` | pull request; push to `main` when the guide changed | `npm ci`, `npm test`, `npm run check:licences` and `npm run build` in `guide/` |
 | `release` (`release.yml`) | version tag, manual | jpackage on Windows and both macOS architectures, `createDistributable` + `appimage.sh` on Linux, the signed Android APK on Linux, then `gh release create` |
 | `instrumented` (`nightly.yml`) | schedule, manual | `./gradlew :app:connectedCheck` on an emulator |
+| `e2e` (`e2e-android.yml`) | nightly, via `nightly.yml`; the release lane joins it | `maestro test e2e/flows --include-tags core` on API 34 |
 | `catalogue` (`catalogue-refresh.yml`) | schedule monthly, manual | `./gradlew :tools:catalogue:run`, then a pull request with the rewritten asset; see [`catalogue-pipeline.md`](catalogue-pipeline.md#monthly-refresh) |
 
 `fast`, `licences`, `sonar` and `guide` gate merging: branch protection on `main`

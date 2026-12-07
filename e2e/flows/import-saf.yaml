@@ -1,0 +1,51 @@
+# Import a book through the system file picker (SAF), the one path the host lane
+# cannot reach. ADR-0066.
+#
+# The workflow pushes the fixture the parser tests already use to the device's
+# Download folder.
+#
+# The picker is driven through its drawer, because its search is scoped to the
+# folder already open ("No matches in Recent"), and its package differs by image
+# (`com.android.documentsui`, `com.google.android.documentsui`) — hence the regex
+# ids. Only two kinds of text are read, both with a reason below; everything else
+# is an id. That is why this flow is `system-ui`.
+appId: app.lekto
+tags:
+  - system-ui
+---
+- runFlow: ../subflows/start-on-the-library.yaml
+
+- tapOn:
+    id: "library-empty-import"
+    label: Open the system file picker
+
+- runFlow:
+    when:
+      visible:
+        id: ".*documentsui:id/drawer_edge"
+    commands:
+      - tapOn:
+          id: ".*documentsui:id/drawer_edge"
+    label: Open the picker's drawer, where the folders are named
+
+# text: the drawer names the folder in the device's language ("Downloads", "Téléchargements")
+- tapOn:
+    text: "Downloads|Téléchargements"
+    label: Go to the folder the fixture was pushed into
+
+# text: the row shows the fixture's own name, which no translation touches
+- extendedWaitUntil:
+    visible: "pg1952\\.epub"
+    timeout: 15000
+    label: The folder lists the fixture
+
+# text: the same row, now that it is on screen
+- tapOn:
+    text: "pg1952\\.epub"
+    label: Pick the pushed book
+
+- extendedWaitUntil:
+    visible:
+      id: "library-list"
+    timeout: 30000
+    label: The imported book is on the shelf

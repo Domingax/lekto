@@ -5,12 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import app.lekto.catalogue.androidCatalogueCovers
@@ -72,7 +77,22 @@ class MainActivity : ComponentActivity() {
         ankiPermission = permission
         val anki = AnkiDroidBridge(applicationContext, permission)
         setContent {
-            LektoApp(books, changes, catalogue, vocabulary, pronouncer, systemLanguage, anki, ::applyWindowPaper)
+            // The E2E lane (ADR-0066) drives the installed app through the platform's
+            // accessibility tree, which reads resource ids and never Compose's test
+            // tags. Published on the root, every `Modifier.testTag` below becomes one,
+            // so a black-box flow selects the same nodes the Compose suites do.
+            Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                LektoApp(
+                    books,
+                    changes,
+                    catalogue,
+                    vocabulary,
+                    pronouncer,
+                    systemLanguage,
+                    anki,
+                    ::applyWindowPaper,
+                )
+            }
         }
     }
 

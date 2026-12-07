@@ -1,0 +1,90 @@
+# The E2E lane (ADR-0066): Maestro drives the *installed* app on a real Android
+# runtime — the system file picker, a kill and a relaunch, the artefact a user
+# actually downloads — which Robolectric cannot reach because it runs inside the
+# process.
+#
+# It is a release gate, never a pull-request gate: a flow that fails here stops a
+# publication, and a flow that flakes costs a rerun rather than a red branch.
+# `nightly.yml` calls it on the debug APK for the signal; `release.yml` calls it on
+# the signed APK (once the spike has earned it, ADR-0066) for the promise.
+name: e2e-android
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The uploaded artifact holding the APK to install.
+        type: string
+        default: android-debug
+      apk:
+        description: The APK's path inside the downloaded artifact.
+        type: string
+        default: "*.apk"
+      tags:
+        description: The Maestro tags to run, comma separated.
+        type: string
+        default: core
+
+permissions:
+  contents: read
+
+jobs:
+  flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.artifact }}
+          path: build/e2e
+      - name: Install the pinned Maestro CLI
+        run: |
+          bin="$(scripts/maestro-install "$RUNNER_TEMP/maestro")"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The driver is installed onto the device on first use, and a cold runner
+      # misses the 15 s default.
+      - name: Run the flows on an emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+          # Local-first project: no telemetry leaves the runner.
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+        with:
+          api-level: 34
+          arch: x86_64
+          script: |
+            set -euo pipefail
+            apk="$(ls build/e2e/${{ inputs.apk }} | head -n 1)"
+            adb install -r "$apk"
+            maestro test e2e/flows \
+              --include-tags "${{ inputs.tags }}" \
+              --format junit \
+              --output build/maestro/report.xml \
+              --test-output-dir build/maestro/artifacts \
+              --debug-output build/maestro/debug
+            # Maestro exits 0 on a run that selected no flow, so a mistyped tag
+            # would leave the lane green forever. The report is what actually ran.
+            ran="$(grep -c '<testcase ' build/maestro/report.xml || true)"
+            if [[ "${ran:-0}" -lt 1 ]]; then
+              echo "::error::Maestro selected no flow for tags '${{ inputs.tags }}'"
+              exit 1
+            fi
+      # A failed step's screenshot and view hierarchy are what a person needs to
+      # repair the flow; the logcat is what tells a flake from a crash.
+      - name: Keep the failing steps
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failure
+          path: build/maestro/**
+          if-no-files-found: warn

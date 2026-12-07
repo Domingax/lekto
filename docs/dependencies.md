@@ -23,6 +23,14 @@ by Gradle, so they sit outside this licence gate; their pinned address, digest a
 Apache-2.0 attribution are recorded in
 [ADR-0059](adr/0059-offline-translator-sits-beside-the-provider.md).
 
+The **E2E lane**'s Maestro CLI (Apache-2.0) is downloaded by a workflow, not
+resolved by Gradle, so the gate cannot see it either. Its version and its
+SHA-256 are pinned in `e2e/maestro-version.txt` and `e2e/maestro-sha256.txt`, and
+`scripts/maestro-install` refuses an archive whose digest disagrees. A bump is a
+hand-reviewed change in those two files — the discipline
+`tools/packaging/appimage.sh` applies to `appimagetool`
+([ADR-0066](adr/0066-the-installed-app-is-proved-by-black-box-flows.md)).
+
 ## Vulnerability alerts
 
 Vulnerability alerts are enabled once per repository with

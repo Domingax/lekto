@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Runs the E2E flows against the device that is actually connected (ADR-0066).
+#
+# A plugged-in phone with USB debugging wins over an emulator: it is the hardware
+# a user holds, it needs no boot, and it catches what a virtual GPU and a virtual
+# sensor set cannot. The emulator is the fallback, and `lekto-emulator` starts the
+# pinned API 34 profile when nothing is connected.
+#
+# `adb` and `maestro` both refuse to guess between two devices, so the choice is
+# made once here and passed to Maestro explicitly.
+#
+# Usage: scripts/maestro-run [--install <apk>] <flow-or-directory>...
+set -euo pipefail
+
+install_apk=""
+if [[ "${1:-}" == "--install" ]]; then
+    install_apk="${2:?--install needs an apk}"
+    shift 2
+fi
+
+if [[ $# -eq 0 ]]; then
+    echo "usage: scripts/maestro-run [--install <apk>] <flow-or-directory>..." >&2
+    exit 2
+fi
+
+# `device` only: an `offline` or `unauthorized` serial would fail later, with a
+# message about a flow rather than about a cable.
+mapfile -t attached < <(adb devices | awk '$2 == "device" { print $1 }')
+
+physical=()
+emulators=()
+for serial in "${attached[@]}"; do
+    if [[ "$serial" == emulator-* ]]; then
+        emulators+=("$serial")
+    else
+        physical+=("$serial")
+    fi
+done
+
+if [[ ${#physical[@]} -gt 0 ]]; then
+    serial="${physical[0]}"
+    echo "using the connected phone: $serial"
+elif [[ ${#emulators[@]} -gt 0 ]]; then
+    serial="${emulators[0]}"
+    echo "no phone connected; using the emulator: $serial"
+else
+    echo "no device: plug in a phone with USB debugging, or run \`lekto-emulator\`" >&2
+    exit 1
+fi
+
+if [[ -n "$install_apk" ]]; then
+    echo "installing $install_apk"
+    adb -s "$serial" install -r "$install_apk" >/dev/null
+fi
+
+# Maestro's own report line names the flow; the analytics opt-out keeps a
+# local-first project's test runs off a vendor's servers.
+MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
+    exec maestro --device "$serial" test "$@"

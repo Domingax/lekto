@@ -1,0 +1,11 @@
+# The path to Settings, shared by the flows that start there. A subflow declares
+# no tags, so `--include-tags` can never run it as a test (ADR-0066).
+appId: app.lekto
+---
+- tapOn:
+    id: "shell-section-settings"
+    label: Open Settings
+
+- assertVisible:
+    id: "settings-title"
+    label: Settings is on screen

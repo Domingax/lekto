@@ -1,0 +1,48 @@
+# The app's own settings are app-private documents (ADR-0034, ADR-0036): they
+# survive a restart and never travel with the Vault. ADR-0066.
+appId: app.lekto
+tags:
+  - core
+---
+- runFlow: ../subflows/start-on-the-library.yaml
+
+- runFlow: ../subflows/open-settings.yaml
+
+- tapOn:
+    id: "settings-appearance"
+    label: Open Appearance
+
+- assertVisible:
+    id: "appearance-title"
+    label: The Appearance screen is on screen
+
+- tapOn:
+    id: "appearance-sepia"
+    label: Choose the Sepia theme
+
+- tapOn:
+    id: "appearance-back"
+    label: Return to Settings
+
+- tapOn:
+    id: "settings-app-language"
+    label: Open the App language picker
+
+- tapOn:
+    id: "app-language-fr"
+    label: Choose French
+
+- tapOn:
+    id: "app-language-back"
+    label: Return to Settings
+
+- launchApp
+
+# text: the App language is the subject here, so the copy is the behaviour
+- tapOn:
+    text: "Réglages"
+    label: The shell reads French after the restart
+
+- assertVisible:
+    id: "settings-title"
+    label: The chosen language survived the restart
