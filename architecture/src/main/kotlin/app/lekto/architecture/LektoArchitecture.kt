@@ -35,6 +35,10 @@ object Rules {
     const val APP_ENVIRONMENT = "app-environment"
     const val DEPENDABOT_WATCH = "dependabot-watch"
     const val ENGINE_ISOLATION = "engine-isolation"
+    const val E2E_FLOW_PLACEMENT = "e2e-flow-placement"
+    const val E2E_FLOW_HEADER = "e2e-flow-header"
+    const val E2E_STRING_SELECTOR = "e2e-string-selector"
+    const val E2E_UNKNOWN_TAG = "e2e-unknown-tag"
 }
 
 /**
@@ -164,6 +168,7 @@ object LektoArchitecture {
         addAll(HandCursorRules.check(repository))
         addAll(PressAnswerRules.check(repository))
         addAll(EngineIsolationRules.check(repository))
+        addAll(E2eFlowRules.check(repository))
     }
 
     private fun checkModulePolicies(repository: Repository): List<Violation> {

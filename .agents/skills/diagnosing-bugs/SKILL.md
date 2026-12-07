@@ -27,6 +27,7 @@ Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give
 2. **Curl / HTTP script** against a running dev server.
 3. **CLI invocation** with a fixture input, diffing stdout against a known-good snapshot.
 4. **Headless browser script** (Playwright / Puppeteer) that drives the UI and asserts on DOM/console/network.
+   - **(Lekto) Device flow**, for a bug only the installed app shows — a Compose screen on a real Android runtime, the system file picker, a permission prompt, a kill and a relaunch. `scripts/maestro-run e2e/spike/<bug>.yaml` gives the red/green signal, and `maestro hierarchy` tells you which screen is actually up. See `.agents/skills/maestro-e2e/SKILL.md`; the scratch flow lives in the gitignored `e2e/spike/` and is deleted once the bug is fixed.
 5. **Replay a captured trace.** Save a real network request / payload / event log to disk; replay it through the code path in isolation.
 6. **Throwaway harness.** Spin up a minimal subset of the system (one service, mocked deps) that exercises the bug code path with a single function call.
 7. **Property / fuzz loop.** If the bug is "sometimes wrong output", run 1000 random inputs and look for the failure mode.

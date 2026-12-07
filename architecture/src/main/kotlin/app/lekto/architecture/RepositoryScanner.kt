@@ -32,7 +32,23 @@ object RepositoryScanner {
                 scanSources(root, module.path)
             },
             buildFiles(root, modules),
+            flowFiles(root),
         )
+    }
+
+    /**
+     * The Maestro flows, as text (ADR-0066). The architecture suite cannot reach
+     * them through [KotlinSource], and their selectors are a contract with the
+     * app's test tags that nothing compiles, so the rule reads them as values the
+     * way [buildFiles] reads the build scripts.
+     */
+    private fun flowFiles(root: File): Map<String, String> {
+        val e2e = File(root, E2E_DIRECTORY)
+        if (!e2e.isDirectory) return emptyMap()
+        return e2e.walkTopDown()
+            .filter { file -> file.isFile && file.extension == FLOW_EXTENSION }
+            .associate { file -> file.relativeTo(root).invariantSeparatorsPath to file.readText() }
+            .toSortedMap()
     }
 
     private fun buildFiles(root: File, modules: List<Module>): Map<String, String> = modules.associate { module ->
@@ -106,6 +122,8 @@ object RepositoryScanner {
 
     private const val SETTINGS_FILE = "settings.gradle.kts"
     private const val KOTLIN_EXTENSION = "kt"
+    private const val E2E_DIRECTORY = "e2e"
+    private const val FLOW_EXTENSION = "yaml"
     private const val NPM_MANIFEST = "package.json"
     private const val WORKFLOWS_DIRECTORY = ".github/workflows"
     private const val GRADLE_ECOSYSTEM = "gradle"

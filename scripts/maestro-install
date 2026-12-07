@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Installs the pinned Maestro CLI for the E2E lane (ADR-0066).
+#
+# The Gradle licence gate reads dependency metadata, so it cannot see a binary a
+# workflow downloads. The version and the digest therefore live in `e2e/`, are
+# reviewed there, and are checked here: `tools/packaging/appimage.sh` takes the
+# pinned appimagetool the same way. A version bump is two edits that must agree,
+# and a digest that does not is a failed download, not a silent upgrade.
+#
+# Requirements: curl, sha256sum, unzip.
+# Usage: scripts/maestro-install [<install-dir>]   (default: ~/.local/share/maestro)
+# Prints the directory to put on PATH.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+version="$(tr -d '[:space:]' < "$root/e2e/maestro-version.txt")"
+digest="$(tr -d '[:space:]' < "$root/e2e/maestro-sha256.txt")"
+# Not ~/.maestro: Maestro keeps its own run output under that name.
+install_dir="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/maestro}"
+
+if [[ -z "$version" || -z "$digest" ]]; then
+    echo "e2e/maestro-version.txt and e2e/maestro-sha256.txt must both name a pinned release" >&2
+    exit 1
+fi
+
+archive="$(mktemp -d)/maestro.zip"
+trap 'rm -rf "$(dirname "$archive")"' EXIT
+
+url="https://github.com/mobile-dev-inc/maestro/releases/download/cli-${version}/maestro.zip"
+echo "downloading maestro ${version}"
+curl -fsSL --retry 3 --retry-delay 2 -o "$archive" "$url"
+
+actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+if [[ "$actual" != "$digest" ]]; then
+    echo "maestro.zip sha256 ${actual} does not match the pinned ${digest}" >&2
+    exit 1
+fi
+
+mkdir -p "$install_dir"
+unzip -q -o "$archive" -d "$install_dir"
+
+bin="$install_dir/maestro/bin"
+if [[ ! -x "$bin/maestro" ]]; then
+    echo "the archive has no maestro/bin/maestro" >&2
+    exit 1
+fi
+
+echo "$bin"

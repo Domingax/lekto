@@ -1,0 +1,31 @@
+# The smoke the nightly emulator carried alone (AppInstrumentedTest): the app
+# launches on a real runtime and the shell navigates. ADR-0066.
+appId: app.lekto
+tags:
+  - core
+---
+- runFlow: ../subflows/start-on-the-library.yaml
+
+- tapOn:
+    id: "shell-section-vocabulary"
+    label: Open the Vocabulary section
+
+- assertVisible:
+    id: "vocabulary-title"
+    label: The Vocabulary list is on screen
+
+- tapOn:
+    id: "shell-section-settings"
+    label: Open Settings
+
+- assertVisible:
+    id: "settings-title"
+    label: Settings is on screen
+
+- tapOn:
+    id: "shell-section-library"
+    label: Return to the Library
+
+- assertVisible:
+    id: "library-title"
+    label: The Library is back

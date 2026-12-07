@@ -17,3 +17,8 @@ guide/.vitepress/dist/
 # inputs fetched by tools/icons/fetch.sh; the generated Kotlin is committed.
 tools/icons/lucide/
 tools/icons/.cache/
+# The E2E lane's scratch flows (ADR-0066): a flow written to analyse a bug or to
+# try a behaviour is disposable. It becomes a flow under e2e/flows/ or it is
+# deleted; nothing half-written is committed.
+e2e/spike/*
+!e2e/spike/README.md

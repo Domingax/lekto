@@ -1,0 +1,42 @@
+# Where every flow starts: a device that has never run Lekto opens the Guide, not
+# the Library, so a flow that assumes the shell would fail on a clean install.
+# ADR-0066.
+#
+# Skipping the Guide is the hermetic path: choosing a language there starts a
+# dictionary download, and the lane does not depend on the network. The tags are
+# language-independent, so a phone whose system language is French still answers
+# to `guide-skip` ("Passer").
+#
+# Both screens are waited for explicitly rather than tapped optimistically: the
+# Guide renders a frame or two after `launchApp` returns, and an `optional` tap
+# swallows a tap that arrives too early, which leaves the flow running on the
+# wrong screen.
+appId: app.lekto
+---
+- launchApp:
+    clearState: true
+    label: Start on a device that has never run Lekto
+
+- extendedWaitUntil:
+    visible:
+      id: "guide-skip"
+    timeout: 20000
+
+- tapOn:
+    id: "guide-skip"
+    label: A first run opens the Guide; dismiss it
+
+# The barrier is negative on purpose: waiting for the Library's title to appear
+# is not proof the Guide is gone, and a tap that follows too early lands on the
+# Guide's exit animation. Wait for the screen that must disappear.
+- extendedWaitUntil:
+    notVisible:
+      id: "guide-title"
+    timeout: 20000
+    label: The Guide is closed
+
+- extendedWaitUntil:
+    visible:
+      id: "library-title"
+    timeout: 20000
+    label: The Library is on screen

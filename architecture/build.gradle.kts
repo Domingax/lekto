@@ -57,6 +57,7 @@ tasks.withType<Test>().configureEach {
                 "core/src/commonMain/resources/samples/**",
                 "**/package.json",
                 ".github/**",
+                "e2e/**",
                 "tools/dictionaries/workflows/**",
                 "tools/packaging/**",
             )

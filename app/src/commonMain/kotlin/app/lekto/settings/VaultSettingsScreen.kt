@@ -59,6 +59,10 @@ internal const val VAULT_BACK_TAG: String = "vault-settings-back"
 /** The test tag on the screen's title, so a test can tell the screen from the shell's bar. */
 internal const val VAULT_SETTINGS_TITLE_TAG: String = "vault-settings-title"
 
+/** The test tags on the vault's two transfer actions, so a black-box flow can take either (ADR-0066). */
+internal const val VAULT_EXPORT_TAG: String = "vault-export"
+internal const val VAULT_IMPORT_TAG: String = "vault-import"
+
 /**
  * The actions the **Vault and sync** screen raises (issues #28, #213, #391): export
  * and import the vault, dismiss its last outcome, write the endpoint and the
@@ -167,12 +171,12 @@ private fun VaultTransfer(state: VaultUiState, actions: VaultSettingsActions) {
             OutlinedAction(
                 onClick = actions.onExportVault,
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag(VAULT_EXPORT_TAG),
             ) { Text(texts[TextKey.EXPORT_VAULT]) }
             OutlinedAction(
                 onClick = actions.onImportVault,
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag(VAULT_IMPORT_TAG),
             ) { Text(texts[TextKey.IMPORT_VAULT]) }
         }
     }

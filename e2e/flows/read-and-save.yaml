@@ -1,0 +1,105 @@
+# The core journey: the Guide materialises the Sample book, the reader opens it,
+# a word is saved, and it is still there after the process is killed. ADR-0066.
+#
+# The reader draws a whole page as one Text and resolves the word under the
+# finger from its text layout, so no node exists per word to select by. The tap
+# is therefore a point, and the flow carries `geometry`: it is the Maestro
+# analogue of a golden, and it moves when the page layout moves. The dictionary
+# does not have to be installed — the level chips are the save, and they are on
+# screen either way. The point is computed on a 1080x2400 Pixel-class screen.
+appId: app.lekto
+tags:
+  - core
+  - geometry
+---
+- runFlow: ../subflows/start-on-the-library.yaml
+
+- runFlow: ../subflows/open-settings.yaml
+
+- tapOn:
+    id: "settings-guide"
+    label: Open the Guide
+
+- assertVisible:
+    id: "guide-title"
+    label: The Guide is on screen
+
+# The Guide's first page is the reading language, and Continue stays disabled
+# until one is chosen; the last page asks for the level, then opens the Sample.
+- tapOn:
+    id: "guide-language-en"
+    label: Read English
+
+- repeat:
+    times: 6
+    commands:
+      - tapOn:
+          id: "guide-continue"
+          optional: true
+          label: Advance one Guide page
+
+- tapOn:
+    id: "guide-band-B1"
+    label: Say the level is B1
+
+- tapOn:
+    id: "guide-start-reading"
+    label: Start reading the Sample book
+
+- assertVisible:
+    id: "library-title"
+    label: The Guide lands on the Library with the Sample on the shelf
+
+- tapOn:
+    id: "library-row-sample:en"
+    label: Open the Sample book
+
+- assertVisible:
+    id: "reader-page"
+    label: A page of the Sample book is on screen
+
+- tapOn:
+    point: "18%,18%"
+    label: Tap a word in the page
+
+- assertVisible:
+    id: "lookup-panel"
+    label: The lookup panel opens on the tapped word
+
+- tapOn:
+    id: "lookup-mastery-KNOWN"
+    label: Save the word at the top level
+
+- tapOn:
+    id: "lookup-close"
+    label: Close the lookup panel
+
+- tapOn:
+    id: "reader-back"
+    label: Leave the reader, which is full-screen and hides the shell
+
+- assertVisible:
+    id: "library-title"
+    label: The Library is back
+
+- tapOn:
+    id: "shell-section-vocabulary"
+    label: Open the Vocabulary section
+
+- assertVisible:
+    id: "vocabulary-title"
+    label: The Vocabulary list is on screen
+
+- assertVisible:
+    id: "vocabulary-count"
+    label: The list has a count to read
+
+- launchApp
+
+- tapOn:
+    id: "shell-section-vocabulary"
+    label: Open the Vocabulary section again
+
+- assertVisible:
+    id: "vocabulary-count"
+    label: The saved word survived the restart

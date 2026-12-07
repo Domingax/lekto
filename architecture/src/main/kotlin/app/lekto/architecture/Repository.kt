@@ -15,6 +15,12 @@ data class Repository(
     val sources: List<KotlinSource>,
     /** Each module's `build.gradle.kts` text, empty when it has none. */
     val buildFiles: Map<String, String> = emptyMap(),
+    /**
+     * Non-Kotlin files a rule inspects, as repository-relative path to text — the
+     * E2E flows today (ADR-0066). A flow is a contract with the app that no
+     * compiler reads, so it is a value here like any other.
+     */
+    val textFiles: Map<String, String> = emptyMap(),
 )
 
 /** A Gradle module declared in `settings.gradle.kts`, e.g. `:core`. */
