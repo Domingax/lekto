@@ -66,6 +66,30 @@ internal fun decodeStoredImage(path: String?): ImageBitmap? =
 internal expect fun decodeImageBitmap(path: String): ImageBitmap?
 
 /**
+ * Decodes the image at [path] with its width at most [maxWidth] pixels and its
+ * height following the same ratio, or `null` when it is not an image this
+ * platform can read (issue #418).
+ *
+ * It is the shelf's decode: a cover is shown on a 56 dp plate, so reading its
+ * 1400 px source whole allocates ~11 MiB for a thumbnail. Android samples the
+ * decode with [sampleSizeFor]; desktop decodes then scales with Skia.
+ */
+internal expect fun decodeImageBitmap(path: String, maxWidth: Int): ImageBitmap?
+
+/**
+ * The power-of-two factor a sampled decode uses to bring [width] down to at most
+ * [targetWidth] (issue #418): the smallest `2^n` whose quotient fits the target,
+ * so 1400 at 512 asks for 4 (350 px) and 768 asks for 2 (384 px). A non-positive
+ * target, or an image already at or below it, needs no sampling.
+ */
+internal fun sampleSizeFor(width: Int, targetWidth: Int): Int {
+    if (targetWidth <= 0 || width <= targetWidth) return 1
+    var sample = 1
+    while (width / sample > targetWidth) sample *= 2
+    return sample
+}
+
+/**
  * Decodes [bytes] when they are an image this platform can read, or `null`
  * otherwise. The small, already-materialised counterpart of the file seam above,
  * used for a book's cover in the Library (issue #259).

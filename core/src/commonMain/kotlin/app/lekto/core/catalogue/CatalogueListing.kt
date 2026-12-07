@@ -2,7 +2,6 @@ package app.lekto.core.catalogue
 
 import app.lekto.core.book.Book
 import app.lekto.core.language.readingLanguageName
-import app.lekto.core.text.foldForSearch
 
 /**
  * One row the **Catalogue** shows (issue #359): the [entry] and whether the
@@ -46,36 +45,26 @@ data class CatalogueListing(
 
     companion object {
 
-        /** The listing [entries] produce for [query] and [selectedLanguages], from the vault's [books]. */
+        /**
+         * The listing [entries] produce for [query] and [selectedLanguages], from the vault's [books].
+         *
+         * A surface that keeps the asset across calls prepares it once with
+         * [CatalogueIndex.of] and asks that index instead: this one-shot form
+         * rebuilds the index every time (issue #418).
+         */
         fun of(
             entries: List<CatalogueEntry>,
             books: List<Book> = emptyList(),
             query: String = "",
             selectedLanguages: Set<String> = emptySet(),
-        ): CatalogueListing {
-            val offeredLanguages = entries.offeredLanguages()
-            val selected = selectedLanguages.filterTo(mutableSetOf()) { language -> language in offeredLanguages }
-            val shownLanguages = selected.ifEmpty { offeredLanguages.toSet() }
-            val owned = books.ownedIdentities()
-            val needle = foldForSearch(query)
-            val rows = entries
-                .filter { entry -> entry.language in shownLanguages && entry.matches(needle) }
-                .sortedBy { entry -> entry.title.lowercase() }
-                .map { entry -> CatalogueRow(entry, entry.identity in owned) }
-            return CatalogueListing(offeredLanguages, rows, owned)
-        }
+        ): CatalogueListing = CatalogueIndex.of(entries).listing(books, query, selectedLanguages)
     }
 }
 
 /** The languages [entries] offer, each once, in English-name order. */
-private fun List<CatalogueEntry>.offeredLanguages(): List<String> = map(CatalogueEntry::language)
+internal fun List<CatalogueEntry>.offeredLanguages(): List<String> = map(CatalogueEntry::language)
     .distinct()
     .sortedWith(compareBy<String>(::readingLanguageName).thenBy { language -> language })
-
-/** Whether this entry's title or author contains the folded [needle]; a blank needle matches everything. */
-private fun CatalogueEntry.matches(needle: String): Boolean = needle.isEmpty() ||
-    foldForSearch(title).contains(needle) ||
-    foldForSearch(author.orEmpty()).contains(needle)
 
 /**
  * The identities the vault's [books] carry as **Catalogue origins** (ADR-0056):

@@ -10,6 +10,7 @@ import app.lekto.core.book.LibraryListing
 import app.lekto.core.catalogue.BookDownloader
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.catalogue.CatalogueIdentity
+import app.lekto.core.catalogue.CatalogueIndex
 import app.lekto.core.catalogue.CatalogueListing
 import app.lekto.core.catalogue.CatalogueOrigin
 import app.lekto.core.catalogue.DownloadProgress
@@ -62,15 +63,16 @@ sealed interface CatalogueEntryState {
  * narrow the asset to, and every entry's one-word download state.
  *
  * It is view state only — nothing here reaches the **Vault** — so it lives no
- * longer than the app's Catalogue controller. [entryStates] is keyed by the
- * entry's [CatalogueIdentity]; [stateOf] falls back to the listing's own
- * ownership when a caller built the state without the map.
+ * longer than the app's Catalogue controller. [downloads] holds only the entries
+ * in flight or failed, keyed by the entry's [CatalogueIdentity]; ownership comes
+ * from the listing's own set, so building a state never walks the whole asset
+ * (issue #418). [stateOf] combines the two.
  */
 data class CatalogueUiState(
     val listing: CatalogueListing,
     val query: String = "",
     val selectedLanguages: Set<String> = emptySet(),
-    val entryStates: Map<CatalogueIdentity, CatalogueEntryState> = emptyMap(),
+    val downloads: Map<CatalogueIdentity, CatalogueEntryState> = emptyMap(),
 ) {
     /** The rows to draw, already ordered by title by the core rule. */
     val rows get() = listing.rows
@@ -85,12 +87,11 @@ data class CatalogueUiState(
     val noMatch get() = rows.isEmpty() && searching
 
     /** The one state [entry] is in on the row and on its page. */
-    fun stateOf(entry: CatalogueEntry): CatalogueEntryState = entryStates[entry.identity] ?: listing.ownedState(entry)
+    fun stateOf(entry: CatalogueEntry): CatalogueEntryState = when {
+        listing.owns(entry) -> CatalogueEntryState.InLibrary
+        else -> downloads[entry.identity] ?: CatalogueEntryState.NotDownloaded
+    }
 }
-
-/** The state an entry the session has not touched is in: owned by the vault, or idle. */
-private fun CatalogueListing.ownedState(entry: CatalogueEntry): CatalogueEntryState =
-    if (owns(entry)) CatalogueEntryState.InLibrary else CatalogueEntryState.NotDownloaded
 
 /**
  * The **Catalogue**'s state holder (issues #362, #363): the list's query and
@@ -133,8 +134,15 @@ class CatalogueController(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher),
 ) {
+    /**
+     * The asset prepared once (issue #418): its offered languages, folded search
+     * keys and title order. A view state only filters this index, so a keystroke
+     * neither folds nor sorts the 2 041 entries again.
+     */
+    private val index: CatalogueIndex = CatalogueIndex.of(entries)
+
     /** The languages the asset holds, each once, in the **Languages** surface's name order. */
-    val offeredLanguages: List<String> = CatalogueListing.of(entries).offeredLanguages
+    val offeredLanguages: List<String> = index.offeredLanguages
 
     /** The text in the search field. */
     var query by mutableStateOf("")
@@ -294,22 +302,12 @@ class CatalogueController(
     }
 
     /** The screen's state for [books], the **Library**'s books whose origins mark entries owned. */
-    fun state(books: List<Book> = emptyList()): CatalogueUiState {
-        val listing = CatalogueListing.of(entries, booksHeldByTheVault(books), query, selectedLanguages)
-        val states = entries.associate { entry ->
-            val key = entry.identity
-            key to when {
-                listing.owns(entry) -> CatalogueEntryState.InLibrary
-                else -> downloads[key] ?: CatalogueEntryState.NotDownloaded
-            }
-        }
-        return CatalogueUiState(
-            listing = listing,
-            query = query,
-            selectedLanguages = selectedLanguages,
-            entryStates = states,
-        )
-    }
+    fun state(books: List<Book> = emptyList()): CatalogueUiState = CatalogueUiState(
+        listing = index.listing(booksHeldByTheVault(books), query, selectedLanguages),
+        query = query,
+        selectedLanguages = selectedLanguages,
+        downloads = downloads,
+    )
 
     /**
      * One entry's state for [books], without building the whole list: the book

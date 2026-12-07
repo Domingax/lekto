@@ -2,6 +2,8 @@ package app.lekto.core.catalogue
 
 import app.lekto.core.book.Book
 import app.lekto.core.book.BookFormat
+import app.lekto.core.language.readingLanguageName
+import app.lekto.core.text.foldForSearch
 import io.kotest.common.ExperimentalKotest
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -178,6 +180,59 @@ class CatalogueListingTest :
                 CatalogueListing.of(entries, selectedLanguages = selection).rows.isNotEmpty()
             }
         }
+
+        test("a prepared index answers exactly a direct filter over the title-ordered asset") {
+            val entries = listOf(
+                anEntry(language = "en", title = "The Moonstone", author = "Wilkie Collins", sourceId = "moonstone"),
+                anEntry(language = "it", title = "I Malavoglia", author = "Giovanni Verga", sourceId = "malavoglia"),
+                anEntry(language = "en", title = "Les Misérables", author = "Victor Hugo", sourceId = "miserables"),
+                anEntry(language = "fr", title = "Les Misérables", author = "Victor Hugo", sourceId = "miserables-fr"),
+                anEntry(language = "en", title = "Anonymous Poem", author = null, sourceId = "anonymous"),
+            )
+            val index = CatalogueIndex.of(entries)
+
+            listOf("", "  ", "the", "MISÉRABLES", "collins", "zzz").forEach { query ->
+                listOf(emptySet(), setOf("it"), setOf("fr"), setOf("en", "it")).forEach { selection ->
+                    index.listing(query = query, selectedLanguages = selection).rows.map { it.entry } shouldBe
+                        directListing(entries, query, selection)
+                }
+            }
+        }
+
+        test("a prepared index agrees with the direct rule over generated entries and queries") {
+            val titles = Arb.list(Arb.element("Alpha", "beta", "Les Misérables", "zebra", "Émile"), 1..8)
+            val languages = Arb.list(Arb.element("en", "it", "fr"), 1..8)
+            val queries = Arb.element("", "a", "MISÉRABLES", "zz", "é", "collins")
+
+            forAll(
+                PropTestConfig(seed = 20261207, iterations = 100),
+                titles,
+                languages,
+                queries,
+            ) { generatedTitles, generatedLanguages, query ->
+                val entries = generatedTitles.zip(generatedLanguages).mapIndexed { index, (title, language) ->
+                    anEntry(language = language, title = title, sourceId = "book-$index")
+                }
+
+                CatalogueIndex.of(entries).listing(query = query).rows.map { row -> row.entry } ==
+                    directListing(entries, query, emptySet())
+            }
+        }
+
+        test("one index serves several queries and offers every language whatever the selection") {
+            val entries = listOf(
+                anEntry(language = "en", title = "English", sourceId = "en"),
+                anEntry(language = "it", title = "Italian", sourceId = "it"),
+                anEntry(language = "it", title = "Another Italian", sourceId = "it-2"),
+            )
+            val index = CatalogueIndex.of(entries)
+
+            index.listing(query = "italian").rows.size shouldBe 2
+            index.listing(query = "english", selectedLanguages = setOf("it")).rows shouldBe emptyList()
+            index.listing(query = "", selectedLanguages = setOf("it")).rows.map { it.entry.title } shouldContainExactly
+                listOf("Another Italian", "Italian")
+            index.offeredLanguages shouldBe listOf("en", "it")
+        }
     })
 
 /** An entry shaped like a source's, with the fields this rule reads a test can vary. */
@@ -201,6 +256,28 @@ private fun anEntry(
     fileName = "book.epub",
     licence = "CC0-1.0",
 )
+
+/**
+ * The same rule written directly over the entries, so a prepared index is
+ * checked against a second implementation rather than against itself (issue
+ * #418).
+ */
+private fun directListing(entries: List<CatalogueEntry>, query: String, selection: Set<String>): List<CatalogueEntry> {
+    val offered = entries.map(CatalogueEntry::language)
+        .distinct()
+        .sortedWith(compareBy<String>(::readingLanguageName).thenBy { language -> language })
+    val selected = selection.filter { language -> language in offered }.toSet().ifEmpty { offered.toSet() }
+    val needle = foldForSearch(query)
+    return entries
+        .filter { entry ->
+            entry.language in selected && (
+                needle.isEmpty() ||
+                    foldForSearch(entry.title).contains(needle) ||
+                    foldForSearch(entry.author.orEmpty()).contains(needle)
+                )
+        }
+        .sortedBy { entry -> entry.title.lowercase() }
+}
 
 /** A book in the **Library**, optionally carrying where it came from. */
 private fun aBook(catalogue: CatalogueOrigin?): Book = Book(
