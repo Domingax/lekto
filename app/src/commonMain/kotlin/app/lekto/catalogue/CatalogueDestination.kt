@@ -1,6 +1,8 @@
 package app.lekto.catalogue
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import app.lekto.core.book.Book
 import app.lekto.core.catalogue.CatalogueEntry
@@ -19,7 +21,16 @@ internal class CatalogueSession(
     val books: List<Book>,
     val covers: CatalogueCoverLoader?,
     val openUrl: (String) -> Unit,
-)
+) {
+
+    /**
+     * The list's state, recomputed only when the query, the chips, a download or
+     * [books] change (issue #418). An unrelated ancestor recomposition — a sync
+     * tick, an Anki or artifact state — reads this same value instead of
+     * rebuilding 2 041 rows.
+     */
+    val state: CatalogueUiState by derivedStateOf { controller.state(books) }
+}
 
 /** Builds the Catalogue's session once, above the router, over the controller the root owns. */
 @Composable
@@ -48,7 +59,7 @@ internal class CatalogueNavigation(
 @Composable
 internal fun CatalogueDestination(session: CatalogueSession, navigation: CatalogueNavigation) {
     CatalogueScreen(
-        state = session.controller.state(session.books),
+        state = session.state,
         actions = CatalogueActions(
             onSearch = session.controller::search,
             onToggleLanguage = session.controller::toggleLanguage,

@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.theme.LektoRadii
+import app.lekto.ui.BoundedCache
 import app.lekto.ui.HAIRLINE_THICKNESS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,29 +43,34 @@ fun interface CatalogueCoverLoader {
     }
 }
 
+/** How many decoded covers the Catalogue keeps: a screenful and the pages just visited (~1.4 MiB each). */
+internal const val CATALOGUE_COVER_CACHE_SIZE: Int = 32
+
 /**
- * The production [CatalogueCoverLoader]: one memory copy of each decoded image,
+ * The production [CatalogueCoverLoader]: a bounded memory cache of decoded images,
  * over a platform byte source (an app-private disk cache plus one HTTPS read) and
  * the platform's own decoder.
  *
- * A successful image stays in memory for the controller's life, so scrolling a
- * row back costs no second request; a failure is not cached, so a later visit
- * can try again once the connection returns.
+ * A cover stays in memory while it is among the [CATALOGUE_COVER_CACHE_SIZE] most
+ * recently seen, so scrolling a row back costs no second request and no second
+ * decode; the bound is what keeps a long catalogue scroll from retaining all
+ * 1 549 covers (issue #418). A failure is not cached, so a later visit can try
+ * again once the connection returns.
  */
 @Suppress("InjectDispatcher") // Decoding never runs on the caller's UI thread.
 class CachedCatalogueCoverLoader(
     private val bytes: suspend (String) -> ByteArray?,
     private val decode: (ByteArray) -> ImageBitmap?,
     private val discard: (String) -> Unit = {},
+    capacity: Int = CATALOGUE_COVER_CACHE_SIZE,
 ) : CatalogueCoverLoader {
 
-    private val decoded = mutableMapOf<String, ImageBitmap>()
+    private val decoded = BoundedCache<String, ImageBitmap>(capacity)
 
-    override suspend fun load(url: String): ImageBitmap? {
-        decoded[url]?.let { image -> return image }
+    override suspend fun load(url: String): ImageBitmap? = decoded.getOrPut(url) {
         val image = bytes(url)?.let { body -> withContext(Dispatchers.Default) { decode(body) } }
-        if (image == null) discard(url) else decoded[url] = image
-        return image
+        if (image == null) discard(url)
+        image
     }
 }
 
