@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -115,9 +116,14 @@ internal fun WordStateLayer(layout: TextLayoutResult, press: WordPress, modifier
     Canvas(modifier.fillMaxSize().testTag(READER_WORD_PRESS_TAG)) {
         val wash = press.ink.copy(alpha = press.ink.alpha * press.alpha)
         val path = layout.getPathForRange(press.word.start, press.word.end)
-        drawPath(path, wash)
-        // A stroke straddles its path, so the doubled width leaves the ring's
-        // 2 dp outside the word's own box, the way the design's spread does.
-        drawPath(path, wash, style = Stroke(width = WORD_RING_WIDTH.toPx() * 2f))
+        // The layout's path is unstretched; the page draws a justified line with
+        // the spare width in its spaces, so the word's glyphs sit that much right.
+        val shift = justifiedShift(layout, press.word)
+        withTransform({ translate(left = shift, top = 0f) }) {
+            drawPath(path, wash)
+            // A stroke straddles its path, so the doubled width leaves the ring's
+            // 2 dp outside the word's own box, the way the design's spread does.
+            drawPath(path, wash, style = Stroke(width = WORD_RING_WIDTH.toPx() * 2f))
+        }
     }
 }
