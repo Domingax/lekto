@@ -2987,12 +2987,13 @@ private fun ComposeTestRule.tapFirstWord() {
 }
 
 /**
- * Taps the embedded page until a glossary-backed word opens its sheet (issue
- * #277's feedback). Robolectric's semantics layout and the rendered layout
- * disagree on glyph widths, so a few points along the line are probed rather than
- * one fixed coordinate.
+ * Taps the guide's first word, whose sheet the sample's glossary answers. Every
+ * fixture here leads with the word the test means to tap, so its first glyph is
+ * the target: the Robolectric host lane's legacy text metrics give the glyphs
+ * after the first a zero advance, and the page hit-test now asks the rendered
+ * layout where the glyphs are rather than the text cursor (issue #251).
  */
-@Suppress("MagicNumber") // The fractions are the points the tap probes.
+@Suppress("MagicNumber") // The first glyph's own box is the point.
 private fun ComposeTestRule.tapAGuideWord() {
     waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
         onAllNodesWithTag(GUIDE_PAGE_TEXT_TAG).fetchSemanticsNodes().isNotEmpty()
@@ -3003,19 +3004,18 @@ private fun ComposeTestRule.tapAGuideWord() {
     val results = mutableListOf<TextLayoutResult>()
     text.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
     val layout = results.first()
+    val first = layout.getBoundingBox(0)
     val origin = text.boundsInRoot.topLeft
-    val lineTop = layout.getBoundingBox(0).let { box -> box.top + box.height / 2f }
-    var x = 8f
-    val right = layout.size.width.toFloat() - 8f
-    while (x < right) {
-        onNodeWithTag(GUIDE_PAGE_TAG).performTouchInput {
-            click(Offset(origin.x - page.left + x, origin.y - page.top + lineTop))
-        }
-        waitForIdle()
-        if (openedLookup()) return
-        x += 10f
+    onNodeWithTag(GUIDE_PAGE_TAG).performTouchInput {
+        click(
+            Offset(
+                origin.x - page.left + first.left + first.width / 2f,
+                origin.y - page.top + first.top + first.height / 2f,
+            ),
+        )
     }
-    throw AssertionError("no tap on the embedded page opened the guide's sheet")
+    waitForIdle()
+    if (!openedLookup()) throw AssertionError("no tap on the embedded page opened the guide's sheet")
 }
 
 /** Whether the lookup panel is open, waiting for its entrance rather than sampling a frame. */
