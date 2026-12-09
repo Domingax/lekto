@@ -126,9 +126,27 @@ answers), and a home for flows nobody maintains.
 
 ## Inspecting instead of guessing
 
-`maestro mcp` starts Maestro's own MCP server (`inspect_screen`,
-`take_screenshot`, `run`, `list_devices`). In development, use it to read the
-real screen before writing a selector. It is never wired into CI.
+`maestro mcp` starts Maestro's own MCP server (`list_devices`,
+`inspect_screen`, `take_screenshot`, `run`, `cheat_sheet`). In development, use it
+to read the real screen before writing a selector. It is never wired into CI.
+
+Register it once per machine, from the repository so the path is the pinned CLI:
+
+```sh
+bin="$(scripts/maestro-install)"
+opencode mcp add maestro --global -- "$bin/maestro" mcp
+```
+
+Then set `"protocol": "legacy"` on the `maestro` entry in
+`~/.config/opencode/opencode.json`. The server opens a viewer on port 10000, and
+opencode's 2026-07-28 protocol probe starts a second process that collides on it:
+the server dies with a Netty bind error and `/mcp` reports `failed`. `legacy`
+skips the probe, and `/mcp` then shows `connected`.
+
+`list_devices` names the phone or emulator to pass as `device_id`, and points at
+the live viewer (usually `http://127.0.0.1:9999/`). `inspect_screen` returns a
+compact tree with a schema of abbreviations — much cheaper than
+`maestro hierarchy`'s raw JSON, which is why it is the one to use mid-task.
 
 ## Common traps
 
