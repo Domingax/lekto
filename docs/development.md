@@ -255,64 +255,32 @@ runtime from Maven Central; later runs reuse it.
 
 ## E2E lane (Android)
 
-The E2E lane drives the **installed app** on a real Android runtime with Maestro
-(Apache-2.0), through the platform's accessibility tree rather than Compose's test
-APIs (ADR-0066). It reaches what Robolectric cannot, because Robolectric runs
-inside the process: the system file picker, a kill and a relaunch, and the signed
-APK a user downloads.
+Maestro (Apache-2.0) drives the **installed app** on a real Android runtime through
+the platform's accessibility tree (ADR-0066). It reaches what Robolectric cannot:
+the system file picker, a kill and a relaunch, the signed APK.
 
-`e2e/flows/` holds one flow per journey and `e2e/subflows/` the sequences they
-share. Each top-level flow declares `appId` and `tags`; `core` is the three that
-never leave the app and `system-ui` the two that drive DocumentsUI, so
-`--include-tags` can exclude a platform app's failure instead of reading it as the
-app's.
+`e2e/flows/` holds one flow per journey, `e2e/subflows/` the shared sequences. Tags:
+`core` (never leaves the app), `system-ui` (drives DocumentsUI), `geometry` (taps a
+point). A selector is an `id:` naming a Compose `testTag`, published by
+`MainActivity` with `testTagsAsResourceId`; visible text needs a `# text: <reason>`
+comment; every step carries a `label:`. `:architecture:test` enforces all of it.
 
-A selector is an `id:` naming a Compose `testTag`, which `MainActivity` publishes
-to the platform with `testTagsAsResourceId`. **App language** is the device's until
-the reader chooses one, so a flow never selects by visible text unless the copy is
-the subject; that exception carries its reason inline as `# text: <reason>`. The
-`architecture` suite enforces the whole contract: a flow outside the two
-directories, a top-level flow with no tags, a subflow with tags, a visible-text
-selector without a reason, and an `id:` no production `_TAG` publishes each fail
-`check`. Every step carries a `label:`, which is what a failing step reads as in
-the JUnit report.
-
-Three things are worth knowing before writing a flow:
-
-- the reader draws a whole page as one `Text` and resolves the word under the
-  finger from its layout, so a word is tapped by **point**, in a flow tagged
-  `geometry`; a layout change moves it, which is the Maestro analogue of a golden.
-  The point is computed on a 1080×2400 Pixel-class screen — the local AVD profile
-  and a Pixel 6a have both run it — so another device moves the coordinates, not
-  the tags;
-- `maestro test` exits zero when `--include-tags` selects nothing, so the lane
-  reads its JUnit report and fails a run that played no flow — the defect
-  `HarnessSelfTest` catches in the Kotlin suites;
-- a failing step leaves a screenshot, the view hierarchy and the logcat under
-  `build/maestro/`, uploaded as `e2e-failure` on a red run.
+- a word is tapped by **point**: the reader draws a page as one `Text`, and the
+  point is computed on a 1080×2400 Pixel-class screen;
+- `maestro test` exits zero when no flow matches, so the lane fails a run that
+  played no flow;
+- a failing step leaves screenshots, the hierarchy and the logcat under
+  `build/maestro/`.
 
 `e2e/maestro-version.txt` and `e2e/maestro-sha256.txt` pin the CLI;
-`scripts/maestro-install` refuses an archive whose digest disagrees, the way
-`appimage.sh` takes its pinned `appimagetool`. The CLI sits outside the Gradle
-licence gate, which reads dependency metadata only, so the pin is a hand-reviewed
-exception ([dependencies.md](dependencies.md)).
+`scripts/maestro-install` checks the digest. It sits outside the Gradle licence
+gate, so the pin is reviewed by hand ([dependencies.md](dependencies.md)).
 
-The lane is a **release gate, never a pull-request gate**: `nightly.yml` runs
-`core` on the debug APK, and the same flows join `release.yml` on the signed APK
-once the spike has earned it. The exit criteria are in ADR-0066.
-
-Locally, `scripts/maestro-run` takes the device: a plugged-in phone with USB
-debugging wins over an emulator, because it is the hardware a user holds and needs
-no boot; `lekto-emulator` starts the pinned API 34 profile when nothing is
-attached. A `geometry` flow taps a point computed on a 1080×2400 Pixel-class
-screen, so another device may need the coordinates moved, not the tags.
-
-During a change the lane is an **instrument before it is a gate**: a scratch flow
-under `e2e/spike/` (gitignored, not policed by the rules) reproduces a bug, reads
-the real hierarchy, or proves a behaviour on the device, and `maestro record`
-turns it into a video. It does not replace a targeted Compose suite — seconds
-against tens of seconds, on a question the host lane already answers — and a
-scratch flow either moves to `e2e/flows/` or is deleted.
+Nightly runs `core` on the debug APK; `release.yml` will run the same flows on the
+signed one. Never a pull-request gate. Locally, `scripts/maestro-run` takes a
+plugged-in phone over an emulator, and `lekto-emulator` starts the API 34 profile
+otherwise. A scratch flow under `e2e/spike/` is an instrument, not a test: it
+becomes a flow in `e2e/flows/` or is deleted.
 
 ## Golden images
 
