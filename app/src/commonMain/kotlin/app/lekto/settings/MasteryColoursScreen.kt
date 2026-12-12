@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import app.lekto.core.MasteryLevel
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.reader.MasteryRamp
+import app.lekto.reader.masteryColourOrNull
 import app.lekto.reader.masteryHexOrNull
 import app.lekto.reader.readerColor
 import app.lekto.reader.toMasteryHex
@@ -41,54 +43,14 @@ import app.lekto.theme.LektoSpacing
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.TextAction
 
-/** The test tag on the way back to **Appearance**. */
-internal const val MASTERY_COLOURS_BACK_TAG: String = "mastery-colours-back"
-
-/** The test tag on the screen's title. */
-internal const val MASTERY_COLOURS_TITLE_TAG: String = "mastery-colours-title"
-
-/** The test tag on the sample sentence. */
-internal const val MASTERY_COLOURS_PREVIEW_TAG: String = "mastery-colours-preview"
-
-/** The test tag on `Reset all`. */
-internal const val MASTERY_COLOURS_RESET_ALL_TAG: String = "mastery-colours-reset-all"
-
-/** The test tag on `Same colours on the other papers`. */
-internal const val MASTERY_COLOURS_COPY_TAG: String = "mastery-colours-copy"
-
-/** The test tag on one level's row. */
-internal fun masteryColoursRowTag(level: MasteryLevel): String = "mastery-colours-${level.name.lowercase()}"
-
-/** The test tag on one level's colour swatch. */
-internal fun masteryColoursSwatchTag(level: MasteryLevel): String = "mastery-colours-swatch-${level.name.lowercase()}"
-
-/** The test tag on one level's hex field. */
-internal fun masteryColoursHexTag(level: MasteryLevel): String = "mastery-colours-hex-${level.name.lowercase()}"
-
-/** The test tag on one level's `Reset this level`. */
-internal fun masteryColoursResetTag(level: MasteryLevel): String = "mastery-colours-reset-${level.name.lowercase()}"
-
-/**
- * The actions the **Mastery colours** screen raises (ADR-0068): choose a hex
- * colour for a level, reset one level or the whole paper, carry this paper's
- * choices to the others, or go back to **Appearance**.
- */
-data class MasteryColoursActions(
-    val onChooseColour: (MasteryLevel, String) -> Unit = { _, _ -> },
-    val onResetLevel: (MasteryLevel) -> Unit = {},
-    val onResetAll: () -> Unit = {},
-    val onCopyToOtherPapers: () -> Unit = {},
-    val onBack: () -> Unit = {},
-)
-
 /**
  * The **Mastery colours** screen (ADR-0068; docs/design.md §7.6): the paper it
  * edits, one sample sentence painted as the reader's page paints, and one row per
- * highlighted level with its name, its sample word, its swatch and its hex field.
- * A level on its **Default ramp** says so and offers no reset; a chosen level
- * offers `Reset this level`. Below the rows, `Reset all` clears the paper and
- * `Same colours on the other papers` writes this paper's choices onto the other
- * two, replacing theirs.
+ * highlighted level with its name, its sample word, its swatch, a visual picker
+ * and its hex field. A level on its **Default ramp** says so and offers no reset;
+ * a chosen level offers `Reset this level`. Below the rows, `Reset all` clears the
+ * paper and `Same colours on the other papers` writes this paper's choices onto
+ * the other two, replacing theirs.
  *
  * The screen shows no contrast ratio and no warning: the reader's colours are
  * theirs to judge (ADR-0068). Every change applies at once, so the sample, the
@@ -204,35 +166,61 @@ private fun LevelRows(colours: Colours, actions: MasteryColoursActions) {
     }
 }
 
-/** One level: its name and number, its sample word, its swatch and its hex field. */
+/** One level: its name and number, its sample word, its swatch, its picker and its hex field. */
 @Composable
 private fun LevelRow(level: MasteryLevel, colours: Colours, actions: MasteryColoursActions) {
-    val texts = LocalAppTexts.current
     val colour = level.readerColor(colours.ramp)
     Column(
         Modifier.fillMaxWidth().testTag(masteryColoursRowTag(level)),
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-        ) {
-            Text(
-                texts.message(AppMessage.of(TextKey.MASTERY_COLOURS_LEVEL, texts.masteryName(level), level.level)),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Swatch(colour, Modifier.testTag(masteryColoursSwatchTag(level)))
-        }
+        LevelHeading(level, colour)
         Text(
-            texts.masterySampleWord(level),
+            LocalAppTexts.current.masterySampleWord(level),
             color = colour,
             textDecoration = TextDecoration.Underline,
             style = MaterialTheme.typography.bodyMedium,
         )
-        HexField(level, colours.hexOf(level), actions.onChooseColour)
+        LevelEditor(level, colours, actions)
         LevelFooter(level, colours.isChosen(level), actions)
+    }
+}
+
+/** The row's first line: the level's name and number, and the swatch that shows its colour. */
+@Composable
+private fun LevelHeading(level: MasteryLevel, colour: Color) {
+    val texts = LocalAppTexts.current
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+    ) {
+        Text(
+            texts.message(AppMessage.of(TextKey.MASTERY_COLOURS_LEVEL, texts.masteryName(level), level.level)),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Swatch(colour, Modifier.testTag(masteryColoursSwatchTag(level)))
+    }
+}
+
+/** The row's two views of one colour: the hex field and the visual picker beside it. */
+@Composable
+private fun LevelEditor(level: MasteryLevel, colours: Colours, actions: MasteryColoursActions) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(Modifier.weight(1f)) {
+            HexField(level, colours.hexOf(level), actions.onChooseColour)
+        }
+        MasteryColourPicker(
+            level = level,
+            colour = colours.colourOf(level),
+            onChoose = { hex -> actions.onChooseColour(level, hex) },
+            modifier = Modifier.width(PICKER_WIDTH),
+        )
     }
 }
 
@@ -316,6 +304,9 @@ private fun Colours.isChosen(level: MasteryLevel): Boolean = choices.colourOf(pa
 private fun Colours.hexOf(level: MasteryLevel): String =
     choices.colourOf(paper, level) ?: level.readerColor(ramp).toMasteryHex()
 
+/** [hexOf] as a colour: what the row paints and what the picker starts from. */
+private fun Colours.colourOf(level: MasteryLevel): Color = masteryColourOrNull(hexOf(level)) ?: level.readerColor(ramp)
+
 /** Whether any highlighted level carries the reader's own colour on this paper. */
 private val Colours.paperHasChoices: Boolean
     get() = MasteryLevel.entries.any { level -> level.highlighted && isChosen(level) }
@@ -325,3 +316,6 @@ private const val PREVIEW_LEADING_RATIO = 1.4f
 
 /** The swatch's frame beside a level's name. */
 private val SWATCH_SIZE = 24.dp
+
+/** The picker's frame beside a level's hex field. */
+private val PICKER_WIDTH = 132.dp

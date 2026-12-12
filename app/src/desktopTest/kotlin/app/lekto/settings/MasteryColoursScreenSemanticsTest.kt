@@ -3,20 +3,30 @@ package app.lekto.settings
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
@@ -54,13 +64,15 @@ class MasteryColoursScreenSemanticsTest {
             onNodeWithTag(masteryColoursRowTag(level)).performScrollTo().assertIsDisplayed()
             onNodeWithTag(masteryColoursSwatchTag(level)).assertIsDisplayed()
             onNodeWithTag(masteryColoursHexTag(level)).performScrollTo().assertIsDisplayed()
+            onNodeWithTag(masteryColoursPickerTag(level)).performScrollTo().assertIsDisplayed()
+            onNodeWithTag(masteryColoursHueTag(level)).assertIsDisplayed()
         }
-        onNodeWithText("Unknown · 0").assertIsDisplayed()
-        onNodeWithText("Recognized · 1").assertIsDisplayed()
-        onNodeWithText("Familiar · 2").assertIsDisplayed()
-        onNodeWithText("Learned · 3").assertIsDisplayed()
-        onNodeWithText("glimmer").assertIsDisplayed()
-        onNodeWithText("lantern").assertIsDisplayed()
+        onNodeWithText("Unknown · 0").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Recognized · 1").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Familiar · 2").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Learned · 3").performScrollTo().assertIsDisplayed()
+        onNodeWithText("glimmer").performScrollTo().assertIsDisplayed()
+        onNodeWithText("lantern").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -112,6 +124,83 @@ class MasteryColoursScreenSemanticsTest {
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
             .performScrollTo()
             .assertTextContains("#09347C", substring = true)
+    }
+
+    @Test
+    fun thePickerAnnouncesTheLevelAndItsCurrentColour() = runComposeUiTest {
+        masteryColours()
+
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
+            .performScrollTo()
+            .assertContentDescriptionEquals("Unknown · #09347C")
+        onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN))
+            .assertContentDescriptionEquals("Unknown · #09347C")
+    }
+
+    @Test
+    fun aKeyboardStepInThePickerSavesAndUpdatesTheField() = runComposeUiTest {
+        var choices by mutableStateOf(MasteryPaletteChoices.None)
+        setContent {
+            LektoTheme(theme = Light) {
+                MasteryColoursScreen(
+                    theme = AppTheme.LIGHT,
+                    paper = AppTheme.LIGHT,
+                    ramp = MasteryPalette.Light,
+                    choices = choices,
+                    textSize = 18f,
+                    actions = MasteryColoursActions(
+                        onChooseColour = { level, hex ->
+                            choices = choices.choosing(AppTheme.LIGHT, level, hex)
+                        },
+                    ),
+                    modifier = Modifier.size(width = 360.dp, height = 720.dp),
+                )
+            }
+        }
+
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("ff0000")
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
+            .assertContentDescriptionEquals("Unknown · #FF0000")
+
+        onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN)).performScrollTo().requestFocus()
+        onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN))
+            .performKeyInput { pressKey(Key.DirectionRight) }
+
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
+            .performScrollTo()
+            .assertTextContains("#FF4000", substring = true)
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
+            .assertContentDescriptionEquals("Unknown · #FF4000")
+    }
+
+    @Test
+    fun aKeyboardStepInTheSaturationValueFieldSavesWithoutConfirmation() = runComposeUiTest {
+        var chosen: Pair<MasteryLevel, String>? = null
+        masteryColours(
+            choices = choices(MasteryLevel.UNKNOWN to "#FF0000"),
+            actions = MasteryColoursActions(onChooseColour = { level, hex -> chosen = level to hex }),
+        )
+
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN)).performScrollTo().requestFocus()
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
+            .performKeyInput { pressKey(Key.DirectionLeft) }
+
+        assertEquals(MasteryLevel.UNKNOWN to "#FF0D0D", chosen)
+    }
+
+    @Test
+    fun aTouchOnTheHueBarSavesWithoutConfirmation() = runComposeUiTest {
+        var chosen: Pair<MasteryLevel, String>? = null
+        masteryColours(
+            choices = choices(MasteryLevel.RECOGNIZED to "#8A6D00"),
+            actions = MasteryColoursActions(onChooseColour = { level, hex -> chosen = level to hex }),
+        )
+
+        onNodeWithTag(masteryColoursHueTag(MasteryLevel.RECOGNIZED)).performScrollTo()
+            .performTouchInput { click(center) }
+
+        assertEquals(MasteryLevel.RECOGNIZED to "#008A8A", chosen)
     }
 
     @Test
