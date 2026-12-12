@@ -16,7 +16,28 @@ itself.
   so you choose by looking. Your choice is kept on this device, recolours the whole
   app at once — never the text of a book, which keeps its own face, size and margins
   — and never travels with your Vault. A dark or sepia choice also colours the window
-  behind the app, so it does not flash white while it starts.
+  behind the app, so it does not flash white while it starts. Below the four entries,
+  the **Mastery colours** row opens the palette editor and says whether the paper
+  still carries the colours Lekto ships (`Default colours`) or yours (`Your colours`).
+- **Mastery colours** — the four colours of the highlighted **Mastery levels**, one
+  palette per paper, reached from **Appearance**. The screen names the paper it edits
+  and shows a sample sentence painted with all four levels in your **App language**,
+  at your text size.
+  Each highlighted **Mastery level** — unknown, recognized, familiar and learned —
+  gets a row with its name and number, a sample word, its swatch and two ways to
+  change the colour: the visual picker, or the `Hex` field. `Hex` takes a value such
+  as `#09347C`, with or without the `#` and in either case; a value Lekto cannot read
+  saves nothing and leaves the current colour. A level you have not changed says
+  `Default` and keeps the paper's **Default ramp**; a level you changed offers
+  `Reset this level`, and `Reset all` clears every choice on this paper.
+  `Same colours on the other papers` carries your choices — only your own, never the
+  **Default ramp** — to the other two papers, replacing theirs; a paper with no
+  choices of its own copies nothing. There is nothing to confirm: a colour applies
+  the moment you choose it, and the screen shows no contrast ratio and no warning,
+  because the colour is yours. Level 4 stays normal text and cannot be recoloured. Your choices are kept on this device like your **App theme**, so
+  they never enter your **Vault** and do not travel with an export or a sync; a
+  second device starts from its **Default ramp**s. See
+  [Reading](/reading#mastery-colouring).
 - **App language** — the language you want Lekto's own texts in. Only the languages
   Lekto ships are offered (English and French). Your choice is kept on this device,
   so it does not travel with your Vault between devices, and the whole interface
