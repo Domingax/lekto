@@ -109,9 +109,12 @@ sqlite-jdbc = "3.53.4.0"
 # the dependency-free JDK client and never carries OkHttp.
 okhttp = "5.4.0"
 
-# Llamatik (llama.cpp KMP binding), MIT; Android AAR only. The offline translator
-# (spec #367; ticket #369) is the only module allowed to name it. 2.5.2 is the
-# coordinate the prototype measured on a 6 GB Pixel 6a (#368).
+# Llamatik (llama.cpp KMP binding), MIT. The offline translator (spec #367;
+# tickets #369, #426) is the only module allowed to name it. Android resolves the
+# AAR; the desktop targets resolve the JVM artefact, which carries the natives for
+# Linux x86-64, Windows x86-64 and macOS arm64. One version for both, so the two
+# artefacts cannot drift. 2.5.2 is the coordinate the prototype measured on a
+# 6 GB Pixel 6a (#368) and the smoke fixture was verified against (#425).
 llamatik = "2.5.2"
 
 [libraries]
@@ -174,9 +177,11 @@ ksafe = { module = "eu.anifantakis:ksafe", version.ref = "ksafe" }
 # Window-manager fix (desktop): see the versions block above.
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 
-# Offline translator engine (ticket #369). Android-only: the desktop build must
-# never carry the AAR, so it is declared only under the integration's androidMain.
+# Offline translator engine (tickets #369, #426). The AAR is declared only under
+# the integration's androidMain and the JVM artefact only under its jvmMain, so
+# neither target resolves the other's 86–146 MiB native payload.
 llamatik-core-android = { module = "com.llamatik:core-android", version.ref = "llamatik" }
+llamatik-core-jvm = { module = "com.llamatik:core-jvm", version.ref = "llamatik" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

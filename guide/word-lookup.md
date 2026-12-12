@@ -53,7 +53,7 @@ installed. A model that did not start, or that ran out of memory, says so and
 offers `Try again`; both failures also offer `Use your provider` when one is
 configured. If the system ended the model under memory pressure, the next time
 you open the book the panel reports that it ran out of memory and offers
-`Try again`, so you are never left guessing. A phone below the 6 GB memory floor
+`Try again`, so you are never left guessing. A device below the 5 GB memory floor
 is told so before anything is downloaded. See
 [LLM provider and privacy](/llm-provider).
 

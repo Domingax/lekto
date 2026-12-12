@@ -54,6 +54,7 @@ fun main() {
         val pronouncer = remember { JvmPronouncer() }
         val secrets = remember { desktopSecretStore() }
         val llm = remember { desktopLlm() }
+        val offlineTranslation = remember { desktopOfflineTranslation() }
         val sync = remember { desktopSync() }
         // The local AnkiConnect driver and the device's card choice (ticket #433;
         // ADR-0067). Both are composed once for the window's life: availability
@@ -121,6 +122,7 @@ fun main() {
                     vaultTransfer = vaultTransfer,
                     secrets = secrets,
                     llm = llm,
+                    offlineTranslation = offlineTranslation,
                     sync = sync,
                     anki = anki,
                     ankiSettings = ankiSettings,

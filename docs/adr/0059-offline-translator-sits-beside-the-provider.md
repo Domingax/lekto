@@ -1,8 +1,16 @@
 ---
 status: accepted
+superseded in part by ADR-0067
 ---
 
 # An offline translator sits beside the provider
+
+> The desktop deferral in this record is superseded by
+> [ADR-0067](0067-offline-translator-ships-on-three-desktop-targets.md): the
+> **Offline translator** now ships on Linux x86-64, Windows x86-64 and macOS
+> arm64, and only macOS Intel and Linux arm64 keep the unavailable state. The rest
+> of this ADR — the port, the model, the downloader, the card, the lifecycle, the
+> engine choice — stands.
 
 [ADR-0022](0022-llm-provider-is-reached-by-api-key.md) made phrase translation a
 direct call to the reader's **LLM provider**: an account, an **API key** and a

@@ -77,6 +77,34 @@ jobs:
           path: build/reports
           if-no-files-found: warn
 
+  # The desktop engine's native proof (ticket #426): the opt-in smoke test loads
+  # the committed 1.13 MiB Llama 2 fixture and asserts non-empty generation on
+  # every runner Llamatik's JVM artefact covers. It is its own job because it
+  # loads a 146 MiB native and must never slow the fast lane; `needs: fast`
+  # keeps a broken build from spending macOS/Windows minutes. The matrix omits
+  # `macos-15-intel` and `macos-13`: the JAR carries no x86-64 macOS dylib, so
+  # the test would skip there and prove nothing. See
+  # docs/development.md#the-native-smoke-lane.
+  native-smoke:
+    needs: fast
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      # `shell: bash` because the Windows runner defaults to PowerShell, where
+      # `./gradlew` resolves to `gradlew.bat`; one line then runs on all three.
+      - name: Load the committed fixture and generate
+        run: ./gradlew :integrations:offline-translation:jvmTest --tests "*LlamaBridgeEngineSmokeTest" -Plekto.native.smoke=true --no-daemon
+        shell: bash
+
   # Every dependency, test-scope included, must be AGPL-compatible (ADR-0011).
   # The task resolves dependency metadata at execution time, which the
   # configuration cache cannot store, so it runs without the cache.

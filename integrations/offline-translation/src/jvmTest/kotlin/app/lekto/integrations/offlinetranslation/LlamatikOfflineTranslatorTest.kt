@@ -167,20 +167,6 @@ class LlamatikOfflineTranslatorTest {
         contract.translationCases().forEach { case -> case.body() }
     }
 
-    @Test
-    fun `desktop has no engine`() {
-        val translator = offlineTranslator(
-            modelPath = { existingFile() },
-            totalMemoryBytes = null,
-            dispatcher = Dispatchers.Default,
-        )
-
-        assertEquals(
-            OfflineAvailability.Unusable(OfflineFailure.EngineUnavailable),
-            translator.availability(),
-        )
-    }
-
     private fun translator(engine: FakeEngine, path: String): LlamatikOfflineTranslator = LlamatikOfflineTranslator(
         engine = engine,
         modelPath = { path },

@@ -280,6 +280,9 @@ enum class TextKey {
     YOUR_PROVIDER,
     TRANSLATION_INDEX_OFFLINE,
     TRANSLATION_INDEX_BELOW_FLOOR,
+
+    /** An unsupported platform ships no offline services, so the row names the device as the reason. */
+    TRANSLATION_INDEX_UNAVAILABLE,
     TRANSLATION_INDEX_CONFIGURE,
     TRANSLATION_PROVIDER_NOT_CONFIGURED,
     TRANSLATION_CONFIGURE_PROVIDER,

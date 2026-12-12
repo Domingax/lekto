@@ -44,7 +44,7 @@ operating system's **Secret store** (the macOS Keychain, Windows DPAPI or the Li
 Secret Service), never in the Vault and never in an export. See
 [LLM provider and privacy](/llm-provider).
 
-## Anki and the offline translator
+## Anki
 
 Sending a saved word to **Anki** works on both clients: Android reaches
 **AnkiDroid**'s local API, and the desktop reaches **AnkiConnect**, an add-on
@@ -52,12 +52,21 @@ installed inside Anki on the same computer. Install both from **Settings → Ank
 while Anki cannot be reached, that screen links to the official downloads and to
 AnkiConnect, with the add-on's code. See [Anki](/anki).
 
-The **Offline translator** is Android first: the engine runtime does not cover
-every desktop target yet. On the desktop, **Settings → Translation** still shows the
-segmented choice and both configuration rows, but the offline row is inert and
-reads **Not available on this phone**, and no model can be downloaded. Reach a
-phrase through your **LLM provider** or the translation shortcut instead.
-Everything else — reading, vocabulary, export, sync — works the same on both. See
+## The offline translator runs on three desktop systems
+
+The **Offline translator** is offered on **Linux x86-64, Windows x86-64 and
+macOS arm64** (Apple Silicon), exactly as on Android. Open **Settings →
+Translation**, choose the **Offline translator** row and download the model once;
+after that a phrase or its containing sentence translates with nothing leaving the
+computer. The model lives outside the Vault, so an export or a sync never grows by
+its size. A computer below the model's 5 GB memory floor is told before the
+download starts.
+
+A **macOS Intel** Mac and a Linux arm64 source build cannot load the engine runtime
+this build ships. There the offline row stays inert and reads **Not available on
+this device**, and no model is offered; use your **LLM provider** or the
+translation shortcut instead. Everything else — reading, vocabulary, export,
+sync — works the same on both clients. See
 [LLM provider and privacy](/llm-provider).
 
 ## Pronunciation uses your system voices

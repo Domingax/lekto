@@ -495,7 +495,7 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun `a phone below the floor explains the need and keeps the shortcut`() {
+    fun `a device below the floor explains the need and keeps the shortcut`() {
         compose.setContent {
             Panel(
                 translation = PhraseTranslationUiState(
@@ -505,7 +505,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        compose.onNodeWithText("needs a phone with 6 GB of memory", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("needs a device with 5 GB of memory", substring = true).assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
     }

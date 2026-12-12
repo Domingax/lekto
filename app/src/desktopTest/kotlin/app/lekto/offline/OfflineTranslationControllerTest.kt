@@ -154,7 +154,7 @@ class OfflineTranslationControllerTest {
     }
 
     @Test
-    fun `a phone below the memory floor is reported and no download starts`() = runTest {
+    fun `a device below the memory floor is reported and no download starts`() = runTest {
         val harness = harness(totalMemoryBytes = 4_000_000_000L)
         val controller = controller(harness)
 

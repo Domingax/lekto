@@ -118,15 +118,15 @@ class TranslationModelScreenSemanticsTest {
     }
 
     @Test
-    fun belowTheFloorTheCardNamesThePhone() {
+    fun belowTheFloorTheCardNamesTheDevice() {
         render(
             state = state(
                 modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES),
             ),
         )
 
-        compose.onNodeWithText("Unavailable on this phone.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("This needs a phone with 6 GB of memory.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Unavailable on this device.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("This needs a device with 5 GB of memory.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -176,7 +176,7 @@ class SettingsScreenSemanticsTest {
     fun anUnwiredAreaSaysSoRatherThanNamingAFakeValue() = runComposeUiTest {
         settings(provider = ProviderUiState(), sync = SyncUiState(), translation = TranslationUiState(loaded = true))
 
-        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this device")
         onNodeWithTag(VAULT_LINK_TAG).assertTextContains("Not available")
     }
 
@@ -241,7 +241,7 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theTranslationRowSaysThePhoneCannotRunTheModel() = runComposeUiTest {
+    fun theTranslationRowSaysTheDeviceCannotRunTheModel() = runComposeUiTest {
         settings(
             translation = TranslationUiState(
                 available = true,
@@ -251,7 +251,7 @@ class SettingsScreenSemanticsTest {
             ),
         )
 
-        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this phone")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this device")
     }
 
     @Test

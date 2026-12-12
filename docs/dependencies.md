@@ -28,6 +28,10 @@ cannot see it either. `e2e/maestro-version.txt` and `e2e/maestro-sha256.txt` pin
 `scripts/maestro-install` refuses a digest that disagrees, and a bump is reviewed by
 hand ([ADR-0066](adr/0066-the-installed-app-is-proved-by-black-box-flows.md)).
 
+The **native smoke lane**'s committed `stories260K.gguf` fixture (MIT, 1.13 MiB,
+SHA-256 pinned in its `README.md`) is test-only and never enters an installer, so
+the gate cannot see it either; its notice is in `THIRD-PARTY-NOTICES.md`.
+
 ## Vulnerability alerts
 
 Vulnerability alerts are enabled once per repository with

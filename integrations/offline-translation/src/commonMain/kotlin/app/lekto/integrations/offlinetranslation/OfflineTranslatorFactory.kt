@@ -12,8 +12,9 @@ import kotlinx.coroutines.Dispatchers
  * dispatcher, tests pass their own.
  *
  * On a platform with no engine the returned translator reports
- * [app.lekto.core.offline.OfflineFailure.EngineUnavailable]; Android is the only
- * platform that carries one at launch.
+ * [app.lekto.core.offline.OfflineFailure.EngineUnavailable]. Android is always
+ * covered; the desktop targets are Linux x86-64, Windows x86-64 and macOS arm64,
+ * and `PlatformEngine` gates the rest (ticket #426).
  */
 fun offlineTranslator(
     modelPath: () -> String?,
@@ -26,7 +27,7 @@ fun offlineTranslator(
     dispatcher = dispatcher,
 )
 
-/** This platform's engine, or `null` when it has none (desktop at launch). */
+/** This platform's engine, or `null` when its artefacts do not cover the host. */
 internal expect fun platformEngine(): Engine?
 
 /** Whether [path] names a model file; availability must never load it. */
