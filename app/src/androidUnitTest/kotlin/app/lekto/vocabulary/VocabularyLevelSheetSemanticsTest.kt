@@ -141,7 +141,7 @@ class VocabularyLevelSheetSemanticsTest {
     fun everySendOutcomeLeavesItsOneLineOnAndroid() {
         val texts = appTextsFor("en")
         var feedback by mutableStateOf(AnkiFeedback.SENT)
-        compose.setContent { Sheet(lantern, anki = ankiPanel(feedback = feedback)) }
+        compose.setContent { Sheet(lantern, anki = ankiPanel(), ankiFeedback = feedback) }
 
         AnkiFeedback.entries.forEach { outcome ->
             feedback = outcome
@@ -181,41 +181,52 @@ class VocabularyLevelSheetSemanticsTest {
         assertTrue("the name sits above the chips: $name then $chips", name.bottom <= chips.top)
     }
 
+    @Suppress("LongParameterList") // The word, its write, its exit and its send controls.
     @Composable
     private fun Sheet(
         entry: VocabularyEntry,
         onSave: (MasteryLevel) -> Unit = {},
         onDismiss: () -> Unit = {},
         anki: AnkiPanel? = null,
+        ankiFeedback: AnkiFeedback? = null,
     ) {
         MaterialTheme {
-            VocabularyLevelSheet(entry = entry, onSave = onSave, onDismiss = onDismiss, anki = anki)
+            VocabularyLevelSheet(
+                entry = entry,
+                onSave = onSave,
+                onDismiss = onDismiss,
+                anki = anki,
+                ankiFeedback = ankiFeedback,
+            )
         }
     }
 
+    @Suppress("LongParameterList") // The word, its write, its exit and its send controls.
     @Composable
     private fun Column(
         entry: VocabularyEntry?,
         onSave: (MasteryLevel) -> Unit = {},
         onDismiss: () -> Unit = {},
         anki: AnkiPanel? = null,
+        ankiFeedback: AnkiFeedback? = null,
     ) {
         MaterialTheme {
             Box(Modifier.size(width = WIDE_COLUMN_WIDTH, height = 640.dp)) {
-                VocabularyLevelColumn(entry = entry, onSave = onSave, onDismiss = onDismiss, anki = anki)
+                VocabularyLevelColumn(
+                    entry = entry,
+                    onSave = onSave,
+                    onDismiss = onDismiss,
+                    anki = anki,
+                    ankiFeedback = ankiFeedback,
+                )
             }
         }
     }
 
     /** The send controls the panel shows when the bridge is available. */
-    private fun ankiPanel(
-        onSend: () -> Unit = {},
-        sending: Boolean = false,
-        feedback: AnkiFeedback? = null,
-    ): AnkiPanel = AnkiPanel(
+    private fun ankiPanel(onSend: () -> Unit = {}, sending: Boolean = false): AnkiPanel = AnkiPanel(
         deckName = "Lekto::English",
         onSend = onSend,
         sending = sending,
-        feedback = feedback,
     )
 }

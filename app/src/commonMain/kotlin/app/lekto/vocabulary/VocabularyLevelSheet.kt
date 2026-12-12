@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
+import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiFeedbackLine
 import app.lekto.anki.AnkiPanel
 import app.lekto.anki.AnkiSendAction
@@ -89,6 +90,7 @@ fun VocabularyLevelSheet(
     open: Boolean = true,
     origin: FocusRequester? = null,
     anki: AnkiPanel? = null,
+    ankiFeedback: AnkiFeedback? = null,
 ) {
     Sheet(
         open = open,
@@ -99,7 +101,7 @@ fun VocabularyLevelSheet(
         maxHeightFraction = VOCABULARY_LEVEL_SHEET_MAX_HEIGHT_FRACTION,
         origin = origin,
     ) {
-        Panel(entry, onSave, LocalSheetDismiss.current, stacked = false, anki = anki)
+        Panel(entry, onSave, LocalSheetDismiss.current, stacked = false, anki = anki, ankiFeedback = ankiFeedback)
     }
 }
 
@@ -123,6 +125,7 @@ fun VocabularyLevelColumn(
     onDismiss: () -> Unit,
     origin: FocusRequester? = null,
     anki: AnkiPanel? = null,
+    ankiFeedback: AnkiFeedback? = null,
 ) {
     Row(
         modifier = Modifier
@@ -145,7 +148,14 @@ fun VocabularyLevelColumn(
                     inColumn = true,
                     origin = origin,
                 ) {
-                    Panel(entry, onSave, LocalSheetDismiss.current, stacked = true, anki = anki)
+                    Panel(
+                        entry,
+                        onSave,
+                        LocalSheetDismiss.current,
+                        stacked = true,
+                        anki = anki,
+                        ankiFeedback = ankiFeedback,
+                    )
                 }
             }
         }
@@ -172,6 +182,7 @@ private fun ColumnScope.Panel(
     onDismiss: () -> Unit,
     stacked: Boolean,
     anki: AnkiPanel?,
+    ankiFeedback: AnkiFeedback?,
 ) {
     Header(entry.surface, onDismiss)
     Meaning(entry)
@@ -195,7 +206,7 @@ private fun ColumnScope.Panel(
         )
     }
     AnkiFeedbackLine(
-        anki,
+        ankiFeedback,
         Modifier.padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsideLabelPair),
     )
 }

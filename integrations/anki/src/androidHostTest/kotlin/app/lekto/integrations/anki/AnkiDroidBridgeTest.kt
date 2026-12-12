@@ -46,7 +46,7 @@ class AnkiDroidBridgeTest {
 
     @Test
     fun `availability is not installed when no provider is registered`() {
-        assertEquals(AnkiAvailability.NOT_INSTALLED, newBridge(installed = false).availability())
+        assertEquals(AnkiAvailability.UNAVAILABLE, newBridge(installed = false).availability())
     }
 
     @Test

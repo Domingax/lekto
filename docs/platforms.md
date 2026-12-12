@@ -167,7 +167,8 @@ packaging names its identity explicitly: bundle id `app.lekto` and dock name
 `Lekto` on macOS, and a stable `upgradeUuid` on Windows so an upgrade replaces the
 previous install instead of sitting beside it. The runtime image carries the
 modules `:app:suggestRuntimeModules` reports — `java.sql` for sqlite-jdbc,
-`java.net.http` for the desktop WebDAV transport, `jdk.unsupported` for JNA — plus
+`java.net.http` for the desktop WebDAV transport and the AnkiConnect driver,
+`jdk.unsupported` for JNA — plus
 `jdk.accessibility`, which makes the Java Access Bridge reachable on Windows.
 
 On Linux, AWT assumes a **reparenting** X11 window manager and otherwise keeps

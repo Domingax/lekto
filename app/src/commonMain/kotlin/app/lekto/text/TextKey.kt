@@ -515,9 +515,25 @@ enum class TextKey {
     ANKI_DECKS,
 
     // Why the Settings index's Anki row cannot be used, in place of the card
-    // choice: AnkiDroid itself is missing, or its API is switched off.
+    // choice: AnkiDroid itself is missing, or its API is switched off. The
+    // desktop line names both causes a local AnkiConnect cannot tell apart — a
+    // closed Anki and a missing add-on (tickets #433, #436).
     ANKI_APP_UNAVAILABLE,
     ANKI_API_DISABLED,
+    ANKI_UNAVAILABLE,
+
+    // What the desktop Anki screen explains while AnkiConnect cannot be reached
+    // (ticket #436): a title, what Anki is, what to install on a computer and on
+    // Android — the add-on code is printed, not only linked — the two link
+    // labels, and the API-key line the add-on's own setting would otherwise
+    // leave unexplained. The box exists nowhere else, and Android supplies no
+    // copy for it.
+    ANKI_INSTALL_TITLE,
+    ANKI_INSTALL_INTRO,
+    ANKI_INSTALL_PLATFORMS,
+    ANKI_INSTALL_DOWNLOAD,
+    ANKI_INSTALL_CONNECT,
+    ANKI_INSTALL_API_KEY,
 
     // Bulk send by long-press selection (issue #344; ticket #351): the selection
     // bar's count and send action, the select-all row with what it covers, the
@@ -548,6 +564,12 @@ enum class TextKey {
     ANKI_RESULT_FALLBACK_ONE,
     ANKI_RESULT_FALLBACK,
     ANKI_RESULT_FALLBACK_ANNOUNCED,
+
+    // The cards an unwanted suspension left active: one line in the sheet,
+    // because the note landed and the fact is stated once, not once per card
+    // (ticket #434).
+    ANKI_RESULT_LEFT_ACTIVE_ONE,
+    ANKI_RESULT_LEFT_ACTIVE,
 
     // The Anki settings surface (issue #344; ticket #352): the card choice and
     // its two detail lines, the read-only target deck and note type, and the two

@@ -1189,8 +1189,8 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun notInstalledHidesEverySendAffordanceAndLeavesSettingsInert() {
-        assertAnkiUnavailable(AnkiAvailability.NOT_INSTALLED)
+    fun unavailableHidesEverySendAffordanceAndLeavesSettingsInert() {
+        assertAnkiUnavailable(AnkiAvailability.UNAVAILABLE)
     }
 
     @Test
@@ -1443,7 +1443,7 @@ class AppSemanticsTest {
         // Enabling AnkiDroid's API mid-session must show the affordances without a
         // relaunch (ticket #353).
         val vocabulary = inMemoryVocabulary()
-        val bridge = FakeAnkiBridge(availability = AnkiAvailability.NOT_INSTALLED)
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
         val resumes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
         compose.setContent { App(environment(library, vocabulary = vocabulary, anki = bridge, onResume = resumes)) }
@@ -1468,7 +1468,8 @@ class AppSemanticsTest {
     @Test
     fun availabilityDroppingWhileSelectingLeavesSelectionAndHidesTheHint() {
         // Disabling the API mid-session retracts the affordances, and selection
-        // cannot outlive the bridge it belongs to (ticket #353).
+        // cannot outlive the bridge it belongs to (ticket #353). AnkiDroid is the
+        // platform where Anki can disappear, so its probe replaces the last.
         val vocabulary = inMemoryVocabularyForBulkSend()
         val lantern = WordKey("en", "lantern")
         val bridge = FakeAnkiBridge()

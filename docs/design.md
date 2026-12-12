@@ -490,7 +490,8 @@ handle marks where it was raised from — dragging it down closes the sheet, the
 promises. It rises over 380 ms and leaves over 240 ms, the timer its unmount waits for; focus moves
 into it and returns to the word that opened it. On desktop it is the context column instead, and
 closing the word returns the column to the chapter list. There the footer's state line stands above its chips rather than beside them: five
-chips leave no room for it in the column.
+chips leave no room for it in the column. A footer that also carries `Send to Anki` stands the state line above its chips on a phone too, so
+the receipt keeps its width; the action trails the chips and wraps under them at the trailing edge when its frame cannot fit beside them.
 
 A **word**: the word in the serif, the **Lemma** it resolved to when the touched form is an
 inflection, its parts of speech and pronunciation, the speaker and the close action; then the
@@ -508,14 +509,19 @@ suggestion rings no chip, so the numbers never need a legend and a suggestion ne
 refused write reads `Couldn't save` in the muted ink and the word stays unsaved — there is no toast and no
 undo; a wrong tap is corrected by tapping the right chip, and the line always states the current fact.
 
-**A saved word also offers `Send to Anki`** (ADR-0054; ADR-0059): a compact outlined
-button beside the footer's state line, never a filled one, because the level chip is the
-save and sending is a second, deliberate tap. It is absent when AnkiDroid is absent or its
-API is disabled; the Vocabulary panel names the target **Deck** under the action, while the
-reader's footer keeps to the action the plate draws. A send leaves one transient line
-inside the panel — `Added to Anki`, `Already in this deck`, the recognition fallback when
-the word has no context, or a failure the app wrote — and the one live region speaks the
-same sentence. There is no toast, no dialog and no undo.
+**A saved word also offers `Send to Anki`** (ADR-0054; ADR-0059): the Vocabulary panel's compact
+outlined button, at the trailing edge of the level chips row — wrapped under the chips at that same
+edge when five 48 dp chips leave too little of a phone for the frame — and never filled, because the
+level chip is the save and sending is a second, deliberate tap. It keeps its place and greys while a
+send is in flight. It is absent until the platform bridge can reach Anki — AnkiDroid installed with
+its API on, or AnkiConnect answering on the desktop — and it follows each platform's availability
+rule (§7.6). The Vocabulary panel names the target **Deck** under its outlined action, while the
+reader's footer keeps to the action the plate draws. A send leaves one transient line inside the
+panel — `Added to Anki`, `Already in this deck`, the recognition fallback when the word has no
+context, the card that stayed active when suspension failed, or a failure the app wrote — and the
+one live region speaks the same sentence. That line outlives the action: a failure that takes the
+actions back still says why for the word it was about, until another word is opened. There is no
+toast, no dialog and no undo.
 
 A **phrase** is the word panel's sibling on the same shell: the phrase in the serif with
 the close icon, then the engine line and the answer in the body size, with no label
@@ -596,9 +602,11 @@ than behind a scrollbar.
 **A saved word can also go to Anki** (ADR-0054). The row's one tap opens its level sheet, and
 the sheet's panel carries the same compact outlined `Send to Anki` button and names the target
 **Deck**; the row itself never sends. A long press (420 ms) is the only way into selection, and
-it exists only when AnkiDroid is installed and its API is on: the line under the filters says
+it exists only once the platform bridge can reach Anki: the line under the filters says
 `Long-press a word to select it.`, and a list without the bridge carries neither the hint nor
-the gesture.
+the gesture. On Android that follows AnkiDroid as it is removed or its API is switched off;
+on desktop it stays until a send meets a closed Anki, which takes it back with the other
+Anki affordances.
 
 Selection replaces the title with its own bar: `n selected`, the way out, and **Send (n)**,
 which is disabled at zero rather than hidden so the controls never jump under the finger.
@@ -611,10 +619,13 @@ no-match state.
 
 The batch's receipt is a sheet, not a toast: the counts of added, already there and failed, one
 line when the **Context** setting had to send a word as recognition because it has no context,
-and every failure named `word — reason` in the error ink. A whole-batch refusal — a denied
-permission, an unreachable bridge — is one line instead of one per selected word, because the
-words after it were never tried. Closing the sheet lands on the ordinary list, with selection
-gone; the live region speaks the same counts, or that one refusal, once.
+one line when a card the choice did not ask for could not be suspended and stays active, and
+every failure named `word — reason` in the error ink. A whole-batch refusal — a denied
+permission, an unreachable bridge, an unusable note type — is one line instead of one per
+selected word, because the words after it were never tried; a deck that cannot be prepared
+fails only the words targeting it and the other decks keep sending. Closing the sheet lands
+on the ordinary list, with selection gone; the live region speaks the same counts, or that
+one refusal, once.
 
 ### 7.5 Settings
 
@@ -630,9 +641,12 @@ from there, so the index carries no separate **LLM provider** row.
 The rows are grouped in the sentence-case labels *Reading*, *Data*, *Application*, in the small
 muted style. **Reading** holds what the reader reads with, **Data** what leaves the device, and
 **Application** the licences and the build itself. **Anki** sits in **Data**: a send leaves
-Lekto for AnkiDroid (ADR-0054). Its row stays visible but inert when AnkiDroid is absent or its
-API is disabled, and its value names why — `App not available`, `AnkiDroid API disabled` — so the
-reader knows what to change instead of only seeing that the row does nothing.
+Lekto for AnkiDroid on Android and AnkiConnect on the desktop (ADR-0054). Its row is always
+visible. On Android it is greyed and inert when AnkiDroid is absent or its API is disabled,
+and its value names why — `App not available`, `AnkiDroid API disabled` — so the
+reader knows what to change instead of only seeing that the row does nothing. On the desktop
+it says Anki isn't running or the AnkiConnect add-on isn't installed, and still opens
+**Settings → Anki**, whose box explains what to install (§7.6).
 
 The rows carry no control: a value that needs changing is a screen away, which is the whole point
 of an index. A row whose screen is not wired in a build says `Not available` rather than naming a
@@ -717,9 +731,25 @@ endpoint answered.
 - **Anki** — the card choice a new send creates — **Both**, **Recognition**, **Context** —
   and, read-only, the target deck per **Reading language** (`Lekto::Français`) and the
   `Lekto` note type. The choice applies to new sends; notes already in Anki are never
-  updated. The index row is always visible and is greyed and inert when AnkiDroid is absent
-  or its API is disabled, and its value names why — `App not available` or
-  `AnkiDroid API disabled`.
+  updated. The index row is always visible. On Android it is greyed and inert when
+  AnkiDroid is absent or its API is disabled, and its value names why — `App not
+  available` or `AnkiDroid API disabled`; it follows AnkiDroid as the app or its API
+  comes and goes. On the desktop it says `Anki isn't running, or the AnkiConnect add-on
+  isn't installed.` and still opens this screen, because the screen is where the reader
+  sets Anki up: while Anki cannot be reached, a box above the choices is titled **Anki**,
+  says what Anki is (free spaced repetition for cards), and names the platform line —
+  `On a computer: Anki + the AnkiConnect add-on (code 2055492159). On Android: AnkiDroid.`
+  The box is a surface, not naked text: the paper's background with an outline, rounded
+  corners and inner padding. **Anki**, **AnkiConnect**, **AnkiDroid** and the add-on code
+  carry bold spans, the two links `Download Anki` and `Install AnkiConnect` stand on one
+  compact row and are underlined, and the box's sentences are selectable so the code can
+  be copied — while the links stand outside that selection surface, so they keep the hand
+  cursor and open on a click. One line a reader who set the add-on's own key needs follows:
+  `Lekto doesn't handle AnkiConnect's API key: leave it empty.` The box is gone once Anki
+  answers, and nothing in the reader advertises Anki. A probe only raises the desktop
+  session, so opening Anki reveals the actions without a flicker; a send that meets a
+  closed Anki takes them back — and the box returns — instead of promising an action the
+  next send cannot keep. Android's actions fall with AnkiDroid.
 - **About** — the version an installed copy reports, the licence it is released under and the
   way to its source. The index's row carries the version, so the reader can read it without
   opening the screen.

@@ -418,6 +418,16 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_DECKS to "{0} decks",
     TextKey.ANKI_APP_UNAVAILABLE to "App not available",
     TextKey.ANKI_API_DISABLED to "AnkiDroid API disabled",
+    TextKey.ANKI_UNAVAILABLE to "Anki isn't running, or the AnkiConnect add-on isn't installed.",
+    TextKey.ANKI_INSTALL_TITLE to "Anki",
+    TextKey.ANKI_INSTALL_INTRO to
+        "Anki is free software for learning and reviewing cards through spaced repetition. " +
+        "Lekto can send it the words you discover in your reading.",
+    TextKey.ANKI_INSTALL_PLATFORMS to
+        "On a computer: Anki + the AnkiConnect add-on (code 2055492159). On Android: AnkiDroid.",
+    TextKey.ANKI_INSTALL_DOWNLOAD to "Download Anki",
+    TextKey.ANKI_INSTALL_CONNECT to "Install AnkiConnect",
+    TextKey.ANKI_INSTALL_API_KEY to "Lekto doesn't handle AnkiConnect's API key: leave it empty.",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 selected",
     TextKey.ANKI_SELECTED_COUNT to "{0} selected",
     TextKey.ANKI_SEND_COUNT to "Send ({0})",
@@ -440,6 +450,8 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_FALLBACK to "{0} words had no context and used recognition cards.",
     TextKey.ANKI_RESULT_FALLBACK_ANNOUNCED to
         "{0} added, {1} already there, {2} failed, {3} without a context used recognition.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE to "1 card couldn't be suspended and is still active.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE to "{0} cards couldn't be suspended and are still active.",
     TextKey.SECTION_ANKI to "Anki",
     TextKey.ANKI_CARDS_TITLE to "Cards created",
     TextKey.ANKI_CARDS_BOTH to "Both",

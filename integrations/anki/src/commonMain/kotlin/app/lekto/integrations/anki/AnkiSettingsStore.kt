@@ -10,8 +10,8 @@ import kotlinx.serialization.Serializable
  *
  * It is deliberately small and app-private, like the other device settings
  * (ADR-0023): it is never a **Vault** record, never exported and never synced,
- * because it describes this device's AnkiDroid, not the reader's library. A
- * missing or unreadable document reads as [AnkiCards.BOTH].
+ * because it describes how this device sends to Anki, not the reader's library.
+ * A missing or unreadable document reads as [AnkiCards.BOTH].
  */
 @Serializable
 data class AnkiSettings(val cards: AnkiCards = AnkiCards.BOTH)

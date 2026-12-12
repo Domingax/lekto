@@ -19,11 +19,14 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
+import app.lekto.anki.AnkiUnavailable
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.core.offline.OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.sync.SyncSettings
 import app.lekto.core.theme.AppTheme
+import app.lekto.desktopAnkiUnavailable
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiCards
 import app.lekto.offline.TranslationUiState
@@ -253,11 +256,27 @@ class SettingsScreenSemanticsTest {
 
     @Test
     fun theAnkiRowSaysWhyItCannotBeUsedWithoutABridge() = runComposeUiTest {
-        settings(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
+        settings(anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE))
 
         onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed()
         // The disabled row says why, in place of a choice that cannot be made.
         onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "App not available")
+    }
+
+    @Test
+    fun theAnkiRowSpeaksTheDesktopsOwnUnavailabilityLine() = runComposeUiTest {
+        // AnkiConnect cannot tell a closed Anki from a missing add-on, so the
+        // desktop line names both and never borrows AnkiDroid's (tickets #433,
+        // #436).
+        settings(
+            anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            ankiUnavailable = desktopAnkiUnavailable,
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals(
+            "Anki",
+            "Anki isn't running, or the AnkiConnect add-on isn't installed.",
+        )
     }
 
     @Test
@@ -278,6 +297,23 @@ class SettingsScreenSemanticsTest {
         onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertHasNoClickAction()
 
         assertFalse(opened, "an unavailable bridge must not open the Anki screen")
+    }
+
+    @Test
+    fun theAnkiRowOpensItsExplanationWhileTheDesktopBridgeIsUnreachable() = runComposeUiTest {
+        // The desktop screen explains what Anki is and what to install, so its
+        // row must still open before Anki answers (ticket #436); Android's screen
+        // would only show inert choices, so the twin test above keeps it closed.
+        var opened = false
+        settings(
+            anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            ankiUnavailable = desktopAnkiUnavailable,
+            actions = SettingsActions(onOpenAnki = { opened = true }),
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        assertTrue(opened, "the desktop row must open its explanation while unreachable")
     }
 
     @Test
@@ -331,6 +367,7 @@ class SettingsScreenSemanticsTest {
         translation: TranslationUiState = TranslationUiState(),
         sync: SyncUiState = SyncUiState(),
         anki: AnkiUiState = AnkiUiState(),
+        ankiUnavailable: AnkiUnavailable = AnkiUnavailable.Default,
         actions: SettingsActions = SettingsActions(),
         texts: AppTexts? = null,
         now: Instant = Instant.fromEpochMilliseconds(TWO_MINUTES_MILLIS),
@@ -353,7 +390,13 @@ class SettingsScreenSemanticsTest {
         }
         setContent {
             MaterialTheme {
-                if (texts == null) screen() else CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+                CompositionLocalProvider(LocalAnkiUnavailable provides ankiUnavailable) {
+                    if (texts == null) {
+                        screen()
+                    } else {
+                        CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+                    }
+                }
             }
         }
     }

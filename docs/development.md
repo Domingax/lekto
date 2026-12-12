@@ -276,6 +276,21 @@ module and its lanes are in
 [`integrations/anki`](../integrations/anki/src/androidHostTest/kotlin/app/lekto/integrations/anki/AnkiDroidBridgeTest.kt);
 a device run stays manual.
 
+The desktop driver's contract is proved in
+`integrations/anki/src/jvmTest` (`:integrations:anki:jvmTest`): a scripted
+transport covers the action sequence and the failure mapping, and one real
+`HttpServer` on an ephemeral port pins the wire format, a refused port and a
+timeout. What CI cannot prove is behaviour against a real collection, so that
+stays manual. `scripts/anki-spike.sh` posts version-6 requests to
+`127.0.0.1:8765`, records what a real collection does, and asks before removing
+anything it created; it covers the facts the docs do not settle — a note type
+with a field no template references, exactness of a `Key` search, the
+add-then-suspend round trip, and deck-name case adoption — and writes its
+findings to
+[`docs/research/anki-connect-spike-findings.md`](research/anki-connect-spike-findings.md).
+The spike's cleanup was declined during the recorded run, so the findings state
+what was removed afterwards and what stayed behind.
+
 Robolectric (MIT) and JUnit 4 (EPL-1.0) are test-scope and never linked into the
 shipped application. The first host run downloads Robolectric's `android-all`
 runtime from Maven Central; later runs reuse it.

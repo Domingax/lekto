@@ -583,7 +583,7 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
-    fun `a saved word sends from beside its saved state`() {
+    fun `a saved word sends from the framed action trailing the chips`() {
         var sent = false
         compose.setContent {
             Panel(
@@ -595,12 +595,13 @@ class WordLookupPanelSemanticsTest {
 
         compose.onNodeWithText("Saved · Learned").assertIsDisplayed()
         compose.onNodeWithText("Send to Anki").assertIsDisplayed()
-        val state = compose.onNodeWithTag(LOOKUP_LEVEL_TAG).getUnclippedBoundsInRoot()
+        val lastChip = compose.onNodeWithTag(masteryTag(MasteryLevel.KNOWN)).getUnclippedBoundsInRoot()
         val action = compose.onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
         assertTrue(
-            "the action sits on the state line: $state then $action",
-            action.top >= state.top && action.bottom <= state.bottom,
+            "the action trails the chips at their edge: $lastChip then $action",
+            action.left >= lastChip.right || action.top >= lastChip.bottom - 1.dp,
         )
+        assertTrue("the action stays inside the panel: $action", action.right <= PANEL_WIDTH)
 
         compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
 
@@ -621,6 +622,57 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
+    fun `the action keeps its place while sending`() {
+        var sending by mutableStateOf(false)
+        compose.setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(sending = sending),
+            )
+        }
+        val idle = compose.onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
+
+        sending = true
+        compose.waitForIdle()
+
+        assertEquals(idle, compose.onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun `a failed send keeps its line after its action goes`() {
+        // The repro of #438: an available bridge sends, the send meets no bridge,
+        // availability falls and the panel — the action with it — goes. The line
+        // the send left is the only thing that can say why (ticket #438).
+        var available by mutableStateOf(true)
+        var feedback by mutableStateOf<AnkiFeedback?>(null)
+        compose.setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = if (available) {
+                    ankiPanel(
+                        onSend = {
+                            available = false
+                            feedback = AnkiFeedback.FAILED_UNAVAILABLE
+                        },
+                    )
+                } else {
+                    null
+                },
+                ankiFeedback = feedback,
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ANKI_FEEDBACK_TAG).assertIsDisplayed()
+        compose.onNodeWithText("AnkiDroid isn't available.").assertIsDisplayed()
+    }
+
+    @Test
     fun `every send outcome leaves its one line`() {
         val texts = appTextsFor("en")
         var feedback by mutableStateOf(AnkiFeedback.SENT)
@@ -628,7 +680,8 @@ class WordLookupPanelSemanticsTest {
             Panel(
                 WordLookup.NotInDictionary("zzzz", "en"),
                 entry = blorpleEntry(MasteryLevel.LEARNED),
-                anki = ankiPanel(feedback = feedback),
+                anki = ankiPanel(),
+                ankiFeedback = feedback,
             )
         }
 
@@ -700,6 +753,7 @@ class WordLookupPanelSemanticsTest {
         suggestedLevel: MasteryLevel? = null,
         saveFailed: Boolean = false,
         anki: AnkiPanel? = null,
+        ankiFeedback: AnkiFeedback? = null,
         referenceShortcuts: List<DictionaryShortcut> = shortcuts,
         onOpenShortcut: (DictionaryShortcut) -> Unit = {},
         onSpeak: () -> Unit = {},
@@ -722,6 +776,7 @@ class WordLookupPanelSemanticsTest {
                     suggestedLevel = suggestedLevel,
                     saveFailed = saveFailed,
                     anki = anki,
+                    ankiFeedback = ankiFeedback,
                 ),
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier.size(width = width, height = height),
@@ -746,15 +801,10 @@ class WordLookupPanelSemanticsTest {
         VocabularyEntry(WordKey("en", "blorple"), "blorple", mastery = level)
 
     /** The send controls the panel shows when the bridge is available. */
-    private fun ankiPanel(
-        onSend: () -> Unit = {},
-        sending: Boolean = false,
-        feedback: AnkiFeedback? = null,
-    ): AnkiPanel = AnkiPanel(
+    private fun ankiPanel(onSend: () -> Unit = {}, sending: Boolean = false): AnkiPanel = AnkiPanel(
         deckName = "Lekto::English",
         onSend = onSend,
         sending = sending,
-        feedback = feedback,
     )
 
     private companion object {

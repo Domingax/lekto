@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,6 +22,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiFeedbackLine
 import app.lekto.anki.AnkiPanel
 import app.lekto.anki.AnkiSendAction
@@ -99,6 +98,12 @@ data class VocabularyPanel(
      * for. Saving stays one tap; sending is a second, deliberate one.
      */
     val anki: AnkiPanel? = null,
+    /**
+     * The one line the last send left for this word, kept **beside** [anki]: a
+     * send that meets an unreachable bridge takes the panel away, and its line is
+     * the only thing that can then say why (ticket #438).
+     */
+    val ankiFeedback: AnkiFeedback? = null,
 ) {
     /** The level the word is saved at, or `null` while it is not — the fact the footer states. */
     val savedLevel: MasteryLevel? get() = entry?.mastery
@@ -281,16 +286,24 @@ private fun Meta(entries: List<DictionaryEntry>) {
 }
 
 /**
- * The pinned footer: the word's state and the level that saves (docs/design.md
- * §7.3). The state line names the saved level as a fact, the suggested one as
- * only likely, and a refused write as a failure — so one tap on a chip stores the
- * word and the footer states what happened (issue #279). The footer holds only
- * that selector: the external references scroll with the answer above it, so no
- * wrapped reference line can take height from the definition (issue #282).
+ * The pinned footer: the word's state, the level that saves and, for a saved word,
+ * the deliberate send (docs/design.md §7.3). The state line names the saved level
+ * as a fact, the suggested one as only likely, and a refused write as a failure —
+ * so one tap on a chip stores the word and the footer states what happened (issue
+ * #279). The footer holds only that selector: the external references scroll with
+ * the answer above it, so no wrapped reference line can take height from the
+ * definition (issue #282).
  *
  * In the context column there is no room for the line beside five chips (issue
  * #199), so it stands above them: the same blocks, stacked, rather than a line
- * broken mid-word.
+ * broken mid-word. A footer that also carries **Send to Anki** gives the line the
+ * same room on a phone: the action trails the chips row, and the selector wraps it
+ * under them at the trailing edge when the framed action cannot fit beside them
+ * (ticket #438).
+ *
+ * The send's line comes from [VocabularyPanel.ankiFeedback], not from the panel:
+ * a failure that meets an unreachable bridge hides the action, and the line has to
+ * outlive it.
  */
 @Composable
 private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
@@ -302,14 +315,13 @@ private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
         chipTag = ::masteryTag,
         levelTag = LOOKUP_LEVEL_TAG,
         modifier = Modifier.padding(horizontal = LektoSpacing.InsidePanel),
-        // The send action stands beside the state line, so the line needs the
-        // whole width: the chips move under it rather than squeezing both.
         stacked = inColumn || anki != null,
-        name = { StateLine(vocabulary, anki) },
+        name = { StateLine(vocabulary) },
+        trailing = anki?.let { panel -> { AnkiSendAction(panel) } },
     )
     AnkiFeedbackLine(
         // `null` when the word is not saved, so feedback never outlives its word.
-        anki,
+        vocabulary.ankiFeedback?.takeIf { vocabulary.entry != null },
         Modifier.padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsideLabelPair),
     )
 }
@@ -320,30 +332,18 @@ private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
  * and `Not saved` when there is none. A suggestion is never marked like a fact,
  * so the level is muted until it is true.
  *
- * When a send is wired, **Send to Anki** sits at the trailing edge of the same
- * line (ticket #350): the saved state and the deliberate second action are read
- * together, and the action never appears before the word is saved.
- *
  * The line is the receipt a sighted reader sees. It is **not** its own live
  * region: a level write is announced once, by the app's one region (issue #339),
  * so the sheet does not say the same thing a second time.
  */
 @Composable
-private fun StateLine(vocabulary: VocabularyPanel, anki: AnkiPanel?) {
-    if (anki == null) {
-        StateText(vocabulary)
-        return
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        StateText(vocabulary, Modifier.weight(1f, fill = false))
-        Spacer(Modifier.weight(1f))
-        AnkiSendAction(anki)
-    }
+private fun StateLine(vocabulary: VocabularyPanel) {
+    StateText(vocabulary)
 }
 
-/** The state line's words and ink, shared by both footer arrangements. */
+/** The state line's words and ink. */
 @Composable
-private fun StateText(vocabulary: VocabularyPanel, modifier: Modifier = Modifier) {
+private fun StateText(vocabulary: VocabularyPanel) {
     val saved = vocabulary.savedLevel
     Text(
         text = stateText(vocabulary, saved),
@@ -353,7 +353,6 @@ private fun StateText(vocabulary: VocabularyPanel, modifier: Modifier = Modifier
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        modifier = modifier,
     )
 }
 

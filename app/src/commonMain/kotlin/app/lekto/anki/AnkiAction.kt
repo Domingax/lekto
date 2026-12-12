@@ -22,20 +22,18 @@ internal const val ANKI_FEEDBACK_TAG: String = "anki-feedback"
 
 /**
  * The per-word Anki controls a lookup or level panel renders (ticket #350): the
- * target deck, the deliberate send, whether one is in flight, and the last
- * outcome's line.
+ * target deck, the deliberate send, and whether one is in flight.
  *
  * The panel is only built when a word is **saved** and the bridge is available,
  * so `null` is the only "hidden" state a screen needs to handle. [sending] keeps
  * the action in place and disables it rather than removing it, so the footer does
  * not jump under the finger.
+ *
+ * The last send's line is **not** part of the panel: a failed send demotes the
+ * availability and takes the panel with it, while its line is the only thing that
+ * can tell the reader why (ticket #438). It travels beside the panel.
  */
-data class AnkiPanel(
-    val deckName: String,
-    val onSend: () -> Unit,
-    val sending: Boolean = false,
-    val feedback: AnkiFeedback? = null,
-)
+data class AnkiPanel(val deckName: String, val onSend: () -> Unit, val sending: Boolean = false)
 
 /**
  * **Send to Anki**, the panel's secondary action (ticket #350; plates C1, C2;
@@ -79,16 +77,20 @@ internal fun AnkiSendAction(panel: AnkiPanel, modifier: Modifier = Modifier, sho
 }
 
 /**
- * The transient outcome a send left inside its panel (ticket #350): added,
- * already there, the recognition fallback, or one line of failure. It is not its
- * own live region — the app's one polite region announces the same sentence
- * (issue #339) — and a failure says a reason the app wrote, never a provider's.
+ * The transient outcome a send left for a word (ticket #350): added, already
+ * there, the recognition fallback, or one line of failure. It is not its own live
+ * region — the app's one polite region announces the same sentence (issue #339) —
+ * and a failure says a reason the app wrote, never a provider's.
+ *
+ * It takes the line itself, not the panel it came from: a failure that meets an
+ * unreachable bridge hides that panel, and the line has to outlive it (ticket
+ * #438).
  */
 @Composable
-internal fun AnkiFeedbackLine(panel: AnkiPanel?, modifier: Modifier = Modifier) {
-    val feedback = panel?.feedback ?: return
+internal fun AnkiFeedbackLine(feedback: AnkiFeedback?, modifier: Modifier = Modifier) {
+    feedback ?: return
     Text(
-        text = LocalAppTexts.current[feedback.key],
+        text = LocalAppTexts.current[feedback.messageKey(LocalAnkiUnavailable.current)],
         style = MaterialTheme.typography.bodySmall,
         color = if (feedback.failed) {
             MaterialTheme.colorScheme.error

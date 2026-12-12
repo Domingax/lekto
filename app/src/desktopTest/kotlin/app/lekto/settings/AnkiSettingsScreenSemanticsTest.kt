@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -12,18 +13,29 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.lekto.ANKI_ANKICONNECT_URL
+import app.lekto.ANKI_DOWNLOAD_URL
 import app.lekto.anki.AnkiUiState
+import app.lekto.anki.AnkiUnavailable
+import app.lekto.anki.LocalAnkiUnavailable
+import app.lekto.desktopAnkiUnavailable
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiCards
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -37,6 +49,7 @@ import kotlin.test.assertTrue
  * bridge is unavailable.
  */
 @OptIn(ExperimentalTestApi::class)
+@Suppress("TooManyFunctions") // One test per screen state; splitting hides the surface.
 class AnkiSettingsScreenSemanticsTest {
 
     @Test
@@ -131,7 +144,7 @@ class AnkiSettingsScreenSemanticsTest {
     fun theChoicesAreInertWithoutAnAvailableBridge() = runComposeUiTest {
         var chosen: AnkiCards? = null
         anki(
-            AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED),
+            AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
             AnkiSettingsActions(onSelectCards = { cards -> chosen = cards }),
         )
 
@@ -139,6 +152,114 @@ class AnkiSettingsScreenSemanticsTest {
 
         assertNull(chosen, "an unavailable bridge must not let a choice be made")
         onNodeWithTag(ankiCardsOptionTag(AnkiCards.CONTEXT)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theInstallBoxExplainsAnkiAndNamesTheAddOnCode() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        onNodeWithTag(ANKI_INSTALL_TAG).performScrollTo().assertIsDisplayed()
+        onNodeWithText(
+            "Anki is free software for learning and reviewing cards through spaced repetition. " +
+                "Lekto can send it the words you discover in your reading.",
+        ).assertIsDisplayed()
+        // The code is readable text, not only part of the link's URL (ticket #436).
+        onNodeWithText(
+            "On a computer: Anki + the AnkiConnect add-on (code 2055492159). On Android: AnkiDroid.",
+        ).assertIsDisplayed()
+        // A reader who set AnkiConnect's own key would otherwise be told the add-on
+        // is missing; the box says Lekto sends none (ticket #438).
+        onNodeWithText("Lekto doesn't handle AnkiConnect's API key: leave it empty.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theInstallLinksStayOutsideTheSelectableText() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        // The code must stay copyable, but a link inside the selection surface
+        // shows the text cursor and invites a selection instead of opening
+        // (ticket #438).
+        onNodeWithTag(ANKI_INSTALL_TEXT_TAG).performScrollTo().assertIsDisplayed()
+        onNode(
+            hasTestTag(ankiInstallLinkTag(0)) and hasAnyAncestor(hasTestTag(ANKI_INSTALL_TEXT_TAG)),
+        ).assertDoesNotExist()
+        onNode(
+            hasTestTag(ankiInstallLinkTag(1)) and hasAnyAncestor(hasTestTag(ANKI_INSTALL_TEXT_TAG)),
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun theTwoInstallLinksAreLabelledAndOpenInTheBrowser() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        anki(
+            AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            AnkiSettingsActions(onOpenUrl = opened::add),
+            ankiUnavailable = desktopAnkiUnavailable,
+        )
+
+        // A screen reader reads each link's own label, and the two read in parallel (ticket #436).
+        onNodeWithTag(ankiInstallLinkTag(0)).performScrollTo().assertTextEquals("Download Anki")
+        onNodeWithTag(ankiInstallLinkTag(1)).assertTextEquals("Install AnkiConnect")
+        onNodeWithTag(ankiInstallLinkTag(0)).performClick()
+        onNodeWithTag(ankiInstallLinkTag(1)).performClick()
+
+        assertEquals(listOf(ANKI_DOWNLOAD_URL, ANKI_ANKICONNECT_URL), opened)
+    }
+
+    @Test
+    fun theTwoInstallLinksShareOneCompactRow() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        val first = onNodeWithTag(ankiInstallLinkTag(0)).getUnclippedBoundsInRoot()
+        val second = onNodeWithTag(ankiInstallLinkTag(1)).getUnclippedBoundsInRoot()
+
+        assertTrue(
+            abs(first.top.value - second.top.value) < 1f,
+            "the two links stand on one row: $first then $second",
+        )
+        assertTrue(second.left > first.left, "the second link follows the first")
+    }
+
+    @Test
+    fun theInstallBoxEmphasisesTheNamesAndTheAddOnCode() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        assertBold(
+            text = "On a computer: Anki + the AnkiConnect add-on (code 2055492159). On Android: AnkiDroid.",
+            tokens = listOf("Anki", "AnkiConnect", "AnkiDroid", "2055492159"),
+        )
+        assertBold(
+            text = "Anki is free software for learning and reviewing cards through spaced repetition. " +
+                "Lekto can send it the words you discover in your reading.",
+            tokens = listOf("Anki"),
+        )
+    }
+
+    @Test
+    fun theInstallBoxIsGoneOnceTheBridgeAnswers() = runComposeUiTest {
+        anki(available(), ankiUnavailable = desktopAnkiUnavailable)
+
+        onNodeWithTag(ANKI_INSTALL_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theInstallBoxReadsInTheAppLanguage() = runComposeUiTest {
+        anki(
+            AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            ankiUnavailable = desktopAnkiUnavailable,
+            texts = appTextsFor("fr"),
+        )
+
+        onNodeWithText(
+            "Anki est un logiciel libre qui permet d'apprendre et de réviser des cartes grâce à " +
+                "la répétition espacée. Lekto peut lui envoyer les mots que vous découvrez au travers de vos lectures.",
+        ).performScrollTo().assertIsDisplayed()
+        onNodeWithText(
+            "Sur ordinateur : Anki + l'extension AnkiConnect (code 2055492159). Sur Android : AnkiDroid.",
+        ).assertIsDisplayed()
+        onNodeWithText("Lekto ne gère pas la clé API d'AnkiConnect : laissez-la vide.").assertIsDisplayed()
+        onNodeWithText("Télécharger Anki").assertIsDisplayed()
+        onNodeWithText("Installer AnkiConnect").assertIsDisplayed()
     }
 
     @Test
@@ -151,6 +272,26 @@ class AnkiSettingsScreenSemanticsTest {
         onNodeWithText("Contexte").performScrollTo().assertIsDisplayed()
         onNodeWithText("Paquet cible").performScrollTo().assertIsDisplayed()
         onNodeWithText("Type de note").performScrollTo().assertIsDisplayed()
+    }
+}
+
+/** Asserts every [token] in [text] carries a bold span, the one emphasis the box adds. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.assertBold(text: String, tokens: List<String>) {
+    val annotated = onNodeWithText(text).fetchSemanticsNode()
+        .config[SemanticsProperties.Text]
+        .first()
+    tokens.forEach { token ->
+        val start = annotated.text.indexOf(token)
+        assertTrue(start >= 0, "'$token' must be part of the box's sentence")
+        assertTrue(
+            annotated.spanStyles.any { span ->
+                span.item.fontWeight == FontWeight.Bold &&
+                    span.start <= start &&
+                    span.end >= start + token.length
+            },
+            "'$token' must be bold",
+        )
     }
 }
 
@@ -170,6 +311,7 @@ private fun available(
 private fun ComposeUiTest.anki(
     state: AnkiUiState,
     actions: AnkiSettingsActions = AnkiSettingsActions(),
+    ankiUnavailable: AnkiUnavailable = AnkiUnavailable.Default,
     texts: AppTexts? = null,
 ) {
     val screen: @Composable () -> Unit = {
@@ -181,7 +323,9 @@ private fun ComposeUiTest.anki(
     }
     setContent {
         MaterialTheme {
-            if (texts == null) screen() else CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+            CompositionLocalProvider(LocalAnkiUnavailable provides ankiUnavailable) {
+                if (texts == null) screen() else CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+            }
         }
     }
 }

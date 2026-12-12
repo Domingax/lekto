@@ -37,8 +37,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import app.lekto.anki.ANKI_RESULT_ABORTED_TAG
 import app.lekto.anki.ANKI_RESULT_CLOSE_TAG
 import app.lekto.anki.ANKI_RESULT_FALLBACK_TAG
+import app.lekto.anki.ANKI_RESULT_LEFT_ACTIVE_TAG
 import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.AnkiAvailabilityPolicy
 import app.lekto.anki.ankiResultFailureTag
 import app.lekto.catalogue.CATALOGUE_TITLE_TAG
 import app.lekto.catalogue.CatalogueCoverLoader
@@ -148,6 +150,7 @@ import app.lekto.reader.READING_PREFERENCES_TAG
 import app.lekto.settings.ABOUT_LINK_TAG
 import app.lekto.settings.ABOUT_SOURCE_TAG
 import app.lekto.settings.ABOUT_VERSION_TAG
+import app.lekto.settings.ANKI_INSTALL_TAG
 import app.lekto.settings.ANKI_LINK_TAG
 import app.lekto.settings.ANKI_SETTINGS_BACK_TAG
 import app.lekto.settings.ANKI_SETTINGS_TITLE_TAG
@@ -179,6 +182,7 @@ import app.lekto.settings.TRANSLATION_PROVIDER_ROW_TAG
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
+import app.lekto.settings.ankiInstallLinkTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
 import app.lekto.testkit.FakeAnkiBridge
@@ -1162,16 +1166,15 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun settingsAnkiStaysInertWithoutABridge() = runComposeUiTest {
-        // No AnkiDroid, no way in — and no explanation: the row is visibly a fact,
-        // not a disabled button, so it carries no click action for a screen reader
-        // or a test to invoke (ticket #353).
+    fun settingsAnkiExplainsWhatToInstallWithoutABridge() = runComposeUiTest {
+        // No Anki bridge, but the screen still explains what Anki is and what to
+        // install: the desktop row is a door, not a printed fact (ticket #436).
         setContent { App(environment(InMemoryLibrary())) }
 
         tapSection(ShellSection.SETTINGS)
-        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().performClick()
 
-        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -1210,13 +1213,38 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun apiDisabledHidesEverySendAffordanceAndLeavesSettingsInert() = runComposeUiTest {
+    fun apiDisabledHidesEverySendAffordanceAndSettingsOpensTheExplanation() = runComposeUiTest {
         assertAnkiUnavailable(AnkiAvailability.API_DISABLED)
     }
 
     @Test
-    fun notInstalledHidesEverySendAffordanceAndLeavesSettingsInert() = runComposeUiTest {
-        assertAnkiUnavailable(AnkiAvailability.NOT_INSTALLED)
+    fun unavailableHidesEverySendAffordanceAndSettingsOpensTheExplanation() = runComposeUiTest {
+        assertAnkiUnavailable(AnkiAvailability.UNAVAILABLE)
+    }
+
+    @Test
+    fun anUnreachableAnkiConnectRowSaysWhyAndOpensItsExplanation() = runComposeUiTest {
+        // The composition root hands the common app the desktop words (tickets
+        // #433, #436): no AnkiDroid noun reaches the desktop Settings row, and the
+        // row still opens the screen that explains what to install.
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
+        val opened = mutableListOf<String>()
+        setContent { App(environment(InMemoryLibrary(), anki = bridge, openUrl = opened::add)) }
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 0 }
+        tapSection(ShellSection.SETTINGS)
+
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals(
+            "Anki",
+            "Anki isn't running, or the AnkiConnect add-on isn't installed.",
+        )
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
+        onNodeWithTag(ANKI_INSTALL_TAG).performScrollTo().assertIsDisplayed()
+        onNodeWithTag(ankiInstallLinkTag(0)).performClick()
+        onNodeWithTag(ankiInstallLinkTag(1)).performClick()
+
+        assertEquals(listOf(ANKI_DOWNLOAD_URL, ANKI_ANKICONNECT_URL), opened)
     }
 
     @Test
@@ -1331,6 +1359,59 @@ class AppSemanticsTest {
     }
 
     @Test
+    fun aSendWhileAnkiIsClosedReportsTheDesktopsLineAndTakesTheActionBack() = runComposeUiTest {
+        // A probe never retracts the action, but a send the reader made and that
+        // met no bridge does: the live region still says so, and the action stops
+        // promising what the next send cannot do (ticket #438; ADR-0068).
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE))
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(key)).performClick()
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        assertEquals(
+            "Anki isn't running, or the AnkiConnect add-on isn't installed.",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+        // The action goes with the demoted availability, but the send's line stays:
+        // it is the only thing that can say why (ticket #438).
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailedSendKeepsItsLineInTheReaderAfterTheActionGoes() = runComposeUiTest {
+        // The repro of #438 in the reader: Anki answered once, the reader closes it
+        // and sends again. The send fails, availability falls and the action goes;
+        // the panel still states the failure for the word it was about.
+        val vocabulary = inMemoryVocabulary()
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE))
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library, vocabulary = vocabulary, anki = bridge)) }
+
+        openBook()
+        tapWord("On")
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
+    }
+
+    @Test
     fun theSameWordSentTwiceIsAlreadyThereTheSecondTime() = runComposeUiTest {
         // The duplicate rule through the panel (issue #344): the second send reads
         // "Already in this deck" and there is still one word in Lekto.
@@ -1433,6 +1514,74 @@ class AppSemanticsTest {
     }
 
     @Test
+    fun aBulkCardLeftActiveIsStatedInTheSheetAndAnnouncement() = runComposeUiTest {
+        // The sheet already states the card; the live region speaks the same
+        // sentence so the two receipts cannot drift (tickets #434, #438).
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge(
+            result = AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+        )
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG)
+            .assertTextEquals("2 cards couldn't be suspended and are still active.")
+        assertEquals(
+            "2 added, 0 already there, 0 failed. 2 cards couldn't be suspended and are still active.",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+    }
+
+    @Test
+    fun aSendWhoseCardStayedActiveSaysItInThePanel() = runComposeUiTest {
+        // The single send's inline line uses the sheet's wording, because the note
+        // landed and only the card the choice did not ask for stayed active
+        // (tickets #434, #438).
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge(
+            result = AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+        )
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(key)).performClick()
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        onNodeWithText("1 card couldn't be suspended and is still active.").assertIsDisplayed()
+    }
+
+    @Test
     fun sendIsDisabledWhileItsBatchRunsAndASecondTapStartsNothing() = runComposeUiTest {
         // Send (n) keeps its place and greys while the batch is in flight; the
         // second tap neither starts a second batch nor repeats a word.
@@ -1469,7 +1618,7 @@ class AppSemanticsTest {
         // Enabling AnkiDroid's API mid-session must show the affordances without a
         // relaunch (ticket #353).
         val vocabulary = inMemoryVocabulary()
-        val bridge = FakeAnkiBridge(availability = AnkiAvailability.NOT_INSTALLED)
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
         val resumes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
         setContent { App(environment(library, vocabulary = vocabulary, anki = bridge, onResume = resumes)) }
@@ -1492,9 +1641,9 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun availabilityDroppingWhileSelectingLeavesSelectionAndHidesTheHint() = runComposeUiTest {
-        // Disabling the API mid-session retracts the affordances, and selection
-        // cannot outlive the bridge it belongs to (ticket #353).
+    fun availabilityFallingWhileSelectingKeepsTheAffordances() = runComposeUiTest {
+        // A probe only raises within a session (ticket #433): Anki closing
+        // mid-selection must not retract the bar or the hint under the reader.
         val vocabulary = inMemoryVocabularyForBulkSend()
         val lantern = WordKey("en", "lantern")
         val bridge = FakeAnkiBridge()
@@ -1503,7 +1652,8 @@ class AppSemanticsTest {
 
         tapSection(ShellSection.VOCABULARY)
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+            bridge.availabilityReads > 0 &&
+                onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
             down(center)
@@ -1512,14 +1662,12 @@ class AppSemanticsTest {
         }
         onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
 
-        bridge.availability = AnkiAvailability.API_DISABLED
+        bridge.availability = AnkiAvailability.UNAVAILABLE
         resumes.tryEmit(Unit)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 1 }
 
-        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            onAllNodesWithTag(VOCABULARY_SELECTION_BAR_TAG).fetchSemanticsNodes().isEmpty()
-        }
-        onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
-        assertEquals(0, onAllNodesWithTag(VOCABULARY_SEND_SELECTED_TAG).fetchSemanticsNodes().size)
+        onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -2651,9 +2799,9 @@ class AppSemanticsTest {
 
     /**
      * Asserts the whole availability matrix for one unavailable state (issue #344;
-     * ticket #353): no send in the reader, no send in the Vocabulary panel, no
-     * hint, no selection entry point, and a Settings row that is visible but has no
-     * press at all.
+     * tickets #353, #436): no send in the reader, no send in the Vocabulary panel,
+     * no hint and no selection entry point, while the Settings row stays visible
+     * and opens the screen that says what to install.
      */
     @OptIn(ExperimentalTestApi::class)
     private fun ComposeUiTest.assertAnkiUnavailable(availability: AnkiAvailability) {
@@ -2668,8 +2816,8 @@ class AppSemanticsTest {
         assertNoReaderSend(availability)
         assertNoVocabularySend(key, availability)
         tapSection(ShellSection.SETTINGS)
-        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
-        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
     }
 
     /** The reader's saved word offers no send with [availability] (ticket #353). */
@@ -2904,8 +3052,9 @@ internal fun environment(
         llm = llm,
         offlineTranslation = offlineTranslation,
         sync = sync,
-        anki = anki,
-        ankiSettings = ankiSettings,
+        anki = anki, ankiSettings = ankiSettings,
+        ankiAvailability = AnkiAvailabilityPolicy.STICKY,
+        ankiUnavailable = desktopAnkiUnavailable,
         onResume = onResume,
     )
 }

@@ -16,11 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import app.lekto.anki.AnkiBulkSend
 import app.lekto.anki.AnkiController
+import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiLibrary
 import app.lekto.anki.AnkiPanel
 import app.lekto.anki.AnkiResultSheet
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.AnkiWordSend
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.anki.ankiPanel
 import app.lekto.anki.bulkAnnouncement
 import app.lekto.core.MasteryLevel
@@ -170,12 +172,17 @@ internal fun VocabularyDestination(
     // (ticket #350; the same trap the writer's raise avoids).
     val openStored = openKey?.let { key -> session.mastery?.entryFor(key) }
     val latestAnkiLibrary = rememberUpdatedState(session.ankiLibrary)
-    val send = remember(session.anki, session.scope, announce, texts) {
-        AnkiWordSend(session.anki, { latestAnkiLibrary.value }, session.scope, announce, texts)
+    val ankiUnavailable = LocalAnkiUnavailable.current
+    val send = remember(session.anki, session.scope, announce, texts, ankiUnavailable) {
+        AnkiWordSend(session.anki, { latestAnkiLibrary.value }, session.scope, announce, texts, ankiUnavailable)
     }
     val openAnki = openStored?.let { entry ->
-        ankiPanel(session.ankiState, session.ankiLibrary, entry, send.sending, send.feedback, send::invoke)
+        ankiPanel(session.ankiState, session.ankiLibrary, entry, send.sending, send::invoke)
     }
+    // The line a send left belongs to the open word: a failure that meets an
+    // unreachable bridge takes the panel away, and this line is what stays to say
+    // why (ticket #438).
+    val openAnkiFeedback = openStored?.let { send.feedback }
 
     val entries = filterByMastery(
         searchVocabulary(filterByBook(shown, book?.id), query),
@@ -216,7 +223,7 @@ internal fun VocabularyDestination(
             // The result is the receipt: leaving selection here means closing the
             // sheet lands on the ordinary list.
             selection.exit()
-            announce?.announce(bulkAnnouncement(texts, result))
+            announce?.announce(bulkAnnouncement(texts, result, ankiUnavailable))
         },
     )
     val actions = VocabularyActions(
@@ -261,6 +268,7 @@ internal fun VocabularyDestination(
             open = open,
             raise = raise,
             anki = openAnki,
+            ankiFeedback = openAnkiFeedback,
             onDismiss = {
                 openKey = null
                 send.clear()
@@ -316,6 +324,7 @@ private class VocabularyList(
     val open: VocabularyEntry?,
     val raise: (VocabularyEntry, MasteryLevel) -> Unit,
     val anki: AnkiPanel?,
+    val ankiFeedback: AnkiFeedback?,
     val onDismiss: () -> Unit,
     val origin: FocusRequester?,
 )
@@ -339,6 +348,7 @@ private fun WideVocabulary(list: VocabularyList) {
             onDismiss = list.onDismiss,
             origin = list.origin,
             anki = list.anki,
+            ankiFeedback = list.ankiFeedback,
         )
     }
 }
@@ -358,6 +368,7 @@ private fun NarrowVocabulary(list: VocabularyList) {
                 open = list.open != null,
                 origin = list.origin,
                 anki = list.anki,
+                ankiFeedback = list.ankiFeedback,
             )
         }
     }

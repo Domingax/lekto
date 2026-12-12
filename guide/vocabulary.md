@@ -59,8 +59,9 @@ too, and the change syncs like any other vocabulary edit.
 ## Sending words to Anki
 
 A saved word's sheet also offers a **Send to Anki** button beside its saved state,
-and names the target deck there; the row itself never sends. If AnkiDroid is
-installed and its API is on, a line under the filters says a long press selects,
+and names the target deck there; the row itself never sends. When Anki can be
+reached — AnkiDroid on Android, AnkiConnect on the desktop — a line under the
+filters says a long press selects,
 and a 420 ms long press starts selection: the title becomes `n selected`, each tap
 adds or removes a word, and **Send (n)** sends them. The **Select all** button
 above the list takes the words the search, level filter and book leave, never the

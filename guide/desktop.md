@@ -44,11 +44,13 @@ operating system's **Secret store** (the macOS Keychain, Windows DPAPI or the Li
 Secret Service), never in the Vault and never in an export. See
 [LLM provider and privacy](/llm-provider).
 
-## Anki is Android only
+## Anki
 
-Sending a saved word to **Anki** is available on the Android client, through
-AnkiDroid's local API. The desktop client has no send action and its **Anki**
-Settings row is inert. See [Anki](/anki).
+Sending a saved word to **Anki** works on both clients: Android reaches
+**AnkiDroid**'s local API, and the desktop reaches **AnkiConnect**, an add-on
+installed inside Anki on the same computer. Install both from **Settings → Anki**:
+while Anki cannot be reached, that screen links to the official downloads and to
+AnkiConnect, with the add-on's code. See [Anki](/anki).
 
 ## The offline translator runs on three desktop systems
 

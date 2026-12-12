@@ -25,6 +25,7 @@ import app.lekto.anki.AnkiController
 import app.lekto.anki.AnkiLibrary
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.AnkiWordSend
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.anki.ankiPanel
 import app.lekto.core.MasteryLookup
 import app.lekto.core.book.Book
@@ -275,8 +276,9 @@ internal fun ReaderSurface(
     // listing catches up (ticket #350).
     val sendLibrary = remember(session.ankiLibrary, opened.book) { session.ankiLibrary.withBook(opened.book) }
     val latestSendLibrary = rememberUpdatedState(sendLibrary)
-    val send = remember(session.anki, session.scope, announce, texts) {
-        AnkiWordSend(session.anki, { latestSendLibrary.value }, session.scope, announce, texts)
+    val ankiUnavailable = LocalAnkiUnavailable.current
+    val send = remember(session.anki, session.scope, announce, texts, ankiUnavailable) {
+        AnkiWordSend(session.anki, { latestSendLibrary.value }, session.scope, announce, texts, ankiUnavailable)
     }
     val lookup = Lookup(
         selection = reader.selection,
@@ -296,11 +298,15 @@ internal fun ReaderSurface(
             },
             saveFailed = reader.saveFailed,
             anki = reader.selection?.let { selected ->
-                val stored = session.mastery?.entryFor(selected.tap.token.key)
-                stored?.let { entry ->
-                    ankiPanel(session.ankiState, sendLibrary, entry, send.sending, send.feedback, send::invoke)
+                val word = session.mastery?.entryFor(selected.tap.token.key)
+                word?.let { entry ->
+                    ankiPanel(session.ankiState, sendLibrary, entry, send.sending, send::invoke)
                 }
             },
+            // A failed send demotes the availability and takes the panel above
+            // with it; its line is what still says why (ticket #438). The send
+            // clears it when another word opens, so it never outlives its word.
+            ankiFeedback = send.feedback,
         ),
         translation = translation.state,
         translationLanguage = chosenLanguage,

@@ -24,6 +24,13 @@ enum class AnkiFeedback(val key: TextKey, val failed: Boolean = false) {
     /** A context card was asked for but the word has no context, so recognition was created. */
     FALLBACK(TextKey.ANKI_FALLBACK),
 
+    /**
+     * The note was added but the card the choice did not ask for could not be
+     * suspended, so it is still active. The note is an addition, never a failure
+     * (ticket #434); the sentence is the same one the batch sheet shows.
+     */
+    LEFT_ACTIVE(TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE),
+
     /** Any failure the bridge did not name more precisely. */
     FAILED(TextKey.ANKI_FAILED, failed = true),
 
@@ -44,17 +51,31 @@ enum class AnkiFeedback(val key: TextKey, val failed: Boolean = false) {
          * line; a driver's own message never reaches the reader.
          */
         fun of(result: AnkiSendResult): AnkiFeedback = when (result) {
-            is AnkiSendResult.Added ->
-                if (result.fallbackToRecognition) FALLBACK else SENT
-
+            is AnkiSendResult.Added -> addedFeedback(result)
             AnkiSendResult.AlreadyThere -> ALREADY_THERE
+            is AnkiSendResult.Failed -> failureFeedback(result.reason)
+        }
 
-            is AnkiSendResult.Failed -> when (result.reason) {
-                AnkiFailure.UNAVAILABLE, AnkiFailure.BRIDGE_DISABLED -> FAILED_UNAVAILABLE
-                AnkiFailure.PERMISSION_DENIED -> FAILED_PERMISSION
-                AnkiFailure.INCOMPATIBLE_NOTE_TYPE -> FAILED_INCOMPATIBLE
-                AnkiFailure.FAILED -> FAILED
-            }
+        private fun addedFeedback(result: AnkiSendResult.Added): AnkiFeedback = when {
+            result.suspendFailed -> LEFT_ACTIVE
+            result.fallbackToRecognition -> FALLBACK
+            else -> SENT
+        }
+
+        private fun failureFeedback(reason: AnkiFailure): AnkiFeedback = when (reason) {
+            AnkiFailure.UNAVAILABLE, AnkiFailure.BRIDGE_DISABLED -> FAILED_UNAVAILABLE
+            AnkiFailure.PERMISSION_DENIED -> FAILED_PERMISSION
+            AnkiFailure.INCOMPATIBLE_NOTE_TYPE -> FAILED_INCOMPATIBLE
+            AnkiFailure.FAILED -> FAILED
         }
     }
 }
+
+/**
+ * The line [this] renders with [unavailable]: the unreachable bridge is the one
+ * outcome whose wording belongs to the platform, because AnkiDroid and
+ * AnkiConnect are unreachable for different reasons (ticket #433). Every other
+ * line is the same on both.
+ */
+internal fun AnkiFeedback.messageKey(unavailable: AnkiUnavailable): TextKey =
+    if (this == AnkiFeedback.FAILED_UNAVAILABLE) unavailable.sendFailed else key

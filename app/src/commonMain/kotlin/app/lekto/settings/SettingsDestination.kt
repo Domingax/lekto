@@ -248,6 +248,7 @@ internal fun AnkiSettingsDestination(session: SettingsSession, navigation: Setti
         state = session.state.anki,
         actions = AnkiSettingsActions(
             onSelectCards = { cards -> session.scope.launch { session.anki?.chooseCards(cards) } },
+            onOpenUrl = session.openUrl,
             onBack = navigation.onBack,
         ),
     )

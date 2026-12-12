@@ -6,8 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +28,7 @@ import kotlin.test.assertTrue
  * dialog: a sheet, with one close action.
  */
 @OptIn(ExperimentalTestApi::class)
+@Suppress("TooManyFunctions") // One case per fact the sheet can state to the reader.
 class AnkiResultSheetSemanticsTest {
 
     @Test
@@ -133,6 +136,44 @@ class AnkiResultSheetSemanticsTest {
 
         onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
             .assertTextEquals("1 word had no context and used a recognition card.")
+    }
+
+    @Test
+    fun aBatchWhoseCardCouldNotBeSuspendedSaysItOnce() = runComposeUiTest {
+        // The note landed and is still an addition; the card that could not be
+        // suspended is stated once for the batch, not once per card (ticket #434).
+        setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 3,
+                    skipped = 0,
+                    failures = emptyList(),
+                    leftActive = listOf("lanterne", "mécontentement"),
+                ),
+            )
+        }
+
+        onNodeWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG)
+            .assertTextEquals("2 cards couldn't be suspended and are still active.")
+        onAllNodesWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG).assertCountEquals(1)
+        onNodeWithTag(ANKI_RESULT_FAILED_TAG).assertTextEquals("0 failed")
+    }
+
+    @Test
+    fun oneCardLeftActiveIsSingular() = runComposeUiTest {
+        setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 1,
+                    skipped = 0,
+                    failures = emptyList(),
+                    leftActive = listOf("lanterne"),
+                ),
+            )
+        }
+
+        onNodeWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG)
+            .assertTextEquals("1 card couldn't be suspended and is still active.")
     }
 
     @Test

@@ -3,22 +3,28 @@ package app.lekto.integrations.anki
 import app.lekto.core.vocabulary.VocabularyEntry
 
 /**
- * Whether Lekto may offer to send a word to Anki (issue #344).
+ * Whether Lekto may offer to send a word to Anki (issue #344; ticket #433).
  *
  * The product treats everything except [AVAILABLE] the same way: the send
- * affordances are hidden and the Settings row is visible but inert, with no nag
- * and no explanation. The three values stay distinct because the Settings row
- * and the failure copy may later want to say why a send cannot happen.
+ * affordances are hidden and the Settings row stays visible and says why — on
+ * Android in one of the two reasons below, on desktop through the install box
+ * the row opens (ADR-0068). The values are named for what the bridge can do, not
+ * for what is installed: desktop has no AnkiDroid, so "not installed" would
+ * describe the wrong platform. [API_DISABLED] is the one remaining Android-only
+ * state, because only AnkiDroid has an API a reader switches off.
  */
 enum class AnkiAvailability {
-    /** AnkiDroid is installed, its API is enabled and the provider speaks spec 2. */
+    /** The platform bridge can reach a usable Anki right now. */
     AVAILABLE,
 
     /** AnkiDroid is installed but its API is disabled, so the provider cannot be resolved. */
     API_DISABLED,
 
-    /** AnkiDroid is not installed; the bridge has nothing to talk to. */
-    NOT_INSTALLED,
+    /**
+     * No usable Anki answers: AnkiDroid is absent on Android, Anki or AnkiConnect
+     * is not answering on desktop, or the platform wires no driver at all.
+     */
+    UNAVAILABLE,
 }
 
 /**
@@ -65,7 +71,7 @@ data class AnkiSendRequest(val entry: VocabularyEntry, val bookTitle: String?, v
  * line. A per-note [FAILED] leaves the rest of the batch alone.
  */
 enum class AnkiFailure(val abortsBatch: Boolean = false) {
-    /** AnkiDroid is absent or its API is disabled; the send never reached the provider. */
+    /** The platform bridge could not reach a usable Anki; the send never reached it. */
     UNAVAILABLE(abortsBatch = true),
 
     /** The provider was reachable but answered that its API is off. */
@@ -89,10 +95,17 @@ sealed interface AnkiSendResult {
      * **has**, whichever of them the setting then suspends — a suspended card
      * still exists. [fallbackToRecognition] is true when the context card was
      * asked for but the note had no context prompt, so only recognition was
-     * created.
+     * created. [suspendFailed] is true when the note landed but the unwanted card
+     * could not be suspended, so it is still active; the note is still an
+     * addition, never a failure. The default keeps platforms without a suspension
+     * step unchanged (ticket #434).
      */
-    data class Added(val recognition: Boolean, val context: Boolean, val fallbackToRecognition: Boolean) :
-        AnkiSendResult
+    data class Added(
+        val recognition: Boolean,
+        val context: Boolean,
+        val fallbackToRecognition: Boolean,
+        val suspendFailed: Boolean = false,
+    ) : AnkiSendResult
 
     /** The target deck already holds a note with this word's `Key`; nothing was added. */
     data object AlreadyThere : AnkiSendResult
@@ -117,12 +130,17 @@ data class AnkiWordFailure(val word: String, val reason: AnkiFailure)
  * [fallbacks] names the words an [AnkiCards.CONTEXT] setting had to send as
  * recognition because they have no context prompt; they are part of [added], not
  * a failure, and the result sheet states them once.
+ *
+ * [leftActive] names the words whose note landed but whose unwanted card could
+ * not be suspended (ticket #434). They are part of [added], never failures, and
+ * the result sheet states the fact once.
  */
 data class AnkiBatchResult(
     val added: Int,
     val skipped: Int,
     val failures: List<AnkiWordFailure>,
     val fallbacks: List<String> = emptyList(),
+    val leftActive: List<String> = emptyList(),
     val aborted: AnkiFailure? = null,
 ) {
 
@@ -137,14 +155,18 @@ data class AnkiBatchResult(
 /**
  * The outbound Anki port (issue #344; ADR-0054): one-way, optional and explicit.
  *
- * The driver behind it is AnkiDroid's `ContentProvider` on Android and, later,
- * AnkiConnect on desktop. The port deliberately has no read-back method: Lekto
+ * The driver behind it is AnkiDroid's `ContentProvider` on Android and
+ * AnkiConnect's local HTTP API on desktop. The port deliberately has no read-back method: Lekto
  * never learns Anki's scheduling, and no Anki id or "sent" flag reaches the
  * Vault. The app composes the bridge; `core` never names Anki.
  */
 interface AnkiBridge {
 
-    /** Whether the platform driver can reach a usable Anki. Cheap enough to read at composition. */
+    /**
+     * Whether the platform driver can reach a usable Anki right now. This is a
+     * platform call and may block — Android resolves a provider, desktop makes up
+     * to two HTTP exchanges — so the app reads it off the UI thread (ticket #433).
+     */
     fun availability(): AnkiAvailability
 
     /** Sends one saved word and reports what happened to its note. */
@@ -157,36 +179,68 @@ interface AnkiBridge {
      * unreachable bridge, an unusable note type — stops the batch and lands in
      * [AnkiBatchResult.aborted], because every later word would report the same
      * line. The default folds [send]; a driver may override it to share setup (a
-     * deck lookup, a note-type check) across the whole batch.
+     * deck lookup, a note-type check) across the whole batch, and reuses
+     * [sendEach] so the per-word rules stay in this one place.
      */
-    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
-        var added = 0
-        var skipped = 0
-        val failures = mutableListOf<AnkiWordFailure>()
-        val fallbacks = mutableListOf<String>()
-        for (request in requests) {
-            when (val result = send(request)) {
-                is AnkiSendResult.Added -> {
-                    added++
-                    if (result.fallbackToRecognition) fallbacks += request.entry.surface
-                }
+    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult =
+        sendEach(requests) { request -> send(request) }
+}
 
-                AnkiSendResult.AlreadyThere -> skipped++
-
-                is AnkiSendResult.Failed ->
-                    if (result.reason.abortsBatch) {
-                        return AnkiBatchResult(
-                            added = added,
-                            skipped = skipped,
-                            failures = failures,
-                            fallbacks = fallbacks,
-                            aborted = result.reason,
-                        )
-                    } else {
-                        failures += AnkiWordFailure(request.entry.surface, result.reason)
-                    }
+/**
+ * The batch rules every driver shares: each word's result is counted or named,
+ * a per-word failure is kept and stepped over, and a whole-batch condition stops
+ * the batch with its one refusal. A driver whose only difference is preparation
+ * — the desktop note type and deck ensured once — passes its own per-word
+ * [send] and inherits exactly this reporting (ticket #435).
+ */
+internal suspend fun sendEach(
+    requests: List<AnkiSendRequest>,
+    send: suspend (AnkiSendRequest) -> AnkiSendResult,
+): AnkiBatchResult {
+    var added = 0
+    var skipped = 0
+    val failures = mutableListOf<AnkiWordFailure>()
+    val fallbacks = mutableListOf<String>()
+    val leftActive = mutableListOf<String>()
+    for (request in requests) {
+        when (val result = send(request)) {
+            is AnkiSendResult.Added -> {
+                added++
+                result.record(request.entry.surface, fallbacks, leftActive)
             }
+
+            AnkiSendResult.AlreadyThere -> skipped++
+
+            is AnkiSendResult.Failed ->
+                if (result.reason.abortsBatch) {
+                    return AnkiBatchResult(
+                        added = added,
+                        skipped = skipped,
+                        failures = failures,
+                        fallbacks = fallbacks,
+                        leftActive = leftActive,
+                        aborted = result.reason,
+                    )
+                } else {
+                    failures += AnkiWordFailure(request.entry.surface, result.reason)
+                }
         }
-        return AnkiBatchResult(added = added, skipped = skipped, failures = failures, fallbacks = fallbacks)
     }
+    return AnkiBatchResult(
+        added = added,
+        skipped = skipped,
+        failures = failures,
+        fallbacks = fallbacks,
+        leftActive = leftActive,
+    )
+}
+
+/** Records the two facts an added note can carry about its word: a fallback and a card left active. */
+private fun AnkiSendResult.Added.record(
+    surface: String,
+    fallbacks: MutableList<String>,
+    leftActive: MutableList<String>,
+) {
+    if (fallbackToRecognition) fallbacks += surface
+    if (suspendFailed) leftActive += surface
 }

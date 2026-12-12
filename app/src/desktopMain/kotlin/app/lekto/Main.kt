@@ -8,11 +8,13 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import app.lekto.anki.AnkiAvailabilityPolicy
 import app.lekto.catalogue.desktopCatalogueCovers
 import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.catalogue.shippedCatalogue
 import app.lekto.core.speech.JvmPronouncer
 import app.lekto.core.text.IcuTextSegmenter
+import app.lekto.integrations.anki.AnkiConnectBridge
 import app.lekto.platform.AppEnvironment
 import app.lekto.text.appTextsFor
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,6 +57,15 @@ fun main() {
         val llm = remember { desktopLlm() }
         val offlineTranslation = remember { desktopOfflineTranslation() }
         val sync = remember { desktopSync() }
+        // The local AnkiConnect driver and the device's card choice (ticket #433;
+        // ADR-0068). Both are composed once for the window's life: availability
+        // rises within the session and a probe is never repeated per screen.
+        val anki = remember { AnkiConnectBridge() }
+        val ankiSettings = remember { desktopAnkiSettings() }
+        // Anki is an app the reader closes and reopens while reading, so a probe
+        // that fails after Anki answered must not retract the send action; a send
+        // that meets a closed Anki is the one fact that takes it back (ticket #438).
+        val ankiAvailability = AnkiAvailabilityPolicy.STICKY
         // The desktop "the app came back" signal (issue #121): a shared flow the
         // window's focus listener raises, so sync runs when the user returns to the
         // app rather than only on its bounded timer.
@@ -118,6 +129,10 @@ fun main() {
                     llm = llm,
                     offlineTranslation = offlineTranslation,
                     sync = sync,
+                    anki = anki,
+                    ankiSettings = ankiSettings,
+                    ankiAvailability = ankiAvailability,
+                    ankiUnavailable = desktopAnkiUnavailable,
                     onResume = resumes,
                 ),
                 onWindowBackgroundChange = { paper ->

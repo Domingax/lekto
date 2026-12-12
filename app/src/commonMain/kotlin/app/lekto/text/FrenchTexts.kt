@@ -435,6 +435,16 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_DECKS to "{0} paquets",
     TextKey.ANKI_APP_UNAVAILABLE to "Application non disponible",
     TextKey.ANKI_API_DISABLED to "API AnkiDroid désactivée",
+    TextKey.ANKI_UNAVAILABLE to "Anki n'est pas ouvert, ou l'extension AnkiConnect n'est pas installée.",
+    TextKey.ANKI_INSTALL_TITLE to "Anki",
+    TextKey.ANKI_INSTALL_INTRO to
+        "Anki est un logiciel libre qui permet d'apprendre et de réviser des cartes grâce à " +
+        "la répétition espacée. Lekto peut lui envoyer les mots que vous découvrez au travers de vos lectures.",
+    TextKey.ANKI_INSTALL_PLATFORMS to
+        "Sur ordinateur : Anki + l'extension AnkiConnect (code 2055492159). Sur Android : AnkiDroid.",
+    TextKey.ANKI_INSTALL_DOWNLOAD to "Télécharger Anki",
+    TextKey.ANKI_INSTALL_CONNECT to "Installer AnkiConnect",
+    TextKey.ANKI_INSTALL_API_KEY to "Lekto ne gère pas la clé API d'AnkiConnect : laissez-la vide.",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 sélectionné",
     TextKey.ANKI_SELECTED_COUNT to "{0} sélectionnés",
     TextKey.ANKI_SEND_COUNT to "Envoyer ({0})",
@@ -457,6 +467,8 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_FALLBACK to "{0} mots sans contexte ont utilisé des cartes de reconnaissance.",
     TextKey.ANKI_RESULT_FALLBACK_ANNOUNCED to
         "{0} ajoutés, {1} déjà dans ce paquet, {2} échecs, {3} sans contexte en reconnaissance.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE to "1 carte n'a pas pu être suspendue et reste active.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE to "{0} cartes n'ont pas pu être suspendues et restent actives.",
     TextKey.SECTION_ANKI to "Anki",
     TextKey.ANKI_CARDS_TITLE to "Cartes créées",
     TextKey.ANKI_CARDS_BOTH to "Les deux",

@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +33,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36]) // `android-compileSdk`; Robolectric 4.16 supports API 36.
+@Suppress("TooManyFunctions") // One case per fact the sheet can state to the reader.
 class AnkiResultSheetSemanticsTest {
 
     @get:Rule
@@ -138,6 +141,44 @@ class AnkiResultSheetSemanticsTest {
 
         compose.onNodeWithTag(ANKI_RESULT_FALLBACK_TAG)
             .assertTextEquals("1 word had no context and used a recognition card.")
+    }
+
+    @Test
+    fun aBatchWhoseCardCouldNotBeSuspendedSaysItOnce() {
+        // The note landed and is still an addition; the card that could not be
+        // suspended is stated once for the batch, not once per card (ticket #434).
+        compose.setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 3,
+                    skipped = 0,
+                    failures = emptyList(),
+                    leftActive = listOf("lanterne", "mécontentement"),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG)
+            .assertTextEquals("2 cards couldn't be suspended and are still active.")
+        compose.onAllNodesWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG).assertCountEquals(1)
+        compose.onNodeWithTag(ANKI_RESULT_FAILED_TAG).assertTextEquals("0 failed")
+    }
+
+    @Test
+    fun oneCardLeftActiveIsSingular() {
+        compose.setContent {
+            Sheet(
+                AnkiBatchResult(
+                    added = 1,
+                    skipped = 0,
+                    failures = emptyList(),
+                    leftActive = listOf("lanterne"),
+                ),
+            )
+        }
+
+        compose.onNodeWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG)
+            .assertTextEquals("1 card couldn't be suspended and is still active.")
     }
 
     @Test
