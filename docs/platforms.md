@@ -97,6 +97,16 @@ catalogue; each target resolves the artefact it can run:
   ([research note](research/offline-translator-desktop-targets.md#82-macos-signing-hardened-runtime-and-entitlements),
   §8.2).
 
+The desktop composition root, `app.lekto.desktopOfflineTranslation`, mirrors
+`androidOfflineTranslation`: it builds the model store under the app-private
+`models/` root (outside the **Vault**), the engine choice and run marker under
+`settings/`, the published catalogue with the shipped entry as fallback, the JVM
+downloader, and the translator whose **Memory floor** is the JVM's reported total
+physical memory. It gates on the same OS/architecture matrix — injected as a probe,
+so the five cases are tested on any host — and returns no services at all on an
+uncovered pair. The screen therefore never receives services with a null
+translator and never offers a download that could not load.
+
 The bridge that drives the runtime is written once in `jvmSharedMain` and
 compiled for both targets; only the artefact differs. The adapter's mapping is
 proved on the host with a fake engine. The one test that loads a real native is

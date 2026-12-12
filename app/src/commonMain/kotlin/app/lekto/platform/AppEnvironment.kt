@@ -149,8 +149,8 @@ data class AppEnvironment(
     /**
      * The **Offline translator**'s install surface (issue #370; spec #367): the
      * model's lifecycle and the reader's engine choice, both app-private. `null`
-     * where the platform does not ship the model — desktop at launch — so the
-     * screen stays reachable and says the feature is unavailable.
+     * where the platform does not ship the model — desktop on macOS Intel or Linux
+     * arm64 — so the screen stays reachable and says the feature is unavailable.
      */
     val offlineTranslation: OfflineTranslationServices? = null,
     val sync: SyncServices? = null,
@@ -199,8 +199,9 @@ data class LlmServices(
  * #371; spec #367): the model's installer over a dedicated app-private root, the
  * app-private engine choice, the shipped catalogue a manifest can update, and the
  * engine-backed translator the phrase panel dispatches to. The translator is
- * `null` on a platform that ships no engine — desktop at launch — so the panel
- * stays honest and the provider remains the only engine there.
+ * `null` on a platform that ships no engine — the desktop composition root wires
+ * it only on Linux x86-64, Windows x86-64 and macOS arm64 — so the panel stays
+ * honest and the provider remains the only engine there.
  */
 data class OfflineTranslationServices(
     val models: OfflineModelInstaller,

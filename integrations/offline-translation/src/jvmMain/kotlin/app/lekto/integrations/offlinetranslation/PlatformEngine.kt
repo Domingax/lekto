@@ -12,6 +12,15 @@ import java.io.File
 internal actual fun platformEngine(): Engine? =
     DesktopEngineSupport.engineFor(System.getProperty("os.name"), System.getProperty("os.arch"))
 
+/**
+ * The composition root's gate: whether this OS/architecture pair is one the JVM
+ * artefact covers. It is the same matrix [platformEngine] applies to the host, so
+ * a build that reports the engine unavailable wires no offline services at all
+ * rather than offering a download that could not load (ticket #428).
+ */
+fun isOfflineTranslationSupported(osName: String, osArch: String): Boolean =
+    DesktopEngineSupport.isCovered(osName, osArch)
+
 internal actual fun modelFileExists(path: String): Boolean = File(path).isFile
 
 /**
