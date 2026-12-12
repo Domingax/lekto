@@ -10,9 +10,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 //
 // The port and the mapping are Kotlin Multiplatform: `commonMain` is pure
 // Kotlin, `androidMain` holds the AnkiDroid `ContentProvider` driver (ticket
-// #349; the app wires it in #350), and the JVM target exists so the mapping and
-// port tests run on the host. The module depends on `core` alone: `core` never
-// names Anki, and only the app composes the bridge (ARCHITECTURE.md).
+// #349; the app wires it in #350), and `jvmMain` holds the AnkiConnect desktop
+// driver (ticket #432). The JVM target also runs the mapping and port tests on
+// the host. The module depends on `core` alone: `core` never names Anki, and
+// only the app composes the bridge (ARCHITECTURE.md).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     // The card choice is one app-private JSON document (ticket #352), encoded

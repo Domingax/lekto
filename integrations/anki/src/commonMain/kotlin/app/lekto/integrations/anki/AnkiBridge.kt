@@ -137,8 +137,8 @@ data class AnkiBatchResult(
 /**
  * The outbound Anki port (issue #344; ADR-0054): one-way, optional and explicit.
  *
- * The driver behind it is AnkiDroid's `ContentProvider` on Android and, later,
- * AnkiConnect on desktop. The port deliberately has no read-back method: Lekto
+ * The driver behind it is AnkiDroid's `ContentProvider` on Android and
+ * AnkiConnect's local HTTP API on desktop. The port deliberately has no read-back method: Lekto
  * never learns Anki's scheduling, and no Anki id or "sent" flag reaches the
  * Vault. The app composes the bridge; `core` never names Anki.
  */
