@@ -17,7 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
-import app.lekto.reader.MasteryPalette
+import app.lekto.reader.LocalMasteryPalette
 import app.lekto.reader.ReaderDocument
 import app.lekto.reader.ReaderPage
 import app.lekto.reader.ReaderStyles
@@ -53,8 +53,10 @@ internal fun GuidePageBlock(
     onWordTap: (WordTap) -> Unit = {},
 ) {
     val theme = MaterialTheme.colorScheme
-    val styles = remember(document.preferences, theme) {
-        ReaderStyles.of(document.preferences, theme, MasteryPalette.of(theme))
+    val palette = LocalMasteryPalette.current
+    val ramp = remember(palette, theme) { palette.rampFor(theme) }
+    val styles = remember(document.preferences, theme, ramp) {
+        ReaderStyles.of(document.preferences, theme, ramp)
     }
     val chapterText = remember(document.text, styles) { buildChapterText(document.text, styles) }
     val page = remember(chapterText) { ReaderPage(0, chapterText.length) }
