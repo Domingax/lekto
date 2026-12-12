@@ -513,11 +513,21 @@ enum class TextKey {
 
     // Why the Settings index's Anki row cannot be used, in place of the card
     // choice: AnkiDroid itself is missing, or its API is switched off. The
-    // desktop line names neither cause, because AnkiConnect cannot tell a closed
-    // Anki from a missing add-on (ticket #433).
+    // desktop line names both causes a local AnkiConnect cannot tell apart — a
+    // closed Anki and a missing add-on (tickets #433, #436).
     ANKI_APP_UNAVAILABLE,
     ANKI_API_DISABLED,
     ANKI_UNAVAILABLE,
+
+    // What the desktop Anki screen explains while AnkiConnect cannot be reached
+    // (ticket #436): a title, what Anki is, what to install on a computer and on
+    // Android — the add-on code is printed, not only linked — and the two link
+    // labels. The box exists nowhere else, and Android supplies no copy for it.
+    ANKI_INSTALL_TITLE,
+    ANKI_INSTALL_INTRO,
+    ANKI_INSTALL_PLATFORMS,
+    ANKI_INSTALL_DOWNLOAD,
+    ANKI_INSTALL_CONNECT,
 
     // Bulk send by long-press selection (issue #344; ticket #351): the selection
     // bar's count and send action, the select-all row with what it covers, the

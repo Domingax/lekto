@@ -148,6 +148,7 @@ import app.lekto.reader.READING_PREFERENCES_TAG
 import app.lekto.settings.ABOUT_LINK_TAG
 import app.lekto.settings.ABOUT_SOURCE_TAG
 import app.lekto.settings.ABOUT_VERSION_TAG
+import app.lekto.settings.ANKI_INSTALL_TAG
 import app.lekto.settings.ANKI_LINK_TAG
 import app.lekto.settings.ANKI_SETTINGS_BACK_TAG
 import app.lekto.settings.ANKI_SETTINGS_TITLE_TAG
@@ -179,6 +180,7 @@ import app.lekto.settings.TRANSLATION_PROVIDER_ROW_TAG
 import app.lekto.settings.VAULT_LINK_TAG
 import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
+import app.lekto.settings.ankiInstallLinkTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
 import app.lekto.testkit.FakeAnkiBridge
@@ -1162,16 +1164,15 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun settingsAnkiStaysInertWithoutABridge() = runComposeUiTest {
-        // No AnkiDroid, no way in — and no explanation: the row is visibly a fact,
-        // not a disabled button, so it carries no click action for a screen reader
-        // or a test to invoke (ticket #353).
+    fun settingsAnkiExplainsWhatToInstallWithoutABridge() = runComposeUiTest {
+        // No Anki bridge, but the screen still explains what Anki is and what to
+        // install: the desktop row is a door, not a printed fact (ticket #436).
         setContent { App(environment(InMemoryLibrary())) }
 
         tapSection(ShellSection.SETTINGS)
-        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().performClick()
 
-        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -1220,16 +1221,28 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun anUnreachableAnkiConnectRowSaysAnkiCannotBeReached() = runComposeUiTest {
-        // The composition root hands the common app the desktop words (ticket
-        // #433): no AnkiDroid noun reaches the desktop Settings row.
+    fun anUnreachableAnkiConnectRowSaysWhyAndOpensItsExplanation() = runComposeUiTest {
+        // The composition root hands the common app the desktop words (tickets
+        // #433, #436): no AnkiDroid noun reaches the desktop Settings row, and the
+        // row still opens the screen that explains what to install.
         val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
-        setContent { App(environment(InMemoryLibrary(), anki = bridge)) }
+        val opened = mutableListOf<String>()
+        setContent { App(environment(InMemoryLibrary(), anki = bridge, openUrl = opened::add)) }
 
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 0 }
         tapSection(ShellSection.SETTINGS)
 
-        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "Anki can't be reached")
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals(
+            "Anki",
+            "Anki isn't running, or the AnkiConnect extension isn't installed.",
+        )
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
+        onNodeWithTag(ANKI_INSTALL_TAG).performScrollTo().assertIsDisplayed()
+        onNodeWithTag(ankiInstallLinkTag(0)).performClick()
+        onNodeWithTag(ankiInstallLinkTag(1)).performClick()
+
+        assertEquals(listOf(ANKI_DOWNLOAD_URL, ANKI_ANKICONNECT_URL), opened)
     }
 
     @Test
@@ -1361,7 +1374,7 @@ class AppSemanticsTest {
         onNodeWithTag(ANKI_SEND_TAG).performClick()
 
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
-        onNodeWithText("Anki can't be reached").assertIsDisplayed()
+        onNodeWithText("Anki isn't running, or the AnkiConnect extension isn't installed.").assertIsDisplayed()
         onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
     }
 
@@ -2685,9 +2698,9 @@ class AppSemanticsTest {
 
     /**
      * Asserts the whole availability matrix for one unavailable state (issue #344;
-     * ticket #353): no send in the reader, no send in the Vocabulary panel, no
-     * hint, no selection entry point, and a Settings row that is visible but has no
-     * press at all.
+     * tickets #353, #436): no send in the reader, no send in the Vocabulary panel,
+     * no hint and no selection entry point, while the Settings row stays visible
+     * and opens the screen that says what to install.
      */
     @OptIn(ExperimentalTestApi::class)
     private fun ComposeUiTest.assertAnkiUnavailable(availability: AnkiAvailability) {
@@ -2702,8 +2715,8 @@ class AppSemanticsTest {
         assertNoReaderSend(availability)
         assertNoVocabularySend(key, availability)
         tapSection(ShellSection.SETTINGS)
-        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
-        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertDoesNotExist()
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
     }
 
     /** The reader's saved word offers no send with [availability] (ticket #353). */

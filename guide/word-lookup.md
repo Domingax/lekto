@@ -77,9 +77,10 @@ See [Vocabulary](/vocabulary) for the list of saved words.
 
 ## Sending the word to Anki
 
-On Android, a saved word also offers **Send to Anki** beside its saved state — a
-secondary button, not a second save. It appears only when AnkiDroid is installed and
-its API is on. The reader's panel keeps to the action; the Vocabulary panel is
+A saved word also offers **Send to Anki** beside its saved state — a
+secondary button, not a second save. It appears only when Anki can be reached:
+AnkiDroid on Android, AnkiConnect on the desktop. The reader's panel keeps to the
+action; the Vocabulary panel is
 where the target deck is named under it. The outcome stays inside the panel:
 added, already in this deck, the recognition fallback when there is no context,
 or one line naming a failure. See [Anki](/anki).

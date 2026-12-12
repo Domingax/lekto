@@ -434,7 +434,15 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_DECKS to "{0} paquets",
     TextKey.ANKI_APP_UNAVAILABLE to "Application non disponible",
     TextKey.ANKI_API_DISABLED to "API AnkiDroid désactivée",
-    TextKey.ANKI_UNAVAILABLE to "Anki est injoignable",
+    TextKey.ANKI_UNAVAILABLE to "Anki n'est pas ouvert, ou l'extension AnkiConnect n'est pas installée.",
+    TextKey.ANKI_INSTALL_TITLE to "Anki",
+    TextKey.ANKI_INSTALL_INTRO to
+        "Anki est un logiciel libre qui permet d'apprendre et de réviser des cartes grâce à " +
+        "la répétition espacée. Lekto peut lui envoyer les mots que vous découvrez au travers de vos lectures.",
+    TextKey.ANKI_INSTALL_PLATFORMS to
+        "Sur ordinateur : Anki + l'extension AnkiConnect (code 2055492159). Sur Android : AnkiDroid.",
+    TextKey.ANKI_INSTALL_DOWNLOAD to "Télécharger Anki",
+    TextKey.ANKI_INSTALL_CONNECT to "AnkiConnect",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 sélectionné",
     TextKey.ANKI_SELECTED_COUNT to "{0} sélectionnés",
     TextKey.ANKI_SEND_COUNT to "Envoyer ({0})",

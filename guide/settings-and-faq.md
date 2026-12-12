@@ -60,8 +60,9 @@ itself.
   [Vault and sync](/vault-and-sync).
 - **Anki** — the cards a new send creates (**Both**, **Recognition** or
   **Context**), and the read-only target deck per reading language and `Lekto`
-  note type. It is visible on every device but inert when AnkiDroid is absent or
-  its API is off. See [Anki](/anki).
+  note type. It is visible on every device. On Android it is inert when AnkiDroid
+  is absent or its API is off; on the desktop it opens even before Anki answers,
+  with a box that explains what to install. See [Anki](/anki).
 - **LLM provider** — a screen of its own, reached from **Translation** by the
   **Your provider** row. Choose a provider, enter an API key, load and pick a
   model, and test the connection. See

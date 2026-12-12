@@ -19,8 +19,17 @@ import app.lekto.text.TextKey
  * [row] is the Settings index's reason in place of the card choice; it is
  * `null` only when the bridge is [AnkiAvailability.AVAILABLE]. [sendFailed] is
  * the line a panel leaves when a send meets an unreachable bridge.
+ * [opensWhileUnavailable] says whether the Settings row still opens its screen
+ * in that state: Android's screen would only show inert choices, while the
+ * desktop's explains what to install (ticket #436). [install] is that
+ * explanation, and stays `null` on a platform whose Anki needs no add-on.
  */
-data class AnkiUnavailable(val row: (AnkiAvailability) -> TextKey?, val sendFailed: TextKey) {
+data class AnkiUnavailable(
+    val row: (AnkiAvailability) -> TextKey?,
+    val sendFailed: TextKey,
+    val opensWhileUnavailable: Boolean = false,
+    val install: AnkiInstall? = null,
+) {
 
     companion object {
 
@@ -48,3 +57,21 @@ data class AnkiUnavailable(val row: (AnkiAvailability) -> TextKey?, val sendFail
  * platform's wording (ticket #433).
  */
 val LocalAnkiUnavailable = staticCompositionLocalOf { AnkiUnavailable.Default }
+
+/**
+ * What the **Anki** screen explains while its bridge cannot be reached: a title,
+ * what Anki is, which Anki to install on a computer and on Android, and the two
+ * links that get the reader there (ticket #436; ADR-0067).
+ *
+ * The words are [TextKey]s for the same reason the unavailability lines are: the
+ * platform owns the nouns, the app language renders them.
+ */
+data class AnkiInstall(
+    val title: TextKey,
+    val intro: TextKey,
+    val platforms: TextKey,
+    val links: List<AnkiInstallLink>,
+)
+
+/** One link in the install box: its visible label and where the app's URL handler sends it. */
+data class AnkiInstallLink(val label: TextKey, val url: String)

@@ -42,6 +42,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36]) // `android-compileSdk`; Robolectric 4.16 supports API 36.
+@Suppress("TooManyFunctions") // One test per screen state; splitting hides the surface.
 class AnkiSettingsScreenSemanticsTest {
 
     @get:Rule
@@ -149,6 +150,16 @@ class AnkiSettingsScreenSemanticsTest {
 
         assertNull("an unavailable bridge must not let a choice be made", chosen)
         compose.onNodeWithTag(ankiCardsOptionTag(AnkiCards.CONTEXT)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the install box stays off Android even without a bridge`() {
+        // The box names the desktop add-on, so it belongs to the desktop seam;
+        // Android's screen keeps its own absence line and nothing else (ticket
+        // #436).
+        compose.setContent { Anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE)) }
+
+        compose.onNodeWithTag(ANKI_INSTALL_TAG).assertDoesNotExist()
     }
 
     @Test

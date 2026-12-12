@@ -44,13 +44,15 @@ operating system's **Secret store** (the macOS Keychain, Windows DPAPI or the Li
 Secret Service), never in the Vault and never in an export. See
 [LLM provider and privacy](/llm-provider).
 
-## Anki and the offline translator are Android only
+## Anki and the offline translator
 
-Sending a saved word to **Anki** is available on the Android client, through
-AnkiDroid's local API. The desktop client has no send action and its **Anki**
-Settings row is inert. See [Anki](/anki).
+Sending a saved word to **Anki** works on both clients: Android reaches
+**AnkiDroid**'s local API, and the desktop reaches **AnkiConnect**, an add-on
+installed inside Anki on the same computer. Install both from **Settings → Anki**:
+while Anki cannot be reached, that screen links to the official downloads and to
+AnkiConnect, with the add-on's code. See [Anki](/anki).
 
-The **Offline translator** is also Android first: the engine runtime does not cover
+The **Offline translator** is Android first: the engine runtime does not cover
 every desktop target yet. On the desktop, **Settings → Translation** still shows the
 segmented choice and both configuration rows, but the offline row is inert and
 reads **Not available on this phone**, and no model can be downloaded. Reach a

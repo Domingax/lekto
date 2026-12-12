@@ -417,7 +417,15 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_DECKS to "{0} decks",
     TextKey.ANKI_APP_UNAVAILABLE to "App not available",
     TextKey.ANKI_API_DISABLED to "AnkiDroid API disabled",
-    TextKey.ANKI_UNAVAILABLE to "Anki can't be reached",
+    TextKey.ANKI_UNAVAILABLE to "Anki isn't running, or the AnkiConnect extension isn't installed.",
+    TextKey.ANKI_INSTALL_TITLE to "Anki",
+    TextKey.ANKI_INSTALL_INTRO to
+        "Anki is free software for learning and reviewing cards through spaced repetition. " +
+        "Lekto can send it the words you discover in your reading.",
+    TextKey.ANKI_INSTALL_PLATFORMS to
+        "On a computer: Anki + the AnkiConnect extension (code 2055492159). On Android: AnkiDroid.",
+    TextKey.ANKI_INSTALL_DOWNLOAD to "Download Anki",
+    TextKey.ANKI_INSTALL_CONNECT to "AnkiConnect",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 selected",
     TextKey.ANKI_SELECTED_COUNT to "{0} selected",
     TextKey.ANKI_SEND_COUNT to "Send ({0})",

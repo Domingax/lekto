@@ -266,13 +266,17 @@ class SettingsScreenSemanticsTest {
     @Test
     fun theAnkiRowSpeaksTheDesktopsOwnUnavailabilityLine() = runComposeUiTest {
         // AnkiConnect cannot tell a closed Anki from a missing add-on, so the
-        // desktop line says neither and never borrows AnkiDroid's (ticket #433).
+        // desktop line names both and never borrows AnkiDroid's (tickets #433,
+        // #436).
         settings(
             anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
             ankiUnavailable = desktopAnkiUnavailable,
         )
 
-        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "Anki can't be reached")
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals(
+            "Anki",
+            "Anki isn't running, or the AnkiConnect extension isn't installed.",
+        )
     }
 
     @Test
@@ -293,6 +297,23 @@ class SettingsScreenSemanticsTest {
         onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertHasNoClickAction()
 
         assertFalse(opened, "an unavailable bridge must not open the Anki screen")
+    }
+
+    @Test
+    fun theAnkiRowOpensItsExplanationWhileTheDesktopBridgeIsUnreachable() = runComposeUiTest {
+        // The desktop screen explains what Anki is and what to install, so its
+        // row must still open before Anki answers (ticket #436); Android's screen
+        // would only show inert choices, so the twin test above keeps it closed.
+        var opened = false
+        settings(
+            anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            ankiUnavailable = desktopAnkiUnavailable,
+            actions = SettingsActions(onOpenAnki = { opened = true }),
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
+
+        assertTrue(opened, "the desktop row must open its explanation while unreachable")
     }
 
     @Test

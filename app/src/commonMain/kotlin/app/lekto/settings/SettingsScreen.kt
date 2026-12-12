@@ -171,7 +171,10 @@ private fun DataGroup(state: SettingsUiState, actions: SettingsActions, now: Ins
                 tag = ANKI_LINK_TAG,
                 title = texts[TextKey.SECTION_ANKI],
                 value = ankiValue(state.anki),
-                enabled = state.anki.available,
+                // Desktop's screen explains what to install, so its row opens
+                // even before Anki answers; Android's only greys out choices, so
+                // its row stays a printed fact (ticket #436).
+                enabled = state.anki.available || LocalAnkiUnavailable.current.opensWhileUnavailable,
                 onClick = actions.onOpenAnki,
             ),
         ),
@@ -262,9 +265,9 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
  * decks when the library reads in several languages (`Les deux · 2 paquets`),
  * because naming one of them would hide the others. When it cannot, the row says
  * why in the platform's own words — **App not available**, **AnkiDroid API
- * disabled** on Android; **Anki can't be reached** on desktop — so the dimmed
- * row tells the reader what to check instead of only showing that it is inert
- * (ticket #433).
+ * disabled** on Android; **Anki isn't running, or the AnkiConnect extension
+ * isn't installed** on desktop — so the row tells the reader what to check
+ * instead of only showing that it is inert (tickets #433, #436).
  *
  * While the choice is being read from the store the enabled row shows no value
  * (ticket #353): a slow disk must not flash the default and then replace it with

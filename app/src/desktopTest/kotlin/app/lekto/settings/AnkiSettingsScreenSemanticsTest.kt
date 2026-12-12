@@ -12,13 +12,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import app.lekto.ANKI_ANKICONNECT_URL
+import app.lekto.ANKI_DOWNLOAD_URL
 import app.lekto.anki.AnkiUiState
+import app.lekto.anki.AnkiUnavailable
+import app.lekto.anki.LocalAnkiUnavailable
+import app.lekto.desktopAnkiUnavailable
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiCards
 import app.lekto.text.AppTexts
@@ -37,6 +43,7 @@ import kotlin.test.assertTrue
  * bridge is unavailable.
  */
 @OptIn(ExperimentalTestApi::class)
+@Suppress("TooManyFunctions") // One test per screen state; splitting hides the surface.
 class AnkiSettingsScreenSemanticsTest {
 
     @Test
@@ -142,6 +149,65 @@ class AnkiSettingsScreenSemanticsTest {
     }
 
     @Test
+    fun theInstallBoxExplainsAnkiAndNamesTheAddOnCode() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        onNodeWithTag(ANKI_INSTALL_TAG).performScrollTo().assertIsDisplayed()
+        onNodeWithText(
+            "Anki is free software for learning and reviewing cards through spaced repetition. " +
+                "Lekto can send it the words you discover in your reading.",
+        ).assertIsDisplayed()
+        // The code is readable text, not only part of the link's URL (ticket #436).
+        onNodeWithText(
+            "On a computer: Anki + the AnkiConnect extension (code 2055492159). On Android: AnkiDroid.",
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun theTwoInstallLinksAreLabelledAndOpenInTheBrowser() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        anki(
+            AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            AnkiSettingsActions(onOpenUrl = opened::add),
+            ankiUnavailable = desktopAnkiUnavailable,
+        )
+
+        // A screen reader reads each link's own label (ticket #436).
+        onNodeWithTag(ankiInstallLinkTag(0)).performScrollTo().assertTextEquals("Download Anki")
+        onNodeWithTag(ankiInstallLinkTag(1)).assertTextEquals("AnkiConnect")
+        onNodeWithTag(ankiInstallLinkTag(0)).performClick()
+        onNodeWithTag(ankiInstallLinkTag(1)).performClick()
+
+        assertEquals(listOf(ANKI_DOWNLOAD_URL, ANKI_ANKICONNECT_URL), opened)
+    }
+
+    @Test
+    fun theInstallBoxIsGoneOnceTheBridgeAnswers() = runComposeUiTest {
+        anki(available(), ankiUnavailable = desktopAnkiUnavailable)
+
+        onNodeWithTag(ANKI_INSTALL_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theInstallBoxReadsInTheAppLanguage() = runComposeUiTest {
+        anki(
+            AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            ankiUnavailable = desktopAnkiUnavailable,
+            texts = appTextsFor("fr"),
+        )
+
+        onNodeWithText(
+            "Anki est un logiciel libre qui permet d'apprendre et de réviser des cartes grâce à " +
+                "la répétition espacée. Lekto peut lui envoyer les mots que vous découvrez au travers de vos lectures.",
+        ).performScrollTo().assertIsDisplayed()
+        onNodeWithText(
+            "Sur ordinateur : Anki + l'extension AnkiConnect (code 2055492159). Sur Android : AnkiDroid.",
+        ).assertIsDisplayed()
+        onNodeWithText("Télécharger Anki").assertIsDisplayed()
+        onNodeWithText("AnkiConnect").assertIsDisplayed()
+    }
+
+    @Test
     fun theWholeScreenRendersInTheAppLanguage() = runComposeUiTest {
         anki(available(decks = mapOf("fr" to "Lekto::Français")), texts = appTextsFor("fr"))
 
@@ -170,6 +236,7 @@ private fun available(
 private fun ComposeUiTest.anki(
     state: AnkiUiState,
     actions: AnkiSettingsActions = AnkiSettingsActions(),
+    ankiUnavailable: AnkiUnavailable = AnkiUnavailable.Default,
     texts: AppTexts? = null,
 ) {
     val screen: @Composable () -> Unit = {
@@ -181,7 +248,9 @@ private fun ComposeUiTest.anki(
     }
     setContent {
         MaterialTheme {
-            if (texts == null) screen() else CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+            CompositionLocalProvider(LocalAnkiUnavailable provides ankiUnavailable) {
+                if (texts == null) screen() else CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+            }
         }
     }
 }
