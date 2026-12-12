@@ -169,6 +169,7 @@ never when it finds issues.
 | Anki integration | `integrations/anki/src/jvmTest` | `:integrations:anki:jvmTest` | a JVM |
 | Anki on Android | `integrations/anki/src/androidHostTest` | `:integrations:anki:testAndroidHostTest` | a JVM + an Android SDK |
 | Offline translator | `integrations/offline-translation/src/jvmTest` | `:integrations:offline-translation:jvmTest` | a JVM |
+| Offline translator native smoke | `integrations/offline-translation/src/jvmTest` | the same task with `-Plekto.native.smoke=true` | a JVM; opt-in, no network |
 | Offline translator on Android | `integrations/offline-translation/src/androidHostTest` | `:integrations:offline-translation:testAndroidHostTest` | a JVM + an Android SDK |
 | Android instrumented | `app/androidInstrumentedTest` | `:app:connectedCheck` | an emulator (nightly) |
 | E2E flows | `e2e/flows` | `maestro test` in `e2e-android.yml` | an emulator (API 34) |
@@ -194,6 +195,31 @@ whole lane. The full lane still runs at landing and in CI: an Android-only
 constraint is caught there, not on every edit. The `check` task remains the one
 landing gate; its schedule is in
 [`deliver-spec`](../.agents/skills/deliver-spec/SKILL.md).
+
+## The native smoke lane
+
+The desktop **Offline translator** needs a proof that Llamatik's native library
+loads and generates on each OS it ships, which no fake can give. The proof is one
+opt-in JVM test, `LlamaBridgeEngineSmokeTest`, in
+`integrations/offline-translation/src/jvmTest`: it loads the committed 1.13 MiB
+`stories260K` fixture under `src/jvmTest/resources/gguf/` and asserts non-empty
+generation. Its output is nonsense by design, so the test proves the native, not
+a translation.
+
+The test is disabled unless `-Plekto.native.smoke=true` is passed; the build
+forwards the property to the test JVM, so `jvmTest` and `check` skip it before
+the native library loads. It needs no network: the fixture is committed, and its
+URL, commit, SHA-256 and licence are in the README beside it. It skips on macOS
+x64, which the JVM artefact does not cover.
+
+```sh
+scripts/gradlew-locked :integrations:offline-translation:jvmTest \
+    --tests "*LlamaBridgeEngineSmokeTest" -Plekto.native.smoke=true
+```
+
+The CI `native-smoke` job runs that line on `ubuntu-latest`, `windows-latest` and
+`macos-15` (arm64), after `fast`. It is not part of `check` and is not required
+for merging until it has a green history.
 
 ## UI lanes
 
@@ -498,6 +524,7 @@ same filter keeps the lanes off a release tag, which `release.yml` covers.
 | ---- | ------- | ------- |
 | `fast` | pull request, push to `main` | `./gradlew check koverXmlReport -Proborazzi.test.verify=true`, then `./gradlew :app:assembleRelease -Plekto.android=true` unsigned |
 | `licences` | pull request, push to `main` | `./gradlew checkDependencyLicences --no-configuration-cache` |
+| `native-smoke` (`ci.yml`) | pull request, push to `main` | `./gradlew :integrations:offline-translation:jvmTest --tests "*LlamaBridgeEngineSmokeTest" -Plekto.native.smoke=true` on Ubuntu, Windows and arm64 macOS |
 | `sonar` | pull request, push to `main` | the SonarCloud scan over the reports `fast` uploaded |
 | `guide` | pull request; push to `main` when the guide changed | `npm ci`, `npm test`, `npm run check:licences` and `npm run build` in `guide/` |
 | `release` (`release.yml`) | version tag, manual | jpackage on Windows and both macOS architectures, `createDistributable` + `appimage.sh` on Linux, the signed Android APK on Linux, then `gh release create` |
