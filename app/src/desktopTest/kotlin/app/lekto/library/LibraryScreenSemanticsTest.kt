@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -86,7 +87,7 @@ class LibraryScreenSemanticsTest {
         setContent { Library(LibraryUiState()) }
 
         onNodeWithText("No books yet").assertIsDisplayed()
-        onNodeWithText("An EPUB or a text file", substring = true).assertIsDisplayed()
+        onNodeWithTag(LIBRARY_EMPTY_IMPORT_TAG).assertTextEquals("Import a book (.epub, .txt)")
         onNodeWithTag(LIBRARY_SKELETONS_TAG).assertDoesNotExist()
     }
 
@@ -174,10 +175,6 @@ class LibraryScreenSemanticsTest {
         onNodeWithTag(libraryDeleteTag(book.id)).assertIsDisplayed().performClick()
 
         onNodeWithText("Delete « The Lantern Keeper »?").assertIsDisplayed()
-        // The file name left the card (issue #196), so the confirmation is where it
-        // still identifies the imported file.
-        onNodeWithText("lantern.epub", substring = true).assertIsDisplayed()
-        onNodeWithText("This cannot be undone.", substring = true).assertIsDisplayed()
         kotlin.test.assertNull(deleted, "the vault must be untouched until the user confirms")
     }
 
@@ -526,7 +523,6 @@ class LibraryScreenSemanticsTest {
         onNodeWithTag(libraryDeleteTag(sampleBookRow.book.id)).assertIsDisplayed().performClick()
 
         onNodeWithText("Remove the sample?").assertIsDisplayed()
-        onNodeWithText("Your own books and words stay.", substring = true).assertIsDisplayed()
         kotlin.test.assertEquals(0, removed, "the sample must stay until the reader confirms")
         onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).performClick()
 
@@ -543,7 +539,7 @@ class LibraryScreenSemanticsTest {
         }
 
         onNodeWithTag(LIBRARY_SAMPLE_FAILED_TAG).assertIsDisplayed()
-        onNodeWithText("The sample could not be written.").assertIsDisplayed()
+        onNodeWithText("The sample book could not be written.").assertIsDisplayed()
         // Never a card pointing at missing files: the shelf is §7.1's empty state.
         onNodeWithText("No books yet").assertIsDisplayed()
         onNodeWithTag(LIBRARY_EMPTY_IMPORT_TAG).assertIsDisplayed()

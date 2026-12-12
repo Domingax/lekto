@@ -269,7 +269,7 @@ class AppSemanticsTest {
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             onAllNodesWithText("No books yet").fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("Import a book").performClick()
+        onNodeWithText("Import a book (.epub, .txt)").performClick()
 
         onNodeWithText("The Lantern Keeper").assertIsDisplayed()
     }
@@ -697,9 +697,7 @@ class AppSemanticsTest {
 
         selectFirstPhrase()
 
-        onNodeWithText("A phrase needs a translator", substring = true).assertIsDisplayed()
-        onNodeWithText("A word is looked up in your offline dictionary.", substring = true)
-            .assertIsDisplayed()
+        onNodeWithText("No sentence translator is configured.").assertIsDisplayed()
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
 
         // The non-blocking prompt lands on settings, leaving the book behind.
@@ -2289,7 +2287,7 @@ class AppSemanticsTest {
             )
         }
 
-        onNodeWithText("Lekto rethinks the way you discover a new language").assertIsDisplayed()
+        onNodeWithText("Once upon a time, a book in black and white…").assertIsDisplayed()
         onNodeWithText("Reading in English").assertDoesNotExist()
         onNodeWithTag(GUIDE_LANGUAGE_LIST_TAG).assertDoesNotExist()
     }
@@ -2306,7 +2304,7 @@ class AppSemanticsTest {
             )
         }
 
-        onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
         onNodeWithTag(GUIDE_SKIP_TAG).assertIsDisplayed()
         onNodeWithTag(LIBRARY_TITLE_TAG).assertDoesNotExist()
     }
@@ -2415,7 +2413,7 @@ class AppSemanticsTest {
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             onAllNodesWithTag(LIBRARY_TITLE_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("Which language would you like to read first?").assertDoesNotExist()
+        onNodeWithText("Which language would you like to learn first?").assertDoesNotExist()
     }
 
     @Test
@@ -2433,7 +2431,7 @@ class AppSemanticsTest {
             )
         }
 
-        onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
     }
 
     @Test
@@ -2453,7 +2451,7 @@ class AppSemanticsTest {
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             onAllNodesWithTag(LIBRARY_TITLE_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("Which language would you like to read first?").assertDoesNotExist()
+        onNodeWithText("Which language would you like to learn first?").assertDoesNotExist()
     }
 
     @Test
@@ -2473,7 +2471,7 @@ class AppSemanticsTest {
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             onAllNodesWithTag(LIBRARY_TITLE_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("Which language would you like to read first?").assertDoesNotExist()
+        onNodeWithText("Which language would you like to learn first?").assertDoesNotExist()
     }
 
     @Test
@@ -2485,12 +2483,12 @@ class AppSemanticsTest {
         tapSection(ShellSection.SETTINGS)
         onNodeWithTag(GUIDE_LINK_TAG).performScrollTo().performClick()
 
-        onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
 
         onNodeWithTag(guideLanguageRowTag("en")).performClick()
         onNodeWithTag(GUIDE_CONTINUE_TAG).performClick()
 
-        onNodeWithText("Lekto rethinks the way you discover a new language").assertIsDisplayed()
+        onNodeWithText("Once upon a time, a book in black and white…").assertIsDisplayed()
     }
 
     @Test
@@ -2503,7 +2501,7 @@ class AppSemanticsTest {
             App(environment(library, guide = InMemoryGuideProgressStore()))
         }
 
-        onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
     }
 
     @Test
@@ -2548,7 +2546,7 @@ class AppSemanticsTest {
         // The selection starts the background download on screen 1, before Continue.
         onNodeWithTag(guideLanguageRowTag("en")).performScrollTo().performClick()
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            onAllNodesWithText("Table and dictionary · English").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithText("Language pack · English").fetchSemanticsNodes().isNotEmpty()
         }
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             onAllNodesWithText("Installed").fetchSemanticsNodes().isNotEmpty()

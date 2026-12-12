@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
@@ -112,19 +111,6 @@ class VaultSettingsScreenSemanticsTest {
 
         onNodeWithText("Export vault").performScrollTo().assertIsNotEnabled()
         onNodeWithText("Import vault").performScrollTo().assertIsNotEnabled()
-    }
-
-    @Test
-    fun theServerAddressInfoExplainsFolderSyncTools() = runComposeUiTest {
-        vault(sync = SyncUiState(available = true))
-
-        onNodeWithTag(SYNC_WARNING_INFO_TAG).performScrollTo().performClick()
-
-        onNodeWithText("Syncthing", substring = true).assertIsDisplayed()
-        onNodeWithText("corrupt", substring = true).assertIsDisplayed()
-        onNodeWithTag(SYNC_WARNING_CLOSE_TAG).assertHasClickAction().performClick()
-
-        onNodeWithText("Syncthing", substring = true).assertDoesNotExist()
     }
 
     @Test

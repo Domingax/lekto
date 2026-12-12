@@ -92,7 +92,7 @@ class PhraseLookupPanelSemanticsTest {
         setContent { Panel(onOpenSettings = { openedSettings = true }) }
 
         onNodeWithText(
-            "A phrase needs a translator. A word is looked up in your offline dictionary.",
+            "No sentence translator is configured.",
         ).assertIsDisplayed()
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         assertTrue(openedSettings)
@@ -133,7 +133,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
         onNodeWithText("The sentence, translated").assertDoesNotExist()
     }
@@ -192,7 +192,7 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun theOfflineHeaderExplainsWhyTheWholeSentenceIsShownAndTogglesIt() = runComposeUiTest {
+    fun theOfflineHeaderExplainsWhyTheWholeSentenceIsShownAndClosesIt() = runComposeUiTest {
         setContent {
             Panel(
                 phrase = "lantern",
@@ -209,7 +209,7 @@ class PhraseLookupPanelSemanticsTest {
         onNodeWithText("a word's meaning depends on its context", substring = true).assertIsDisplayed()
         onNodeWithText("The part you selected is in bold.", substring = true).assertIsDisplayed()
 
-        onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).performClick()
+        onNodeWithTag(PHRASE_SENTENCE_INFO_CLOSE_TAG).performClick()
         onNodeWithText("a word's meaning depends on its context", substring = true).assertDoesNotExist()
     }
 
@@ -349,7 +349,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         onNodeWithText("The offline translator isn't installed.").assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
@@ -372,7 +372,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         onNodeWithText("The model file is damaged.").assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         // Download again is the corrupt state's primary action: no link to settings.
         onNodeWithTag(TRANSLATION_SETTINGS_TAG).assertDoesNotExist()
         onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).performClick()
@@ -416,7 +416,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         onNodeWithText("The offline translator didn't start.").assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         onNodeWithTag(TRANSLATION_RETRY_TAG).performClick()
         onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
@@ -437,7 +437,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         onNodeWithText("The offline translator ran out of memory.").assertIsDisplayed()
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         onNodeWithTag(TRANSLATION_RETRY_TAG).assertIsDisplayed()
         onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsDisplayed()
     }
@@ -467,7 +467,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         onNodeWithText("Translation stopped.").assertIsDisplayed()
         onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("Translation stopped.")
         onNodeWithTag(TRANSLATION_CANCEL_TAG).assertDoesNotExist()
@@ -487,7 +487,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         onNodeWithText("Downloading the model…").assertIsDisplayed()
         onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).assertDoesNotExist()
     }
@@ -522,7 +522,7 @@ class PhraseLookupPanelSemanticsTest {
 
         onNodeWithText("The provider rejected the API key.").assertIsDisplayed()
         // The failure is its own state: no prompt, and the shortcut still stands.
-        onNodeWithText("A phrase needs a translator", substring = true).assertDoesNotExist()
+        onNodeWithText("No sentence translator", substring = true).assertDoesNotExist()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
         onNodeWithText("What's sent?", substring = true).assertDoesNotExist()
         onNodeWithText("on this device", substring = true, ignoreCase = true).assertDoesNotExist()

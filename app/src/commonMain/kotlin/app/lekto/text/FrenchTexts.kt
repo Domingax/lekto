@@ -35,16 +35,13 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
 
     // Library.
     TextKey.LIBRARY_EMPTY_TITLE to "Aucun livre pour l'instant",
-    TextKey.LIBRARY_EMPTY to "Un EPUB ou un fichier texte, et le premier mot est à une minute.",
-    TextKey.IMPORT_BOOK to "Importer un livre",
-    TextKey.LIBRARY_FIRST_RUN to "Commencez par l'échantillon ci-dessous, ou importez votre propre livre.",
-    TextKey.SAMPLE_MARK to "Échantillon",
-    TextKey.SAMPLE_DELETE_TITLE to "Retirer l'échantillon ?",
-    TextKey.SAMPLE_DELETE_MESSAGE to
-        "Lekto supprimera les fichiers de l'échantillon. Vos propres livres et mots restent.",
+    TextKey.IMPORT_BOOK to "Importer un livre (.epub, .txt)",
+    TextKey.LIBRARY_FIRST_RUN to "Testez le livre d'exemple ci-dessous, ou importez le vôtre.",
+    TextKey.SAMPLE_MARK to "Exemple",
+    TextKey.SAMPLE_DELETE_TITLE to "Retirer l'exemple ?",
     TextKey.REMOVE to "Retirer",
-    TextKey.LIBRARY_SAMPLE_FAILED to "L'échantillon n'a pas pu être écrit.",
-    TextKey.LIBRARY_SAMPLE_REMOVE_FAILED to "L'échantillon n'a pas pu être retiré.",
+    TextKey.LIBRARY_SAMPLE_FAILED to "Le livre d'exemple n'a pas pu être écrit.",
+    TextKey.LIBRARY_SAMPLE_REMOVE_FAILED to "Le livre d'exemple n'a pas pu être retiré.",
     TextKey.LIBRARY_LOADING to "Chargement de vos livres",
     TextKey.READING_STATE_UNREAD to "À lire",
     TextKey.READING_STATE_IN_PROGRESS to "En cours",
@@ -62,7 +59,6 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.IMPORTING to "Importation…",
     TextKey.IMPORT_PROGRESS to "Progression de l'importation",
     TextKey.DELETE_BOOK_TITLE to "Supprimer « {0} » ?",
-    TextKey.DELETE_BOOK_MESSAGE to "Lekto supprimera « {0} ». Cette action est irréversible.",
     TextKey.ERROR_DETAIL to "Erreur : {0}",
     TextKey.NO_BOOKS_MATCH_QUERY to "Aucun livre ne correspond à « {0} ».",
     TextKey.LIBRARY_ROW_PROGRESS to "{0} %",
@@ -100,7 +96,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "Aucun mot enregistré",
-    TextKey.VOCABULARY_EMPTY to "Touchez un mot pendant la lecture, et il apparaîtra ici.",
+    TextKey.VOCABULARY_EMPTY to "Enregistrez un mot pendant la lecture, et il apparaîtra ici.",
     TextKey.VOCABULARY_COUNT_ONE to "1 mot",
     TextKey.VOCABULARY_COUNT_MANY to "{0} mots",
     TextKey.ALL_LEVELS to "Tous les niveaux",
@@ -113,7 +109,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.NO_WORDS_MATCH_QUERY to "Aucun mot ne correspond à « {0} ».",
     TextKey.NO_WORDS_MATCH_QUERY_AT_LEVEL to "Aucun mot ne correspond à « {0} » au niveau {1}.",
     TextKey.NO_WORDS_AT_LEVEL to "Aucun mot au niveau {0}.",
-    TextKey.NO_WORDS_MATCH_DETAIL to "La recherche porte sur le mot, sa traduction et sa phrase.",
+    TextKey.NO_WORDS_MATCH_DETAIL to "La recherche porte sur le mot, sa traduction et sa phrase d'exemple.",
     TextKey.DELETE_WORD_TITLE to "Supprimer « {0} » ?",
     TextKey.DELETE_WORD_MESSAGE to
         "L'entrée sera retirée de votre vocabulaire. " +
@@ -133,11 +129,11 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.NO_CHAPTERS to "Ce livre n'a pas de liste de chapitres.",
     TextKey.READER_OPEN_FAILED to "Impossible d'ouvrir ce livre.",
     TextKey.READING_PREFERENCES to "Aa",
-    TextKey.READING_TEXT to "Texte",
-    TextKey.READING_FACE to "Police du texte",
-    TextKey.READING_FACE_SERIF to "À empattements",
-    TextKey.READING_FACE_SANS_SERIF to "Sans empattements",
-    TextKey.READING_SIZE to "Taille du texte",
+    TextKey.READING_TEXT to "Style",
+    TextKey.READING_FACE to "Police",
+    TextKey.READING_FACE_SERIF to "Serif",
+    TextKey.READING_FACE_SANS_SERIF to "Sans-serif",
+    TextKey.READING_SIZE to "Taille",
     TextKey.READING_SMALLER to "Réduire",
     TextKey.READING_LARGER to "Agrandir",
     TextKey.READING_MARGINS to "Marges",
@@ -148,22 +144,22 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     // Word lookup panel.
     TextKey.LISTEN to "Écouter",
     TextKey.MASTERY to "Maîtrise",
-    TextKey.NOT_IN_DICTIONARY to "« {0} » n'est pas dans le dictionnaire hors ligne.",
+    TextKey.NOT_IN_DICTIONARY to "« {0} » n'est pas dans le dictionnaire.",
     TextKey.NO_VOICE_FOR_LANGUAGE to "Aucune voix n'est installée pour « {0} ».",
     TextKey.NO_VOICE_FOR_UNKNOWN_LANGUAGE to "Aucune voix n'est installée pour cette langue.",
     TextKey.TRANSLATE_ONLINE to "Traduire en ligne",
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "« {0} »",
-    TextKey.NO_ENGINE_PROMPT to
-        "Une phrase a besoin d'un traducteur. Un mot se consulte dans votre dictionnaire hors ligne.",
+    TextKey.NO_ENGINE_PROMPT to "Aucun traducteur de phrase configuré.",
+    TextKey.CONFIGURE_TRANSLATOR to "Configurer le traducteur",
     TextKey.TRANSLATING to "Traduction…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "Le fournisseur n'a renvoyé aucune traduction.",
     TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "Le traducteur hors ligne n'a renvoyé aucune traduction.",
     TextKey.NO_TRANSLATION_SERVICE to "Aucun service de traduction n'est disponible pour cette phrase.",
     TextKey.LOADING_MODEL to "Chargement du modèle…",
     TextKey.USE_PROVIDER to "Utiliser votre fournisseur",
-    TextKey.WHY_THE_WHOLE_SENTENCE to "Pourquoi la phrase entière ?",
+    TextKey.PHRASE_SENTENCE_INFO to "Pourquoi la phrase entière",
     TextKey.WHOLE_SENTENCE_EXPLANATION to
         "Le traducteur hors ligne traduit toute la phrase, car le sens d'un mot dépend de son contexte. " +
         "La partie sélectionnée est en gras.",
@@ -182,12 +178,13 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.SECTION_LANGUAGES to "Langues",
     TextKey.SECTION_SYNC to "Synchronisation",
     TextKey.SECTION_LLM_PROVIDER to "Fournisseur LLM",
-    TextKey.SECTION_TRANSLATION to "Traduction",
+    TextKey.SECTION_TRANSLATION to "Traduction de phrase",
     TextKey.SECTION_TRANSLATION_MODEL to "Modèle hors ligne",
     TextKey.TRANSLATION_ENGINE_GROUP to "Moteur",
     TextKey.TRANSLATION_CONFIGURATION_GROUP to "Configuration",
     TextKey.TRANSLATION_UNAVAILABLE to "La traduction hors ligne n'est pas disponible dans cette version.",
     TextKey.OFFLINE_TRANSLATOR to "Traducteur hors ligne",
+    TextKey.OFFLINE_TRANSLATION to "Traduction",
     TextKey.YOUR_PROVIDER to "Votre fournisseur",
     TextKey.TRANSLATION_INDEX_OFFLINE to "Traducteur hors ligne",
     TextKey.TRANSLATION_INDEX_BELOW_FLOOR to "Indisponible sur ce téléphone",
@@ -238,14 +235,10 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
         "langue, puis téléchargez ce qui lui manque.",
     TextKey.LANGUAGES_BY_LANGUAGE to "Par langue",
     TextKey.VAULT_SECTION_DESCRIPTION to
-        "Le coffre vit dans le stockage privé de l'application. Il contient vos livres, votre " +
-        "vocabulaire et vos positions de lecture.",
+        "Gestion de votre coffre. Il contient vos livres, votre vocabulaire et vos positions de lecture.",
     TextKey.VAULT_UNAVAILABLE to "L'export et l'import du coffre ne sont pas disponibles dans cette version.",
     TextKey.EXPORT_VAULT to "Exporter le coffre",
     TextKey.IMPORT_VAULT to "Importer un coffre",
-    TextKey.PROVIDER_SECTION_DESCRIPTION to
-        "Une phrase sélectionnée peut être traduite par votre fournisseur. La clé reste dans le " +
-        "trousseau de cet appareil ; vos livres ne quittent jamais le coffre.",
     TextKey.PROVIDER_UNAVAILABLE to
         "La connexion à un fournisseur LLM n'est pas disponible dans cette version.",
     TextKey.PROVIDER to "Fournisseur",
@@ -256,22 +249,14 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.KEY_STORED to "Une clé est enregistrée.",
     TextKey.REMOVE_KEY to "Supprimer la clé",
     TextKey.CONNECTION to "Connexion",
-    TextKey.APP_LANGUAGE_DESCRIPTION to "La langue que Lekto utilise pour ses propres textes.",
+
+    // Appearance screen (ADR-0036).
     TextKey.THEME_SYSTEM to "Système",
-    TextKey.THEME_SYSTEM_DESCRIPTION to "Suit le réglage de l'appareil.",
     TextKey.THEME_LIGHT to "Clair",
-    TextKey.THEME_LIGHT_DESCRIPTION to "Papier chaud, encre noire.",
     TextKey.THEME_DARK to "Sombre",
-    TextKey.THEME_DARK_DESCRIPTION to "Nuit chaude, encre claire.",
     TextKey.THEME_SEPIA to "Sépia",
-    TextKey.THEME_SEPIA_DESCRIPTION to "Papier chiffon.",
 
     // Sync.
-    TextKey.SYNC_FOLDER_WARNING to
-        "Syncthing, Dropbox, iCloud Drive et similaires ajouteraient un second écrivain sur les mêmes " +
-        "fichiers et pourraient les corrompre. Utilisez la synchronisation propre à Lekto.",
-    TextKey.SYNC_FOLDER_WARNING_TITLE to
-        "Ne pointez pas un outil de synchronisation de dossiers vers votre coffre",
     TextKey.SYNC_UNAVAILABLE to "La synchronisation n'est pas disponible dans cette version.",
     TextKey.SERVER_ADDRESS to "Adresse du serveur",
     TextKey.USERNAME to "Nom d'utilisateur",
@@ -391,7 +376,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.REPORT_REMOVED to "{0} supprimé(s)",
     TextKey.REPORT_CARRIED_ONE to "{0} original de livre transporté",
     TextKey.REPORT_CARRIED_MANY to "{0} originaux de livres transportés",
-    TextKey.REPORT_RESYNCED to "Cet appareil était absent depuis longtemps ; il est reparti du serveur.",
+    TextKey.REPORT_RESYNCED to "Données trop anciennes, récupération des données du serveur.",
     TextKey.REPORT_UNSETTLED to
         "Certaines modifications n'ont pas pu être réglées ; elles seront réessayées la prochaine fois.",
 
@@ -416,9 +401,9 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.CORE_MODELS_MISSING_KEY to "Saisissez votre clé API pour charger les modèles de ce fournisseur.",
     TextKey.CORE_MODELS_UNSUPPORTED to "Ce fournisseur ne liste pas ses modèles. Saisissez le nom du modèle.",
     TextKey.CORE_MODELS_EMPTY to "Ce fournisseur n'a listé aucun modèle. Saisissez le nom du modèle.",
-    TextKey.CORE_DICTIONARY_NOT_INSTALLED to "Le dictionnaire hors ligne n'est pas encore installé.",
+    TextKey.CORE_DICTIONARY_NOT_INSTALLED to "Le dictionnaire n'est pas encore installé.",
     TextKey.CORE_DICTIONARY_UNKNOWN_LANGUAGE to
-        "La langue de ce livre n'est pas connue ; le dictionnaire hors ligne ne peut pas être interrogé.",
+        "La langue de ce livre n'est pas connue ; le dictionnaire ne peut pas être interrogé.",
     TextKey.CORE_SPEECH_UNKNOWN_LANGUAGE to
         "La langue de ce livre n'est pas connue ; aucune voix n'est disponible.",
     TextKey.CORE_SPEECH_NO_ENGINE to "Aucun moteur vocal n'est disponible sur cet appareil.",
@@ -433,7 +418,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.LOOKUP_STATE_LIKELY to "Probablement {0}",
     TextKey.LOOKUP_STATE_NOT_SAVED to "Non enregistré",
     TextKey.LOOKUP_STATE_FAILED to "Impossible d'enregistrer",
-    TextKey.LOOKUP_INSTALL_DICTIONARY to "Installer le dictionnaire hors ligne",
+    TextKey.LOOKUP_INSTALL_DICTIONARY to "Installer le dictionnaire",
 
     // Envoyer un mot enregistré vers Anki (issue #344 ; ticket #350).
     TextKey.ANKI_SEND to "Envoyer à Anki",
@@ -485,7 +470,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_NOTE_TYPE to "Type de note",
     TextKey.ANKI_NOTE_TYPE_VALUE to "Lekto · 6 champs",
     TextKey.ANKI_SETTINGS_NOTE to
-        "Le choix s'applique aux nouveaux envois ; les notes existantes ne sont pas modifiées.",
+        "Le choix s'applique aux nouveaux envois. Les notes existantes ne sont pas modifiées.",
     TextKey.ANKI_NO_READING_LANGUAGE to
         "Aucune langue de lecture pour l'instant : le paquet cible apparaîtra après votre premier livre.",
 
@@ -497,22 +482,22 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.GUIDE to "Guide",
     TextKey.GUIDE_SKIP to "Passer",
     TextKey.GUIDE_CONTINUE to "Continuer",
-    TextKey.GUIDE_LANGUAGE_TITLE to "Quelle langue voulez-vous lire en premier ?",
+    TextKey.GUIDE_LANGUAGE_TITLE to "Quelle langue apprendre en premier ?",
     TextKey.GUIDE_LANGUAGE_INTRO to
-        "Nous préparons l'application en fonction de votre langue cible. " +
-        "Vous pourrez en ajouter d'autres plus tard.",
-    TextKey.GUIDE_PAGE_PLAIN_TITLE to "Lekto revoit votre façon de découvrir une nouvelle langue",
+        "Nous préparons l'application en fonction de votre choix. " +
+        "Vous pourrez ajouter d'autres langues plus tard.",
+    TextKey.GUIDE_PAGE_PLAIN_TITLE to "Il était une fois un livre en noir et blanc…",
     TextKey.GUIDE_PAGE_PLAIN_INTRO to "Voici une page comme vous avez l'habitude de la lire.",
-    TextKey.GUIDE_PAGE_COLOURED_TITLE to "Plus vous savez, moins il y a de couleur",
+    TextKey.GUIDE_PAGE_COLOURED_TITLE to "… puis la couleur fut !",
     TextKey.GUIDE_PAGE_COLOURED_INTRO to
-        "Lekto colore les mots à partir de votre niveau de maîtrise de votre langue cible.",
-    TextKey.GUIDE_TAP_TITLE to "Touchez un mot : découvrez sa signification",
-    TextKey.GUIDE_TAP_INTRO to "Apprenez et enrichissez votre vocabulaire.",
+        "Lekto colore les mots en fonction de votre niveau de maîtrise de votre langue d'apprentissage.",
+    TextKey.GUIDE_TAP_TITLE to "Lekto, votre traducteur à portée de doigts",
+    TextKey.GUIDE_TAP_INTRO to "Touchez un mot : découvrez sa signification.",
     TextKey.GUIDE_LEVEL_TITLE to "Quel est votre niveau en {0} ?",
     TextKey.GUIDE_LEVEL_INTRO to "Il colore vos livres. Changez-le : la page change.",
     TextKey.GUIDE_START_READING to "Commencer à lire",
-    TextKey.GUIDE_DOWNLOAD_ASSETS to "Table et dictionnaire · {0}",
-    TextKey.GUIDE_DOWNLOAD_TITLE to "Table et dictionnaire",
+    TextKey.GUIDE_DOWNLOAD_ASSETS to "Pack de langue · {0}",
+    TextKey.GUIDE_DOWNLOAD_TITLE to "Pack de langue",
     TextKey.GUIDE_DOWNLOAD_BACKGROUND to "{0} en arrière-plan",
     TextKey.GUIDE_DOWNLOAD_PREPARING to "Préparation du téléchargement",
     TextKey.GUIDE_DOWNLOAD_STOP to "Arrêter",

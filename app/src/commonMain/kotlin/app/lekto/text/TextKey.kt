@@ -43,9 +43,6 @@ enum class TextKey {
     /** The empty shelf's heading, in the screen title's serif. */
     LIBRARY_EMPTY_TITLE,
 
-    /** The sentence under the empty heading: what to do about it. */
-    LIBRARY_EMPTY,
-
     /** The filled action in the empty state; the header's [IMPORT] is a word, this one carries the action. */
     IMPORT_BOOK,
 
@@ -58,9 +55,8 @@ enum class TextKey {
     /** The mark a **Sample book**'s row carries, so the reader knows what it is (issue #278). */
     SAMPLE_MARK,
 
-    /** The confirmation that removes the **Sample book** (issue #278): its title, its message and its action. */
+    /** The confirmation that removes the **Sample book** (issue #278): its title and its action. */
     SAMPLE_DELETE_TITLE,
-    SAMPLE_DELETE_MESSAGE,
     REMOVE,
 
     /** The one line a failed materialisation leaves on the shelf (issue #278). */
@@ -104,7 +100,6 @@ enum class TextKey {
     IMPORTING,
     IMPORT_PROGRESS,
     DELETE_BOOK_TITLE,
-    DELETE_BOOK_MESSAGE,
     ERROR_DETAIL,
     NO_BOOKS_MATCH_QUERY,
 
@@ -237,7 +232,12 @@ enum class TextKey {
 
     // Phrase lookup panel.
     QUOTED_PHRASE,
+
+    /** The non-blocking prompt shown when no engine is configured, and its way into Settings. */
     NO_ENGINE_PROMPT,
+
+    /** The quiet action that opens the sentence-translation settings from that prompt. */
+    CONFIGURE_TRANSLATOR,
     TRANSLATING,
     PROVIDER_RETURNED_NO_TRANSLATION,
     OFFLINE_RETURNED_NO_TRANSLATION,
@@ -246,8 +246,8 @@ enum class TextKey {
     LOADING_MODEL,
     USE_PROVIDER,
 
-    /** Why the offline engine shows the whole sentence, with the selected part in bold. */
-    WHY_THE_WHOLE_SENTENCE,
+    /** The accessible name of the offline header's information icon, which opens the explanation. */
+    PHRASE_SENTENCE_INFO,
     WHOLE_SENTENCE_EXPLANATION,
 
     // The offline translator's panel states (issue #371; #372 refines their next steps).
@@ -274,6 +274,9 @@ enum class TextKey {
     TRANSLATION_CONFIGURATION_GROUP,
     TRANSLATION_UNAVAILABLE,
     OFFLINE_TRANSLATOR,
+
+    /** The offline engine's line in the phrase panel, naming the answer rather than the engine. */
+    OFFLINE_TRANSLATION,
     YOUR_PROVIDER,
     TRANSLATION_INDEX_OFFLINE,
     TRANSLATION_INDEX_BELOW_FLOOR,
@@ -332,7 +335,6 @@ enum class TextKey {
     VAULT_UNAVAILABLE,
     EXPORT_VAULT,
     IMPORT_VAULT,
-    PROVIDER_SECTION_DESCRIPTION,
     PROVIDER_UNAVAILABLE,
     PROVIDER,
     BASE_URL,
@@ -342,21 +344,14 @@ enum class TextKey {
     KEY_STORED,
     REMOVE_KEY,
     CONNECTION,
-    APP_LANGUAGE_DESCRIPTION,
 
     // Appearance screen (ADR-0036).
     THEME_SYSTEM,
-    THEME_SYSTEM_DESCRIPTION,
     THEME_LIGHT,
-    THEME_LIGHT_DESCRIPTION,
     THEME_DARK,
-    THEME_DARK_DESCRIPTION,
     THEME_SEPIA,
-    THEME_SEPIA_DESCRIPTION,
 
     // Sync section.
-    SYNC_FOLDER_WARNING,
-    SYNC_FOLDER_WARNING_TITLE,
     SYNC_UNAVAILABLE,
     SERVER_ADDRESS,
     USERNAME,

@@ -144,7 +144,7 @@ class WordLookupPanelSemanticsTest {
         var dismissed = false
         compose.setContent { Panel(WordLookup.NotInDictionary("zzzz", "en"), onDismiss = { dismissed = true }) }
 
-        compose.onNodeWithText("isn't in the offline dictionary", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("isn't in the dictionary", substring = true).assertIsDisplayed()
         compose.onNodeWithTag(LOOKUP_CLOSE_TAG).performClick()
 
         assertTrue("the close icon must close the sheet", dismissed)
@@ -259,7 +259,7 @@ class WordLookupPanelSemanticsTest {
             )
         }
 
-        compose.onNodeWithText("Install the offline dictionary").assertIsDisplayed()
+        compose.onNodeWithText("Install the dictionary").assertIsDisplayed()
         compose.onNodeWithTag(LOOKUP_INSTALL_TAG).performClick()
 
         assertTrue("the install action must reach the settings seam", openedSettings)

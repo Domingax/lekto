@@ -121,7 +121,7 @@ class AnkiSettingsScreenSemanticsTest {
     fun `the screen bounds the choice to new sends on Android`() {
         compose.setContent { Anki(available()) }
 
-        compose.onNodeWithText("The choice applies to new sends; existing notes are not changed.")
+        compose.onNodeWithText("The choice applies to new sends. Existing notes are not changed.")
             .performScrollTo().assertIsDisplayed()
     }
 

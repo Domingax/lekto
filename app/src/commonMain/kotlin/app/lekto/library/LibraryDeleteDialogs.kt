@@ -9,16 +9,14 @@ import app.lekto.ui.ConfirmationDialog
 
 /**
  * The delete confirmation, in the reader's app language (docs/design.md §8;
- * issue #131). The file name identifies the imported file, which is not on the
- * row any more (§7.1); it is the one place besides an import error where the
- * file is named.
+ * issue #131). Only the book's title identifies what goes: the file name is not
+ * on the row any more (§7.1), and the title is the one name the reader knows.
  */
 @Composable
 internal fun BookDeleteDialog(target: Book, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val texts = LocalAppTexts.current
     ConfirmationDialog(
         title = texts.message(AppMessage.of(TextKey.DELETE_BOOK_TITLE, target.title)),
-        message = texts.message(AppMessage.of(TextKey.DELETE_BOOK_MESSAGE, target.fileName)),
         confirmLabel = texts[TextKey.DELETE],
         onConfirm = onConfirm,
         onDismiss = onDismiss,
@@ -27,15 +25,13 @@ internal fun BookDeleteDialog(target: Book, onConfirm: () -> Unit, onDismiss: ()
 
 /**
  * The confirmation that removes the **Sample book** (issue #278; docs/design.md
- * §7.1, §8): it names the sample, says its files go, and promises the reader's
- * own books and words stay. Like the book's, it only asks until it is confirmed.
+ * §7.1, §8). Like the book's, it only asks until it is confirmed.
  */
 @Composable
 internal fun SampleDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val texts = LocalAppTexts.current
     ConfirmationDialog(
         title = texts[TextKey.SAMPLE_DELETE_TITLE],
-        message = texts[TextKey.SAMPLE_DELETE_MESSAGE],
         confirmLabel = texts[TextKey.REMOVE],
         onConfirm = onConfirm,
         onDismiss = onDismiss,

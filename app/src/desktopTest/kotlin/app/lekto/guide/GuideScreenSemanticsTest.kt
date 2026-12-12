@@ -62,8 +62,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The two titles the step tests follow across a move. */
-private const val LANGUAGE_TITLE = "Which language would you like to read first?"
-private const val PAGE_TITLE = "Lekto rethinks the way you discover a new language"
+private const val LANGUAGE_TITLE = "Which language would you like to learn first?"
+private const val PAGE_TITLE = "Once upon a time, a book in black and white…"
 
 /** When a move is sampled, well inside its 300 ms interval. */
 private const val STEP_SAMPLE_MILLIS: Long = 150L
@@ -96,7 +96,7 @@ class GuideScreenSemanticsTest {
         render(GuideUiState(stage = GuideStage.LANGUAGE), sample = null)
 
         onNodeWithTag(GUIDE_LANGUAGE_LIST_TAG).assertIsDisplayed()
-        onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
         SampleRoster.LANGUAGES.forEach { language ->
             onNodeWithTag(guideLanguageRowTag(language)).performScrollTo().assertIsDisplayed()
         }
@@ -374,7 +374,7 @@ class GuideScreenSemanticsTest {
     fun theFirstBeatShowsTheParagraphWithNoColourAndNoNotes() = runComposeUiTest {
         render(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = true))
 
-        onNodeWithText("Lekto rethinks the way you discover a new language").assertIsDisplayed()
+        onNodeWithText("Once upon a time, a book in black and white…").assertIsDisplayed()
         onNodeWithText("Here is a page as you are used to reading it.").assertIsDisplayed()
         onNodeWithTag(GUIDE_NOTES_TAG).assertDoesNotExist()
         onNodeWithText("fisherman", substring = true).assertIsDisplayed()
@@ -384,7 +384,7 @@ class GuideScreenSemanticsTest {
     fun theQuestionCarriesTheOwnersIntroAndNoFootnote() = runComposeUiTest {
         render(GuideUiState(stage = GuideStage.LANGUAGE), sample = null)
 
-        onNodeWithText("We prepare the app around your target language. You can add more later.")
+        onNodeWithText("We prepare the app around your choice. You can add more languages later.")
             .assertIsDisplayed()
         // The owner's fifth review folded the footnote's promise into the intro line.
         onNodeWithText("You can add other languages later in Settings.").assertDoesNotExist()
@@ -394,7 +394,7 @@ class GuideScreenSemanticsTest {
     fun theSecondBeatNamesFourNotesWithTheirLevelAndMeaning() = runComposeUiTest {
         render(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = false))
 
-        onNodeWithText("The more you know, the less colour").assertIsDisplayed()
+        onNodeWithText("…then colour appeared!").assertIsDisplayed()
         onNodeWithTag(GUIDE_NOTES_TAG).assertIsDisplayed()
         listOf(
             MasteryLevel.UNKNOWN to "Unknown",
@@ -414,8 +414,8 @@ class GuideScreenSemanticsTest {
     fun theColouredBeatAddsItsOneLineUnderTheHeading() = runComposeUiTest {
         render(GuideUiState(stage = GuideStage.PAGE, sample = sample, plain = false))
 
-        onNodeWithText("The more you know, the less colour").assertIsDisplayed()
-        onNodeWithText("Lekto colours words according to how well you know your target language.")
+        onNodeWithText("…then colour appeared!").assertIsDisplayed()
+        onNodeWithText("Lekto colours words according to your mastery of your target language.")
             .assertIsDisplayed()
         onNodeWithText("Four words on this page, four levels.").assertDoesNotExist()
     }
@@ -424,8 +424,8 @@ class GuideScreenSemanticsTest {
     fun theTapScreenAsksTheWordAndPromisesTheVocabulary() = runComposeUiTest {
         render(GuideUiState(stage = GuideStage.TAP, sample = sample, plain = false))
 
-        onNodeWithText("Tap a word: discover its meaning").assertIsDisplayed()
-        onNodeWithText("Learn and grow your vocabulary.").assertIsDisplayed()
+        onNodeWithText("Lekto, your translator at your fingertips").assertIsDisplayed()
+        onNodeWithText("Tap a word: discover its meaning.").assertIsDisplayed()
         // The sheet's own receipt states the save, so the guide's explainer is gone.
         onNodeWithText("Choosing a level saves the word. Level 4 has no colour: it is the normal text.")
             .assertDoesNotExist()
@@ -739,7 +739,7 @@ class GuideScreenSemanticsTest {
             ),
         )
 
-        onNodeWithText("Table and dictionary · English").assertIsDisplayed()
+        onNodeWithText("Language pack · English").assertIsDisplayed()
         onNodeWithText("36 MB in the background").assertIsDisplayed()
 
         onNodeWithTag(GUIDE_DOWNLOAD_STOP_TAG).performClick()

@@ -95,7 +95,7 @@ fun AppearanceScreen(current: AppTheme, actions: AppearanceActions, modifier: Mo
     }
 }
 
-/** One entry: its preview, its name and one-line description, and the current mark. */
+/** One entry: its preview, its name, and the current mark. */
 @Composable
 private fun ThemeEntry(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
     val texts = LocalAppTexts.current
@@ -117,18 +117,12 @@ private fun ThemeEntry(theme: AppTheme, selected: Boolean, onClick: () -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(LektoSpacing.InsidePanel),
         ) {
             ThemePreview(theme)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair)) {
-                Text(
-                    texts.themeName(theme),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                )
-                Text(
-                    texts.themeDescription(theme),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                texts.themeName(theme),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.weight(1f),
+            )
             if (selected) ChoiceCheck()
         }
     }

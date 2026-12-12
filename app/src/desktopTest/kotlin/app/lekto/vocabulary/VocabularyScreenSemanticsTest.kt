@@ -68,7 +68,7 @@ class VocabularyScreenSemanticsTest {
         setContent { Vocabulary(VocabularyUiState.Empty) }
 
         onNodeWithText("No words saved yet").assertIsDisplayed()
-        onNodeWithText("Tap a word while reading", substring = true).assertIsDisplayed()
+        onNodeWithText("Save a word while reading", substring = true).assertIsDisplayed()
         onNodeWithTag(VOCABULARY_SEARCH_TAG).assertDoesNotExist()
     }
 
@@ -140,7 +140,7 @@ class VocabularyScreenSemanticsTest {
         }
 
         onNodeWithText("No words match \"zzzz\".").assertIsDisplayed()
-        onNodeWithText("The search covers the word, its translation and its sentence.").assertIsDisplayed()
+        onNodeWithText("The search covers the word, its translation and its example sentence.").assertIsDisplayed()
         onNodeWithTag(VOCABULARY_CLEAR_SEARCH_TAG).assertHasClickAction().performClick()
 
         assertTrue(cleared, "clearing the search is one tap from the no-match message")

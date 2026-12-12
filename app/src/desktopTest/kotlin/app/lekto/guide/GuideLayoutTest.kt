@@ -223,7 +223,7 @@ class GuideLayoutTest {
 
     private fun holdsEveryScreen(width: Float, height: Float) {
         screen(width, height, { LanguageStage() }) {
-            onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+            onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
             onNodeWithTag(GUIDE_SKIP_TAG).assertIsDisplayed()
             onNodeWithTag(GUIDE_LANGUAGE_LIST_TAG)
                 .performScrollToNode(hasTestTag(guideLanguageRowTag("tr")))
@@ -235,7 +235,7 @@ class GuideLayoutTest {
             }
         }
         screen(width, height, { PageStage(sample) }) {
-            onNodeWithText("The more you know, the less colour").assertIsDisplayed()
+            onNodeWithText("…then colour appeared!").assertIsDisplayed()
             onNodeWithTag(GUIDE_NOTES_TAG).assertIsDisplayed()
             onNodeWithTag(GUIDE_CONTINUE_TAG).assertIsDisplayed()
         }

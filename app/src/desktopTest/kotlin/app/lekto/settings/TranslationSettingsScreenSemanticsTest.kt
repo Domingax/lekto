@@ -311,7 +311,7 @@ class TranslationSettingsScreenSemanticsTest {
     fun theScreenRendersInTheAppLanguage() = runComposeUiTest {
         translate(state = state(modelState = OfflineModelState.Installed), texts = appTextsFor("fr"))
 
-        onNodeWithText("Traduction").assertIsDisplayed()
+        onNodeWithText("Traduction de phrase").assertIsDisplayed()
         onNodeWithText("Moteur").assertIsDisplayed()
         onNodeWithText("Configuration").assertIsDisplayed()
         onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Traducteur hors ligne")

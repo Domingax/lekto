@@ -56,12 +56,11 @@ internal fun FormField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     placeholder: String? = null,
-    labelTrailing: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val theme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        FormLabel(label, labelTrailing)
+        FormLabel(label)
         Row(
             modifier = Modifier.fillMaxWidth().height(LektoSpacing.TouchTarget),
             verticalAlignment = Alignment.CenterVertically,
@@ -146,14 +145,8 @@ internal fun FormRow(
 
 /** The form's small muted label, with the 4 dp the label pair takes. */
 @Composable
-internal fun FormLabel(text: String, trailing: (@Composable () -> Unit)? = null) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LektoSpacing.InsideLabelPair),
-    ) {
-        MutedLabel(text)
-        trailing?.invoke()
-    }
+internal fun FormLabel(text: String) {
+    MutedLabel(text)
     Spacer(Modifier.height(LektoSpacing.InsideLabelPair))
 }
 

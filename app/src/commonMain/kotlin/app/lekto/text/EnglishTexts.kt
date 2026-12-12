@@ -33,15 +33,13 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
 
     // Library.
     TextKey.LIBRARY_EMPTY_TITLE to "No books yet",
-    TextKey.LIBRARY_EMPTY to "An EPUB or a text file, and the first word is a minute away.",
-    TextKey.IMPORT_BOOK to "Import a book",
-    TextKey.LIBRARY_FIRST_RUN to "Start with the sample below, or import a book of your own.",
+    TextKey.IMPORT_BOOK to "Import a book (.epub, .txt)",
+    TextKey.LIBRARY_FIRST_RUN to "Try the sample book below, or import your own.",
     TextKey.SAMPLE_MARK to "Sample",
     TextKey.SAMPLE_DELETE_TITLE to "Remove the sample?",
-    TextKey.SAMPLE_DELETE_MESSAGE to "Lekto will delete the sample's files. Your own books and words stay.",
     TextKey.REMOVE to "Remove",
-    TextKey.LIBRARY_SAMPLE_FAILED to "The sample could not be written.",
-    TextKey.LIBRARY_SAMPLE_REMOVE_FAILED to "The sample could not be removed.",
+    TextKey.LIBRARY_SAMPLE_FAILED to "The sample book could not be written.",
+    TextKey.LIBRARY_SAMPLE_REMOVE_FAILED to "The sample book could not be removed.",
     TextKey.LIBRARY_LOADING to "Loading your books",
     TextKey.READING_STATE_UNREAD to "Unread",
     TextKey.READING_STATE_IN_PROGRESS to "In progress",
@@ -59,7 +57,6 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.IMPORTING to "Importing…",
     TextKey.IMPORT_PROGRESS to "Import progress",
     TextKey.DELETE_BOOK_TITLE to "Delete « {0} »?",
-    TextKey.DELETE_BOOK_MESSAGE to "Lekto will remove « {0} ». This cannot be undone.",
     TextKey.ERROR_DETAIL to "Error: {0}",
     TextKey.NO_BOOKS_MATCH_QUERY to "No books match \"{0}\".",
     TextKey.LIBRARY_ROW_PROGRESS to "{0} %",
@@ -97,7 +94,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
 
     // Vocabulary.
     TextKey.VOCABULARY_EMPTY_TITLE to "No words saved yet",
-    TextKey.VOCABULARY_EMPTY to "Tap a word while reading, and it lands here.",
+    TextKey.VOCABULARY_EMPTY to "Save a word while reading, and it will appear here.",
     TextKey.VOCABULARY_COUNT_ONE to "1 word",
     TextKey.VOCABULARY_COUNT_MANY to "{0} words",
     TextKey.ALL_LEVELS to "All levels",
@@ -110,7 +107,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.NO_WORDS_MATCH_QUERY to "No words match \"{0}\".",
     TextKey.NO_WORDS_MATCH_QUERY_AT_LEVEL to "No words match \"{0}\" at the {1} level.",
     TextKey.NO_WORDS_AT_LEVEL to "No words at the {0} level.",
-    TextKey.NO_WORDS_MATCH_DETAIL to "The search covers the word, its translation and its sentence.",
+    TextKey.NO_WORDS_MATCH_DETAIL to "The search covers the word, its translation and its example sentence.",
     TextKey.DELETE_WORD_TITLE to "Delete « {0} »?",
     TextKey.DELETE_WORD_MESSAGE to
         "This removes the entry from your vocabulary. The word can be saved again by tapping it in the book.",
@@ -129,11 +126,11 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.NO_CHAPTERS to "This book has no chapter list.",
     TextKey.READER_OPEN_FAILED to "This book could not be opened.",
     TextKey.READING_PREFERENCES to "Aa",
-    TextKey.READING_TEXT to "Text",
-    TextKey.READING_FACE to "Text face",
+    TextKey.READING_TEXT to "Style",
+    TextKey.READING_FACE to "Font",
     TextKey.READING_FACE_SERIF to "Serif",
     TextKey.READING_FACE_SANS_SERIF to "Sans-serif",
-    TextKey.READING_SIZE to "Text size",
+    TextKey.READING_SIZE to "Size",
     TextKey.READING_SMALLER to "Smaller",
     TextKey.READING_LARGER to "Larger",
     TextKey.READING_MARGINS to "Margins",
@@ -144,22 +141,22 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     // Word lookup panel.
     TextKey.LISTEN to "Listen",
     TextKey.MASTERY to "Mastery",
-    TextKey.NOT_IN_DICTIONARY to "\"{0}\" isn't in the offline dictionary.",
+    TextKey.NOT_IN_DICTIONARY to "\"{0}\" isn't in the dictionary.",
     TextKey.NO_VOICE_FOR_LANGUAGE to "No voice is installed for \"{0}\".",
     TextKey.NO_VOICE_FOR_UNKNOWN_LANGUAGE to "No voice is installed for this language.",
     TextKey.TRANSLATE_ONLINE to "Translate online",
 
     // Phrase lookup panel.
     TextKey.QUOTED_PHRASE to "\u201C{0}\u201D",
-    TextKey.NO_ENGINE_PROMPT to
-        "A phrase needs a translator. A word is looked up in your offline dictionary.",
+    TextKey.NO_ENGINE_PROMPT to "No sentence translator is configured.",
+    TextKey.CONFIGURE_TRANSLATOR to "Configure the translator",
     TextKey.TRANSLATING to "Translating…",
     TextKey.PROVIDER_RETURNED_NO_TRANSLATION to "The provider returned no translation.",
     TextKey.OFFLINE_RETURNED_NO_TRANSLATION to "The offline translator returned no translation.",
     TextKey.NO_TRANSLATION_SERVICE to "No translation service is available for this phrase.",
     TextKey.LOADING_MODEL to "Loading the model…",
     TextKey.USE_PROVIDER to "Use your provider",
-    TextKey.WHY_THE_WHOLE_SENTENCE to "Why the whole sentence?",
+    TextKey.PHRASE_SENTENCE_INFO to "Why the whole sentence",
     TextKey.WHOLE_SENTENCE_EXPLANATION to
         "The offline translator translates the whole sentence because a word's meaning depends on its " +
         "context. The part you selected is in bold.",
@@ -178,12 +175,13 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.SECTION_LANGUAGES to "Languages",
     TextKey.SECTION_SYNC to "Sync",
     TextKey.SECTION_LLM_PROVIDER to "LLM provider",
-    TextKey.SECTION_TRANSLATION to "Translation",
+    TextKey.SECTION_TRANSLATION to "Sentence translation",
     TextKey.SECTION_TRANSLATION_MODEL to "Offline model",
     TextKey.TRANSLATION_ENGINE_GROUP to "Engine",
     TextKey.TRANSLATION_CONFIGURATION_GROUP to "Configuration",
     TextKey.TRANSLATION_UNAVAILABLE to "Offline translation isn't available in this build.",
     TextKey.OFFLINE_TRANSLATOR to "Offline translator",
+    TextKey.OFFLINE_TRANSLATION to "Translation",
     TextKey.YOUR_PROVIDER to "Your provider",
     TextKey.TRANSLATION_INDEX_OFFLINE to "Offline translator",
     TextKey.TRANSLATION_INDEX_BELOW_FLOOR to "Not available on this phone",
@@ -233,14 +231,10 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
         "what it is missing.",
     TextKey.LANGUAGES_BY_LANGUAGE to "By language",
     TextKey.VAULT_SECTION_DESCRIPTION to
-        "The vault lives in the app's private storage. It holds your books, your vocabulary and " +
-        "your positions.",
+        "Manage your vault. It holds your books, your vocabulary and your reading positions.",
     TextKey.VAULT_UNAVAILABLE to "Vault export and import aren't available in this build.",
     TextKey.EXPORT_VAULT to "Export vault",
     TextKey.IMPORT_VAULT to "Import vault",
-    TextKey.PROVIDER_SECTION_DESCRIPTION to
-        "A selected phrase can be translated by your provider. The key stays in this device's " +
-        "keychain; your books never leave the vault.",
     TextKey.PROVIDER_UNAVAILABLE to "Connecting an LLM provider isn't available in this build.",
     TextKey.PROVIDER to "Provider",
     TextKey.BASE_URL to "Base URL",
@@ -250,21 +244,14 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.KEY_STORED to "A key is stored.",
     TextKey.REMOVE_KEY to "Remove key",
     TextKey.CONNECTION to "Connection",
-    TextKey.APP_LANGUAGE_DESCRIPTION to "The language Lekto uses for its own texts.",
+
+    // Appearance screen (ADR-0036).
     TextKey.THEME_SYSTEM to "System",
-    TextKey.THEME_SYSTEM_DESCRIPTION to "Follows the device setting.",
     TextKey.THEME_LIGHT to "Light",
-    TextKey.THEME_LIGHT_DESCRIPTION to "Warm paper, black ink.",
     TextKey.THEME_DARK to "Dark",
-    TextKey.THEME_DARK_DESCRIPTION to "Warm night, light ink.",
     TextKey.THEME_SEPIA to "Sepia",
-    TextKey.THEME_SEPIA_DESCRIPTION to "Rag paper.",
 
     // Sync.
-    TextKey.SYNC_FOLDER_WARNING to
-        "Syncthing, Dropbox, iCloud Drive and the like would put a second writer on the same files " +
-        "and can corrupt them. Use Lekto's own sync instead.",
-    TextKey.SYNC_FOLDER_WARNING_TITLE to "Don't point a folder-sync tool at your vault",
     TextKey.SYNC_UNAVAILABLE to "Sync isn't available in this build.",
     TextKey.SERVER_ADDRESS to "Server address",
     TextKey.USERNAME to "Username",
@@ -378,7 +365,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.REPORT_REMOVED to "removed {0}",
     TextKey.REPORT_CARRIED_ONE to "carried {0} book original",
     TextKey.REPORT_CARRIED_MANY to "carried {0} book originals",
-    TextKey.REPORT_RESYNCED to "This device had been away, so it restarted from the server.",
+    TextKey.REPORT_RESYNCED to "The data was too old, so it was restored from the server.",
     TextKey.REPORT_UNSETTLED to "Some changes couldn't be settled; they'll retry next time.",
 
     // Domain outcomes.
@@ -398,9 +385,9 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.CORE_MODELS_MISSING_KEY to "Enter your API key to load this provider's models.",
     TextKey.CORE_MODELS_UNSUPPORTED to "This provider doesn't list its models. Type the model name instead.",
     TextKey.CORE_MODELS_EMPTY to "This provider listed no models. Type the model name instead.",
-    TextKey.CORE_DICTIONARY_NOT_INSTALLED to "The offline dictionary isn't installed yet.",
+    TextKey.CORE_DICTIONARY_NOT_INSTALLED to "The dictionary isn't installed yet.",
     TextKey.CORE_DICTIONARY_UNKNOWN_LANGUAGE to
-        "This book's language isn't known, so the offline dictionary can't be searched.",
+        "This book's language isn't known, so the dictionary can't be searched.",
     TextKey.CORE_SPEECH_UNKNOWN_LANGUAGE to "This book's language isn't known, so there's no voice to use.",
     TextKey.CORE_SPEECH_NO_ENGINE to "No speech engine is available on this device.",
     TextKey.CORE_SPEECH_FAILED to "The speech engine couldn't pronounce that word.",
@@ -414,7 +401,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.LOOKUP_STATE_LIKELY to "Likely {0}",
     TextKey.LOOKUP_STATE_NOT_SAVED to "Not saved",
     TextKey.LOOKUP_STATE_FAILED to "Couldn't save",
-    TextKey.LOOKUP_INSTALL_DICTIONARY to "Install the offline dictionary",
+    TextKey.LOOKUP_INSTALL_DICTIONARY to "Install the dictionary",
 
     // Sending a saved word to Anki (issue #344; ticket #350).
     TextKey.ANKI_SEND to "Send to Anki",
@@ -466,7 +453,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_NOTE_TYPE to "Note type",
     TextKey.ANKI_NOTE_TYPE_VALUE to "Lekto · 6 fields",
     TextKey.ANKI_SETTINGS_NOTE to
-        "The choice applies to new sends; existing notes are not changed.",
+        "The choice applies to new sends. Existing notes are not changed.",
     TextKey.ANKI_NO_READING_LANGUAGE to
         "No reading language yet, so there is no target deck. It appears after your first book.",
 
@@ -478,21 +465,21 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.GUIDE to "Guide",
     TextKey.GUIDE_SKIP to "Skip",
     TextKey.GUIDE_CONTINUE to "Continue",
-    TextKey.GUIDE_LANGUAGE_TITLE to "Which language would you like to read first?",
+    TextKey.GUIDE_LANGUAGE_TITLE to "Which language would you like to learn first?",
     TextKey.GUIDE_LANGUAGE_INTRO to
-        "We prepare the app around your target language. You can add more later.",
-    TextKey.GUIDE_PAGE_PLAIN_TITLE to "Lekto rethinks the way you discover a new language",
+        "We prepare the app around your choice. You can add more languages later.",
+    TextKey.GUIDE_PAGE_PLAIN_TITLE to "Once upon a time, a book in black and white…",
     TextKey.GUIDE_PAGE_PLAIN_INTRO to "Here is a page as you are used to reading it.",
-    TextKey.GUIDE_PAGE_COLOURED_TITLE to "The more you know, the less colour",
+    TextKey.GUIDE_PAGE_COLOURED_TITLE to "…then colour appeared!",
     TextKey.GUIDE_PAGE_COLOURED_INTRO to
-        "Lekto colours words according to how well you know your target language.",
-    TextKey.GUIDE_TAP_TITLE to "Tap a word: discover its meaning",
-    TextKey.GUIDE_TAP_INTRO to "Learn and grow your vocabulary.",
+        "Lekto colours words according to your mastery of your target language.",
+    TextKey.GUIDE_TAP_TITLE to "Lekto, your translator at your fingertips",
+    TextKey.GUIDE_TAP_INTRO to "Tap a word: discover its meaning.",
     TextKey.GUIDE_LEVEL_TITLE to "What is your level in {0}?",
     TextKey.GUIDE_LEVEL_INTRO to "It colours your books. Change it: the page changes.",
     TextKey.GUIDE_START_READING to "Start reading",
-    TextKey.GUIDE_DOWNLOAD_ASSETS to "Table and dictionary · {0}",
-    TextKey.GUIDE_DOWNLOAD_TITLE to "Table and dictionary",
+    TextKey.GUIDE_DOWNLOAD_ASSETS to "Language pack · {0}",
+    TextKey.GUIDE_DOWNLOAD_TITLE to "Language pack",
     TextKey.GUIDE_DOWNLOAD_BACKGROUND to "{0} in the background",
     TextKey.GUIDE_DOWNLOAD_PREPARING to "Preparing the download",
     TextKey.GUIDE_DOWNLOAD_STOP to "Stop",

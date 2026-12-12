@@ -52,16 +52,6 @@ class AppearanceScreenSemanticsTest {
     }
 
     @Test
-    fun `each paper is shown by what it looks like on Android`() {
-        compose.setContent { Appearance(AppTheme.SYSTEM) }
-
-        compose.onNodeWithText("Follows the device setting.").assertIsDisplayed()
-        compose.onNodeWithText("Warm paper, black ink.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Warm night, light ink.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Rag paper.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
     fun `the current choice is marked on Android`() {
         compose.setContent { Appearance(AppTheme.DARK) }
 
