@@ -249,7 +249,7 @@ private fun EngineLine(translation: PhraseTranslationUiState) {
     val engine = translation.engine ?: return
     val texts = LocalAppTexts.current
     val name = when (engine) {
-        TranslationEngine.OFFLINE -> texts[TextKey.OFFLINE_TRANSLATOR]
+        TranslationEngine.OFFLINE -> texts[TextKey.OFFLINE_TRANSLATION]
         TranslationEngine.PROVIDER -> translation.providerName ?: texts[TextKey.YOUR_PROVIDER]
     }
     Text(
@@ -287,7 +287,7 @@ private fun Prompt(
         onClick = onOpenSettings,
         modifier = Modifier.testTag(TRANSLATION_SETTINGS_TAG),
     ) {
-        Text(LocalAppTexts.current[TextKey.SECTION_TRANSLATION])
+        Text(LocalAppTexts.current[TextKey.CONFIGURE_TRANSLATOR])
     }
     ProviderAction(translation, actions)
 }

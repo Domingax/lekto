@@ -256,7 +256,7 @@ class TranslationSettingsScreenSemanticsTest {
     fun theScreenRendersInTheAppLanguage() {
         render(state = state(modelState = OfflineModelState.Installed), texts = appTextsFor("fr"))
 
-        compose.onNodeWithText("Traduction").assertIsDisplayed()
+        compose.onNodeWithText("Traduction de phrase").assertIsDisplayed()
         compose.onNodeWithText("Moteur").assertIsDisplayed()
         compose.onNodeWithText("Configuration").assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG).assertTextContains("Installé")

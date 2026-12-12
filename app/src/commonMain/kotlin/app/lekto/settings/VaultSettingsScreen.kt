@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,19 +21,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import app.lekto.text.AppMessage
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.FilledAction
 import app.lekto.ui.OutlinedAction
-import app.lekto.ui.Pressable
 import app.lekto.ui.SNACKBAR_AUTO_DISMISS_MILLIS
 import app.lekto.ui.ScreenHeader
 import app.lekto.ui.Snackbar
-import app.lekto.ui.icons.Info
-import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.snackbarSlot
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -48,8 +40,6 @@ internal const val SYNC_USERNAME_FIELD_TAG: String = "settings-sync-username"
 internal const val SYNC_PASSWORD_FIELD_TAG: String = "settings-sync-password"
 internal const val SYNC_CONNECT_TAG: String = "settings-sync-connect"
 internal const val SYNC_NOW_TAG: String = "settings-sync-now"
-internal const val SYNC_WARNING_INFO_TAG: String = "settings-sync-warning"
-internal const val SYNC_WARNING_CLOSE_TAG: String = "settings-sync-warning-close"
 internal const val SYNC_PROGRESS_TAG: String = "settings-sync-progress"
 internal const val SYNC_DISCONNECT_TAG: String = "settings-sync-disconnect"
 
@@ -92,8 +82,7 @@ data class VaultSettingsActions(
  * address and username apply on change; the **application password** is written
  * only after **Connection** answers, and that same success turns sync on.
  * **Sync now** is the one filled button. **Disconnect** is red because it wipes
- * the stored password, and the warning about external folder-sync tools is always
- * shown, in the muted ink.
+ * the stored password.
  */
 @Composable
 @Suppress("LongParameterList") // The vault, its sync, the screen's actions and the layout.
@@ -187,7 +176,6 @@ private fun VaultTransfer(state: VaultUiState, actions: VaultSettingsActions) {
 @Suppress("LongMethod") // The form reads top to bottom in the order docs/design.md §7.6 names it.
 private fun SyncForm(state: SyncUiState, actions: VaultSettingsActions, now: Instant) {
     val texts = LocalAppTexts.current
-    var showWarning by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows)) {
         FormGroupLabel(texts[TextKey.SECTION_SYNC])
         if (!state.available) {
@@ -213,9 +201,6 @@ private fun SyncForm(state: SyncUiState, actions: VaultSettingsActions, now: Ins
             onValueChange = actions.onSyncHostChange,
             label = texts[TextKey.SERVER_ADDRESS],
             modifier = Modifier.fillMaxWidth().testTag(SYNC_HOST_FIELD_TAG),
-            // The folder-sync caution lives behind this, not as a paragraph between
-            // the fields (issue #213).
-            labelTrailing = { ServerWarningButton { showWarning = true } },
         )
         FormField(
             value = state.config.username,
@@ -244,47 +229,6 @@ private fun SyncForm(state: SyncUiState, actions: VaultSettingsActions, now: Ins
             Disconnect(state, actions)
         }
     }
-    if (showWarning) FolderSyncWarningDialog { showWarning = false }
-}
-
-/**
- * The information affordance beside **Server address**: the folder-sync caution,
- * kept out of the form's reading flow until the reader asks for it.
- */
-@Composable
-private fun ServerWarningButton(onClick: () -> Unit) {
-    Pressable(
-        onClick = onClick,
-        modifier = Modifier.size(LektoSpacing.TouchTarget)
-            .testTag(SYNC_WARNING_INFO_TAG),
-        shape = CircleShape,
-    ) {
-        Icon(
-            imageVector = LektoIcons.Info,
-            contentDescription = LocalAppTexts.current[TextKey.SYNC_FOLDER_WARNING_TITLE],
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-/** The folder-sync caution, raised only from the information icon. */
-@Composable
-private fun FolderSyncWarningDialog(onDismiss: () -> Unit) {
-    val texts = LocalAppTexts.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(texts[TextKey.SYNC_FOLDER_WARNING_TITLE]) },
-        text = { Text(texts[TextKey.SYNC_FOLDER_WARNING]) },
-        confirmButton = {
-            OutlinedAction(
-                onClick = onDismiss,
-                modifier = Modifier.testTag(SYNC_WARNING_CLOSE_TAG),
-            ) {
-                Text(texts[TextKey.CLOSE])
-            }
-        },
-    )
 }
 
 /**

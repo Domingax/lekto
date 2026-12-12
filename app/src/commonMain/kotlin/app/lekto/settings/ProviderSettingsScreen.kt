@@ -100,11 +100,6 @@ fun ProviderSettingsScreen(
             Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
         ) {
-            Text(
-                texts[TextKey.PROVIDER_SECTION_DESCRIPTION],
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
             if (!state.available) {
                 Text(texts[TextKey.PROVIDER_UNAVAILABLE], style = MaterialTheme.typography.bodyMedium)
                 return@Column

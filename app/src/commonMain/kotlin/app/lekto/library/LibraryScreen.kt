@@ -300,7 +300,7 @@ private fun ColumnScope.LibraryBody(
 }
 
 /**
- * The empty shelf (docs/design.md §7.1, §8; issue #208): what to do, and the one
+ * The empty shelf (docs/design.md §7.1, §8; issue #208): the heading, and the one
  * action — the filled button. The header keeps its action to itself here, so the
  * import is not offered twice.
  */
@@ -315,11 +315,6 @@ private fun LibraryEmpty(onImport: () -> Unit) {
             text = texts[TextKey.LIBRARY_EMPTY_TITLE],
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
-        )
-        Text(
-            text = texts[TextKey.LIBRARY_EMPTY],
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = LektoSpacing.BetweenRelatedLines),
         )
         FilledAction(
             onClick = onImport,

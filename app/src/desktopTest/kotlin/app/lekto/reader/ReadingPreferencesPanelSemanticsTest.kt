@@ -163,11 +163,11 @@ class ReadingPreferencesPanelSemanticsTest {
     fun theAaControlRevealsThePanel() = runComposeUiTest {
         setContent { PreferencesReader(renderer) }
 
-        onNodeWithText("Text face").assertDoesNotExist()
+        onNodeWithText("Font").assertDoesNotExist()
 
         onNodeWithTag(READING_PREFERENCES_TAG).performClick()
 
-        onNodeWithText("Text face").assertIsDisplayed()
+        onNodeWithText("Font").assertIsDisplayed()
     }
 
     /**
@@ -208,13 +208,13 @@ class ReadingPreferencesPanelSemanticsTest {
         setContent { PreferencesReader(renderer, onWordTap = { tappedWord = true }) }
 
         onNodeWithTag(READING_PREFERENCES_TAG).performClick()
-        onNodeWithText("Text face").assertIsDisplayed()
+        onNodeWithText("Font").assertIsDisplayed()
 
         // A tap on the page, well above the panel, is outside it: it dismisses
         // rather than opening the lookup on a word or turning the page.
         onNodeWithTag(READER_PAGE_TAG).performTouchInput { click(Offset(center.x, 4f)) }
 
-        onNodeWithText("Text face").assertDoesNotExist()
+        onNodeWithText("Font").assertDoesNotExist()
         assertTrue(!tappedWord, "a tap that dismisses the panel must not tap a word")
         onNodeWithTag(READER_POSITION_TAG).assertIsDisplayed()
     }
@@ -244,7 +244,7 @@ class ReadingPreferencesPanelSemanticsTest {
 
         assertEquals(ReadingPreferences.DEFAULT_SIZE - ReadingPreferences.SIZE_STEP, assertNotNull(changed).size)
         // The sheet is still the one open surface: the change applied above it.
-        onNodeWithText("Text face").assertIsDisplayed()
+        onNodeWithText("Font").assertIsDisplayed()
     }
 
     @Test

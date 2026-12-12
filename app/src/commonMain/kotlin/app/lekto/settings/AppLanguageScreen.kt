@@ -73,11 +73,6 @@ fun AppLanguageScreen(current: String, actions: AppLanguageActions, modifier: Mo
             Modifier.fillMaxWidth().padding(horizontal = LektoSpacing.ScreenEdge),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.ScreenEdge),
         ) {
-            Text(
-                texts[TextKey.APP_LANGUAGE_DESCRIPTION],
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
             Column(Modifier.selectableGroup()) {
                 AppLanguages.SUPPORTED.forEach { language ->
                     LanguageEntry(

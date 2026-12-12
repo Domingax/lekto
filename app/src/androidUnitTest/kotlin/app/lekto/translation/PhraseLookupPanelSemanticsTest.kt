@@ -102,7 +102,7 @@ class PhraseLookupPanelSemanticsTest {
         compose.setContent { Panel(onOpenSettings = { openedSettings = true }) }
 
         compose.onNodeWithText(
-            "A phrase needs a translator. A word is looked up in your offline dictionary.",
+            "No sentence translator is configured.",
         ).assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         assertTrue(openedSettings)
@@ -141,7 +141,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("La lanterne brille.")
         compose.onNodeWithText("The sentence, translated").assertDoesNotExist()
     }
@@ -197,7 +197,7 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun `the offline header explains why the whole sentence is shown and toggles it`() {
+    fun `the offline header explains why the whole sentence is shown and closes it`() {
         compose.setContent {
             Panel(
                 phrase = "lantern",
@@ -214,7 +214,7 @@ class PhraseLookupPanelSemanticsTest {
         compose.onNodeWithText("a word's meaning depends on its context", substring = true).assertIsDisplayed()
         compose.onNodeWithText("The part you selected is in bold.", substring = true).assertIsDisplayed()
 
-        compose.onNodeWithTag(PHRASE_SENTENCE_INFO_TAG).performClick()
+        compose.onNodeWithTag(PHRASE_SENTENCE_INFO_CLOSE_TAG).performClick()
         compose.onNodeWithText("a word's meaning depends on its context", substring = true).assertDoesNotExist()
     }
 
@@ -352,7 +352,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         compose.onNodeWithText("The offline translator isn't installed.").assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
         compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).performClick()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
@@ -375,7 +375,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         compose.onNodeWithText("The model file is damaged.").assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).assertDoesNotExist()
         compose.onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).performClick()
         compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
@@ -418,7 +418,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         compose.onNodeWithText("The offline translator didn't start.").assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithTag(TRANSLATION_RETRY_TAG).performClick()
         compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
@@ -439,7 +439,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         compose.onNodeWithText("The offline translator ran out of memory.").assertIsDisplayed()
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithTag(TRANSLATION_RETRY_TAG).assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertIsDisplayed()
     }
@@ -469,7 +469,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithText("Translation stopped.").assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_RESULT_TAG).assertTextEquals("Translation stopped.")
         compose.onNodeWithTag(TRANSLATION_CANCEL_TAG).assertDoesNotExist()
@@ -489,7 +489,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Offline translator")
+        compose.onNodeWithTag(TRANSLATION_ENGINE_TAG).assertTextEquals("Translation")
         compose.onNodeWithText("Downloading the model…").assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_DOWNLOAD_TAG).assertDoesNotExist()
     }
@@ -523,7 +523,7 @@ class PhraseLookupPanelSemanticsTest {
         }
 
         compose.onNodeWithText("The provider rejected the API key.").assertIsDisplayed()
-        compose.onNodeWithText("A phrase needs a translator", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No sentence translator", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
         compose.onNodeWithText("What's sent?", substring = true).assertDoesNotExist()
         compose.onNodeWithText("on this device", substring = true, ignoreCase = true).assertDoesNotExist()

@@ -51,12 +51,12 @@ class AppTextsTest {
     @Test
     fun `the guide's language question states the owner's wording in both languages`() {
         assertEquals(
-            "We prepare the app around your target language. You can add more later.",
+            "We prepare the app around your choice. You can add more languages later.",
             appTextsFor("en")[TextKey.GUIDE_LANGUAGE_INTRO],
         )
         assertEquals(
-            "Nous préparons l'application en fonction de votre langue cible. " +
-                "Vous pourrez en ajouter d'autres plus tard.",
+            "Nous préparons l'application en fonction de votre choix. " +
+                "Vous pourrez ajouter d'autres langues plus tard.",
             appTextsFor("fr")[TextKey.GUIDE_LANGUAGE_INTRO],
         )
     }
@@ -104,21 +104,16 @@ class AppTextsTest {
 
     /**
      * The same owner's punctuation rule reaches Appearance's theme rows (issue
-     * #325): the theme name is the row's title, so it stays bare, and its
-     * description is the muted sub-line under it, so it carries a period.
+     * #325): the theme name is the row's title, so it stays bare.
      */
     @Test
-    fun `the appearance theme names carry no period and their descriptions carry one`() {
+    fun `the appearance theme names carry no period`() {
         listOf("en", "fr").forEach { language ->
             val texts = appTextsFor(language)
             AppTheme.entries.forEach { theme ->
                 assertTrue(
                     !texts.themeName(theme).endsWith("."),
                     "$language theme name for $theme carries a trailing period",
-                )
-                assertTrue(
-                    texts.themeDescription(theme).endsWith("."),
-                    "$language theme description for $theme has no trailing period",
                 )
             }
         }

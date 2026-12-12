@@ -48,7 +48,7 @@ class SyncReportSummaryTest {
     fun `a resynced device says it restarted from the server`() {
         val summary = render(report(resynced = true))
 
-        assertTrue(summary.contains("restarted from the server"), "the resync is named: $summary")
+        assertTrue(summary.contains("restored from the server"), "the resync is named: $summary")
     }
 
     @Test

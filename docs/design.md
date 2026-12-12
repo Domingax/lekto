@@ -670,7 +670,7 @@ endpoint answered.
   downloads are never full-width filled buttons, **Reload list** is the header's compact outlined
   button, and a failed download is a snackbar at the foot of the screen, named with its language or pair
   (§8, ADR-0059). The attribution link sits at the foot in the muted ink.
-- **Translation** — a **segmented control** under the small `Engine` label, with `Offline
+- **Sentence translation** — a **segmented control** under the small `Engine` label, with `Offline
   translator` and `Your provider`, then two index rows under the `Configuration` label —
   `Offline translator` and `Your provider` — in the main Settings index's own row style. The
   segments are parted by a 1 dp hairline inside the control's rounded border: the chosen one is
@@ -701,21 +701,19 @@ endpoint answered.
   installed card whose catalogue version has moved adds the quiet line `A newer version is
   available.` and `Download again`, within **Installed** rather than as an eighth state. Deleting
   asks first, and the dialog promises the provider only when one is configured; with no key it
-  says the model can be downloaded again. Back returns to **Translation**, whose row carries the
+  says the model can be downloaded again. Back returns to **Sentence translation**, whose row carries the
   card's short status rather than the card itself.
   The provider row shows the configured provider and model (`Anthropic · claude-3`) or
-  `Configure a provider`, and opens the **LLM provider** screen; Back returns to **Translation**.
-- **LLM provider** — provider, key, model, reached from **Translation** rather than from its own
+  `Configure a provider`, and opens the **LLM provider** screen; Back returns to **Sentence translation**.
+- **LLM provider** — provider, key, model, reached from **Sentence translation** rather than from its own
   index row. The key is masked with a reveal, and the screen says where it is stored: the device's
   keychain, never the vault. `Connection` tests it and stores it only when the provider answered;
   a stored key shows masked dots rather than an empty field.
 - **Vault and sync** — export and import; then the server, the user, the application
   password, the last run ("Synced 2 minutes ago.") and the actions. `Connection` tests the
-  endpoint, stores the password and turns sync on; `Sync now` runs one. The folder-sync
-  caution lives behind the `info` icon beside **Server address**, not as a paragraph in the
-  flow, and its dialogue closes with an outlined `Close` button. The vault is **app-private**
-  (ADR-0010): there is no folder to choose, and a "change location" control would describe an
-  app that does not exist.
+  endpoint, stores the password and turns sync on; `Sync now` runs one. The vault is
+  **app-private** (ADR-0010): there is no folder to choose, and a "change location" control would
+  describe an app that does not exist.
 - **Anki** — the card choice a new send creates — **Both**, **Recognition**, **Context** —
   and, read-only, the target deck per **Reading language** (`Lekto::Français`) and the
   `Lekto` note type. The choice applies to new sends; notes already in Anki are never
@@ -854,7 +852,7 @@ word (ADR-0059); a row-local action that lives inside its own line — a languag
 row — keeps the row's quiet ink. **A dialog's two choices are actions too**: an outlined `Cancel`
 beside a filled confirm; the confirmation dialog exists only for an act that cannot be undone, so
 its confirm takes the error fill — the one place red may fill a control (§2.4). A dialog with a
-single way out, such as the folder-sync caution, draws that `Close` as an outlined button.
+single way out, such as the sentence explanation, draws that `Close` as an outlined button.
 
 **Snackbars.** A transient result that has no persistent line of its own is one snackbar at a time:
 two lines at most, the inverse surface, and never a `Fermer` text action (ADR-0059). A success

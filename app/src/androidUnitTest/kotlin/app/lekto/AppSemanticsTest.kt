@@ -283,7 +283,7 @@ class AppSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             compose.onAllNodesWithText("No books yet").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Import a book").performClick()
+        compose.onNodeWithText("Import a book (.epub, .txt)").performClick()
 
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             compose.onAllNodesWithText("The Lantern Keeper").fetchSemanticsNodes().isNotEmpty()
@@ -710,9 +710,7 @@ class AppSemanticsTest {
 
         compose.selectFirstPhrase()
 
-        compose.onNodeWithText("A phrase needs a translator", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("A word is looked up in your offline dictionary.", substring = true)
-            .assertIsDisplayed()
+        compose.onNodeWithText("No sentence translator is configured.").assertIsDisplayed()
         compose.onNodeWithTag(TRANSLATION_SETTINGS_TAG).performClick()
 
         // The non-blocking prompt lands on settings, leaving the book behind.
@@ -2235,7 +2233,7 @@ class AppSemanticsTest {
             )
         }
 
-        compose.onNodeWithText("Lekto rethinks the way you discover a new language").assertIsDisplayed()
+        compose.onNodeWithText("Once upon a time, a book in black and white…").assertIsDisplayed()
         compose.onNodeWithText("Reading in English").assertDoesNotExist()
         compose.onNodeWithTag(GUIDE_LANGUAGE_LIST_TAG).assertDoesNotExist()
     }
@@ -2252,7 +2250,7 @@ class AppSemanticsTest {
             )
         }
 
-        compose.onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        compose.onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
         compose.onNodeWithTag(GUIDE_SKIP_TAG).assertIsDisplayed()
         compose.onNodeWithTag(LIBRARY_TITLE_TAG).assertDoesNotExist()
     }
@@ -2286,7 +2284,7 @@ class AppSemanticsTest {
         compose.onNodeWithTag(GUIDE_CONTINUE_TAG).performClick()
         compose.onNodeWithTag(GUIDE_CONTINUE_TAG).performClick()
         compose.onNodeWithTag(GUIDE_CONTINUE_TAG).performClick()
-        compose.onNodeWithText("Tap a word: discover its meaning").assertIsDisplayed()
+        compose.onNodeWithText("Lekto, your translator at your fingertips").assertIsDisplayed()
         compose.tapAGuideWord()
         compose.onNodeWithTag(PRONOUNCE_TAG).performClick()
 
@@ -2382,7 +2380,7 @@ class AppSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             compose.onAllNodesWithTag(LIBRARY_TITLE_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Which language would you like to read first?").assertDoesNotExist()
+        compose.onNodeWithText("Which language would you like to learn first?").assertDoesNotExist()
     }
 
     @Test
@@ -2400,7 +2398,7 @@ class AppSemanticsTest {
             )
         }
 
-        compose.onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        compose.onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
     }
 
     @Test
@@ -2420,7 +2418,7 @@ class AppSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             compose.onAllNodesWithTag(LIBRARY_TITLE_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Which language would you like to read first?").assertDoesNotExist()
+        compose.onNodeWithText("Which language would you like to learn first?").assertDoesNotExist()
     }
 
     @Test
@@ -2440,7 +2438,7 @@ class AppSemanticsTest {
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             compose.onAllNodesWithTag(LIBRARY_TITLE_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Which language would you like to read first?").assertDoesNotExist()
+        compose.onNodeWithText("Which language would you like to learn first?").assertDoesNotExist()
     }
 
     @Test
@@ -2452,12 +2450,12 @@ class AppSemanticsTest {
         compose.tapSection(ShellSection.SETTINGS)
         compose.onNodeWithTag(GUIDE_LINK_TAG).performScrollTo().performClick()
 
-        compose.onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        compose.onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
 
         compose.onNodeWithTag(guideLanguageRowTag("en")).performClick()
         compose.onNodeWithTag(GUIDE_CONTINUE_TAG).performClick()
 
-        compose.onNodeWithText("Lekto rethinks the way you discover a new language").assertIsDisplayed()
+        compose.onNodeWithText("Once upon a time, a book in black and white…").assertIsDisplayed()
     }
 
     @Test
@@ -2470,7 +2468,7 @@ class AppSemanticsTest {
             App(environment(library, guide = InMemoryGuideProgressStore()))
         }
 
-        compose.onNodeWithText("Which language would you like to read first?").assertIsDisplayed()
+        compose.onNodeWithText("Which language would you like to learn first?").assertIsDisplayed()
     }
 
     @Test
@@ -2515,7 +2513,7 @@ class AppSemanticsTest {
         // The selection starts the background download on screen 1, before Continue.
         compose.onNodeWithTag(guideLanguageRowTag("en")).performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            compose.onAllNodesWithText("Table and dictionary · English").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Language pack · English").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
             compose.onAllNodesWithText("Installed").fetchSemanticsNodes().isNotEmpty()

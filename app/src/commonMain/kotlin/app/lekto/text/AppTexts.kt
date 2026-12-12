@@ -69,9 +69,6 @@ class AppTexts internal constructor(
     /** An **App theme**'s readable name, so the Appearance screen and Settings name the current one. */
     fun themeName(theme: AppTheme): String = this[THEME_KEYS.getValue(theme)]
 
-    /** The one-line description of what an **App theme** looks like, shown beside its preview. */
-    fun themeDescription(theme: AppTheme): String = this[THEME_DESCRIPTION_KEYS.getValue(theme)]
-
     /** The card choice's readable name, so the index and the Anki screen name it the same way. */
     fun ankiCardsName(cards: AnkiCards): String = this[ANKI_CARD_KEYS.getValue(cards)]
 
@@ -163,13 +160,6 @@ class AppTexts internal constructor(
             AppTheme.LIGHT to TextKey.THEME_LIGHT,
             AppTheme.DARK to TextKey.THEME_DARK,
             AppTheme.SEPIA to TextKey.THEME_SEPIA,
-        )
-
-        val THEME_DESCRIPTION_KEYS: Map<AppTheme, TextKey> = mapOf(
-            AppTheme.SYSTEM to TextKey.THEME_SYSTEM_DESCRIPTION,
-            AppTheme.LIGHT to TextKey.THEME_LIGHT_DESCRIPTION,
-            AppTheme.DARK to TextKey.THEME_DARK_DESCRIPTION,
-            AppTheme.SEPIA to TextKey.THEME_SEPIA_DESCRIPTION,
         )
 
         val ANKI_CARD_KEYS: Map<AnkiCards, TextKey> = mapOf(

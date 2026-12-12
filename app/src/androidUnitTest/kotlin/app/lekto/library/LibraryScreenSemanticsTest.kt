@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -97,7 +98,7 @@ class LibraryScreenSemanticsTest {
         compose.setContent { Library(LibraryUiState()) }
 
         compose.onNodeWithText("No books yet").assertIsDisplayed()
-        compose.onNodeWithText("An EPUB or a text file", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(LIBRARY_EMPTY_IMPORT_TAG).assertTextEquals("Import a book (.epub, .txt)")
         compose.onNodeWithTag(LIBRARY_SKELETONS_TAG).assertDoesNotExist()
     }
 
@@ -182,10 +183,6 @@ class LibraryScreenSemanticsTest {
         compose.onNodeWithTag(libraryRowTag(book.id)).performTouchInput { swipeLeft() }
 
         compose.onNodeWithText("Delete « The Lantern Keeper »?").assertIsDisplayed()
-        // The file name left the row (issue #196), so the confirmation is where it
-        // still identifies the imported file.
-        compose.onNodeWithText("lantern.epub", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("This cannot be undone.", substring = true).assertIsDisplayed()
         assertNull("the vault must be untouched until the user confirms", deleted)
     }
 
@@ -512,7 +509,6 @@ class LibraryScreenSemanticsTest {
         // The thumb swipes a touch lane: the row uncovers Delete, which asks.
         compose.onNodeWithTag(libraryRowTag(sampleBookRow.book.id)).performTouchInput { swipeLeft() }
         compose.onNodeWithText("Remove the sample?").assertIsDisplayed()
-        compose.onNodeWithText("Your own books and words stay.", substring = true).assertIsDisplayed()
         assertEquals("the sample must stay until the reader confirms", 0, removed)
 
         compose.onNodeWithTag(CONFIRM_DIALOG_CONFIRM_TAG).performClick()
@@ -527,7 +523,7 @@ class LibraryScreenSemanticsTest {
         }
 
         compose.onNodeWithTag(LIBRARY_SAMPLE_FAILED_TAG).assertIsDisplayed()
-        compose.onNodeWithText("The sample could not be written.").assertIsDisplayed()
+        compose.onNodeWithText("The sample book could not be written.").assertIsDisplayed()
         // Never a card pointing at missing files: the shelf is §7.1's empty state.
         compose.onNodeWithText("No books yet").assertIsDisplayed()
         compose.onNodeWithTag(LIBRARY_EMPTY_IMPORT_TAG).assertIsDisplayed()
