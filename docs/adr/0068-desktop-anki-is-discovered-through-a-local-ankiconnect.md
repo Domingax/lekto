@@ -1,9 +1,13 @@
+---
+status: accepted
+---
+
 # Desktop Anki is discovered through a local AnkiConnect, and Lekto says what to install
 
 ADR-0054 decides that desktop reaches **Anki** through **AnkiConnect** but
 leaves the desktop experience unstated; this ADR fixes it. The desktop driver
 speaks the legacy action protocol (`version` 6) to `127.0.0.1:8765` only, with no
-address or key setting; availability rises within a session and is never
+address or key setting; availability rises within a desktop session and is never
 re-hidden when Anki closes; and because AnkiConnect is a user-installed add-on
 rather than an installed application, **Réglages ▸ Anki** explains what Anki is
 and links to `apps.ankiweb.net` and the add-on page instead of staying mute.
@@ -26,8 +30,10 @@ listener is an IPv4 socket, so the driver dials `127.0.0.1` and never resolves
 **Hiding every affordance until Anki answers** (the Android rule). On desktop
 Anki is an application the reader opens and closes while reading, so a failed
 probe usually means "Anki is closed" — a state that would make the send action
-vanish and reappear. Availability therefore only ever rises within a session: a
-send that fails afterwards reports the failure itself.
+vanish and reappear. Availability therefore only ever rises within a desktop
+session: a send that fails afterwards reports the failure itself. Android keeps
+the opposite rule, since AnkiDroid is an app that can be removed or disabled
+while Lekto runs.
 
 **Native duplicate detection** (`duplicateScope: "deck"`). It compares the first
 field, `Word`, while the identity ADR-0054 defines is the note's `Key` in the
@@ -47,8 +53,14 @@ duplicate.
   batch, which contradicts `AnkiBridge.sendAll`'s per-word failures.
 - **No per-card creation exists**, so "recognition only" is add-then-suspend. A
   send whose note landed but whose suspension failed reports the note as added
-  and says the card was not suspended — never as a failure.
+  and says the card was not suspended — in the panel's line and in the batch
+  sheet — never as a failure.
 - **`PERMISSION_DENIED` and `API_DISABLED` stay Android-only reasons**; desktop
   reports an unreachable bridge and ordinary failures.
 - **A reader who set `apiKey` is not served**; the info box says to leave it
   empty, and the failure stays the generic one rather than matching its message.
+- **The Settings row is no longer inert on desktop**: this record amends
+  ADR-0054's consequence that the row stays visible with no explanation. On
+  desktop the row keeps its place and opens the screen that says what to install,
+  while Android keeps its own rule: the row stays visible, inert, and its value
+  names why.

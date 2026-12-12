@@ -72,11 +72,16 @@ class AnkiControllerTest {
     }
 
     @Test
-    fun `a probe that fails after a success never takes the affordances back`() = runTest {
+    fun `a sticky probe that fails after a success never takes the affordances back`() = runTest {
         // Anki may close while the reader reads; the send action must not vanish
-        // and reappear, so only a higher probe changes the session (ticket #433).
+        // and reappear, so on desktop only a higher probe changes the session
+        // (ticket #433; ADR-0068).
         val bridge = FakeAnkiBridge(availability = AnkiAvailability.AVAILABLE)
-        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
+        val controller = AnkiController(
+            bridge,
+            StandardTestDispatcher(testScheduler),
+            policy = AnkiAvailabilityPolicy.STICKY,
+        )
         controller.refreshAvailability()
         bridge.availability = AnkiAvailability.UNAVAILABLE
 
@@ -87,11 +92,35 @@ class AnkiControllerTest {
     }
 
     @Test
-    fun `a probe that names an Android API as disabled promotes the more precise reason`() = runTest {
+    fun `a replacing probe lets a vanished AnkiDroid hide the affordances`() = runTest {
+        // Android runs the other rule (issue #353; ADR-0068): a probe reports what
+        // is installed now, so removing AnkiDroid or disabling its API retracts the
+        // send action instead of leaving a row that names an absent app.
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.AVAILABLE)
+        val controller = AnkiController(
+            bridge,
+            StandardTestDispatcher(testScheduler),
+            policy = AnkiAvailabilityPolicy.REPLACING,
+        )
+        controller.refreshAvailability()
+
+        bridge.availability = AnkiAvailability.UNAVAILABLE
+        controller.refreshAvailability()
+
+        assertEquals(AnkiAvailability.UNAVAILABLE, controller.state.value.availability)
+        assertFalse(controller.state.value.available)
+    }
+
+    @Test
+    fun `a sticky probe that names an Android API as disabled promotes the more precise reason`() = runTest {
         // API_DISABLED is not a fall: it names *why* the same absence exists, and
-        // the Android row says so. A later UNAVAILABLE still cannot take it back.
+        // the sticky rule keeps it over a later UNAVAILABLE.
         val bridge = FakeAnkiBridge(availability = AnkiAvailability.API_DISABLED)
-        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
+        val controller = AnkiController(
+            bridge,
+            StandardTestDispatcher(testScheduler),
+            policy = AnkiAvailabilityPolicy.STICKY,
+        )
 
         controller.refreshAvailability()
         bridge.availability = AnkiAvailability.UNAVAILABLE

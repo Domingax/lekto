@@ -60,8 +60,10 @@ val LocalAnkiUnavailable = staticCompositionLocalOf { AnkiUnavailable.Default }
 
 /**
  * What the **Anki** screen explains while its bridge cannot be reached: a title,
- * what Anki is, which Anki to install on a computer and on Android, and the two
- * links that get the reader there (ticket #436; ADR-0067).
+ * what Anki is, which Anki to install on a computer and on Android, the two
+ * links that get the reader there, and the line that tells a reader who set
+ * AnkiConnect's own `apiKey` to leave it empty because Lekto sends none (ticket
+ * #436; ADR-0068).
  *
  * The words are [TextKey]s for the same reason the unavailability lines are: the
  * platform owns the nouns, the app language renders them.
@@ -71,6 +73,7 @@ data class AnkiInstall(
     val intro: TextKey,
     val platforms: TextKey,
     val links: List<AnkiInstallLink>,
+    val apiKey: TextKey,
 )
 
 /** One link in the install box: its visible label and where the app's URL handler sends it. */

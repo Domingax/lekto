@@ -6,6 +6,7 @@ import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.text.TextKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -39,6 +40,25 @@ class AnkiFeedbackTest {
             AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)),
         )
         assertEquals(AnkiFeedback.FAILED, AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.FAILED)))
+    }
+
+    @Test
+    fun `a landed note whose card stayed active says so instead of only added`() {
+        // The note is real and the add is real; the card the choice did not ask
+        // for is still active, so the panel states that fact with the sheet's own
+        // sentence (ticket #434; #438).
+        val landed = AnkiFeedback.of(
+            AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+        )
+
+        assertEquals(AnkiFeedback.LEFT_ACTIVE, landed)
+        assertEquals(TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE, landed.key)
+        assertFalse(landed.failed, "the note landed, so the line is never the error ink")
     }
 
     @Test

@@ -524,13 +524,16 @@ enum class TextKey {
 
     // What the desktop Anki screen explains while AnkiConnect cannot be reached
     // (ticket #436): a title, what Anki is, what to install on a computer and on
-    // Android — the add-on code is printed, not only linked — and the two link
-    // labels. The box exists nowhere else, and Android supplies no copy for it.
+    // Android — the add-on code is printed, not only linked — the two link
+    // labels, and the API-key line the add-on's own setting would otherwise
+    // leave unexplained. The box exists nowhere else, and Android supplies no
+    // copy for it.
     ANKI_INSTALL_TITLE,
     ANKI_INSTALL_INTRO,
     ANKI_INSTALL_PLATFORMS,
     ANKI_INSTALL_DOWNLOAD,
     ANKI_INSTALL_CONNECT,
+    ANKI_INSTALL_API_KEY,
 
     // Bulk send by long-press selection (issue #344; ticket #351): the selection
     // bar's count and send action, the select-all row with what it covers, the

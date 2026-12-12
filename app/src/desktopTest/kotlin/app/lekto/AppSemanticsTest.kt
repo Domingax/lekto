@@ -37,8 +37,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import app.lekto.anki.ANKI_RESULT_ABORTED_TAG
 import app.lekto.anki.ANKI_RESULT_CLOSE_TAG
 import app.lekto.anki.ANKI_RESULT_FALLBACK_TAG
+import app.lekto.anki.ANKI_RESULT_LEFT_ACTIVE_TAG
 import app.lekto.anki.ANKI_RESULT_TAG
 import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.AnkiAvailabilityPolicy
 import app.lekto.anki.ankiResultFailureTag
 import app.lekto.catalogue.CATALOGUE_TITLE_TAG
 import app.lekto.catalogue.CatalogueCoverLoader
@@ -1211,12 +1213,12 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun apiDisabledHidesEverySendAffordanceAndLeavesSettingsInert() = runComposeUiTest {
+    fun apiDisabledHidesEverySendAffordanceAndSettingsOpensTheExplanation() = runComposeUiTest {
         assertAnkiUnavailable(AnkiAvailability.API_DISABLED)
     }
 
     @Test
-    fun unavailableHidesEverySendAffordanceAndLeavesSettingsInert() = runComposeUiTest {
+    fun unavailableHidesEverySendAffordanceAndSettingsOpensTheExplanation() = runComposeUiTest {
         assertAnkiUnavailable(AnkiAvailability.UNAVAILABLE)
     }
 
@@ -1234,7 +1236,7 @@ class AppSemanticsTest {
 
         onNodeWithTag(ANKI_LINK_TAG).assertTextEquals(
             "Anki",
-            "Anki isn't running, or the AnkiConnect extension isn't installed.",
+            "Anki isn't running, or the AnkiConnect add-on isn't installed.",
         )
         onNodeWithTag(ANKI_LINK_TAG).performScrollTo().performClick()
         onNodeWithTag(ANKI_SETTINGS_TITLE_TAG).assertIsDisplayed()
@@ -1374,7 +1376,7 @@ class AppSemanticsTest {
         onNodeWithTag(ANKI_SEND_TAG).performClick()
 
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
-        onNodeWithText("Anki isn't running, or the AnkiConnect extension isn't installed.").assertIsDisplayed()
+        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
         onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
     }
 
@@ -1478,6 +1480,74 @@ class AppSemanticsTest {
             "2 added, 0 already there, 0 failed, 2 without a context used recognition.",
             onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
         )
+    }
+
+    @Test
+    fun aBulkCardLeftActiveIsStatedInTheSheetAndAnnouncement() = runComposeUiTest {
+        // The sheet already states the card; the live region speaks the same
+        // sentence so the two receipts cannot drift (tickets #434, #438).
+        val vocabulary = inMemoryVocabularyForBulkSend()
+        val lantern = WordKey("en", "lantern")
+        val bridge = FakeAnkiBridge(
+            result = AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+        )
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
+            down(center)
+            advanceEventTime(500)
+            up()
+        }
+        onNodeWithTag(VOCABULARY_SELECT_ALL_TAG).performClick()
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(ANKI_RESULT_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(ANKI_RESULT_LEFT_ACTIVE_TAG)
+            .assertTextEquals("2 cards couldn't be suspended and are still active.")
+        assertEquals(
+            "2 added, 0 already there, 0 failed. 2 cards couldn't be suspended and are still active.",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+    }
+
+    @Test
+    fun aSendWhoseCardStayedActiveSaysItInThePanel() = runComposeUiTest {
+        // The single send's inline line uses the sheet's wording, because the note
+        // landed and only the card the choice did not ask for stayed active
+        // (tickets #434, #438).
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge(
+            result = AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+        )
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(key)).performClick()
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        onNodeWithText("1 card couldn't be suspended and is still active.").assertIsDisplayed()
     }
 
     @Test
@@ -2951,8 +3021,8 @@ internal fun environment(
         llm = llm,
         offlineTranslation = offlineTranslation,
         sync = sync,
-        anki = anki,
-        ankiSettings = ankiSettings,
+        anki = anki, ankiSettings = ankiSettings,
+        ankiAvailability = AnkiAvailabilityPolicy.STICKY,
         ankiUnavailable = desktopAnkiUnavailable,
         onResume = onResume,
     )

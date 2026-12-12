@@ -41,11 +41,15 @@ internal fun ankiPanel(
  * #351): the same three counts the sheet shows, so the sheet and the region
  * cannot drift — or, when the batch stopped at a whole-batch condition, that one
  * reason instead of counts that would hide why (ticket #353). A fallback the
- * sheet states is spoken too, so the two receipts say the same thing.
+ * sheet states is spoken too, and so is a card the choice could not suspend, so
+ * the two receipts say the same thing (tickets #434, #438).
  */
 internal fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult, unavailable: AnkiUnavailable): String {
     val aborted = result.aborted
-        ?: return if (result.fallbacks.isEmpty()) {
+    return if (aborted != null) {
+        texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).messageKey(unavailable)]
+    } else {
+        val counts = if (result.fallbacks.isEmpty()) {
             texts.message(AppMessage.of(TextKey.ANKI_RESULT_ANNOUNCED, result.added, result.skipped, result.failed))
         } else {
             texts.message(
@@ -58,5 +62,15 @@ internal fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult, unavaila
                 ),
             )
         }
-    return texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).messageKey(unavailable)]
+        if (result.leftActive.isEmpty()) {
+            counts
+        } else {
+            val leftActive = texts.count(
+                result.leftActive.size,
+                TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE,
+                TextKey.ANKI_RESULT_LEFT_ACTIVE,
+            )
+            "$counts $leftActive"
+        }
+    }
 }

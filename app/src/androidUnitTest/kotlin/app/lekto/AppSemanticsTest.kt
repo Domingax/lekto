@@ -1466,9 +1466,10 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun availabilityFallingWhileSelectingKeepsTheAffordances() {
-        // Availability only rises within a session (ticket #433): the API turning
-        // off mid-selection must not retract the bar or the hint under the reader.
+    fun availabilityDroppingWhileSelectingLeavesSelectionAndHidesTheHint() {
+        // Disabling the API mid-session retracts the affordances, and selection
+        // cannot outlive the bridge it belongs to (ticket #353). AnkiDroid is the
+        // platform where Anki can disappear, so its probe replaces the last.
         val vocabulary = inMemoryVocabularyForBulkSend()
         val lantern = WordKey("en", "lantern")
         val bridge = FakeAnkiBridge()
@@ -1479,8 +1480,7 @@ class AppSemanticsTest {
 
         compose.tapSection(ShellSection.VOCABULARY)
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            bridge.availabilityReads > 0 &&
-                compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
             down(center)
@@ -1491,10 +1491,12 @@ class AppSemanticsTest {
 
         bridge.availability = AnkiAvailability.API_DISABLED
         resumes.tryEmit(Unit)
-        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 1 }
 
-        compose.onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
-        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithTag(VOCABULARY_SELECTION_BAR_TAG).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
+        assertEquals(0, compose.onAllNodesWithTag(VOCABULARY_SEND_SELECTED_TAG).fetchSemanticsNodes().size)
     }
 
     @Test

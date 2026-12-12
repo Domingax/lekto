@@ -159,8 +159,11 @@ class AnkiSettingsScreenSemanticsTest {
         ).assertIsDisplayed()
         // The code is readable text, not only part of the link's URL (ticket #436).
         onNodeWithText(
-            "On a computer: Anki + the AnkiConnect extension (code 2055492159). On Android: AnkiDroid.",
+            "On a computer: Anki + the AnkiConnect add-on (code 2055492159). On Android: AnkiDroid.",
         ).assertIsDisplayed()
+        // A reader who set AnkiConnect's own key would otherwise be told the add-on
+        // is missing; the box says Lekto sends none (ticket #438).
+        onNodeWithText("Lekto doesn't handle AnkiConnect's API key: leave it empty.").assertIsDisplayed()
     }
 
     @Test
@@ -172,9 +175,9 @@ class AnkiSettingsScreenSemanticsTest {
             ankiUnavailable = desktopAnkiUnavailable,
         )
 
-        // A screen reader reads each link's own label (ticket #436).
+        // A screen reader reads each link's own label, and the two read in parallel (ticket #436).
         onNodeWithTag(ankiInstallLinkTag(0)).performScrollTo().assertTextEquals("Download Anki")
-        onNodeWithTag(ankiInstallLinkTag(1)).assertTextEquals("AnkiConnect")
+        onNodeWithTag(ankiInstallLinkTag(1)).assertTextEquals("Install AnkiConnect")
         onNodeWithTag(ankiInstallLinkTag(0)).performClick()
         onNodeWithTag(ankiInstallLinkTag(1)).performClick()
 
@@ -203,8 +206,9 @@ class AnkiSettingsScreenSemanticsTest {
         onNodeWithText(
             "Sur ordinateur : Anki + l'extension AnkiConnect (code 2055492159). Sur Android : AnkiDroid.",
         ).assertIsDisplayed()
+        onNodeWithText("Lekto ne gère pas la clé API d'AnkiConnect : laissez-la vide.").assertIsDisplayed()
         onNodeWithText("Télécharger Anki").assertIsDisplayed()
-        onNodeWithText("AnkiConnect").assertIsDisplayed()
+        onNodeWithText("Installer AnkiConnect").assertIsDisplayed()
     }
 
     @Test

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * The desktop driver behind [AnkiBridge] (ticket #432, ADR-0067): AnkiConnect's
+ * The desktop driver behind [AnkiBridge] (ticket #432, ADR-0068): AnkiConnect's
  * legacy action protocol on the fixed loopback listener, in the order the spike
  * proved — ensure the per-language deck, ensure the global note type, skip an
  * exact `Key` duplicate, add one note, then suspend the card the setting did not
@@ -46,7 +46,7 @@ class AnkiConnectBridge internal constructor(
      * The smallest pair of calls that proves a usable Anki: `version` proves the
      * add-on answers and `deckNames` proves a collection is open. Any failure —
      * no listener, a timeout, an error payload — is the same closed door to the
-     * reader (ticket #432; ADR-0067).
+     * reader (ticket #432; ADR-0068).
      */
     override fun availability(): AnkiAvailability {
         val version = transport.execute(
@@ -62,29 +62,33 @@ class AnkiConnectBridge internal constructor(
     override suspend fun send(request: AnkiSendRequest): AnkiSendResult = withContext(ioDispatcher) {
         attempt {
             val mapping = noteFor(request.entry, request.bookTitle, request.target)
-            val deckName = preparation.deckName(request.target)
+            // The type first: an incompatible type must not leave an empty deck
+            // behind, the same order a batch uses (ticket #438).
             preparation.noteType()
+            val deckName = preparation.deckName(request.target)
             sendPrepared(mapping, deckName)
         }
     }
 
     /**
      * A batch prepares what every word needs once (ticket #435): the note type is
-     * checked before anything is written, each distinct target deck is ensured
-     * the first time it is needed, and only then does every word get its own
+     * checked before anything is written, and each distinct target deck is
+     * ensured the first time it is needed. Only then does every word get its own
      * note, in the selection's order. One `addNote` per word is deliberate —
      * `addNotes` is an atomic batch, which would lose the port's per-word
-     * failures (ADR-0067).
+     * failures (ADR-0068).
      *
      * The requests stay sequential: AnkiConnect serialises native work, so a
-     * second connection would only queue behind the first. A preparation failure
-     * is the whole batch's refusal and no word is attempted, because the same
-     * line would repeat for each of them.
+     * second connection would only queue behind the first. An unreachable bridge
+     * or an unusable note type aborts the whole batch, because no later word can
+     * change it. A deck that cannot be prepared is local to the words targeting
+     * it: those words are reported `FAILED` and the other decks keep sending
+     * (ticket #438).
      */
     override suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult = withContext(ioDispatcher) {
         if (requests.isEmpty()) return@withContext AnkiBatchResult(added = 0, skipped = 0, failures = emptyList())
         val decks = try {
-            preparation.prepare(requests.map(AnkiSendRequest::target))
+            preparedDecks(requests.map(AnkiSendRequest::target))
         } catch (failure: AnkiStepFailure) {
             return@withContext AnkiBatchResult(
                 added = 0,
@@ -94,13 +98,37 @@ class AnkiConnectBridge internal constructor(
             )
         }
         sendEach(requests) { request ->
-            attempt {
-                sendPrepared(
-                    mapping = noteFor(request.entry, request.bookTitle, request.target),
-                    deckName = decks.getValue(request.target.deckName),
-                )
+            val deckName = decks[request.target.deckName]
+            if (deckName == null) {
+                AnkiSendResult.Failed(AnkiFailure.FAILED)
+            } else {
+                attempt {
+                    sendPrepared(
+                        mapping = noteFor(request.entry, request.bookTitle, request.target),
+                        deckName = deckName,
+                    )
+                }
             }
         }
+    }
+
+    /**
+     * The batch's shared preparation: the note type once, then each distinct deck.
+     * A note type that fails or has the wrong shape is the whole batch's refusal;
+     * a deck that fails for its own reason is left out of the map, so only the
+     * words targeting it are refused.
+     */
+    private fun preparedDecks(targets: List<AnkiTarget>): Map<String, String> {
+        preparation.noteType()
+        val names = mutableMapOf<String, String>()
+        targets.distinctBy(AnkiTarget::deckName).forEach { target ->
+            try {
+                names[target.deckName] = preparation.deckName(target)
+            } catch (failure: AnkiStepFailure) {
+                if (failure.reason.abortsBatch) throw failure
+            }
+        }
+        return names
     }
 
     /** The duplicate check and the add, once the deck and note type are known to be usable. */
@@ -118,7 +146,7 @@ class AnkiConnectBridge internal constructor(
     }
 
     /**
-     * The duplicate rule ADR-0067 keeps from Android: `findNotes` with the target
+     * The duplicate rule ADR-0068 keeps from Android: `findNotes` with the target
      * deck and the note's `Key`, then `notesInfo` and an exact compare. The
      * search may over-match (wildcards, older case folding), so the read-back is
      * what decides; native duplicate detection is disabled on the add because it
@@ -235,17 +263,6 @@ private inline fun attempt(block: () -> AnkiSendResult): AnkiSendResult = try {
  * [AnkiStepFailure], which the caller turns into the batch's refusal.
  */
 private class AnkiPreparation(private val call: (String, JsonObject) -> JsonElement) {
-
-    /**
-     * The whole batch's one-time work: the note type first, so an incompatible
-     * type never leaves empty decks behind, then each distinct deck in first-use
-     * order. The result maps the requested deck name to the name Anki stored.
-     */
-    fun prepare(targets: List<AnkiTarget>): Map<String, String> {
-        noteType()
-        return targets.distinctBy(AnkiTarget::deckName)
-            .associate { target -> target.deckName to deckName(target) }
-    }
 
     /**
      * The target deck, created on first use. `createDeck` is Anki's get-or-create

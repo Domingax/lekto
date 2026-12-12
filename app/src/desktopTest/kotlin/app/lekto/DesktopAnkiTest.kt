@@ -41,6 +41,7 @@ class DesktopAnkiTest {
         assertEquals(TextKey.ANKI_INSTALL_TITLE, install.title)
         assertEquals(TextKey.ANKI_INSTALL_INTRO, install.intro)
         assertEquals(TextKey.ANKI_INSTALL_PLATFORMS, install.platforms)
+        assertEquals(TextKey.ANKI_INSTALL_API_KEY, install.apiKey)
         // The add-on page's code is in its URL; the copy names it as text too.
         assertEquals(
             listOf(

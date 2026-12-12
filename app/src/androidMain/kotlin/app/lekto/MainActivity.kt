@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
+import app.lekto.anki.AnkiAvailabilityPolicy
 import app.lekto.catalogue.androidCatalogueCovers
 import app.lekto.core.book.LibraryServices
 import app.lekto.core.catalogue.CatalogueEntry
@@ -202,6 +203,9 @@ private fun LektoApp(
             sync = sync,
             anki = anki,
             ankiSettings = ankiSettings,
+            // AnkiDroid can be removed or disabled while the app is open, so
+            // every probe replaces the last and the affordances follow it.
+            ankiAvailability = AnkiAvailabilityPolicy.REPLACING,
             ankiUnavailable = androidAnkiUnavailable,
         ),
         onWindowBackgroundChange = onWindowBackgroundChange,

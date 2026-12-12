@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import app.lekto.anki.AnkiAvailabilityPolicy
 import app.lekto.catalogue.desktopCatalogueCovers
 import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.catalogue.shippedCatalogue
@@ -57,10 +58,13 @@ fun main() {
         val offlineTranslation = remember { desktopOfflineTranslation() }
         val sync = remember { desktopSync() }
         // The local AnkiConnect driver and the device's card choice (ticket #433;
-        // ADR-0067). Both are composed once for the window's life: availability
+        // ADR-0068). Both are composed once for the window's life: availability
         // rises within the session and a probe is never repeated per screen.
         val anki = remember { AnkiConnectBridge() }
         val ankiSettings = remember { desktopAnkiSettings() }
+        // Anki is an app the reader closes and reopens while reading, so a probe
+        // that fails after Anki answered must not retract the send action.
+        val ankiAvailability = AnkiAvailabilityPolicy.STICKY
         // The desktop "the app came back" signal (issue #121): a shared flow the
         // window's focus listener raises, so sync runs when the user returns to the
         // app rather than only on its bounded timer.
@@ -126,6 +130,7 @@ fun main() {
                     sync = sync,
                     anki = anki,
                     ankiSettings = ankiSettings,
+                    ankiAvailability = ankiAvailability,
                     ankiUnavailable = desktopAnkiUnavailable,
                     onResume = resumes,
                 ),

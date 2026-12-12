@@ -8,7 +8,7 @@ import java.time.Duration
  * One call to AnkiConnect's legacy action protocol: the action, its parameters
  * and the client-side ceiling attached to this exchange. [timeout] is per call
  * because a probe must never hold up composition while a write may legitimately
- * wait for an open editor or a running sync (ADR-0067).
+ * wait for an open editor or a running sync (ADR-0068).
  */
 internal data class AnkiConnectRequest(
     val action: String,
@@ -20,7 +20,7 @@ internal data class AnkiConnectRequest(
  * What one exchange produced: the parsed `result`, or the reason the exchange
  * failed. Failures are typed and never classified by the envelope's prose, so a
  * change to AnkiConnect's wording cannot change the driver's behaviour
- * (ADR-0065, ADR-0067).
+ * (ADR-0065, ADR-0068).
  */
 internal sealed interface AnkiConnectReply {
 

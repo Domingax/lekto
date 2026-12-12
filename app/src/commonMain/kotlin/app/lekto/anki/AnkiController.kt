@@ -17,15 +17,39 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
+ * How a platform treats a probe that falls below the session's availability
+ * (ticket #433; ADR-0068). The composition root supplies the rule, because the
+ * answer depends on what Anki is on that platform.
+ */
+enum class AnkiAvailabilityPolicy {
+
+    /**
+     * A probe may only raise the session: once Anki has answered, closing it
+     * leaves the send affordances in place and a send reports its own failure.
+     * Desktop uses this because Anki is an application the reader closes and
+     * reopens while reading.
+     */
+    STICKY,
+
+    /**
+     * Every probe replaces the last, so an Anki that disappears takes its send
+     * affordances with it. Android uses this because AnkiDroid can be removed or
+     * its API switched off while the app is in the foreground (issue #353).
+     */
+    REPLACING,
+}
+
+/**
  * What the app renders about the Anki bridge (issue #344; tickets #350, #352).
  *
- * [availability] starts [AnkiAvailability.UNAVAILABLE] and is read at
- * composition, so a bridge that is never wired and an absent Anki look the same:
- * every send affordance stays hidden, with no nag and no explanation, and the
- * Settings row is visible but inert. Within a session it only ever rises
- * (ticket #433): a failed probe changes nothing, because on desktop Anki is
- * closed and reopened while the reader reads, and an action that vanished would
- * be worse than one whose send reports the failure it met.
+ * [availability] starts [AnkiAvailability.UNAVAILABLE] and is read off the UI
+ * thread, so a bridge that is never wired and an absent Anki look the same: every
+ * send affordance stays hidden. The Settings row stays visible on both platforms
+ * and states why; on desktop it still opens the screen that explains what to
+ * install. The platform's [AnkiAvailabilityPolicy] decides whether a later probe
+ * can lower that state, so desktop keeps its actions once Anki has answered
+ * (ticket #433) while Android follows AnkiDroid as it is removed or disabled
+ * (issue #353).
  * [cards] is the device's card choice, loaded from the app-private store and
  * applied to new sends only. [cardsLoaded] says whether that read has landed: a
  * slow disk must not flash the wrong choice, so the surfaces show nothing until
@@ -49,8 +73,8 @@ data class AnkiUiState(
 /**
  * The app's Anki state holder (issue #344; tickets #350, #352): it exposes the
  * bridge's availability, holds the card choice and forwards sends, off the UI
- * thread because both drivers block — a binder call on Android, an HTTP
- * exchange on desktop.
+ * thread because both drivers block — a binder call on Android, up to two HTTP
+ * exchanges on desktop.
  *
  * It deliberately does not own a send's inline feedback: that is transient view
  * state, hosted beside the panel that raised it, so a send in the reader never
@@ -64,6 +88,11 @@ data class AnkiUiState(
  * current choice — and [AnkiUiState.cardsLoaded] — alone, and a write it refuses
  * keeps the previous choice rather than claiming one the device did not store.
  *
+ * [policy] is the platform's availability rule: desktop keeps a probe that has
+ * risen, Android lets every probe replace the last. It is supplied by the
+ * composition root rather than guessed here, because only the platform knows
+ * whether Anki is an application the reader closes (ADR-0068).
+ *
  * The [dispatcher] is injected because the driver blocks, and a hard-coded one
  * cannot be driven by virtual time (docs/development.md, "Deterministic seams").
  */
@@ -71,6 +100,7 @@ class AnkiController(
     private val bridge: AnkiBridge,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val settings: AnkiSettingsStore? = null,
+    private val policy: AnkiAvailabilityPolicy = AnkiAvailabilityPolicy.REPLACING,
 ) {
 
     private val _state = MutableStateFlow(AnkiUiState())
@@ -80,22 +110,31 @@ class AnkiController(
     val cards: AnkiCards get() = _state.value.cards
 
     /**
-     * Reads whether the bridge can reach Anki and publishes it. The check is a
-     * cheap platform read, but it is still a platform call, so it runs on
-     * [dispatcher] rather than the composition thread. The app reads it again
+     * Reads whether the bridge can reach Anki and publishes it. The probe is a
+     * platform call — up to two blocking HTTP exchanges on desktop — so it runs
+     * on [dispatcher] rather than the composition thread. The app reads it again
      * whenever it returns to the foreground — AnkiDroid's API can be enabled
      * mid-session and Anki can be opened while the reader reads.
      *
-     * A probe only promotes (ticket #433): a driver that cannot answer reports
-     * [AnkiAvailability.UNAVAILABLE], which never takes back an affordance the
-     * session has already shown. A later send reports the failure it met in
-     * place. [AnkiAvailability.API_DISABLED] sits between the two because it is
-     * more specific than "no usable Anki" and only AnkiDroid can report it.
+     * [policy] decides what a falling probe does: [AnkiAvailabilityPolicy.STICKY]
+     * keeps the session's high-water mark (a failed probe changes nothing, and a
+     * send reports the failure it met), while
+     * [AnkiAvailabilityPolicy.REPLACING] takes the probe as it is, so a vanished
+     * AnkiDroid hides the affordances it used to offer. Under the sticky rule
+     * [AnkiAvailability.API_DISABLED] sits above [AnkiAvailability.UNAVAILABLE]
+     * because it names the same absence more precisely.
      */
     suspend fun refreshAvailability() {
         val probed = withContext(dispatcher) { bridge.availability() }
         _state.update { current ->
-            if (probed.rank > current.availability.rank) current.copy(availability = probed) else current
+            val availability = if (policy == AnkiAvailabilityPolicy.STICKY &&
+                probed.rank <= current.availability.rank
+            ) {
+                current.availability
+            } else {
+                probed
+            }
+            current.copy(availability = availability)
         }
     }
 
@@ -140,9 +179,10 @@ class AnkiController(
 }
 
 /**
- * How far each value has risen, so a probe can only move the session up. "No
- * usable Anki" is the floor, an Android API switched off names the same absence
- * more precisely, and a reachable bridge is the top.
+ * How far each value has risen, so a sticky probe can only move the session up.
+ * "No usable Anki" is the floor, an Android API switched off names the same
+ * absence more precisely, and a reachable bridge is the top. The replacing rule
+ * never reads this.
  */
 private val AnkiAvailability.rank: Int
     get() = when (this) {

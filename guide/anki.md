@@ -12,20 +12,23 @@ desktop through the **AnkiConnect** add-on running inside Anki on the same
 computer. Either way the send stays on your device: no account, no remote service
 and no AnkiWeb.
 
-When Anki cannot be reached, Lekto hides every send action. On Android the
-**Anki** row in **Settings** stays visible but greyed and inert, and says why —
-**App not available** or **AnkiDroid API disabled**. On the desktop the row says
-Anki isn't running or the AnkiConnect extension isn't installed, and still opens
-**Settings → Anki**: while Anki cannot be reached, a box there explains what Anki
-is and what to install, with links to the official downloads and the AnkiConnect
-page. Nothing else in the app changes.
+Until Anki answers, Lekto hides every send action. On Android the **Anki** row
+in **Settings** stays visible but greyed and inert, and says why — **App not
+available** or **AnkiDroid API disabled**; if AnkiDroid is removed or its API is
+turned off while the app is open, the row and the actions follow it. On the
+desktop the row says Anki isn't running or the AnkiConnect add-on isn't
+installed, and still opens **Settings → Anki**: while Anki cannot be reached, a
+box there explains what Anki is and what to install, with links to the official
+downloads and the AnkiConnect page. Once Anki has answered on the desktop, the
+send actions stay for the rest of the session even if Anki is closed later.
+Nothing else in the app changes.
 
 ## On the desktop
 
-Installation starts in **Settings → Anki**, never in a search engine:
-the box links to the official downloads and to AnkiConnect, and prints the
-add-on's code (`2055492159`). Install Anki, add AnkiConnect with that code, and
-leave the add-on's API key empty — Lekto does not send one.
+Set Anki up from **Settings → Anki**, never from a search engine: while Anki
+cannot be reached, the box there links to the official downloads and to
+AnkiConnect, prints the add-on's code (`2055492159`), and says to leave the
+add-on's API key empty because Lekto does not send one.
 
 Once Anki is open and answers, the send actions appear and stay for the rest of
 the session, even if you close Anki later. A send that meets Anki closed says so
@@ -44,8 +47,10 @@ send again after allowing the permission.
 
 What you see stays inside the panel: `Added to Anki`, `Already in this deck`
 when that deck already holds the word, `No context: recognition card created.`
-when the **Context** card choice has no sentence to work with, or one line naming
-a failure. There is no toast and no undo.
+when the **Context** card choice has no sentence to work with,
+`1 card couldn't be suspended and is still active.` when the card the choice did
+not ask for stayed active, or one line naming a failure. There is no toast and no
+undo.
 
 ## Sending several words
 
@@ -53,12 +58,14 @@ In **Vocabulary**, long-press a row to start selecting. The title becomes a bar
 reading `n selected`, with **Send (n)** disabled while nothing is picked, and
 **Select all** takes the words the search, the level filter and the book leave —
 never every word you have saved. Tap rows to add or remove them, and the close
-icon leaves selection. The long-press hint appears only while Anki can be
-reached.
+icon leaves selection. The long-press hint appears once Anki can be reached on
+this device: it follows AnkiDroid's availability on Android and stays for the
+session on the desktop.
 
 The result is a sheet: how many notes were added, how many were already there and
-how many failed, one line for the words that had to fall back to recognition, and
-every failure named as `word — reason`.
+how many failed, one line for the words that had to fall back to recognition, one
+line when a card the choice did not ask for could not be suspended and stays
+active, and every failure named as `word — reason`.
 
 ## Choosing the cards
 

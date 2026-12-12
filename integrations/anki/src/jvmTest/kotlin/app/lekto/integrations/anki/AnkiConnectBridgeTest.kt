@@ -47,7 +47,7 @@ class AnkiConnectBridgeTest {
             result,
         )
         assertEquals(
-            listOf("createDeck", "deckNameFromId", "findModelsByName", "createModel", "findNotes", "addNote"),
+            listOf("findModelsByName", "createModel", "createDeck", "deckNameFromId", "findNotes", "addNote"),
             anki.actions(),
         )
         assertNoteTypeCreated(anki)
@@ -70,7 +70,7 @@ class AnkiConnectBridgeTest {
             result,
         )
         assertEquals(
-            listOf("createDeck", "deckNameFromId", "findModelsByName", "findNotes", "addNote"),
+            listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"),
             anki.actions(),
         )
     }
@@ -99,7 +99,7 @@ class AnkiConnectBridgeTest {
             val result = AnkiConnectBridge(anki.transport()).send(request())
 
             assertEquals(AnkiSendResult.Failed(AnkiFailure.INCOMPATIBLE_NOTE_TYPE), result)
-            assertEquals(listOf("createDeck", "deckNameFromId", "findModelsByName"), anki.actions())
+            assertEquals(listOf("findModelsByName"), anki.actions(), "an incompatible type never creates a deck")
         }
     }
 
@@ -120,7 +120,7 @@ class AnkiConnectBridgeTest {
             anki.request("findNotes").params.getValue("query").jsonPrimitive.content,
         )
         assertEquals(
-            listOf("createDeck", "deckNameFromId", "findModelsByName", "findNotes", "notesInfo"),
+            listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "notesInfo"),
             anki.actions(),
         )
     }
@@ -170,7 +170,7 @@ class AnkiConnectBridgeTest {
     }
 
     @Test
-    fun `every transport failure maps to its own port reason without reading a message`() = runBlocking {
+    fun `transport failures map onto the two port reasons without reading a message`() = runBlocking {
         val mappings = mapOf(
             AnkiConnectFailure.UNREACHABLE to AnkiFailure.UNAVAILABLE,
             AnkiConnectFailure.TIMEOUT to AnkiFailure.UNAVAILABLE,
@@ -180,12 +180,17 @@ class AnkiConnectBridgeTest {
 
         mappings.forEach { (transportFailure, portReason) ->
             val anki = ScriptedAnkiConnect()
+            anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
             anki.answer("createDeck", AnkiConnectReply.Failure(transportFailure))
 
             val result = AnkiConnectBridge(anki.transport()).send(request())
 
             assertEquals(AnkiSendResult.Failed(portReason), result, "$transportFailure")
-            assertEquals(listOf("createDeck"), anki.actions(), "$transportFailure stopped the send")
+            assertEquals(
+                listOf("findModelsByName", "createDeck"),
+                anki.actions(),
+                "$transportFailure stopped the send before the note",
+            )
         }
     }
 
@@ -273,7 +278,7 @@ class AnkiConnectBridgeTest {
             AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
             result,
         )
-        assertEquals(listOf("createDeck", "deckNameFromId", "findModelsByName", "findNotes", "addNote"), anki.actions())
+        assertEquals(listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"), anki.actions())
     }
 
     @Test
@@ -286,7 +291,7 @@ class AnkiConnectBridgeTest {
             AnkiSendResult.Added(recognition = true, context = false, fallbackToRecognition = true),
             result,
         )
-        assertEquals(listOf("createDeck", "deckNameFromId", "findModelsByName", "findNotes", "addNote"), anki.actions())
+        assertEquals(listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"), anki.actions())
     }
 
     @Test
@@ -363,7 +368,7 @@ class AnkiConnectBridgeTest {
 
         assertEquals(AnkiSendResult.AlreadyThere, result)
         assertEquals(
-            listOf("createDeck", "deckNameFromId", "findModelsByName", "findNotes", "notesInfo"),
+            listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "notesInfo"),
             anki.actions(),
         )
     }

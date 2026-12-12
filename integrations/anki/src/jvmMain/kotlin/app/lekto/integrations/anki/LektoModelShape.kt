@@ -10,7 +10,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * The `Lekto` note type as AnkiConnect sees it (ADR-0067, research §3.2):
+ * The `Lekto` note type as AnkiConnect sees it (ADR-0068, research §3.2):
  * `findModelsByName` returns fields and templates with their ordinals, so a
  * matching type is reused exactly and a different one is refused. The driver
  * never edits or recreates an existing type — a reader's cards are never

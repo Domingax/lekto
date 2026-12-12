@@ -67,6 +67,45 @@ class AnkiConnectBatchTest {
     }
 
     @Test
+    fun `an empty batch sends nothing and reports no failure`() = runBlocking {
+        val anki = ScriptedAnkiConnect()
+
+        val result = AnkiConnectBridge(anki.transport()).sendAll(emptyList())
+
+        assertEquals(AnkiBatchResult(added = 0, skipped = 0, failures = emptyList()), result)
+        assertTrue(anki.actions().isEmpty(), "an empty selection never reaches AnkiConnect")
+    }
+
+    @Test
+    fun `a deck that cannot be prepared fails only its words and the other decks continue`() = runBlocking {
+        // Preparation is per deck, not per batch: a Spanish deck that fails must
+        // not refuse the French words or leave them unattempted (ticket #438).
+        val anki = preparedAnki()
+        anki.answer("createDeck") { request ->
+            if (request.requestedDeck() == "Lekto::Español") {
+                AnkiConnectReply.Failure(AnkiConnectFailure.ERROR)
+            } else {
+                success(JsonPrimitive(FRENCH_DECK_ID))
+            }
+        }
+        anki.answer("addNote", success(JsonPrimitive(42)))
+
+        val result = AnkiConnectBridge(anki.transport()).sendAll(
+            listOf(
+                request("antichambre", language = "fr"),
+                request("sobremesa", language = "es"),
+                request("chat", language = "fr"),
+            ),
+        )
+
+        assertEquals(2, result.added)
+        assertEquals(listOf(AnkiWordFailure("sobremesa", AnkiFailure.FAILED)), result.failures)
+        assertEquals(null, result.aborted, "one unusable deck is not the whole batch's refusal")
+        assertEquals(listOf("antichambre", "chat"), anki.sentWords(), "the French words were still sent")
+        assertEquals(listOf("lekto::Français", "lekto::Français"), anki.sentDecks())
+    }
+
+    @Test
     fun `an unreachable bridge mid-batch aborts once and leaves the rest unattempted`() = runBlocking {
         val anki = preparedAnki()
         anki.answerInTurn(

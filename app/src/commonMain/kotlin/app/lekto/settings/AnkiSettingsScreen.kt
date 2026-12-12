@@ -136,6 +136,11 @@ private fun InstallExplanation(state: AnkiUiState, onOpenUrl: (String) -> Unit) 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            text = texts[install.apiKey],
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         install.links.forEachIndexed { index, link ->
             InstallLink(link, onOpenUrl, index)
         }

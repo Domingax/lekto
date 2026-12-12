@@ -265,9 +265,9 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
  * decks when the library reads in several languages (`Les deux · 2 paquets`),
  * because naming one of them would hide the others. When it cannot, the row says
  * why in the platform's own words — **App not available**, **AnkiDroid API
- * disabled** on Android; **Anki isn't running, or the AnkiConnect extension
+ * disabled** on Android; **Anki isn't running, or the AnkiConnect add-on
  * isn't installed** on desktop — so the row tells the reader what to check
- * instead of only showing that it is inert (tickets #433, #436).
+ * instead of only showing that it is inert (tickets #433, #436, #438).
  *
  * While the choice is being read from the store the enabled row shows no value
  * (ticket #353): a slow disk must not flash the default and then replace it with

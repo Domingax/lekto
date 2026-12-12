@@ -322,16 +322,19 @@ fun App(
         }
     }
     val syncState = sync?.state?.collectAsState()?.value ?: SyncUiState()
-    // The Anki bridge (issue #344; tickets #350, #352, #353): availability and the
-    // card choice are read at composition, off the UI thread, so every send
-    // affordance is hidden until the platform driver says Anki is reachable. A
-    // null bridge leaves the default, unavailable state and no surface ever offers
-    // a send. Availability is read again whenever the app resumes, because
+    // The Anki bridge (issue #344; tickets #350, #352, #353): the card choice is
+    // read at composition, and availability is probed off the UI thread. A null
+    // bridge leaves the default, unavailable state and no surface ever offers a
+    // send. Availability is read again whenever the app resumes, because
     // AnkiDroid's API can be enabled or disabled while the app is in the
-    // foreground — the affordances must follow it without a relaunch.
-    val anki = remember(environment.anki, environment.ankiSettings, environment.dispatcher) {
-        environment.anki?.let { bridge -> AnkiController(bridge, environment.dispatcher, environment.ankiSettings) }
-    }
+    // foreground; the platform's policy decides whether that re-read can hide the
+    // affordances it already showed.
+    val anki =
+        remember(environment.anki, environment.ankiSettings, environment.ankiAvailability, environment.dispatcher) {
+            environment.anki?.let { bridge ->
+                AnkiController(bridge, environment.dispatcher, environment.ankiSettings, environment.ankiAvailability)
+            }
+        }
     val ankiState = anki?.state?.collectAsState()?.value ?: AnkiUiState()
     // The **Offline translator** install surface (issue #370): the model's state
     // and the reader's engine choice, read once and observed as state. The

@@ -6,11 +6,12 @@ import app.lekto.core.vocabulary.VocabularyEntry
  * Whether Lekto may offer to send a word to Anki (issue #344; ticket #433).
  *
  * The product treats everything except [AVAILABLE] the same way: the send
- * affordances are hidden and the Settings row is visible but inert, with no nag
- * and no explanation. The values are named for what the bridge can do, not for
- * what is installed: desktop has no AnkiDroid, so "not installed" would describe
- * the wrong platform. [API_DISABLED] is the one remaining Android-only state,
- * because only AnkiDroid has an API a reader switches off.
+ * affordances are hidden and the Settings row stays visible and says why — on
+ * Android in one of the two reasons below, on desktop through the install box
+ * the row opens (ADR-0068). The values are named for what the bridge can do, not
+ * for what is installed: desktop has no AnkiDroid, so "not installed" would
+ * describe the wrong platform. [API_DISABLED] is the one remaining Android-only
+ * state, because only AnkiDroid has an API a reader switches off.
  */
 enum class AnkiAvailability {
     /** The platform bridge can reach a usable Anki right now. */
@@ -161,7 +162,11 @@ data class AnkiBatchResult(
  */
 interface AnkiBridge {
 
-    /** Whether the platform driver can reach a usable Anki. Cheap enough to read at composition. */
+    /**
+     * Whether the platform driver can reach a usable Anki right now. This is a
+     * platform call and may block — Android resolves a provider, desktop makes up
+     * to two HTTP exchanges — so the app reads it off the UI thread (ticket #433).
+     */
     fun availability(): AnkiAvailability
 
     /** Sends one saved word and reports what happened to its note. */

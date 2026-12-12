@@ -275,7 +275,7 @@ class SettingsScreenSemanticsTest {
 
         onNodeWithTag(ANKI_LINK_TAG).assertTextEquals(
             "Anki",
-            "Anki isn't running, or the AnkiConnect extension isn't installed.",
+            "Anki isn't running, or the AnkiConnect add-on isn't installed.",
         )
     }
 

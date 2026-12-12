@@ -1,6 +1,7 @@
 package app.lekto.platform
 
 import app.lekto.LocalChanges
+import app.lekto.anki.AnkiAvailabilityPolicy
 import app.lekto.anki.AnkiUnavailable
 import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.MasteryLookup
@@ -168,6 +169,15 @@ data class AppEnvironment(
      * the platform wires none, so the choice lives in memory for this run.
      */
     val ankiSettings: AnkiSettingsStore? = null,
+    /**
+     * The platform's rule for a probe that falls below the session's availability
+     * (ticket #433; ADR-0068): desktop is [AnkiAvailabilityPolicy.STICKY] because
+     * Anki is an app the reader closes and reopens, Android is
+     * [AnkiAvailabilityPolicy.REPLACING] so a removed AnkiDroid takes its
+     * affordances with it (issue #353). Defaults to replacing, the Android rule
+     * every screen test and every build without its own policy has always seen.
+     */
+    val ankiAvailability: AnkiAvailabilityPolicy = AnkiAvailabilityPolicy.REPLACING,
     /**
      * The words that platform shows when its Anki bridge cannot reach Anki
      * (ticket #433). A driver reports a typed availability; the entry point

@@ -104,7 +104,7 @@ fun desktopGuideProgress(root: File = File(appDataDirectory("lekto"), "settings"
     JsonGuideProgressStore(JvmVaultFileSystem(root))
 
 /**
- * The desktop Anki card choice (ticket #433; ADR-0067) over [root], defaulting to
+ * The desktop Anki card choice (ticket #433; ADR-0068) over [root], defaulting to
  * the app-private settings folder the other device-local documents use. It is a
  * device setting, never a vault record, so a card choice survives a restart
  * without entering an export.

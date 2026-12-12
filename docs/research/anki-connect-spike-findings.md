@@ -52,7 +52,7 @@ Anki: an unreferenced field in `createModel`, exactness of a field-qualified
 
 - **A note type with an unreferenced field works.** `createModel` accepted the six
   fields, kept their order, created both templates, and `modelFieldsOnTemplates`
-  reports `Key` in neither. ADR-0067's shape stands.
+  reports `Key` in neither. ADR-0068's shape stands.
 - **The `Key` search is exact on this Anki** (26.09.4): `Key:"fr:mot"` returned
   only the note whose key is exactly `fr:mot`, never `fr:motard`, and a key
   containing `:` (`fr:a:b`) searched correctly inside the quotes. The driver

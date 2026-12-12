@@ -443,7 +443,8 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_INSTALL_PLATFORMS to
         "Sur ordinateur : Anki + l'extension AnkiConnect (code 2055492159). Sur Android : AnkiDroid.",
     TextKey.ANKI_INSTALL_DOWNLOAD to "Télécharger Anki",
-    TextKey.ANKI_INSTALL_CONNECT to "AnkiConnect",
+    TextKey.ANKI_INSTALL_CONNECT to "Installer AnkiConnect",
+    TextKey.ANKI_INSTALL_API_KEY to "Lekto ne gère pas la clé API d'AnkiConnect : laissez-la vide.",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 sélectionné",
     TextKey.ANKI_SELECTED_COUNT to "{0} sélectionnés",
     TextKey.ANKI_SEND_COUNT to "Envoyer ({0})",
