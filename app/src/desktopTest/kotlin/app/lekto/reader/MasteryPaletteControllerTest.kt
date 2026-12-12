@@ -73,6 +73,36 @@ class MasteryPaletteControllerTest {
     }
 
     @Test
+    fun copyingAPapersChoicesToTheOthersWritesThrough() {
+        val store = InMemoryMasteryPaletteStore(
+            MasteryPaletteChoices.None
+                .choosing(AppTheme.LIGHT, MasteryLevel.UNKNOWN, "#123456")
+                .choosing(AppTheme.DARK, MasteryLevel.UNKNOWN, "#654321"),
+        )
+        val controller = MasteryPaletteController(store)
+
+        controller.copyToOtherPapers(AppTheme.LIGHT)
+
+        assertEquals("#123456", controller.choices.colourOf(AppTheme.DARK, MasteryLevel.UNKNOWN))
+        assertEquals("#123456", controller.choices.colourOf(AppTheme.SEPIA, MasteryLevel.UNKNOWN))
+        assertEquals(controller.choices, store.load())
+    }
+
+    @Test
+    fun copyingAPaperWithNoChoicesChangesNothing() {
+        val store = InMemoryMasteryPaletteStore(
+            MasteryPaletteChoices.None.choosing(AppTheme.DARK, MasteryLevel.UNKNOWN, "#654321"),
+        )
+        val controller = MasteryPaletteController(store)
+
+        controller.copyToOtherPapers(AppTheme.LIGHT)
+
+        assertEquals(null, controller.choices.colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN))
+        assertEquals("#654321", controller.choices.colourOf(AppTheme.DARK, MasteryLevel.UNKNOWN))
+        assertEquals(controller.choices, store.load())
+    }
+
+    @Test
     fun aRestartKeepsTheChoices() {
         val store = InMemoryMasteryPaletteStore()
         MasteryPaletteController(store).choose(AppTheme.SEPIA, MasteryLevel.LEARNED, "#123456")

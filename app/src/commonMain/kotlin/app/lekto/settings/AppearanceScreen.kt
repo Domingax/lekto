@@ -47,11 +47,19 @@ internal const val APPEARANCE_TITLE_TAG: String = "appearance-title"
 /** The test tag on one **App theme** entry, so a UI test can choose exactly it. */
 internal fun appearanceOptionTag(theme: AppTheme): String = "appearance-${theme.name.lowercase()}"
 
+/** The test tag on the way into the **Mastery colours** editor. */
+internal const val MASTERY_COLOURS_LINK_TAG: String = "appearance-mastery-colours"
+
 /**
  * The actions the **Appearance** screen raises: choose one of the four entries
- * (ADR-0036), or go back to Settings.
+ * (ADR-0036), open the **Mastery colours** editor (ADR-0068), or go back to
+ * Settings.
  */
-data class AppearanceActions(val onSelect: (AppTheme) -> Unit = {}, val onBack: () -> Unit = {})
+data class AppearanceActions(
+    val onSelect: (AppTheme) -> Unit = {},
+    val onOpenMasteryColours: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
 
 /**
  * The **Appearance** screen (ADR-0036; docs/design.md §7.6): the four entries —
@@ -65,9 +73,19 @@ data class AppearanceActions(val onSelect: (AppTheme) -> Unit = {}, val onBack: 
  * decorative — the selectable state is what announces it — so it carries no
  * description of its own. The screen owns no state and raises [actions], so the
  * whole surface is proved through semantics.
+ *
+ * Below the four entries, the index row **Mastery colours** opens the palette
+ * editor (ADR-0068) and says whether the current paper still carries the shipped
+ * colours or the reader's own, so the row follows an edit. [hasMasteryColours]
+ * is that fact, read from the paper the app is painting.
  */
 @Composable
-fun AppearanceScreen(current: AppTheme, actions: AppearanceActions, modifier: Modifier = Modifier) {
+fun AppearanceScreen(
+    current: AppTheme,
+    actions: AppearanceActions,
+    modifier: Modifier = Modifier,
+    hasMasteryColours: Boolean = false,
+) {
     val texts = LocalAppTexts.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -80,8 +98,19 @@ fun AppearanceScreen(current: AppTheme, actions: AppearanceActions, modifier: Mo
             titleTag = APPEARANCE_TITLE_TAG,
             onBack = actions.onBack,
         )
+        AppearanceBody(current, hasMasteryColours, actions)
+    }
+}
+
+/** The four papers and, below them, the row into the palette editor. */
+@Composable
+private fun AppearanceBody(current: AppTheme, hasMasteryColours: Boolean, actions: AppearanceActions) {
+    Column(
+        Modifier.padding(horizontal = LektoSpacing.ScreenEdge),
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),
+    ) {
         Column(
-            Modifier.selectableGroup().padding(horizontal = LektoSpacing.ScreenEdge),
+            Modifier.selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
         ) {
             AppTheme.entries.forEach { theme ->
@@ -92,7 +121,28 @@ fun AppearanceScreen(current: AppTheme, actions: AppearanceActions, modifier: Mo
                 )
             }
         }
+        MasteryColoursEntry(hasMasteryColours, actions.onOpenMasteryColours)
     }
+}
+
+/** The index row into **Mastery colours**, reporting whether the paper still carries the shipped colours. */
+@Composable
+private fun MasteryColoursEntry(hasMasteryColours: Boolean, onClick: () -> Unit) {
+    val texts = LocalAppTexts.current
+    IndexRow(
+        IndexEntry(
+            tag = MASTERY_COLOURS_LINK_TAG,
+            title = texts[TextKey.SECTION_MASTERY_COLOURS],
+            value = texts[
+                if (hasMasteryColours) {
+                    TextKey.MASTERY_COLOURS_CUSTOM
+                } else {
+                    TextKey.MASTERY_COLOURS_DEFAULTS
+                },
+            ],
+            onClick = onClick,
+        ),
+    )
 }
 
 /** One entry: its preview, its name, and the current mark. */

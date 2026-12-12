@@ -45,6 +45,18 @@ data class MasteryPaletteChoices(private val papers: Map<AppTheme, MasteryPaperC
     /** This palette with every choice on [theme]'s paper back on its **Default ramp**. */
     fun resetting(theme: AppTheme): MasteryPaletteChoices = MasteryPaletteChoices(papers - theme)
 
+    /**
+     * This palette with [theme]'s choices written onto the other papers, replacing
+     * theirs. Only the reader's own choices travel — a level left on its **Default
+     * ramp** stays untouched on every paper. A paper with no choices copies
+     * nothing, so the palette is unchanged.
+     */
+    fun copyToOtherPapers(theme: AppTheme): MasteryPaletteChoices {
+        val chosen = papers[theme] ?: return this
+        val others = AppTheme.entries.filter { other -> other != theme }
+        return MasteryPaletteChoices(papers + others.associateWith { chosen })
+    }
+
     /** Whether no level on any paper carries a choice, so every ramp is the shipped one. */
     val isEmpty: Boolean get() = papers.isEmpty()
 

@@ -72,4 +72,37 @@ class MasteryPaletteChoicesTest :
         test("resetting a paper with no choices keeps the palette unchanged") {
             MasteryPaletteChoices.None.resetting(AppTheme.LIGHT) shouldBe MasteryPaletteChoices.None
         }
+
+        test("copying a paper's choices replaces the choices on the other papers") {
+            val choices = MasteryPaletteChoices.None
+                .choosing(AppTheme.LIGHT, MasteryLevel.UNKNOWN, "#111111")
+                .choosing(AppTheme.LIGHT, MasteryLevel.LEARNED, "#333333")
+                .choosing(AppTheme.DARK, MasteryLevel.UNKNOWN, "#222222")
+                .copyToOtherPapers(AppTheme.LIGHT)
+
+            choices.colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN) shouldBe "#111111"
+            choices.colourOf(AppTheme.LIGHT, MasteryLevel.LEARNED) shouldBe "#333333"
+            AppTheme.entries.filter { it != AppTheme.LIGHT }.forEach { other ->
+                choices.colourOf(other, MasteryLevel.UNKNOWN) shouldBe "#111111"
+                choices.colourOf(other, MasteryLevel.LEARNED) shouldBe "#333333"
+            }
+            choices.colourOf(AppTheme.DARK, MasteryLevel.FAMILIAR) shouldBe null
+        }
+
+        test("copying a paper with no choices copies nothing") {
+            val choices = MasteryPaletteChoices.None
+                .choosing(AppTheme.DARK, MasteryLevel.UNKNOWN, "#222222")
+
+            choices.copyToOtherPapers(AppTheme.LIGHT) shouldBe choices
+        }
+
+        test("copying carries only the reader's choices, not the untouched levels") {
+            val choices = MasteryPaletteChoices.None
+                .choosing(AppTheme.LIGHT, MasteryLevel.FAMILIAR, "#444444")
+                .copyToOtherPapers(AppTheme.LIGHT)
+
+            choices.colourOf(AppTheme.DARK, MasteryLevel.FAMILIAR) shouldBe "#444444"
+            choices.colourOf(AppTheme.DARK, MasteryLevel.UNKNOWN) shouldBe null
+            choices.colourOf(AppTheme.SEPIA, MasteryLevel.LEARNED) shouldBe null
+        }
     })

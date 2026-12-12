@@ -42,6 +42,11 @@ class MasteryPaletteController(private val store: MasteryPaletteStore) {
         write(choices.resetting(paper))
     }
 
+    /** Writes [paper]'s choices onto the other papers, replacing theirs, and stores the change. */
+    fun copyToOtherPapers(paper: AppTheme) {
+        write(choices.copyToOtherPapers(paper))
+    }
+
     private fun write(next: MasteryPaletteChoices) {
         choices = next
         store.save(next)

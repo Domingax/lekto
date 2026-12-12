@@ -80,6 +80,30 @@ class AppearanceScreenSemanticsTest {
     }
 
     @Test
+    fun theMasteryColoursRowOpensTheEditor() = runComposeUiTest {
+        var opened = false
+        appearance(AppTheme.SYSTEM, AppearanceActions(onOpenMasteryColours = { opened = true }))
+
+        onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun theMasteryColoursRowReportsWhetherTheColoursAreTheReaders() = runComposeUiTest {
+        appearance(AppTheme.SYSTEM, hasMasteryColours = true)
+
+        onNodeWithText("Your colours").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theMasteryColoursRowSaysDefaultWhenNothingWasChosen() = runComposeUiTest {
+        appearance(AppTheme.SYSTEM)
+
+        onNodeWithText("Default colours").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun theWholeScreenRendersInTheAppLanguage() = runComposeUiTest {
         appearance(AppTheme.SYSTEM, texts = appTextsFor("fr"))
 
@@ -96,12 +120,14 @@ private fun ComposeUiTest.appearance(
     current: AppTheme,
     actions: AppearanceActions = AppearanceActions(),
     texts: AppTexts? = null,
+    hasMasteryColours: Boolean = false,
 ) {
     val screen: @Composable () -> Unit = {
         AppearanceScreen(
             current = current,
             actions = actions,
             modifier = Modifier.size(width = 360.dp, height = 640.dp),
+            hasMasteryColours = hasMasteryColours,
         )
     }
     setContent {

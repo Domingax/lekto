@@ -93,6 +93,7 @@ import app.lekto.settings.AnkiSettingsDestination
 import app.lekto.settings.AppLanguageDestination
 import app.lekto.settings.AppearanceDestination
 import app.lekto.settings.AttributionDestination
+import app.lekto.settings.MasteryColoursDestination
 import app.lekto.settings.ProviderController
 import app.lekto.settings.ProviderSettingsDestination
 import app.lekto.settings.ProviderUiState
@@ -483,6 +484,8 @@ fun App(
         sync = sync,
         languageSettings = languageSettings,
         appTheme = appTheme,
+        masteryPalette = masteryPalette,
+        readingPreferences = readingPreferences,
         anki = anki,
         catalogue = environment.catalogue,
         offered = offered,
@@ -694,6 +697,7 @@ private fun AppScreens(
     // sections share the same pushes and the same back.
     val settingsNavigation = SettingsNavigation(
         onOpenAppearance = { stack = stack.push(Destination.Appearance) },
+        onOpenMasteryColours = { stack = stack.push(Destination.MasteryColours) },
         onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
         onOpenLanguages = { stack = stack.push(Destination.Languages) },
         onOpenGuide = onOpenGuide,
@@ -748,6 +752,8 @@ private fun AppScreens(
                             Destination.AnkiSettings -> AnkiSettingsDestination(settings, settingsNavigation)
 
                             Destination.Appearance -> AppearanceDestination(settings, settingsNavigation)
+
+                            Destination.MasteryColours -> MasteryColoursDestination(settings, settingsNavigation)
 
                             Destination.Languages -> LanguagesDestination(
                                 session = languagesSession,

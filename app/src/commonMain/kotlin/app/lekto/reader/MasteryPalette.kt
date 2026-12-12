@@ -124,21 +124,7 @@ private fun MasteryRamp.withChoices(paper: AppTheme, choices: MasteryPaletteChoi
 )
 
 /** The colour [this] value names, or [fallback] when it is absent or unreadable. */
-private fun String?.chosenOr(fallback: Color): Color = this?.toColourOrNull() ?: fallback
-
-/** The six hex digits of a stored `#RRGGBB`, accepting either case and an optional hash. */
-private fun String.toColourOrNull(): Color? {
-    val digits = removePrefix("#")
-    if (digits.length != HEX_DIGITS || !digits.all { digit -> digit.isHexDigit() }) return null
-    return Color(OPAQUE_ALPHA or digits.toLong(HEX_RADIX))
-}
-
-private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
-
-/** A stored colour is opaque: its alpha is added here because the document never holds one. */
-private const val OPAQUE_ALPHA: Long = 0xFF000000
-private const val HEX_DIGITS: Int = 6
-private const val HEX_RADIX: Int = 16
+private fun String?.chosenOr(fallback: Color): Color = this?.let(::masteryColourOrNull) ?: fallback
 
 /**
  * The wash the tapped word carries while its lookup panel is open — the

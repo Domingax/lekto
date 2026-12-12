@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -83,6 +84,7 @@ import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.AppThemeStore
+import app.lekto.core.theme.MasteryPaletteStore
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.DeviceId
 import app.lekto.core.vault.JsonVaultStore
@@ -156,6 +158,7 @@ import app.lekto.settings.ANKI_SETTINGS_BACK_TAG
 import app.lekto.settings.ANKI_SETTINGS_TITLE_TAG
 import app.lekto.settings.API_KEY_FIELD_TAG
 import app.lekto.settings.APPEARANCE_LINK_TAG
+import app.lekto.settings.APPEARANCE_TITLE_TAG
 import app.lekto.settings.APP_LANGUAGE_BACK_TAG
 import app.lekto.settings.APP_LANGUAGE_LINK_TAG
 import app.lekto.settings.ATTRIBUTION_BACK_TAG
@@ -163,6 +166,8 @@ import app.lekto.settings.ATTRIBUTION_LINK_TAG
 import app.lekto.settings.GUIDE_LINK_TAG
 import app.lekto.settings.LANGUAGES_LINK_TAG
 import app.lekto.settings.LEKTO_SOURCE_URL
+import app.lekto.settings.MASTERY_COLOURS_BACK_TAG
+import app.lekto.settings.MASTERY_COLOURS_LINK_TAG
 import app.lekto.settings.MODEL_FIELD_TAG
 import app.lekto.settings.PROVIDER_CONNECT_TAG
 import app.lekto.settings.PROVIDER_PICKER_TAG
@@ -185,6 +190,7 @@ import app.lekto.settings.ankiCardsOptionTag
 import app.lekto.settings.ankiInstallLinkTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
+import app.lekto.settings.masteryColoursHexTag
 import app.lekto.testkit.FakeAnkiBridge
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.FakeDifficultyFiles
@@ -198,6 +204,7 @@ import app.lekto.testkit.InMemoryLanguageCatalog
 import app.lekto.testkit.InMemoryLanguageSettingsStore
 import app.lekto.testkit.InMemoryLibrary
 import app.lekto.testkit.InMemoryLlmSettingsStore
+import app.lekto.testkit.InMemoryMasteryPaletteStore
 import app.lekto.testkit.InMemoryReaderLevels
 import app.lekto.testkit.InMemoryReadingPreferencesStore
 import app.lekto.testkit.InMemoryRemoteIndexStore
@@ -498,6 +505,27 @@ class AppSemanticsTest {
         // paper: choosing one writes through and marks it, with no toast (ADR-0036).
         assertEquals(AppTheme.DARK, appTheme.load())
         onNodeWithTag(appearanceOptionTag(AppTheme.DARK)).assertIsSelected()
+    }
+
+    @Test
+    fun theMasteryColoursScreenWritesAColourAndTheAppearanceSummaryFollows() = runComposeUiTest {
+        val palette = InMemoryMasteryPaletteStore()
+        setContent { App(environment(InMemoryLibrary(), masteryPalette = palette), systemInDarkTheme = false) }
+
+        tapSection(ShellSection.SETTINGS)
+        onNodeWithTag(APPEARANCE_LINK_TAG).performScrollTo().performClick()
+        onNodeWithText("Default colours").performScrollTo().assertIsDisplayed()
+        onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
+
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#123456")
+
+        // The store is the truth, and the whole palette follows it at once (ADR-0068).
+        assertEquals("#123456", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN))
+
+        onNodeWithTag(MASTERY_COLOURS_BACK_TAG).performClick()
+        onNodeWithTag(APPEARANCE_TITLE_TAG).assertIsDisplayed()
+        onNodeWithText("Your colours").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -3008,6 +3036,7 @@ internal fun environment(
     systemLanguage: String? = null,
     readingPreferences: ReadingPreferencesStore? = null,
     appTheme: AppThemeStore? = null,
+    masteryPalette: MasteryPaletteStore? = null,
     lemmas: LemmaLookup = LemmaLookup.None,
     secrets: SecretStore? = null,
     llm: LlmServices? = null,
@@ -3041,6 +3070,7 @@ internal fun environment(
         systemLanguage = systemLanguage,
         readingPreferences = readingPreferences,
         appTheme = appTheme,
+        masteryPalette = masteryPalette,
         pickFile = pickFile,
         dictionary = dictionary,
         languages = languages,

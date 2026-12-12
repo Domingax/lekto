@@ -88,17 +88,36 @@ class AppearanceScreenSemanticsTest {
         compose.onNodeWithText("Sombre").assertIsDisplayed()
     }
 
+    @Test
+    fun `the mastery colours row opens the editor on Android`() {
+        var opened = false
+        compose.setContent {
+            Appearance(
+                AppTheme.SYSTEM,
+                AppearanceActions(onOpenMasteryColours = { opened = true }),
+                hasMasteryColours = true,
+            )
+        }
+
+        compose.onNodeWithText("Your colours").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
+
+        assertTrue(opened)
+    }
+
     @Composable
     private fun Appearance(
         current: AppTheme,
         actions: AppearanceActions = AppearanceActions(),
         texts: AppTexts? = null,
+        hasMasteryColours: Boolean = false,
     ) {
         val screen: @Composable () -> Unit = {
             AppearanceScreen(
                 current = current,
                 actions = actions,
                 modifier = Modifier.size(width = 360.dp, height = 640.dp),
+                hasMasteryColours = hasMasteryColours,
             )
         }
         MaterialTheme {
