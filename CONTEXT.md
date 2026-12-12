@@ -481,8 +481,8 @@ _Avoid_: Local model, on-device model, embedded AI
 **Memory floor**:
 The device memory below which the **Offline translator** is shown but not offered,
 because the model could not run there. It is compared with the platform's reported
-total memory, not the number printed on the phone's box, and the interface states the
-requirement in the round figure a reader recognizes — a phone with 6 GB of memory.
+total memory, not the number printed on the device's box, and the interface states the
+requirement in the round figure a reader recognizes — a device with 5 GB of memory.
 _Avoid_: Minimum RAM, device requirement
 
 **Translation shortcut**:

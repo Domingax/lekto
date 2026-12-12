@@ -63,10 +63,10 @@ data class TranslationModelActions(
  *
  * The card has exactly seven states and no pause, update or lifecycle sentence.
  * Its copy states only what changes the reader's choice — the model's size,
- * languages and licence, the room a download needs, and the phone's memory
+ * languages and licence, the room a download needs, and the device's memory
  * requirement — never how the download or the model works. A failed download is
  * "interrupted or damaged", never a fingerprint mismatch the reader cannot act
- * on; below the memory floor the card names the 6 GB phone the reader knows,
+ * on; below the memory floor the card names the 5 GB of memory the reader knows,
  * never a total they cannot see.
  */
 @Composable

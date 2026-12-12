@@ -135,7 +135,7 @@ class TranslationSettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theOfflineRowSaysThePhoneCannotRunTheModel() = runComposeUiTest {
+    fun theOfflineRowSaysTheDeviceCannotRunTheModel() = runComposeUiTest {
         translate(
             state = state(
                 modelState = OfflineModelState.BelowMemoryFloor(OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES),
@@ -144,7 +144,7 @@ class TranslationSettingsScreenSemanticsTest {
 
         onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
             .performScrollTo()
-            .assertTextContains("Not available on this phone")
+            .assertTextContains("Not available on this device")
         onNodeWithTag(TRANSLATION_OFFLINE_TAG).performScrollTo().assertIsNotEnabled()
     }
 
@@ -169,7 +169,7 @@ class TranslationSettingsScreenSemanticsTest {
             .performScrollTo()
             .assertHasNoClickAction()
             .assertTextContains("Offline translator")
-            .assertTextContains("Not available")
+            .assertTextContains("Not available on this device")
     }
 
     @Test

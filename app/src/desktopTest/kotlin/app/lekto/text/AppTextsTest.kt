@@ -145,6 +145,48 @@ class AppTextsTest {
         assertTrue("THE_PHRASE_TRANSLATED" !in names, "the answer reads after the engine line, with no label")
     }
 
+    /**
+     * The offline surfaces speak of a device, not a phone (issue #427): the same
+     * card, index and failure copy ships on the desktop and on Android, so the
+     * floor names the round 5 GB the reader recognizes and neither table says
+     * "phone" or "téléphone".
+     */
+    @Test
+    fun `the offline translator copy names a device and its 5 GB floor in both languages`() {
+        val english = appTextsFor("en")
+        val french = appTextsFor("fr")
+
+        val offlineKeys = listOf(
+            TextKey.OFFLINE_BELOW_FLOOR,
+            TextKey.TRANSLATION_INDEX_BELOW_FLOOR,
+            TextKey.TRANSLATION_INDEX_UNAVAILABLE,
+            TextKey.MODEL_BELOW_FLOOR,
+            TextKey.MODEL_BELOW_FLOOR_DETAIL,
+        )
+        offlineKeys.forEach { key ->
+            assertTrue("phone" !in english[key].lowercase(), "English $key still says phone: ${english[key]}")
+            assertTrue("téléphone" !in french[key].lowercase(), "French $key still says téléphone: ${french[key]}")
+        }
+
+        assertEquals(
+            "The offline translator needs a device with 5 GB of memory.",
+            english[TextKey.OFFLINE_BELOW_FLOOR],
+        )
+        assertEquals("Not available on this device", english[TextKey.TRANSLATION_INDEX_BELOW_FLOOR])
+        assertEquals("Not available on this device", english[TextKey.TRANSLATION_INDEX_UNAVAILABLE])
+        assertEquals("Unavailable on this device.", english[TextKey.MODEL_BELOW_FLOOR])
+        assertEquals("This needs a device with 5 GB of memory.", english[TextKey.MODEL_BELOW_FLOOR_DETAIL])
+
+        assertEquals(
+            "Le traducteur hors ligne nécessite un appareil avec 5 Go de mémoire.",
+            french[TextKey.OFFLINE_BELOW_FLOOR],
+        )
+        assertEquals("Indisponible sur cet appareil", french[TextKey.TRANSLATION_INDEX_BELOW_FLOOR])
+        assertEquals("Indisponible sur cet appareil", french[TextKey.TRANSLATION_INDEX_UNAVAILABLE])
+        assertEquals("Indisponible sur cet appareil.", french[TextKey.MODEL_BELOW_FLOOR])
+        assertEquals("Il faut un appareil avec 5 Go de mémoire.", french[TextKey.MODEL_BELOW_FLOOR_DETAIL])
+    }
+
     @Test
     fun `the two tables differ, so a language is a real choice`() {
         assertNotEquals(appTextsFor("en")[TextKey.LIBRARY], appTextsFor("fr")[TextKey.LIBRARY])

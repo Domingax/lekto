@@ -105,9 +105,8 @@ kotlin {
                 // point does.
                 implementation(project(":integrations:webdav"))
                 // The offline translator (spec #367; ticket #369): the Android
-                // engine adapter, wired here and only here. The module's JVM
-                // target reports EngineUnavailable, so desktop still compiles
-                // while it wires no offline engine.
+                // engine adapter, wired here. The JVM target is wired by the
+                // desktop composition root on the targets its artefact covers.
                 implementation(project(":integrations:offline-translation"))
             }
         }
@@ -117,6 +116,11 @@ kotlin {
             // (JDK-8058197): it sets the documented environment variable through
             // JNA before AWT reads it. See DesktopWindowManager.kt.
             implementation(libs.jna)
+            // The offline translator (spec #367; ticket #428): the desktop
+            // composition root wires the engine on the three targets its JVM
+            // artefact covers and gates macOS Intel and Linux arm64 out. The
+            // module is the only one allowed to name the runtime.
+            implementation(project(":integrations:offline-translation"))
             // The WebDAV sync driver (issue #28; ADR-0025): the desktop client is
             // the one composition root that owns a real sync target for now, so
             // the driver is wired here and contributes the settings screen's sync
@@ -279,6 +283,11 @@ compose.desktop {
             // desktop WebDAV transport (`java.net.http`), the desktop dictionary
             // reader and JDBC (`java.sql`), and JNA's `sun.misc.Unsafe` use
             // (`jdk.unsupported`) among the module graph's other references.
+            // `jdk.management` carries
+            // `com.sun.management.OperatingSystemMXBean`, which the desktop
+            // composition root reads for the **Memory floor**; without it the
+            // packaged image casts the factory's bean to null and treats every
+            // machine as above the floor (ticket #428).
             modules(
                 "jdk.accessibility",
                 "java.instrument",
@@ -286,6 +295,7 @@ compose.desktop {
                 "java.net.http",
                 "java.sql",
                 "jdk.javadoc",
+                "jdk.management",
                 "jdk.unsupported",
             )
             windows {

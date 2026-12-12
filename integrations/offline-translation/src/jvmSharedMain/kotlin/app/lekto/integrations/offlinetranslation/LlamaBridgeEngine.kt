@@ -2,21 +2,17 @@ package app.lekto.integrations.offlinetranslation
 
 import com.llamatik.core.platform.GenStream
 import com.llamatik.core.platform.LlamaBridge
-import java.io.File
 
 /**
- * The Android engine: the only file in the repository that names the Llamatik
- * runtime (MIT). Everything it exposes is behind [Engine], so the adapter and
- * its tests know nothing about the engine (ticket #369).
+ * The engine bridge, shared by Android and the desktop JVM (tickets #369, #426):
+ * the only file in the repository that names the Llamatik runtime (MIT). Each
+ * target supplies its own Llamatik artefact, and everything here is behind
+ * [Engine], so the adapter and its tests know nothing about the runtime.
  *
  * Llamatik is process-global static state, so the adapter serialises calls and
  * cancels through [LlamaBridge.nativeCancelGenerate]. The generation parameters
  * are the ones the prototype measured on a 6 GB Pixel 6a (#368).
  */
-internal actual fun platformEngine(): Engine? = LlamaBridgeEngine()
-
-internal actual fun modelFileExists(path: String): Boolean = File(path).isFile
-
 internal class LlamaBridgeEngine : Engine {
 
     override fun load(path: String): Boolean {
