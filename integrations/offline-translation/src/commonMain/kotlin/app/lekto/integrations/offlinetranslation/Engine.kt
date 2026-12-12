@@ -4,8 +4,9 @@ package app.lekto.integrations.offlinetranslation
  * The engine behind the **Offline translator** port, reduced to the four calls
  * the adapter needs (ticket #369). It exists so the adapter's mapping — prompt,
  * event order, cancellation, release — is proved against a fake in `jvmTest`
- * without the 1.26 GB model; the only production implementation is the Android
- * `LlamaBridgeEngine`, and it is the only file that names the engine.
+ * without the 1.26 GB model; the production implementation is [LlamaBridgeEngine],
+ * shared by the Android and desktop targets, and it is the only file that names
+ * the engine.
  */
 internal interface Engine {
 

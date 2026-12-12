@@ -2,3 +2,6 @@
 # so the golden proves the parser normalises CRLF rather than the checkout
 # laundering it first. See `core/src/commonTest/resources/txt/README.md`.
 core/src/commonTest/resources/txt/*.txt -text
+
+# The native smoke fixture is a binary GGUF; never let git rewrite its bytes.
+*.gguf binary
