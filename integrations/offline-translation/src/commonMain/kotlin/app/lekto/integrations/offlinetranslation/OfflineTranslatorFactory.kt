@@ -27,7 +27,7 @@ fun offlineTranslator(
     dispatcher = dispatcher,
 )
 
-/** This platform's engine, or `null` when it has none (desktop at launch). */
+/** This platform's engine, or `null` when its artefacts do not cover the host. */
 internal expect fun platformEngine(): Engine?
 
 /** Whether [path] names a model file; availability must never load it. */

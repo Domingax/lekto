@@ -53,6 +53,7 @@ fun main() {
         val pronouncer = remember { JvmPronouncer() }
         val secrets = remember { desktopSecretStore() }
         val llm = remember { desktopLlm() }
+        val offlineTranslation = remember { desktopOfflineTranslation() }
         val sync = remember { desktopSync() }
         // The desktop "the app came back" signal (issue #121): a shared flow the
         // window's focus listener raises, so sync runs when the user returns to the
@@ -115,6 +116,7 @@ fun main() {
                     vaultTransfer = vaultTransfer,
                     secrets = secrets,
                     llm = llm,
+                    offlineTranslation = offlineTranslation,
                     sync = sync,
                     onResume = resumes,
                 ),

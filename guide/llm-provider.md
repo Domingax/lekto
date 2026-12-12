@@ -72,11 +72,13 @@ reads **Unavailable on this device.** and offers no download, while the row unde
 Translation reads **Not available on this device**; the model could not run there. Word lookup is untouched: a single word still comes from the
 **Dictionary pack**.
 
-The offline translator ships on Android first. On the desktop, **Settings →
-Translation** still shows the segmented control and the provider row, but the
-offline row is inert and reads **Not available on this device**, and no model can be
-downloaded; use your **LLM provider** or the translation shortcut there. See
-[Lekto on the desktop](/desktop).
+The **Offline translator** is offered on Android and on the desktop client's
+**Linux x86-64, Windows x86-64 and macOS arm64** builds. A **macOS Intel** Mac and
+a Linux arm64 source build cannot load the engine runtime this build ships: there
+**Settings → Translation** still shows the segmented control and the provider row,
+but the offline row is inert and reads **Not available on this device**, and no
+model can be downloaded; use your **LLM provider** or the translation shortcut
+there. See [Lekto on the desktop](/desktop).
 
 Installing the model for the first time selects the **Offline translator** for
 you; after that your own choice is kept. Deleting the model hands answering back

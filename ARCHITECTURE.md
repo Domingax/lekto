@@ -43,6 +43,10 @@ tools/catalogue     (standalone)
 - Only `integrations/offline-translation` names the on-device engine
   (`com.llamatik`; the Android AAR for `androidMain`, the JVM artefact for
   `jvmMain`); an architecture rule fails any other module that declares it.
+- Both composition roots wire the adapter: Android unconditionally, and desktop
+  only on Linux x86-64, Windows x86-64 and macOS arm64. On macOS Intel and Linux
+  arm64 the desktop root wires no offline services at all, so the screen keeps its
+  honest unavailable state (ADR-0067).
 - Only `app` may depend on an integration in production; it is the composition
   root. `testkit` may depend on one for the shared fakes it hosts, under
   `testkit`'s own test-only scope, and that edge never reaches the shipped app.

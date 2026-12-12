@@ -35,6 +35,15 @@ class DesktopEngineSupportTest {
     }
 
     @Test
+    fun `the public gate exposes the same matrix to the composition root`() {
+        assertEquals(true, isOfflineTranslationSupported("Linux", "amd64"))
+        assertEquals(true, isOfflineTranslationSupported("Windows 11", "amd64"))
+        assertEquals(true, isOfflineTranslationSupported("Mac OS X", "aarch64"))
+        assertEquals(false, isOfflineTranslationSupported("Mac OS X", "x86_64"))
+        assertEquals(false, isOfflineTranslationSupported("Linux", "aarch64"))
+    }
+
+    @Test
     fun `reports macOS Intel unavailable`() {
         assertEquals(false, DesktopEngineSupport.isCovered("Mac OS X", "x86_64"))
         assertNull(DesktopEngineSupport.engineFor("Mac OS X", "x86_64"))
