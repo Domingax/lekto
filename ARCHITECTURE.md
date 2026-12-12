@@ -11,7 +11,7 @@ data lives in the **Vault** on the device (ADR-0002).
 | `core` | The domain: vault, records, merge, tokenisation, word identity, vocabulary, import and library, sync engine, parsers, dictionary-pack reader. Production code depends on no other Lekto module. |
 | `testkit` | Contract suites and in-memory fakes for the other modules' tests. Test-scoped; never production. |
 | `integrations/webdav` | The WebDAV sync driver (JVM and Android) behind one `WebDavTransport` seam. |
-| `integrations/anki` | The outbound Anki bridge and its pure note mapping, behind one `AnkiBridge` port (Android first; desktop unavailable until AnkiConnect). |
+| `integrations/anki` | The outbound Anki bridge and its pure note mapping, behind one `AnkiBridge` port: AnkiDroid's provider on Android, AnkiConnect's local HTTP API on desktop. |
 | `integrations/offline-translation` | The on-device translation engine adapter behind `core`'s `OfflineTranslator` port (Android first; desktop reports the engine unavailable). |
 | `app` | The Compose Multiplatform application (Android + desktop). |
 | `tools/dictionaries` | The standalone dictionary-pack pipeline and sample catalogue. |

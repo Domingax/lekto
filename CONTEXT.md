@@ -146,9 +146,10 @@ _Avoid_: Password, token
 
 **Anki**:
 The external spaced-repetition application the reader already uses, reached on
-Android through AnkiDroid's local `ContentProvider` API. A one-way sink: Lekto
-sends a saved word, Anki owns the note, its cards, its scheduling and its sync,
-and no Anki state comes back into Lekto (ADR-0054).
+Android through AnkiDroid's local `ContentProvider` API and on desktop through a
+local AnkiConnect add-on. A one-way sink: Lekto sends a saved word, Anki owns the
+note, its cards, its scheduling and its sync, and no Anki state comes back into
+Lekto (ADR-0054, ADR-0067).
 _Avoid_: SRS, review app, flashcard app
 
 **Deck**:
