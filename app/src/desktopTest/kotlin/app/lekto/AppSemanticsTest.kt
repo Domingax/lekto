@@ -4,6 +4,9 @@ package app.lekto
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -254,6 +258,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -508,24 +513,46 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun theMasteryColoursScreenWritesAColourAndTheAppearanceSummaryFollows() = runComposeUiTest {
+    fun theMasteryColoursScreenWritesAColourAndThePaletteFollowsOnTheReader() = runComposeUiTest {
         val palette = InMemoryMasteryPaletteStore()
-        setContent { App(environment(InMemoryLibrary(), masteryPalette = palette), systemInDarkTheme = false) }
+        val vocabulary = inMemoryVocabulary()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent {
+            App(
+                environment(library, vocabulary = vocabulary, masteryPalette = palette),
+                systemInDarkTheme = false,
+            )
+        }
 
         tapSection(ShellSection.SETTINGS)
         onNodeWithTag(APPEARANCE_LINK_TAG).performScrollTo().performClick()
         onNodeWithText("Default colours").performScrollTo().assertIsDisplayed()
         onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
 
-        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
-        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#123456")
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performScrollTo().performTextClearance()
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performTextInput("#C81E7A")
 
         // The store is the truth, and the whole palette follows it at once (ADR-0068).
-        assertEquals("#123456", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN))
+        assertEquals("#C81E7A", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.FAMILIAR))
 
-        onNodeWithTag(MASTERY_COLOURS_BACK_TAG).performClick()
+        onNodeWithTag(MASTERY_COLOURS_BACK_TAG).performScrollTo().performClick()
         onNodeWithTag(APPEARANCE_TITLE_TAG).assertIsDisplayed()
         onNodeWithText("Your colours").performScrollTo().assertIsDisplayed()
+
+        // A colour edited in Appearance reaches a real mastery surface: save a word
+        // as Familiar in the reader and its own lookup chip is painted in that colour.
+        tapSection(ShellSection.LIBRARY)
+        openBook()
+        tapWord("On")
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertTrue(
+            onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).captureToImage().containsColour(ChosenMasteryColour),
+            "the reader's Familiar chip must be painted with the colour chosen in Appearance",
+        )
     }
 
     @Test
@@ -3014,6 +3041,25 @@ private fun difficultyServices(): DifficultyServices {
         )
     }
 }
+
+/** The colour the journey test chooses for **Familiar**: a magenta no shipped ramp paints. */
+private val ChosenMasteryColour = Color(0xFFC81E7A)
+
+/** Whether [this] capture paints [colour] anywhere, within the capture's rounding. */
+private fun ImageBitmap.containsColour(colour: Color): Boolean {
+    val pixels = toPixelMap()
+    return (0 until pixels.width).any { x ->
+        (0 until pixels.height).any { y ->
+            val pixel = pixels[x, y]
+            abs(pixel.red - colour.red) <= COLOUR_TOLERANCE &&
+                abs(pixel.green - colour.green) <= COLOUR_TOLERANCE &&
+                abs(pixel.blue - colour.blue) <= COLOUR_TOLERANCE
+        }
+    }
+}
+
+/** Two 8-bit channels' worth of slack for the capture's rounding. */
+private const val COLOUR_TOLERANCE = 2f / 255f
 
 @Suppress("LongParameterList") // The environment's inputs are independent; a bundle would only hide that.
 internal fun environment(

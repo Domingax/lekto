@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
-import app.lekto.reader.LocalMasteryPalette
 import app.lekto.reader.readerColorOr
+import app.lekto.reader.rememberMasteryRamp
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.FeedbackInk
@@ -271,8 +271,7 @@ private fun Mastery(level: MasteryLevel, key: WordKey) {
         horizontalArrangement = Arrangement.spacedBy(MASTERY_DOT_GAP),
     ) {
         val theme = MaterialTheme.colorScheme
-        val palette = LocalMasteryPalette.current
-        val ramp = remember(palette, theme) { palette.rampFor(theme) }
+        val ramp = rememberMasteryRamp()
         LevelDot(level.readerColorOr(theme.outline, ramp))
         Text(
             LocalAppTexts.current.masteryName(level),

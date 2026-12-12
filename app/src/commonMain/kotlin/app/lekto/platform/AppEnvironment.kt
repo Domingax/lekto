@@ -50,7 +50,8 @@ import kotlinx.coroutines.flow.emptyFlow
  * colours by and the lookup panel saves into (issue #22), the [readerLevels] the
  * reader declares per language and the [difficulty] table its words are banded by
  * (issue #64), the [secrets] store an
- * API key is kept in and never in the vault (issue #24; ADR-0021), the [lemmas]
+ * API key is kept in and never in the vault (issue #24; ADR-0021), the
+ * [masteryPalette] store the reader's own colours live in (ADR-0068), the [lemmas]
  * that give each word its identity, the [sync] services that reconcile the vault
  * with a WebDAV server (issue #28), and the [dispatcher] blocking work runs on.
  * Bundled so the root composable's signature stays small and grows in one named

@@ -57,9 +57,9 @@ measured ratio against that theme's paper.
 | 3 | learned | `#006B3C` · 6.2:1 | `#006538` · 6.2:1 | `#73E19A` · 11.5:1 |
 | 4 | known | normal text | normal text | normal text |
 
-Any two **coloured** levels must also clear a minimum **against each other**, not only the neighbours
-of the scale, because a page puts any two words side by side. The bar is **1.25:1**; the measured
-pairs are:
+In the **Default ramp**, any two **coloured** levels must also clear a minimum **against each
+other**, not only the neighbours of the scale, because a page puts any two words side by side. The
+bar is **1.25:1**; the measured pairs are:
 
 | Pair | Light | Sepia | Dark |
 | ---- | ----- | ----- | ---- |
@@ -934,8 +934,9 @@ highlighted table cell, and the text keeps air on every side. Hover is a hint, n
 press with a mouse still presses. `HandCursor.kt` (§10) is the one modifier that asks for the hand.
 
 Each wash is composited over its own paper and measured, not estimated. Interface ink is the
-paper's `onBackground`; the hues are §2.2's ramps. The bars are **4.5:1** for interface ink and
-**3:1** for a coloured word under a transient tint.
+paper's `onBackground`; the hues are §2.2's **Default ramp**s. The bars are **4.5:1** for interface
+ink and **3:1** for a shipped coloured word under a transient tint; the reader's own colours are
+exempt (ADR-0068).
 
 | Paper | Wash | Composite | Interface ink | Unknown | Recognized | Familiar | Learned |
 | ----- | ---- | --------- | ------------- | ------- | ---------- | -------- | ------- |
@@ -998,8 +999,9 @@ the page behind it.
 
 ## 9. Accessibility
 
-- **4.5:1** for any coloured word (§2.2), measured per theme, and **1.25:1** between any two
-  coloured levels — a page puts any two words side by side, not only the neighbours of the scale.
+- **4.5:1** for any coloured word of the shipped **Default ramp** (§2.2), measured per theme, and
+  **1.25:1** between any two of its coloured levels — a page puts any two words side by side, not
+  only the neighbours of the scale. The reader's own colours are exempt (ADR-0068).
 - A **non-colour indicator** for every highlighted level: the underline.
 - A **pale tint** behind a highlighted word on the daylight papers is the second cue; on Dark the
   lifted hues stand alone. The tint is tonal, not a pattern — a per-level pattern is the separate

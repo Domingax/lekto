@@ -36,5 +36,9 @@ internal fun masteryColoursHueTag(level: MasteryLevel): String = "mastery-colour
 /** The test tag on one level's hex field. */
 internal fun masteryColoursHexTag(level: MasteryLevel): String = "mastery-colours-hex-${level.name.lowercase()}"
 
+/** The test tag on one level's malformed-hex message. */
+internal fun masteryColoursHexErrorTag(level: MasteryLevel): String =
+    "mastery-colours-hex-error-${level.name.lowercase()}"
+
 /** The test tag on one level's `Reset this level`. */
 internal fun masteryColoursResetTag(level: MasteryLevel): String = "mastery-colours-reset-${level.name.lowercase()}"

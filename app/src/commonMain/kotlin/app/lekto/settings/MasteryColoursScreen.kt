@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,16 +111,16 @@ private fun Body(colours: Colours, actions: MasteryColoursActions) {
         LevelRows(colours, actions)
         Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
             PaperAction(
-                colours.paperHasChoices,
-                actions.onCopyToOtherPapers,
-                MASTERY_COLOURS_COPY_TAG,
-                texts[TextKey.MASTERY_COLOURS_COPY],
+                enabled = colours.paperHasChoices,
+                onClick = actions.onCopyToOtherPapers,
+                tag = MASTERY_COLOURS_COPY_TAG,
+                text = texts[TextKey.MASTERY_COLOURS_COPY],
             )
             PaperAction(
-                colours.paperHasChoices,
-                actions.onResetAll,
-                MASTERY_COLOURS_RESET_ALL_TAG,
-                texts[TextKey.MASTERY_COLOURS_RESET_ALL],
+                enabled = true,
+                onClick = actions.onResetAll,
+                tag = MASTERY_COLOURS_RESET_ALL_TAG,
+                text = texts[TextKey.MASTERY_COLOURS_RESET_ALL],
             )
         }
     }
@@ -148,6 +150,7 @@ private fun Preview(colours: Colours) {
     ) {
         Text(
             text = masteryPreviewSentence(LocalAppTexts.current, colours.ramp, paper.onBackground),
+            color = paper.onBackground,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = colours.textSize.sp,
                 lineHeight = (colours.textSize * PREVIEW_LEADING_RATIO).sp,
@@ -213,7 +216,7 @@ private fun LevelEditor(level: MasteryLevel, colours: Colours, actions: MasteryC
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.weight(1f)) {
-            HexField(level, colours.hexOf(level), actions.onChooseColour)
+            HexField(level, colours.hexOf(level)) { hex -> actions.onChooseColour(level, hex) }
         }
         MasteryColourPicker(
             level = level,
@@ -262,24 +265,39 @@ private fun Swatch(colour: Color, modifier: Modifier = Modifier) {
  * stays in the field as typed and saves nothing, so a typo never changes a colour.
  */
 @Composable
-private fun HexField(level: MasteryLevel, current: String, onChoose: (MasteryLevel, String) -> Unit) {
+private fun HexField(level: MasteryLevel, current: String, onChoose: (String) -> Unit) {
     var typed by remember(level, current) { mutableStateOf(current) }
-    FormField(
-        value = typed,
-        onValueChange = { next ->
-            val canonical = masteryHexOrNull(next)
-            typed = canonical ?: next
-            if (canonical != null) onChoose(level, canonical)
-        },
-        label = LocalAppTexts.current[TextKey.MASTERY_COLOURS_HEX],
-        modifier = Modifier.fillMaxWidth().testTag(masteryColoursHexTag(level)),
-    )
+    val texts = LocalAppTexts.current
+    val errorText = texts[TextKey.MASTERY_COLOURS_HEX_INVALID]
+    val malformed = typed.isNotEmpty() && masteryHexOrNull(typed) == null
+    Column {
+        FormField(
+            value = typed,
+            onValueChange = { next ->
+                val canonical = masteryHexOrNull(next)
+                typed = canonical ?: next
+                if (canonical != null) onChoose(canonical)
+            },
+            label = texts[TextKey.MASTERY_COLOURS_HEX],
+            modifier = Modifier.fillMaxWidth().testTag(masteryColoursHexTag(level))
+                .semantics { if (malformed) error(errorText) },
+        )
+        if (malformed) {
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag(masteryColoursHexErrorTag(level)),
+            )
+        }
+    }
 }
 
 /**
  * One paper-wide action — `Same colours on the other papers` or `Reset all`: a
  * quiet text action when there is something to do, and the same words muted when
- * not, because there is nothing to copy or clear.
+ * not. Only the copy is muted without choices; `Reset all` is always offered,
+ * because resetting a paper that has none is a harmless no-op.
  */
 @Composable
 private fun PaperAction(enabled: Boolean, onClick: () -> Unit, tag: String, text: String) {
@@ -301,15 +319,15 @@ private fun PaperAction(enabled: Boolean, onClick: () -> Unit, tag: String, text
 private fun Colours.isChosen(level: MasteryLevel): Boolean = choices.colourOf(paper, level) != null
 
 /** The level's current colour as the reader sees it: their choice, or the paper's **Default ramp**. */
-private fun Colours.hexOf(level: MasteryLevel): String =
-    choices.colourOf(paper, level) ?: level.readerColor(ramp).toMasteryHex()
+private fun Colours.colourOf(level: MasteryLevel): Color =
+    choices.colourOf(paper, level)?.let(::masteryColourOrNull) ?: level.readerColor(ramp)
 
-/** [hexOf] as a colour: what the row paints and what the picker starts from. */
-private fun Colours.colourOf(level: MasteryLevel): Color = masteryColourOrNull(hexOf(level)) ?: level.readerColor(ramp)
+/** [colourOf] as the field shows it, in the uppercase `#RRGGBB` the document stores. */
+private fun Colours.hexOf(level: MasteryLevel): String = colourOf(level).toMasteryHex()
 
 /** Whether any highlighted level carries the reader's own colour on this paper. */
 private val Colours.paperHasChoices: Boolean
-    get() = MasteryLevel.entries.any { level -> level.highlighted && isChosen(level) }
+    get() = choices.hasChoices(paper)
 
 /** The sample's leading, as a multiple of the reader's size. */
 private const val PREVIEW_LEADING_RATIO = 1.4f

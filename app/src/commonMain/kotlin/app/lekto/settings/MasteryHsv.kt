@@ -2,7 +2,6 @@ package app.lekto.settings
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import app.lekto.reader.masteryColourOrNull
 import app.lekto.reader.toMasteryHex
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -67,9 +66,6 @@ internal fun MasteryHsv.toMasteryColour(): Color {
 
 /** This model's colour as the opaque uppercase `#RRGGBB` the palette stores. */
 internal fun MasteryHsv.toMasteryHex(): String = toMasteryColour().toMasteryHex()
-
-/** The model [input] names under the hex contract, or `null` when it is unreadable. */
-internal fun masteryHsvOf(input: String): MasteryHsv? = masteryColourOrNull(input)?.toMasteryHsv()
 
 /** One 8-bit channel of [argb], as a share of full intensity. */
 private fun channel(argb: Int, shift: Int): Float = ((argb shr shift) and CHANNEL_MASK) / CHANNEL_MAX

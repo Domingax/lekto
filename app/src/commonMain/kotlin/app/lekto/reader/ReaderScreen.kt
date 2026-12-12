@@ -163,8 +163,7 @@ fun ReaderScreen(
     // reader's own colour for a level repaints the page without the page reading a
     // store.
     val theme = MaterialTheme.colorScheme
-    val palette = LocalMasteryPalette.current
-    val mastery = remember(palette, theme) { palette.rampFor(theme) }
+    val mastery = rememberMasteryRamp()
     val styles = remember(document.preferences, theme, mastery) {
         ReaderStyles.of(document.preferences, theme, mastery)
     }

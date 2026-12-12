@@ -9,6 +9,7 @@ import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.theme.AppTheme
+import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.language.LanguageSettingsController
 import app.lekto.offline.OfflineTranslationController
 import app.lekto.reader.MasteryPaletteController
@@ -272,7 +273,8 @@ internal fun AppearanceDestination(session: SettingsSession, navigation: Setting
     val texts = LocalAppTexts.current
     AppearanceScreen(
         current = session.appTheme?.theme ?: AppTheme.DEFAULT,
-        hasMasteryColours = hasMasteryColours(session, activePaper()),
+        hasMasteryColours = (session.masteryPalette?.choices ?: MasteryPaletteChoices.None)
+            .hasChoices(activePaper()),
         actions = AppearanceActions(
             onSelect = { chosen -> chooseTheme(session.appTheme, chosen, announce, texts) },
             onOpenMasteryColours = navigation.onOpenMasteryColours,

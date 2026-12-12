@@ -5,7 +5,6 @@ import app.lekto.reader.masteryColourOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -71,18 +70,6 @@ class MasteryHsvTest {
         assertEquals("#FF0000", MasteryHsv(0f, 2f, 2f).toMasteryHex())
         assertEquals("#FFFFFF", MasteryHsv(0f, -1f, 1f).toMasteryHex())
         assertEquals("#000000", MasteryHsv(0f, 1f, -1f).toMasteryHex())
-    }
-
-    @Test
-    fun theHexContractFeedsTheModelAndRefusesUnreadableInput() {
-        assertHsv(MasteryHsv(217.565f, 0.927f, 0.486f), assertNotNull(masteryHsvOf("#09347C")))
-        assertHsv(MasteryHsv(217.565f, 0.927f, 0.486f), assertNotNull(masteryHsvOf("#09347c")))
-        assertHsv(MasteryHsv(217.565f, 0.927f, 0.486f), assertNotNull(masteryHsvOf("09347C")))
-
-        assertNull(masteryHsvOf("#09347CFF"))
-        assertNull(masteryHsvOf("#09347"))
-        assertNull(masteryHsvOf(""))
-        assertNull(masteryHsvOf("not-a-colour"))
     }
 
     private fun assertHsv(expected: MasteryHsv, actual: MasteryHsv) {

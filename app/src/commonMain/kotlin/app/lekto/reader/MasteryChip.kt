@@ -67,8 +67,7 @@ fun MasteryChip(
     compact: Boolean = false,
 ) {
     val theme = MaterialTheme.colorScheme
-    val palette = LocalMasteryPalette.current
-    val ramp = remember(palette, theme) { palette.rampFor(theme) }
+    val ramp = rememberMasteryRamp()
     val colour = level?.readerColorOr(theme.outline, ramp) ?: theme.outline
     val marked = modifier.semantics { this.selected = selected }
     if (compact) {

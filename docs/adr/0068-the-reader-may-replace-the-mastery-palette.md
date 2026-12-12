@@ -87,8 +87,9 @@ follows the device. Export and import stay available if sharing is ever asked fo
 reader's palette, and §7.6 describes the **Mastery colours** screen. ADR-0036
 gains an update. The guide's mastery-colouring page tells the reader the colours
 can be changed. A new app-private document joins `app-theme.json` under
-`settings/`, and `MasteryPalette.of(theme)` gains the reader's overrides on top of
-the shipped ramp.
+`settings/`, and `MasteryPalette.of(theme, choices)` resolves the reader's
+overrides on top of the shipped ramp while `MasteryPalette.of(theme)` remains the
+**Default ramp** itself.
 
 Should an unreadable page ever be reported as a defect, the answer is reset, not a
 warning: the shipped ramp is one tap away from every level.

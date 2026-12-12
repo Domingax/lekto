@@ -82,11 +82,29 @@ class MasteryPaletteChoicesTest :
 
             choices.colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN) shouldBe "#111111"
             choices.colourOf(AppTheme.LIGHT, MasteryLevel.LEARNED) shouldBe "#333333"
-            AppTheme.entries.filter { it != AppTheme.LIGHT }.forEach { other ->
+            listOf(AppTheme.DARK, AppTheme.SEPIA).forEach { other ->
                 choices.colourOf(other, MasteryLevel.UNKNOWN) shouldBe "#111111"
                 choices.colourOf(other, MasteryLevel.LEARNED) shouldBe "#333333"
             }
             choices.colourOf(AppTheme.DARK, MasteryLevel.FAMILIAR) shouldBe null
+            // System is the platform's choice, never a paper a level can be stored against.
+            choices.colourOf(AppTheme.SYSTEM, MasteryLevel.UNKNOWN) shouldBe null
+        }
+
+        test("a stored colour is canonicalised on read and on write") {
+            val chosen = MasteryPaletteChoices.None.choosing(AppTheme.LIGHT, MasteryLevel.UNKNOWN, "#abcdef")
+            val stored = MasteryPaperChoices(unknown = "#0a0b0c")
+
+            chosen.colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN) shouldBe "#ABCDEF"
+            stored.colourOf(MasteryLevel.UNKNOWN) shouldBe "#0A0B0C"
+        }
+
+        test("an unreadable stored colour reads as no choice") {
+            val paper = MasteryPaperChoices(unknown = "not-a-colour", recognized = "#12345678")
+
+            paper.colourOf(MasteryLevel.UNKNOWN) shouldBe null
+            paper.colourOf(MasteryLevel.RECOGNIZED) shouldBe null
+            paper.isEmpty shouldBe true
         }
 
         test("copying a paper with no choices copies nothing") {

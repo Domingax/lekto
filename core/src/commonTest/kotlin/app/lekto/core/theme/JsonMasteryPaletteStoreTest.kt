@@ -44,6 +44,31 @@ class JsonMasteryPaletteStoreTest :
             JsonMasteryPaletteStore(InMemoryVaultFileSystem()).load() shouldBe MasteryPaletteChoices.None
         }
 
+        test("a mixed-case document reads as the uppercase the screen shows") {
+            val files = InMemoryVaultFileSystem()
+            files.writeAtomically(
+                JsonMasteryPaletteStore.PATH,
+                """{"papers":{"LIGHT":{"unknown":"#abcdef"}}}""".encodeToByteArray(),
+            )
+
+            val choices = JsonMasteryPaletteStore(files).load()
+
+            choices.colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN) shouldBe "#ABCDEF"
+        }
+
+        test("an unreadable stored colour reads as no choice") {
+            val files = InMemoryVaultFileSystem()
+            files.writeAtomically(
+                JsonMasteryPaletteStore.PATH,
+                """{"papers":{"LIGHT":{"unknown":"not-a-colour"}}}""".encodeToByteArray(),
+            )
+
+            val choices = JsonMasteryPaletteStore(files).load()
+
+            choices.colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN) shouldBe null
+            choices.isEmpty shouldBe true
+        }
+
         test("a corrupt document reads as no choices") {
             val files = InMemoryVaultFileSystem()
             files.writeAtomically(JsonMasteryPaletteStore.PATH, "{ not a palette".encodeToByteArray())

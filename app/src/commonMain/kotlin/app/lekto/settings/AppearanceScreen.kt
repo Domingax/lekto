@@ -82,9 +82,9 @@ data class AppearanceActions(
 @Composable
 fun AppearanceScreen(
     current: AppTheme,
+    hasMasteryColours: Boolean,
     actions: AppearanceActions,
     modifier: Modifier = Modifier,
-    hasMasteryColours: Boolean = false,
 ) {
     val texts = LocalAppTexts.current
     Column(

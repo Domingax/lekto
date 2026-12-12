@@ -521,23 +521,42 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun theMasteryColoursScreenWritesAColourAndTheAppearanceSummaryFollows() {
+    fun theMasteryColoursScreenWritesAColourAndTheReaderFollowsIt() {
         val palette = InMemoryMasteryPaletteStore()
-        compose.setContent { App(environment(InMemoryLibrary(), masteryPalette = palette), systemInDarkTheme = false) }
+        val vocabulary = inMemoryVocabulary()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent {
+            App(
+                environment(library, vocabulary = vocabulary, masteryPalette = palette),
+                systemInDarkTheme = false,
+            )
+        }
 
         compose.tapSection(ShellSection.SETTINGS)
         compose.onNodeWithTag(APPEARANCE_LINK_TAG).performScrollTo().performClick()
         compose.onNodeWithText("Default colours").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
 
-        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
-        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#123456")
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performScrollTo().performTextClearance()
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performTextInput("#C81E7A")
 
-        assertEquals("#123456", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.UNKNOWN))
+        assertEquals("#C81E7A", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.FAMILIAR))
 
-        compose.onNodeWithTag(MASTERY_COLOURS_BACK_TAG).performClick()
+        compose.onNodeWithTag(MASTERY_COLOURS_BACK_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(APPEARANCE_TITLE_TAG).assertIsDisplayed()
         compose.onNodeWithText("Your colours").performScrollTo().assertIsDisplayed()
+
+        // The colour edited in Appearance reaches the reader: the word saved as
+        // Familiar there is painted from the same palette (the desktop lane reads
+        // the painted pixel; Robolectric's window capture cannot).
+        compose.tapSection(ShellSection.LIBRARY)
+        compose.openBook()
+        compose.tapFirstWord()
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("#C81E7A", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.FAMILIAR))
     }
 
     @Test

@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  * A choice is a **per-level override**, not a copy of the paper's four colours,
  * so a later retune of a shipped hue still reaches every level the reader never
  * changed. **Known** is normal text and can carry no choice at all: the map is
- * keyed by [AppTheme] and the paper by [MasteryLevel], and [colourOf] answers
+ * keyed by [AppTheme] and each paper by [MasteryLevel], and [colourOf] answers
  * `null` for it.
  *
  * The colours are opaque `#RRGGBB` strings rather than UI colour values,
@@ -52,13 +52,19 @@ data class MasteryPaletteChoices(private val papers: Map<AppTheme, MasteryPaperC
      * nothing, so the palette is unchanged.
      */
     fun copyToOtherPapers(theme: AppTheme): MasteryPaletteChoices {
-        val chosen = papers[theme] ?: return this
-        val others = AppTheme.entries.filter { other -> other != theme }
+        val chosen = papers[theme]?.takeUnless { paper -> paper.isEmpty }?.canonicalised() ?: return this
+        // Only the three papers exist; SYSTEM is the platform's choice, never a paper
+        // a level can be stored against.
+        val others = AppTheme.entries.filter { other -> other != AppTheme.SYSTEM && other != theme }
         return MasteryPaletteChoices(papers + others.associateWith { chosen })
     }
 
+    /** Whether any highlighted level on [theme]'s paper carries the reader's own colour. */
+    fun hasChoices(theme: AppTheme): Boolean =
+        MasteryLevel.entries.any { level -> level.highlighted && colourOf(theme, level) != null }
+
     /** Whether no level on any paper carries a choice, so every ramp is the shipped one. */
-    val isEmpty: Boolean get() = papers.isEmpty()
+    val isEmpty: Boolean get() = papers.values.all { paper -> paper.isEmpty }
 
     /** Replaces one paper's choices, dropping the paper once it carries none. */
     private fun withPaper(theme: AppTheme, chosen: MasteryPaperChoices): MasteryPaletteChoices =
@@ -79,37 +85,67 @@ data class MasteryPaperChoices(
     val learned: String? = null,
 ) {
 
-    /** This paper's colour for [level], or `null` for its default. */
-    fun colourOf(level: MasteryLevel): String? = when (level) {
-        MasteryLevel.UNKNOWN -> unknown
-        MasteryLevel.RECOGNIZED -> recognized
-        MasteryLevel.FAMILIAR -> familiar
-        MasteryLevel.LEARNED -> learned
-        MasteryLevel.KNOWN -> null
-    }
+    /** This paper's colour for [level], or `null` for its default or an unreadable value. */
+    fun colourOf(level: MasteryLevel): String? = fields()[level]?.let(::canonicalHex)
 
-    /** This paper's choices with [level] replaced by [colour]; **Known** is untouched. */
-    fun choosing(level: MasteryLevel, colour: String): MasteryPaperChoices = when (level) {
-        MasteryLevel.UNKNOWN -> copy(unknown = colour)
-        MasteryLevel.RECOGNIZED -> copy(recognized = colour)
-        MasteryLevel.FAMILIAR -> copy(familiar = colour)
-        MasteryLevel.LEARNED -> copy(learned = colour)
-        MasteryLevel.KNOWN -> this
-    }
+    /**
+     * This paper's choices with [level] replaced by [colour], normalised to the
+     * uppercase `#RRGGBB` the document stores; **Known** and a malformed value are
+     * left untouched.
+     */
+    fun choosing(level: MasteryLevel, colour: String): MasteryPaperChoices =
+        replacing(level, canonicalHex(colour) ?: return this)
 
     /** This paper's choices with [level] back on its **Default ramp**. */
-    fun resetting(level: MasteryLevel): MasteryPaperChoices = when (level) {
-        MasteryLevel.UNKNOWN -> copy(unknown = null)
-        MasteryLevel.RECOGNIZED -> copy(recognized = null)
-        MasteryLevel.FAMILIAR -> copy(familiar = null)
-        MasteryLevel.LEARNED -> copy(learned = null)
-        MasteryLevel.KNOWN -> this
+    fun resetting(level: MasteryLevel): MasteryPaperChoices = replacing(level, null)
+
+    /** Whether this paper carries no readable choice, so every one of its levels is at its default. */
+    val isEmpty: Boolean
+        get() = fields().values.none { stored -> stored?.let(::canonicalHex) != null }
+
+    /** This paper with [level] set to [colour], or unchanged when [level] cannot carry one. */
+    private fun replacing(level: MasteryLevel, colour: String?): MasteryPaperChoices {
+        val fields = fields().toMutableMap()
+        if (level !in fields) return this
+        fields[level] = colour
+        return of(fields)
     }
 
-    /** Whether this paper carries no choice, so every one of its levels is at its default. */
-    val isEmpty: Boolean
-        get() = unknown == null && recognized == null && familiar == null && learned == null
+    /** The four highlighted levels' stored values, the one map the three accessors share. */
+    private fun fields(): Map<MasteryLevel, String?> = mapOf(
+        MasteryLevel.UNKNOWN to unknown,
+        MasteryLevel.RECOGNIZED to recognized,
+        MasteryLevel.FAMILIAR to familiar,
+        MasteryLevel.LEARNED to learned,
+    )
+
+    /** A paper built from [fields]; **Known** has no field because it carries no colour. */
+    private fun of(fields: Map<MasteryLevel, String?>): MasteryPaperChoices = MasteryPaperChoices(
+        unknown = fields[MasteryLevel.UNKNOWN],
+        recognized = fields[MasteryLevel.RECOGNIZED],
+        familiar = fields[MasteryLevel.FAMILIAR],
+        learned = fields[MasteryLevel.LEARNED],
+    )
 }
+
+/** This paper's readable values, so a copy can never carry a malformed one to another paper. */
+private fun MasteryPaperChoices.canonicalised(): MasteryPaperChoices = MasteryPaperChoices(
+    unknown = colourOf(MasteryLevel.UNKNOWN),
+    recognized = colourOf(MasteryLevel.RECOGNIZED),
+    familiar = colourOf(MasteryLevel.FAMILIAR),
+    learned = colourOf(MasteryLevel.LEARNED),
+)
+
+/** [colour] as the opaque uppercase `#RRGGBB` the document stores, or `null` when unreadable. */
+private fun canonicalHex(colour: String): String? {
+    val digits = colour.trim().removePrefix("#")
+    if (digits.length != HEX_DIGITS || !digits.all(Char::isHexDigit)) return null
+    return "#${digits.uppercase()}"
+}
+
+private const val HEX_DIGITS = 6
+
+private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
 /**
  * The app-private home of the reader's **Mastery palette** (ADR-0068), the seam

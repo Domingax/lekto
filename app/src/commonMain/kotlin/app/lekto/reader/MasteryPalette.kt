@@ -1,6 +1,9 @@
 package app.lekto.reader
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
@@ -39,6 +42,18 @@ fun interface MasteryPaletteSource {
  */
 val LocalMasteryPalette = staticCompositionLocalOf<MasteryPaletteSource> {
     MasteryPaletteSource { paper -> MasteryPalette.of(paper) }
+}
+
+/**
+ * The ramp the current paper is painted with, resolved once per palette and
+ * theme: the one call every surface that shows a **Mastery level** makes, so a
+ * reader's choice reaches them all without each screen reading the store.
+ */
+@Composable
+fun rememberMasteryRamp(): MasteryRamp {
+    val palette = LocalMasteryPalette.current
+    val paper = MaterialTheme.colorScheme
+    return remember(palette, paper) { palette.rampFor(paper) }
 }
 
 /**

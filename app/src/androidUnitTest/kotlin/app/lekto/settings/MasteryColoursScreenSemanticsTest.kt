@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.MasteryPaletteChoices
+import app.lekto.core.theme.MasteryPaperChoices
 import app.lekto.reader.MasteryPalette
 import app.lekto.reader.MasteryRamp
 import app.lekto.text.AppTexts
@@ -90,6 +91,18 @@ class MasteryColoursScreenSemanticsTest {
     }
 
     @Test
+    fun `an unreadable stored colour shows the default and offers no reset on Android`() {
+        val unreadable = MasteryPaletteChoices(
+            mapOf(AppTheme.LIGHT to MasteryPaperChoices(unknown = "not-a-colour")),
+        )
+        compose.setContent { MasteryColours(choices = unreadable) }
+
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
+            .performScrollTo().assertTextContains("#09347C", substring = true)
+        compose.onNodeWithTag(masteryColoursResetTag(MasteryLevel.UNKNOWN)).assertDoesNotExist()
+    }
+
+    @Test
     fun `a chosen row offers its reset on Android`() {
         compose.setContent { MasteryColours(choices = choices(MasteryLevel.UNKNOWN)) }
 
@@ -123,6 +136,24 @@ class MasteryColoursScreenSemanticsTest {
     }
 
     @Test
+    fun `a malformed hex shows an error and a valid value clears it on Android`() {
+        compose.setContent { MasteryColours() }
+
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
+            .performScrollTo().performTextClearance()
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#12345")
+
+        compose.onNodeWithTag(masteryColoursHexErrorTag(MasteryLevel.UNKNOWN))
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Use six hex digits, like #09347C").assertIsDisplayed()
+
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextClearance()
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#123456")
+
+        compose.onNodeWithTag(masteryColoursHexErrorTag(MasteryLevel.UNKNOWN)).assertDoesNotExist()
+    }
+
+    @Test
     fun `the field always shows the current colour on Android`() {
         compose.setContent { MasteryColours() }
 
@@ -137,9 +168,9 @@ class MasteryColoursScreenSemanticsTest {
 
         compose.onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
             .performScrollTo()
-            .assertContentDescriptionEquals("Unknown · #09347C")
+            .assertContentDescriptionEquals("Unknown colour, #09347C")
         compose.onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN))
-            .assertContentDescriptionEquals("Unknown · #09347C")
+            .assertContentDescriptionEquals("Unknown hue, #09347C")
     }
 
     @Test
@@ -167,7 +198,7 @@ class MasteryColoursScreenSemanticsTest {
             .performScrollTo().performTextClearance()
         compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("ff0000")
         compose.onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
-            .assertContentDescriptionEquals("Unknown · #FF0000")
+            .assertContentDescriptionEquals("Unknown colour, #FF0000")
 
         compose.onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN)).performScrollTo().requestFocus()
         compose.onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN))
@@ -176,7 +207,7 @@ class MasteryColoursScreenSemanticsTest {
         compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
             .performScrollTo().assertTextContains("#FF4000", substring = true)
         compose.onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
-            .assertContentDescriptionEquals("Unknown · #FF4000")
+            .assertContentDescriptionEquals("Unknown colour, #FF4000")
     }
 
     @Test
@@ -246,6 +277,16 @@ class MasteryColoursScreenSemanticsTest {
         compose.onNodeWithTag(MASTERY_COLOURS_COPY_TAG).performScrollTo().performClick()
 
         assertTrue(copied)
+    }
+
+    @Test
+    fun `resetting all is offered without choices on Android`() {
+        var reset = false
+        compose.setContent { MasteryColours(actions = MasteryColoursActions(onResetAll = { reset = true })) }
+
+        compose.onNodeWithTag(MASTERY_COLOURS_RESET_ALL_TAG).performScrollTo().performClick()
+
+        assertTrue(reset)
     }
 
     @Test

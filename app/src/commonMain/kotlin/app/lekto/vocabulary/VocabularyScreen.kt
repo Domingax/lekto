@@ -36,8 +36,8 @@ import app.lekto.core.MasteryLevel
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
 import app.lekto.navigation.ShellSection
-import app.lekto.reader.LocalMasteryPalette
 import app.lekto.reader.readerColorOr
+import app.lekto.reader.rememberMasteryRamp
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -561,8 +561,7 @@ private fun FilterChip(
     modifier: Modifier = Modifier,
 ) {
     val theme = MaterialTheme.colorScheme
-    val palette = LocalMasteryPalette.current
-    val ramp = remember(palette, theme) { palette.rampFor(theme) }
+    val ramp = rememberMasteryRamp()
     ChoiceChip(
         label = label,
         selected = selected,

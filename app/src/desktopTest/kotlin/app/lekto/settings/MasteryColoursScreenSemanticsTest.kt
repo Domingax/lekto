@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.lekto.core.MasteryLevel
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.MasteryPaletteChoices
+import app.lekto.core.theme.MasteryPaperChoices
 import app.lekto.reader.MasteryPalette
 import app.lekto.reader.MasteryRamp
 import app.lekto.text.AppTexts
@@ -86,6 +87,19 @@ class MasteryColoursScreenSemanticsTest {
     }
 
     @Test
+    fun anUnreadableStoredColourShowsTheDefaultAndOffersNoReset() = runComposeUiTest {
+        val unreadable = MasteryPaletteChoices(
+            mapOf(AppTheme.LIGHT to MasteryPaperChoices(unknown = "not-a-colour")),
+        )
+        masteryColours(choices = unreadable)
+
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
+            .performScrollTo()
+            .assertTextContains("#09347C", substring = true)
+        onNodeWithTag(masteryColoursResetTag(MasteryLevel.UNKNOWN)).assertDoesNotExist()
+    }
+
+    @Test
     fun aChosenRowOffersItsResetAndMarksTheOthersAsDefault() = runComposeUiTest {
         masteryColours(choices = choices(MasteryLevel.UNKNOWN to "#123456"))
 
@@ -118,6 +132,22 @@ class MasteryColoursScreenSemanticsTest {
     }
 
     @Test
+    fun aMalformedHexShowsAnErrorAndAValidValueClearsIt() = runComposeUiTest {
+        masteryColours()
+
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#12345")
+
+        onNodeWithTag(masteryColoursHexErrorTag(MasteryLevel.UNKNOWN)).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Use six hex digits, like #09347C").assertIsDisplayed()
+
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextClearance()
+        onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#123456")
+
+        onNodeWithTag(masteryColoursHexErrorTag(MasteryLevel.UNKNOWN)).assertDoesNotExist()
+    }
+
+    @Test
     fun theFieldAlwaysShowsTheCurrentColour() = runComposeUiTest {
         masteryColours()
 
@@ -132,9 +162,9 @@ class MasteryColoursScreenSemanticsTest {
 
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
             .performScrollTo()
-            .assertContentDescriptionEquals("Unknown · #09347C")
+            .assertContentDescriptionEquals("Unknown colour, #09347C")
         onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN))
-            .assertContentDescriptionEquals("Unknown · #09347C")
+            .assertContentDescriptionEquals("Unknown hue, #09347C")
     }
 
     @Test
@@ -161,7 +191,7 @@ class MasteryColoursScreenSemanticsTest {
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("ff0000")
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
-            .assertContentDescriptionEquals("Unknown · #FF0000")
+            .assertContentDescriptionEquals("Unknown colour, #FF0000")
 
         onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN)).performScrollTo().requestFocus()
         onNodeWithTag(masteryColoursHueTag(MasteryLevel.UNKNOWN))
@@ -171,7 +201,7 @@ class MasteryColoursScreenSemanticsTest {
             .performScrollTo()
             .assertTextContains("#FF4000", substring = true)
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
-            .assertContentDescriptionEquals("Unknown · #FF4000")
+            .assertContentDescriptionEquals("Unknown colour, #FF4000")
     }
 
     @Test
@@ -223,6 +253,16 @@ class MasteryColoursScreenSemanticsTest {
             choices = choices(MasteryLevel.UNKNOWN to "#123456"),
             actions = MasteryColoursActions(onResetAll = { reset = true }),
         )
+
+        onNodeWithTag(MASTERY_COLOURS_RESET_ALL_TAG).performScrollTo().performClick()
+
+        assertTrue(reset)
+    }
+
+    @Test
+    fun resettingAllIsOfferedWithoutChoices() = runComposeUiTest {
+        var reset = false
+        masteryColours(actions = MasteryColoursActions(onResetAll = { reset = true }))
 
         onNodeWithTag(MASTERY_COLOURS_RESET_ALL_TAG).performScrollTo().performClick()
 

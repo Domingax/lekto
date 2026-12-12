@@ -68,8 +68,11 @@ internal fun MasteryColourPicker(
 ) {
     val texts = LocalAppTexts.current
     val currentHex = colour.toMasteryHex()
-    val description = texts.message(
-        AppMessage.of(TextKey.MASTERY_COLOURS_LEVEL, texts.masteryName(level), currentHex),
+    val fieldDescription = texts.message(
+        AppMessage.of(TextKey.MASTERY_COLOURS_PICKER, texts.masteryName(level), currentHex),
+    )
+    val hueDescription = texts.message(
+        AppMessage.of(TextKey.MASTERY_COLOURS_HUE, texts.masteryName(level), currentHex),
     )
     var hsv by remember { mutableStateOf(colour.toMasteryHsv()) }
     // A typed hex repaints the picker; a step the picker itself raised keeps its
@@ -83,10 +86,10 @@ internal fun MasteryColourPicker(
         onChooseNow(next.toMasteryHex())
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(PICKER_GAP)) {
-        SaturationValueField(level, hsv, description) { saturation, value ->
+        SaturationValueField(level, hsv, fieldDescription) { saturation, value ->
             choose(hsv.copy(saturation = saturation.coerceIn(0f, 1f), value = value.coerceIn(0f, 1f)))
         }
-        HueBar(level, hsv, description) { hue ->
+        HueBar(level, hsv, hueDescription) { hue ->
             choose(hsv.copy(hue = hue.coerceIn(0f, 1f) * FULL_TURN))
         }
     }
