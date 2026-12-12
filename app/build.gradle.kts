@@ -283,6 +283,11 @@ compose.desktop {
             // desktop WebDAV transport (`java.net.http`), the desktop dictionary
             // reader and JDBC (`java.sql`), and JNA's `sun.misc.Unsafe` use
             // (`jdk.unsupported`) among the module graph's other references.
+            // `jdk.management` carries
+            // `com.sun.management.OperatingSystemMXBean`, which the desktop
+            // composition root reads for the **Memory floor**; without it the
+            // packaged image casts the factory's bean to null and treats every
+            // machine as above the floor (ticket #428).
             modules(
                 "jdk.accessibility",
                 "java.instrument",
@@ -290,6 +295,7 @@ compose.desktop {
                 "java.net.http",
                 "java.sql",
                 "jdk.javadoc",
+                "jdk.management",
                 "jdk.unsupported",
             )
             windows {

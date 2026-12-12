@@ -46,9 +46,10 @@ weights. The upstream `llama2.c` project, which trained and published these
 weights, is MIT-licensed. The MIT text below is reproduced from that project,
 because the model card carries no copyright line of its own.
 
-This file is committed for the test suite; it is not conveyed in any installer
-and does not change `THIRD-PARTY-NOTICES.md` or the Gradle licence gate, which
-reads dependencies rather than files.
+This file is committed for the test suite and is not conveyed in any installer.
+It sits outside the Gradle licence gate, which reads dependencies rather than
+files, but its MIT notice and provenance are recorded in
+`THIRD-PARTY-NOTICES.md` alongside the other third-party work.
 
 ```
 MIT License

@@ -13,6 +13,14 @@ import kotlin.test.assertNull
  * half-wired with a null translator — on the two it does not. The probe is
  * injected, so the matrix is asserted on any host, and the app gets the same
  * rule the integration module's engine gate uses.
+ *
+ * The model root is structural: `desktopOfflineTranslation` builds its store over
+ * `root/models`, a sibling of the vault's `root/vault`, and the vault export reads
+ * records alone, so an export or sync cannot reach the weights (ADR-0005,
+ * ADR-0067). The composition test does not assert the path through the installer:
+ * its only observable path, `installedPath()`, requires a complete 1.26 GB file,
+ * and inventing one would test the fixture rather than the wiring. Building the
+ * services against a real directory proves the root is usable.
  */
 class DesktopOfflineTranslationTest {
 

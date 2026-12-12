@@ -161,7 +161,7 @@ class TranslationSettingsScreenSemanticsTest {
         compose.onNodeWithTag(TRANSLATION_OFFLINE_ROW_TAG)
             .performScrollTo()
             .assertHasNoClickAction()
-            .assertTextContains("Not available")
+            .assertTextContains("Not available on this device")
     }
 
     @Test

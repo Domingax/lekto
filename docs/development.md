@@ -157,7 +157,7 @@ never when it finds issues.
 | ----- | ---------- | ---- | ----- |
 | Domain + properties | `core/commonTest` | `:core:jvmTest` | a JVM |
 | Android host tests | `core/androidHostTest` | `:core:testAndroidHostTest` | a JVM + an Android SDK |
-| UI semantics | `app/desktopTest` | `:app:desktopTest` | a JVM |
+| UI semantics and desktop composition | `app/desktopTest` | `:app:desktopTest` | a JVM |
 | UI on Android | `app/androidUnitTest` | `:app:testDebugUnitTest` | a JVM + an Android SDK |
 | UI goldens | `app/desktopTest` | `:app:desktopTest` with `-Proborazzi.test.verify=true`, or `:app:verifyRoborazziDesktop` | a JVM |
 | Architecture | `architecture/src/test` | `:architecture:test` | a JVM |
@@ -225,7 +225,8 @@ for merging until it has a green history.
 
 The UI-semantics suite lives in `desktopTest`, not `commonTest`, because the
 Compose Multiplatform common test API cannot run under Android's local host test
-configuration. The same screens run under Robolectric in `app/androidUnitTest`
+configuration; the desktop composition test sits beside it in the same source set.
+The same screens run under Robolectric in `app/androidUnitTest`
 (`:app:testDebugUnitTest`, wired into `check`), so an Android-only constraint is
 not left to the desktop lane.
 

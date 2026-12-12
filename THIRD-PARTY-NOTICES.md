@@ -141,6 +141,42 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## stories260K — MIT
+
+The native smoke test commits **`stories260K.gguf`**, a 1.13 MiB (1,185,376-byte)
+Llama 2 GGUF derived from [karpathy/tinyllamas](https://huggingface.co/karpathy/tinyllamas)
+and mirrored by [ggml-org](https://huggingface.co/ggml-org/models). It is test-only:
+it never enters `jvmMain` or an installer, it is not the translation model, and it
+cannot translate. Its pinned address and digest are recorded in the fixture's
+`README.md`; the committed file has
+SHA-256 `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`.
+The upstream model card declares MIT and the training project (`llama2.c`) is
+MIT-licensed; the notice below is reproduced from that project.
+
+```
+MIT License
+
+Copyright (c) 2023 Andrej
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Generator
 
 The Kotlin files were converted from SVG by [Valkyrie](https://github.com/ComposeGears/Valkyrie)

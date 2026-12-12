@@ -23,6 +23,11 @@ private const val SMOKE_PROPERTY = "lekto.native.smoke"
  *
  * The fixture's output is nonsense by design, so the assertion is "it produced
  * text", not a golden (see the README beside the fixture).
+ *
+ * This class uses JUnit Jupiter even though the module's baseline is `kotlin.test`:
+ * `@EnabledIfSystemProperty` is the opt-in switch that keeps the native out of
+ * the fast lane, and the module runs on the JUnit Platform so Jupiter's condition
+ * is honoured. `kotlin.test` still supplies the assertion.
  */
 @EnabledIfSystemProperty(named = SMOKE_PROPERTY, matches = "true")
 class LlamaBridgeEngineSmokeTest {
