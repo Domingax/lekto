@@ -15,6 +15,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -168,6 +170,22 @@ class AnkiSettingsScreenSemanticsTest {
         // A reader who set AnkiConnect's own key would otherwise be told the add-on
         // is missing; the box says Lekto sends none (ticket #438).
         onNodeWithText("Lekto doesn't handle AnkiConnect's API key: leave it empty.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theInstallLinksStayOutsideTheSelectableText() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        // The code must stay copyable, but a link inside the selection surface
+        // shows the text cursor and invites a selection instead of opening
+        // (ticket #438).
+        onNodeWithTag(ANKI_INSTALL_TEXT_TAG).performScrollTo().assertIsDisplayed()
+        onNode(
+            hasTestTag(ankiInstallLinkTag(0)) and hasAnyAncestor(hasTestTag(ANKI_INSTALL_TEXT_TAG)),
+        ).assertDoesNotExist()
+        onNode(
+            hasTestTag(ankiInstallLinkTag(1)) and hasAnyAncestor(hasTestTag(ANKI_INSTALL_TEXT_TAG)),
+        ).assertDoesNotExist()
     }
 
     @Test

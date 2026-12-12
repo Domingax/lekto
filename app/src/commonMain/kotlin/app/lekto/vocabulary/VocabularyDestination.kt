@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import app.lekto.anki.AnkiBulkSend
 import app.lekto.anki.AnkiController
+import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiLibrary
 import app.lekto.anki.AnkiPanel
 import app.lekto.anki.AnkiResultSheet
@@ -176,8 +177,12 @@ internal fun VocabularyDestination(
         AnkiWordSend(session.anki, { latestAnkiLibrary.value }, session.scope, announce, texts, ankiUnavailable)
     }
     val openAnki = openStored?.let { entry ->
-        ankiPanel(session.ankiState, session.ankiLibrary, entry, send.sending, send.feedback, send::invoke)
+        ankiPanel(session.ankiState, session.ankiLibrary, entry, send.sending, send::invoke)
     }
+    // The line a send left belongs to the open word: a failure that meets an
+    // unreachable bridge takes the panel away, and this line is what stays to say
+    // why (ticket #438).
+    val openAnkiFeedback = openStored?.let { send.feedback }
 
     val entries = filterByMastery(
         searchVocabulary(filterByBook(shown, book?.id), query),
@@ -263,6 +268,7 @@ internal fun VocabularyDestination(
             open = open,
             raise = raise,
             anki = openAnki,
+            ankiFeedback = openAnkiFeedback,
             onDismiss = {
                 openKey = null
                 send.clear()
@@ -318,6 +324,7 @@ private class VocabularyList(
     val open: VocabularyEntry?,
     val raise: (VocabularyEntry, MasteryLevel) -> Unit,
     val anki: AnkiPanel?,
+    val ankiFeedback: AnkiFeedback?,
     val onDismiss: () -> Unit,
     val origin: FocusRequester?,
 )
@@ -341,6 +348,7 @@ private fun WideVocabulary(list: VocabularyList) {
             onDismiss = list.onDismiss,
             origin = list.origin,
             anki = list.anki,
+            ankiFeedback = list.ankiFeedback,
         )
     }
 }
@@ -360,6 +368,7 @@ private fun NarrowVocabulary(list: VocabularyList) {
                 open = list.open != null,
                 origin = list.origin,
                 anki = list.anki,
+                ankiFeedback = list.ankiFeedback,
             )
         }
     }

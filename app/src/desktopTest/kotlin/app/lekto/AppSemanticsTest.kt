@@ -1381,7 +1381,34 @@ class AppSemanticsTest {
             "Anki isn't running, or the AnkiConnect add-on isn't installed.",
             onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
         )
+        // The action goes with the demoted availability, but the send's line stays:
+        // it is the only thing that can say why (ticket #438).
         onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailedSendKeepsItsLineInTheReaderAfterTheActionGoes() = runComposeUiTest {
+        // The repro of #438 in the reader: Anki answered once, the reader closes it
+        // and sends again. The send fails, availability falls and the action goes;
+        // the panel still states the failure for the word it was about.
+        val vocabulary = inMemoryVocabulary()
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE))
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        setContent { App(environment(library, vocabulary = vocabulary, anki = bridge)) }
+
+        openBook()
+        tapWord("On")
+        onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(ANKI_SEND_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
     }
 
     @Test

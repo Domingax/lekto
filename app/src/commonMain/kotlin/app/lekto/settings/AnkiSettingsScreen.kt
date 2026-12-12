@@ -55,6 +55,9 @@ internal const val ANKI_NOTE_TYPE_TAG: String = "anki-note-type"
 /** The test tag on the install box, so a test can prove it exists only while unreachable. */
 internal const val ANKI_INSTALL_TAG: String = "anki-install"
 
+/** The test tag on the install box's selectable text, so a test can prove the links stay outside it. */
+internal const val ANKI_INSTALL_TEXT_TAG: String = "anki-install-text"
+
 /** The test tag on one install link, so a UI test can click exactly it. */
 internal fun ankiInstallLinkTag(index: Int): String = "anki-install-link-$index"
 
@@ -128,9 +131,12 @@ fun AnkiSettingsScreen(state: AnkiUiState, actions: AnkiSettingsActions, modifie
  * The box is a real surface, not a run of naked text: the paper's background, an
  * outline, rounded corners and inner padding set it apart from the screen. Its
  * sentences come from the platform's [TextKey]s, with the product names and the
- * add-on code in bold so the code can be found at a glance, and the whole box is
- * selectable so the reader can copy that code (ticket #438). The copy itself is
- * unchanged.
+ * add-on code in bold so the code can be found at a glance, and those sentences
+ * are selectable so the reader can copy that code (ticket #438).
+ *
+ * The links stand **outside** that selection surface: inside it they would show
+ * the text cursor and start a selection on press, when they are meant to be
+ * clicked. The copy itself is unchanged.
  */
 @Composable
 private fun InstallExplanation(state: AnkiUiState, onOpenUrl: (String) -> Unit) {
@@ -138,24 +144,26 @@ private fun InstallExplanation(state: AnkiUiState, onOpenUrl: (String) -> Unit) 
     if (state.available || install == null) return
     val texts = LocalAppTexts.current
     val theme = MaterialTheme.colorScheme
-    SelectionContainer {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .testTag(ANKI_INSTALL_TAG)
-                .background(theme.background, LektoRadii.Surface)
-                .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
-                .padding(LektoSpacing.InsidePanel),
-            verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
-        ) {
-            Text(emphasised(texts[install.title]), style = MaterialTheme.typography.titleMedium)
-            BoxLine(texts[install.intro])
-            BoxLine(texts[install.platforms])
-            BoxLine(texts[install.apiKey])
-            Row(horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
-                install.links.forEachIndexed { index, link ->
-                    InstallLink(link, onOpenUrl, index)
-                }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag(ANKI_INSTALL_TAG)
+            .background(theme.background, LektoRadii.Surface)
+            .border(HAIRLINE_THICKNESS, theme.outline, LektoRadii.Surface)
+            .padding(LektoSpacing.InsidePanel),
+        verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines),
+    ) {
+        SelectionContainer(Modifier.testTag(ANKI_INSTALL_TEXT_TAG)) {
+            Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+                Text(emphasised(texts[install.title]), style = MaterialTheme.typography.titleMedium)
+                BoxLine(texts[install.intro])
+                BoxLine(texts[install.platforms])
+                BoxLine(texts[install.apiKey])
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
+            install.links.forEachIndexed { index, link ->
+                InstallLink(link, onOpenUrl, index)
             }
         }
     }

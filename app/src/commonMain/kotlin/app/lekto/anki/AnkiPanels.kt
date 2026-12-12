@@ -17,13 +17,12 @@ import app.lekto.text.TextKey
  * It lives in the Anki package (issue #392): the reader's lookup panel and the
  * Vocabulary list both show it, so it belongs where the concept does.
  */
-@Suppress("LongParameterList") // The availability, the library, the word, its send and the line it left.
+@Suppress("LongParameterList") // The availability, the library, the word, its in-flight state and its send.
 internal fun ankiPanel(
     state: AnkiUiState,
     library: AnkiLibrary,
     entry: VocabularyEntry,
     sending: Boolean,
-    feedback: AnkiFeedback?,
     send: (VocabularyEntry) -> Unit,
 ): AnkiPanel? = if (!state.available) {
     null
@@ -32,7 +31,6 @@ internal fun ankiPanel(
         deckName = ankiDeckName(library.languageFor(entry)),
         onSend = { send(entry) },
         sending = sending,
-        feedback = feedback,
     )
 }
 

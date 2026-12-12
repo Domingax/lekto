@@ -12,7 +12,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import app.lekto.core.MasteryLevel
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
@@ -38,8 +44,10 @@ import app.lekto.theme.LektoSpacing
  * desktop context column has no room for both on one line (issue #199). The same
  * two blocks, stacked, rather than a name broken mid-word.
  *
- * [trailing] stands after the chips, on their row and centred with them, for the
- * lookup footer's **Send to Anki** (ticket #438). The chips keep one row.
+ * [trailing] stands after the chips — on their row while both fit, and on a second
+ * line at the trailing edge when they do not — for the lookup footer's **Send to
+ * Anki** (ticket #438). Five 48 dp chips leave too little of a phone for a framed
+ * action, so the action wraps rather than losing its frame.
  *
  * [chipTag] and [levelTag] are the call site's test tags: the two surfaces prove
  * the same control from different screens. [name] replaces the default level
@@ -76,7 +84,7 @@ private fun Name(levelTag: String, name: @Composable () -> Unit, modifier: Modif
     Box(modifier.testTag(levelTag), contentAlignment = Alignment.CenterStart) { name() }
 }
 
-/** The five chips, emitted into whichever arrangement the call site asked for, then its trailing slot. */
+/** The five chips, with the call site's [trailing] action beside or under them when it has one. */
 @Composable
 private fun Chips(
     level: MasteryLevel?,
@@ -84,8 +92,20 @@ private fun Chips(
     chipTag: (MasteryLevel) -> String,
     trailing: (@Composable () -> Unit)?,
 ) {
-    // Each chip's 48 dp target already leaves 8 dp on each side of its 32 dp
-    // frame; a gap between targets would wrap the row on a 360 dp phone.
+    if (trailing == null) {
+        ChipsRow(level, onSelect, chipTag)
+    } else {
+        ChipsWithTrailing(level, onSelect, chipTag, trailing)
+    }
+}
+
+/**
+ * The five chips on one row. A compact chip's 48 dp target already leaves 8 dp on
+ * each side of its 32 dp frame; a gap between targets would push the row past a
+ * 360 dp phone.
+ */
+@Composable
+private fun ChipsRow(level: MasteryLevel?, onSelect: (MasteryLevel) -> Unit, chipTag: (MasteryLevel) -> String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         MasteryLevel.entries.forEach { entry ->
             MasteryChip(
@@ -97,7 +117,57 @@ private fun Chips(
                 compact = true,
             )
         }
-        trailing?.invoke()
+    }
+}
+
+/**
+ * The chips and the call site's [trailing] action, on one row while the two fit
+ * and on two — the chips, then the action at the trailing edge — when they do
+ * not (ticket #438). The chips cannot shrink below their touch target, so only
+ * the action moves; it is placed from the measured widths rather than a guessed
+ * breakpoint, and it keeps its place when a send only disables it.
+ */
+@Composable
+private fun ChipsWithTrailing(
+    level: MasteryLevel?,
+    onSelect: (MasteryLevel) -> Unit,
+    chipTag: (MasteryLevel) -> String,
+    trailing: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(
+            { ChipsRow(level, onSelect, chipTag) },
+            trailing,
+        ),
+        measurePolicy = ChipsWithTrailingPolicy,
+    )
+}
+
+/**
+ * Places the chips and their trailing action — one slot each — side by side, the
+ * chips at the leading edge and the action at the trailing one, while both fit;
+ * otherwise the chips on the first line and the action at the trailing edge of
+ * the second.
+ */
+private object ChipsWithTrailingPolicy : MultiContentMeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
+        val chips = measurables[0].first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        // A framed action wider than the panel wraps its label rather than overflowing it.
+        val actionConstraints =
+            if (constraints.hasBoundedWidth) Constraints(maxWidth = constraints.maxWidth) else Constraints()
+        val action = measurables[1].first().measure(actionConstraints)
+        // The chips' own targets already leave air; this is the action's gap.
+        val gap = LektoSpacing.BetweenRelatedLines.roundToPx()
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else chips.width + gap + action.width
+        val sharesRow = chips.width + gap + action.width <= width
+        val height = if (sharesRow) maxOf(chips.height, action.height) else chips.height + gap + action.height
+        return layout(width, height) {
+            chips.place(0, if (sharesRow) (height - chips.height) / 2 else 0)
+            action.place(
+                x = width - action.width,
+                y = if (sharesRow) (height - action.height) / 2 else chips.height + gap,
+            )
+        }
     }
 }
 

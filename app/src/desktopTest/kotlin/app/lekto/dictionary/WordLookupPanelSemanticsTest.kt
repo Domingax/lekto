@@ -2,6 +2,7 @@ package app.lekto.dictionary
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,6 +39,7 @@ import app.lekto.anki.ANKI_FEEDBACK_TAG
 import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiPanel
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionarySense
@@ -50,12 +52,15 @@ import app.lekto.core.speech.SpeechFailure
 import app.lekto.core.speech.SpeechResult
 import app.lekto.core.text.WordKey
 import app.lekto.core.vocabulary.VocabularyEntry
+import app.lekto.desktopAnkiUnavailable
 import app.lekto.text.appTextsFor
+import app.lekto.theme.LektoSpacing
 import app.lekto.theme.LektoTheme
 import app.lekto.ui.LOOKUP_HANDLE_TAG
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -428,7 +433,7 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
-    fun aSavedWordSendsFromTheLevelChipsRow() = runComposeUiTest {
+    fun aSavedWordSendsFromTheFramedActionTrailingTheChips() = runComposeUiTest {
         var sent = false
         setContent {
             Panel(
@@ -443,14 +448,12 @@ class WordLookupPanelSemanticsTest {
         val lastChip = onNodeWithTag(masteryTag(MasteryLevel.KNOWN)).getUnclippedBoundsInRoot()
         val action = onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
         assertTrue(
-            action.left >= lastChip.right,
-            "the action follows the chips at the row's trailing edge: $lastChip then $action",
+            action.left >= lastChip.right || action.top >= lastChip.bottom - 1.dp,
+            "the action trails the chips at their edge: $lastChip then $action",
         )
-        val chipCentre = (lastChip.top.value + lastChip.bottom.value) / 2
-        val actionCentre = (action.top.value + action.bottom.value) / 2
         assertTrue(
-            actionCentre - chipCentre in -1f..1f,
-            "the action is centred with the chips: $lastChip and $action",
+            action.right <= PANEL_WIDTH,
+            "the action stays inside the panel: $action",
         )
 
         onNodeWithTag(ANKI_SEND_TAG).performClick()
@@ -459,9 +462,10 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
-    fun aSavedWordSendsFromTheChipsRowInTheContextColumn() = runComposeUiTest {
-        // The 320 dp column has the least room: the action still trails the chips
-        // and stays inside the panel (ticket #438).
+    fun aSavedWordWrapsTheActionUnderTheChipsInTheContextColumn() = runComposeUiTest {
+        // The 320 dp column has the least room: five 48 dp chips leave 48 dp, so
+        // the framed action wraps under them and keeps the trailing edge (ticket
+        // #438).
         setContent {
             Panel(
                 WordLookup.NotInDictionary("zzzz", "en"),
@@ -474,8 +478,32 @@ class WordLookupPanelSemanticsTest {
 
         val lastChip = onNodeWithTag(masteryTag(MasteryLevel.KNOWN)).getUnclippedBoundsInRoot()
         val action = onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
-        assertTrue(action.left >= lastChip.right, "the action follows the chips: $lastChip then $action")
+        assertTrue(
+            action.top >= lastChip.bottom - 1.dp,
+            "the action wraps under the chips: $lastChip then $action",
+        )
         assertTrue(action.right <= 320.dp, "the action stays inside the column: $action")
+        val contentRight = 320.dp.value - LektoSpacing.InsidePanel.value
+        assertTrue(
+            abs(action.right.value - contentRight) < 1f,
+            "the action keeps the trailing edge at $contentRight dp: $action",
+        )
+    }
+
+    @Test
+    fun theActionPaintsAnOutlinedFrame() = runComposeUiTest {
+        // The border is a rule the width of the frame: a quiet text action paints
+        // no such row, and a filled one would paint every row (ticket #438).
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(),
+            )
+        }
+
+        assertTrue(paintsRule(ANKI_SEND_TAG), "the send action's frame is missing")
+        assertFalse(paintsRule(LOOKUP_LEVEL_TAG), "the bare state line must paint no frame")
     }
 
     @Test
@@ -492,6 +520,63 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
+    fun theActionKeepsItsPlaceWhileSending() = runComposeUiTest {
+        // Greying, never moving: the footer must not jump under the finger
+        // (ticket #438).
+        var sending by mutableStateOf(false)
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(sending = sending),
+            )
+        }
+        val idle = onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
+
+        sending = true
+        waitForIdle()
+
+        assertEquals(idle, onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun aFailedSendKeepsItsLineAfterItsActionGoes() = runComposeUiTest {
+        // The repro of #438: an available bridge sends, the send meets no bridge,
+        // availability falls and the panel — the action with it — goes. The line
+        // the send left is the only thing that can say why (ticket #438).
+        var available by mutableStateOf(true)
+        var feedback by mutableStateOf<AnkiFeedback?>(null)
+        setContent {
+            CompositionLocalProvider(LocalAnkiUnavailable provides desktopAnkiUnavailable) {
+                Panel(
+                    WordLookup.NotInDictionary("zzzz", "en"),
+                    entry = blorpleEntry(MasteryLevel.LEARNED),
+                    anki = if (available) {
+                        ankiPanel(
+                            onSend = {
+                                available = false
+                                feedback = AnkiFeedback.FAILED_UNAVAILABLE
+                            },
+                        )
+                    } else {
+                        null
+                    },
+                    ankiFeedback = feedback,
+                )
+            }
+        }
+
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+        waitForIdle()
+
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
+        onNodeWithTag(ANKI_FEEDBACK_TAG).assertIsDisplayed()
+        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
+        val ink = feedbackInk()
+        assertTrue(ink.red > ink.green, "the failure line reads in the error ink: $ink")
+    }
+
+    @Test
     fun everySendOutcomeLeavesItsOneLine() = runComposeUiTest {
         val texts = appTextsFor("en")
         var feedback by mutableStateOf(AnkiFeedback.SENT)
@@ -499,7 +584,8 @@ class WordLookupPanelSemanticsTest {
             Panel(
                 WordLookup.NotInDictionary("zzzz", "en"),
                 entry = blorpleEntry(MasteryLevel.LEARNED),
-                anki = ankiPanel(feedback = feedback),
+                anki = ankiPanel(),
+                ankiFeedback = feedback,
             )
         }
 
@@ -759,6 +845,7 @@ class WordLookupPanelSemanticsTest {
         suggestedLevel: MasteryLevel? = null,
         saveFailed: Boolean = false,
         anki: AnkiPanel? = null,
+        ankiFeedback: AnkiFeedback? = null,
         referenceShortcuts: List<DictionaryShortcut> = shortcuts,
         onOpenShortcut: (DictionaryShortcut) -> Unit = {},
         onSpeak: () -> Unit = {},
@@ -782,6 +869,7 @@ class WordLookupPanelSemanticsTest {
                     suggestedLevel = suggestedLevel,
                     saveFailed = saveFailed,
                     anki = anki,
+                    ankiFeedback = ankiFeedback,
                 ),
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier.size(width = width, height = height),
@@ -807,16 +895,37 @@ class WordLookupPanelSemanticsTest {
         VocabularyEntry(WordKey("en", "blorple"), "blorple", mastery = level)
 
     /** The send controls the panel shows when the bridge is available. */
-    private fun ankiPanel(
-        onSend: () -> Unit = {},
-        sending: Boolean = false,
-        feedback: AnkiFeedback? = null,
-    ): AnkiPanel = AnkiPanel(
+    private fun ankiPanel(onSend: () -> Unit = {}, sending: Boolean = false): AnkiPanel = AnkiPanel(
         deckName = "Lekto::English",
         onSend = onSend,
         sending = sending,
-        feedback = feedback,
     )
+
+    /** The darkest pixel the feedback line draws, which is its ink. */
+    private fun ComposeUiTest.feedbackInk(): Color {
+        val pixels = onNodeWithTag(ANKI_FEEDBACK_TAG).captureToImage().toPixelMap()
+        var darkest = Color.White
+        for (y in 0 until pixels.height) {
+            for (x in 0 until pixels.width) {
+                val pixel = pixels[x, y]
+                if (pixel.luminance() < darkest.luminance()) darkest = pixel
+            }
+        }
+        return darkest
+    }
+
+    /**
+     * Whether the node tagged [tag] paints a rule across most of its width: an
+     * outlined frame draws one, naked text draws none, and a filled container
+     * would draw every row.
+     */
+    private fun ComposeUiTest.paintsRule(tag: String): Boolean {
+        val pixels = onNodeWithTag(tag).captureToImage().toPixelMap()
+        val paper = pixels[0, 0]
+        return (0 until pixels.height).any { y ->
+            (0 until pixels.width).count { x -> pixels[x, y] != paper } > pixels.width * RULE_SHARE
+        }
+    }
 
     /**
      * The darkest pixel the state line draws, which is its ink: an antialiased edge
@@ -853,5 +962,8 @@ class WordLookupPanelSemanticsTest {
 
         /** The definitions the three-entry case must show before any scrolling. */
         const val DEFINITIONS_IN_VIEW = 3
+
+        /** The share of a row a frame's rule covers; a run of text glyphs never spans it. */
+        const val RULE_SHARE = 0.75f
     }
 }

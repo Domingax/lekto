@@ -22,9 +22,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
-import app.lekto.anki.ANKI_SEND_TAG
+import app.lekto.anki.AnkiFeedback
 import app.lekto.anki.AnkiFeedbackLine
 import app.lekto.anki.AnkiPanel
+import app.lekto.anki.AnkiSendAction
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionaryShortcut
@@ -44,7 +45,6 @@ import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Pressable
 import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
-import app.lekto.ui.TextAction
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Volume2
 
@@ -98,6 +98,12 @@ data class VocabularyPanel(
      * for. Saving stays one tap; sending is a second, deliberate one.
      */
     val anki: AnkiPanel? = null,
+    /**
+     * The one line the last send left for this word, kept **beside** [anki]: a
+     * send that meets an unreachable bridge takes the panel away, and its line is
+     * the only thing that can then say why (ticket #438).
+     */
+    val ankiFeedback: AnkiFeedback? = null,
 ) {
     /** The level the word is saved at, or `null` while it is not — the fact the footer states. */
     val savedLevel: MasteryLevel? get() = entry?.mastery
@@ -280,18 +286,24 @@ private fun Meta(entries: List<DictionaryEntry>) {
 }
 
 /**
- * The pinned footer: the word's state and the level that saves (docs/design.md
- * §7.3). The state line names the saved level as a fact, the suggested one as
- * only likely, and a refused write as a failure — so one tap on a chip stores the
- * word and the footer states what happened (issue #279). The footer holds only
- * that selector: the external references scroll with the answer above it, so no
- * wrapped reference line can take height from the definition (issue #282).
+ * The pinned footer: the word's state, the level that saves and, for a saved word,
+ * the deliberate send (docs/design.md §7.3). The state line names the saved level
+ * as a fact, the suggested one as only likely, and a refused write as a failure —
+ * so one tap on a chip stores the word and the footer states what happened (issue
+ * #279). The footer holds only that selector: the external references scroll with
+ * the answer above it, so no wrapped reference line can take height from the
+ * definition (issue #282).
  *
  * In the context column there is no room for the line beside five chips (issue
  * #199), so it stands above them: the same blocks, stacked, rather than a line
  * broken mid-word. A footer that also carries **Send to Anki** gives the line the
- * same room on a phone: the action joins the chips row, so the receipt keeps its
- * width instead of being squeezed to a column of letters (ticket #438).
+ * same room on a phone: the action trails the chips row, and the selector wraps it
+ * under them at the trailing edge when the framed action cannot fit beside them
+ * (ticket #438).
+ *
+ * The send's line comes from [VocabularyPanel.ankiFeedback], not from the panel:
+ * a failure that meets an unreachable bridge hides the action, and the line has to
+ * outlive it.
  */
 @Composable
 private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
@@ -305,34 +317,13 @@ private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
         modifier = Modifier.padding(horizontal = LektoSpacing.InsidePanel),
         stacked = inColumn || anki != null,
         name = { StateLine(vocabulary) },
-        trailing = anki?.let { panel -> { SendAction(panel) } },
+        trailing = anki?.let { panel -> { AnkiSendAction(panel) } },
     )
     AnkiFeedbackLine(
         // `null` when the word is not saved, so feedback never outlives its word.
-        anki,
+        vocabulary.ankiFeedback?.takeIf { vocabulary.entry != null },
         Modifier.padding(horizontal = LektoSpacing.InsidePanel, vertical = LektoSpacing.InsideLabelPair),
     )
-}
-
-/**
- * **Send to Anki** on the chips row: a quiet text action, never a filled button,
- * because the level chip is the save and sending is a second, deliberate tap
- * (ticket #350; ADR-0059). It keeps its place and greys while sending; the
- * outlined frame of the Vocabulary panel would not fit beside five level chips in
- * the context column (ticket #438).
- */
-@Composable
-private fun SendAction(panel: AnkiPanel) {
-    TextAction(
-        onClick = panel.onSend,
-        modifier = Modifier.testTag(ANKI_SEND_TAG),
-        enabled = !panel.sending,
-    ) {
-        Text(
-            text = LocalAppTexts.current[TextKey.ANKI_SEND],
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
 }
 
 /**

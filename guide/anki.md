@@ -32,14 +32,15 @@ add-on's API key empty because Lekto does not send one.
 
 Once Anki is open and answers, the send actions appear. If a send meets Anki
 closed, it says so rather than pretending the word landed, and the action goes
-away until Anki answers again — **Settings → Anki** explains what to reopen.
+away until Anki answers again — the line under the level chips still says why —
+and **Settings → Anki** explains what to reopen.
 
 ## Sending one word
 
 Save the word first: the level chip in the lookup panel is the save. Once the
 word is saved and Anki can be reached, the panel offers a **Send to Anki**
-button beside the level chips, and the **Vocabulary** panel names the target
-**Deck**. One tap sends it.
+button at the trailing edge of the level chips — under them when they leave no
+room — and the **Vocabulary** panel names the target **Deck**. One tap sends it.
 
 On Android, the first send asks for AnkiDroid's database permission. Denying it
 leaves the word saved in Lekto, shows one line, and opens no setup screen; you can

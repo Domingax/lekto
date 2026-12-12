@@ -491,7 +491,7 @@ promises. It rises over 380 ms and leaves over 240 ms, the timer its unmount wai
 into it and returns to the word that opened it. On desktop it is the context column instead, and
 closing the word returns the column to the chapter list. There the footer's state line stands above its chips rather than beside them: five
 chips leave no room for it in the column. A footer that also carries `Send to Anki` stands the state line above its chips on a phone too, so
-the receipt keeps its width.
+the receipt keeps its width; the action trails the chips and wraps under them at the trailing edge when its frame cannot fit beside them.
 
 A **word**: the word in the serif, the **Lemma** it resolved to when the touched form is an
 inflection, its parts of speech and pronunciation, the speaker and the close action; then the
@@ -509,17 +509,19 @@ suggestion rings no chip, so the numbers never need a legend and a suggestion ne
 refused write reads `Couldn't save` in the muted ink and the word stays unsaved — there is no toast and no
 undo; a wrong tap is corrected by tapping the right chip, and the line always states the current fact.
 
-**A saved word also offers `Send to Anki`** (ADR-0054; ADR-0059): a quiet text action at the
-trailing edge of the level chips row, centred with the chips, never a filled button, because the
-level chip is the save and sending is a second, deliberate tap. It is absent until the platform
-bridge can reach Anki — AnkiDroid installed with its API on, or AnkiConnect answering on the
-desktop — and it follows each platform's availability rule (§7.6). The Vocabulary panel
-names the target **Deck** under its outlined action, while the
-reader's footer keeps to the action the plate draws. A send leaves one transient line
-inside the panel — `Added to Anki`, `Already in this deck`, the recognition fallback when
-the word has no context, the card that stayed active when suspension failed, or a
-failure the app wrote — and the one live region speaks the
-same sentence. There is no toast, no dialog and no undo.
+**A saved word also offers `Send to Anki`** (ADR-0054; ADR-0059): the Vocabulary panel's compact
+outlined button, at the trailing edge of the level chips row — wrapped under the chips at that same
+edge when five 48 dp chips leave too little of a phone for the frame — and never filled, because the
+level chip is the save and sending is a second, deliberate tap. It keeps its place and greys while a
+send is in flight. It is absent until the platform bridge can reach Anki — AnkiDroid installed with
+its API on, or AnkiConnect answering on the desktop — and it follows each platform's availability
+rule (§7.6). The Vocabulary panel names the target **Deck** under its outlined action, while the
+reader's footer keeps to the action the plate draws. A send leaves one transient line inside the
+panel — `Added to Anki`, `Already in this deck`, the recognition fallback when the word has no
+context, the card that stayed active when suspension failed, or a failure the app wrote — and the
+one live region speaks the same sentence. That line outlives the action: a failure that takes the
+actions back still says why for the word it was about, until another word is opened. There is no
+toast, no dialog and no undo.
 
 A **phrase** is the word panel's sibling on the same shell: the phrase in the serif with
 the close icon, then the engine line and the answer in the body size, with no label
@@ -740,8 +742,9 @@ endpoint answered.
   The box is a surface, not naked text: the paper's background with an outline, rounded
   corners and inner padding. **Anki**, **AnkiConnect**, **AnkiDroid** and the add-on code
   carry bold spans, the two links `Download Anki` and `Install AnkiConnect` stand on one
-  compact row and are underlined, and the box's text is selectable so the code can be
-  copied. One line a reader who set the add-on's own key needs follows:
+  compact row and are underlined, and the box's sentences are selectable so the code can
+  be copied — while the links stand outside that selection surface, so they keep the hand
+  cursor and open on a click. One line a reader who set the add-on's own key needs follows:
   `Lekto doesn't handle AnkiConnect's API key: leave it empty.` The box is gone once Anki
   answers, and nothing in the reader advertises Anki. A probe only raises the desktop
   session, so opening Anki reveals the actions without a flicker; a send that meets a

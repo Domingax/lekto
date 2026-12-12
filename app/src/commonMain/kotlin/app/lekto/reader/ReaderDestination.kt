@@ -298,11 +298,15 @@ internal fun ReaderSurface(
             },
             saveFailed = reader.saveFailed,
             anki = reader.selection?.let { selected ->
-                val stored = session.mastery?.entryFor(selected.tap.token.key)
-                stored?.let { entry ->
-                    ankiPanel(session.ankiState, sendLibrary, entry, send.sending, send.feedback, send::invoke)
+                val word = session.mastery?.entryFor(selected.tap.token.key)
+                word?.let { entry ->
+                    ankiPanel(session.ankiState, sendLibrary, entry, send.sending, send::invoke)
                 }
             },
+            // A failed send demotes the availability and takes the panel above
+            // with it; its line is what still says why (ticket #438). The send
+            // clears it when another word opens, so it never outlives its word.
+            ankiFeedback = send.feedback,
         ),
         translation = translation.state,
         translationLanguage = chosenLanguage,
