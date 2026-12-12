@@ -77,10 +77,17 @@ Unknown is blue, recognized gold, familiar red and learned green: four hue famil
 name. Sepia keeps its own four tokens rather than borrowing Light's: its warmer ink leaves less room
 between the paper and normal text, so this ramp is the tightest of the three.
 
-**The rule that is not negotiable**: a coloured word is 18 sp of running text, so its bar is
-**4.5:1 against its own paper**, measured, not estimated. The palette as first delivered fails it —
-the yellow was 1.5:1, the orange and green 2.3:1 — and that is a defect, not a style. Level 4 carries
-no colour because "known" is normal text, and the absence is the reward.
+**The rule that is not negotiable for the ramps Lekto ships**: a coloured word is 18 sp of running
+text, so its bar is **4.5:1 against its own paper**, measured, not estimated. The palette as first
+delivered fails it — the yellow was 1.5:1, the orange and green 2.3:1 — and that is a defect, not a
+style. Level 4 carries no colour because "known" is normal text, and the absence is the reward.
+
+**The reader's own palette is exempt** (ADR-0068). A reader may replace any of the four coloured
+levels, paper by paper, and those choices are theirs: the app measures nothing, warns about nothing,
+shows no ratio and blocks nothing. What the measurements still promise is the **Default ramp**, and a
+reader who changes nothing sees it. The single underline is what survives every choice — it still
+carries "this is a word you are learning" to a reader who cannot read the hue — and level 4 stays
+colourless, so no page can lose the calm of its known words.
 
 **The feedback washes sit under a coloured word too.** A press, a hover and the selected word all
 paint the paper's ink behind the text, so the hue is measured again on the composite rather than on
@@ -663,11 +670,21 @@ costs a network call or writes a secret gets an explicit action; anything irreve
 in red. `Connection` is the explicit action for a secret: it tests first and writes only when the
 endpoint answered.
 
-### 7.6 Appearance, App language, Languages, Translation, LLM provider, Vault and sync, Anki, About
+### 7.6 Appearance, Mastery colours, App language, Languages, Translation, LLM provider, Vault and sync, Anki, About
 
 - **Appearance** — the four theme entries, each *shown on its own paper*: a 48 × 34 preview with two
   lines of ink, System split down the middle. A theme is chosen by looking at it, and the current one
-  carries a check rather than a word.
+  carries a check rather than a word. Below the four, the index row **Mastery colours** opens the
+  palette editor.
+- **Mastery colours** — reached from **Appearance**, and always naming the paper it edits. One row per
+  highlighted level: the level's name and number, a sample word, the swatch, the visual picker and a
+  hex field; a level carrying no choice of its own says so and offers no reset, and `Reset this level`
+  appears once it has one. Above the rows, one sample sentence in the **App language**, set at the
+  reader's size and painted with all four levels and a normal word, on the paper of the **App theme**
+  in effect — a colour is chosen as a word, not as a chip. `Same colours on the other papers` copies
+  this paper's choices to the other two, replacing theirs; a paper with no choices copies nothing.
+  `Reset all` clears the paper. The screen shows no ratio, warns about nothing and blocks nothing
+  (ADR-0068).
 - **App language** — the languages the app ships, by name, the current one checked; the choice
   re-renders the whole interface at once.
 - **Languages** — two sections. The **Translation language** is a printed-form row at the top, on its
@@ -1027,7 +1044,9 @@ the page behind it.
   delete), `ConfirmationDialog.kt` (the irreversible action's question, with its outlined
   `Cancel` and filled red confirm) and `LookupSheet.kt` (the sheet header and its close). There is
   no second press primitive: no screen clicks without an answer.
-- The mastery ramps — one file, three ramps (§2.2).
+- The mastery ramps — `reader/MasteryPalette.kt`: the three shipped **Default ramp**s. The reader's
+  own colours arrive as a device-local app-private document and are applied on top, level by level
+  (§2.2, ADR-0068).
 - The desktop's figures — `app/src/commonMain/kotlin/app/lekto/theme/DesktopLayout.kt`: the width at
   which a window has room to spare (`WIDE_WINDOW_BREAKPOINT`, 1100 dp) and the reserved column's
   width (`WIDE_COLUMN_WIDTH`, 320 dp), read by the reader's column and the Vocabulary list's (§6).

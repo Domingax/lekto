@@ -352,8 +352,9 @@ reviewing a change to the interaction layer — the eye catches a jump that no
 single state plate shows.
 
 A golden pins a colour; `MasteryPaletteContrastTest` pins its readability. The
-mastery ramps keep a 4.5:1 floor against the paper and a 1.25:1 floor between any
-two coloured levels, on every **App theme**.
+shipped mastery ramps keep a 4.5:1 floor against the paper and a 1.25:1 floor
+between any two coloured levels, on every **App theme**; the reader's own palette
+(ADR-0068) is exempt from both and measured by nothing.
 
 ## WebDAV integration lane
 
