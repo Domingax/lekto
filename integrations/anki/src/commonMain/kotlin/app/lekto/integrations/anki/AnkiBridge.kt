@@ -94,10 +94,17 @@ sealed interface AnkiSendResult {
      * **has**, whichever of them the setting then suspends — a suspended card
      * still exists. [fallbackToRecognition] is true when the context card was
      * asked for but the note had no context prompt, so only recognition was
-     * created.
+     * created. [suspendFailed] is true when the note landed but the unwanted card
+     * could not be suspended, so it is still active; the note is still an
+     * addition, never a failure. The default keeps platforms without a suspension
+     * step unchanged (ticket #434).
      */
-    data class Added(val recognition: Boolean, val context: Boolean, val fallbackToRecognition: Boolean) :
-        AnkiSendResult
+    data class Added(
+        val recognition: Boolean,
+        val context: Boolean,
+        val fallbackToRecognition: Boolean,
+        val suspendFailed: Boolean = false,
+    ) : AnkiSendResult
 
     /** The target deck already holds a note with this word's `Key`; nothing was added. */
     data object AlreadyThere : AnkiSendResult
@@ -122,12 +129,17 @@ data class AnkiWordFailure(val word: String, val reason: AnkiFailure)
  * [fallbacks] names the words an [AnkiCards.CONTEXT] setting had to send as
  * recognition because they have no context prompt; they are part of [added], not
  * a failure, and the result sheet states them once.
+ *
+ * [leftActive] names the words whose note landed but whose unwanted card could
+ * not be suspended (ticket #434). They are part of [added], never failures, and
+ * the result sheet states the fact once.
  */
 data class AnkiBatchResult(
     val added: Int,
     val skipped: Int,
     val failures: List<AnkiWordFailure>,
     val fallbacks: List<String> = emptyList(),
+    val leftActive: List<String> = emptyList(),
     val aborted: AnkiFailure? = null,
 ) {
 
@@ -184,11 +196,12 @@ internal suspend fun sendEach(
     var skipped = 0
     val failures = mutableListOf<AnkiWordFailure>()
     val fallbacks = mutableListOf<String>()
+    val leftActive = mutableListOf<String>()
     for (request in requests) {
         when (val result = send(request)) {
             is AnkiSendResult.Added -> {
                 added++
-                if (result.fallbackToRecognition) fallbacks += request.entry.surface
+                result.record(request.entry.surface, fallbacks, leftActive)
             }
 
             AnkiSendResult.AlreadyThere -> skipped++
@@ -200,6 +213,7 @@ internal suspend fun sendEach(
                         skipped = skipped,
                         failures = failures,
                         fallbacks = fallbacks,
+                        leftActive = leftActive,
                         aborted = result.reason,
                     )
                 } else {
@@ -207,5 +221,21 @@ internal suspend fun sendEach(
                 }
         }
     }
-    return AnkiBatchResult(added = added, skipped = skipped, failures = failures, fallbacks = fallbacks)
+    return AnkiBatchResult(
+        added = added,
+        skipped = skipped,
+        failures = failures,
+        fallbacks = fallbacks,
+        leftActive = leftActive,
+    )
+}
+
+/** Records the two facts an added note can carry about its word: a fallback and a card left active. */
+private fun AnkiSendResult.Added.record(
+    surface: String,
+    fallbacks: MutableList<String>,
+    leftActive: MutableList<String>,
+) {
+    if (fallbackToRecognition) fallbacks += surface
+    if (suspendFailed) leftActive += surface
 }

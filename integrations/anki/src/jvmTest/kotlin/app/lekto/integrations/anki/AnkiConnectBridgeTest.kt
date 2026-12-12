@@ -264,10 +264,10 @@ class AnkiConnectBridgeTest {
     }
 
     @Test
-    fun `both cards suspends nothing`() = runBlocking {
+    fun `the default choice keeps both cards active and suspends nothing`() = runBlocking {
         val anki = standardAnki()
 
-        val result = AnkiConnectBridge(anki.transport()).send(request(cards = AnkiCards.BOTH))
+        val result = AnkiConnectBridge(anki.transport()).send(request())
 
         assertEquals(
             AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
@@ -290,15 +290,81 @@ class AnkiConnectBridgeTest {
     }
 
     @Test
-    fun `a suspension that fails still reports the note as added`() = runBlocking {
+    fun `a suspension that fails still reports the note as added with the card left active`() = runBlocking {
         val anki = standardAnki()
         anki.answer("findCards", AnkiConnectReply.Failure(AnkiConnectFailure.ERROR))
 
         val result = AnkiConnectBridge(anki.transport()).send(request(cards = AnkiCards.RECOGNITION))
 
         assertEquals(
-            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+            AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
             result,
+        )
+    }
+
+    @Test
+    fun `a suspend call that refuses is still an added note with the card left active`() = runBlocking {
+        val anki = standardAnki()
+        anki.answer("findCards", success(ids(100, 101)))
+        anki.answer("cardsInfo", success(cardsInfo(0 to 100, 1 to 101)))
+        anki.answer("suspend", AnkiConnectReply.Failure(AnkiConnectFailure.ERROR))
+
+        val result = AnkiConnectBridge(anki.transport()).send(request(cards = AnkiCards.RECOGNITION))
+
+        assertEquals(
+            AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun `a malformed card reply is still an added note with the card left active`() = runBlocking {
+        // Anki answered, but with nothing the driver can read as a card: the note
+        // landed, so the reader is told the note is in and the card is still
+        // active, never that the send failed (ticket #434).
+        val anki = standardAnki()
+        anki.answer("findCards", success(buildJsonArray { }))
+
+        val result = AnkiConnectBridge(anki.transport()).send(request(cards = AnkiCards.RECOGNITION))
+
+        assertEquals(
+            AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun `a later choice never touches a note already in Anki`() = runBlocking {
+        // The choice only shapes a new note: a duplicate stops before addNote,
+        // findCards and suspend, so nothing the reader edited in Anki moves.
+        val anki = ScriptedAnkiConnect()
+        anki.answer("createDeck", success(JsonPrimitive(7)))
+        anki.answer("deckNameFromId", success(JsonPrimitive("lekto::Français")))
+        anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
+        anki.answer("findNotes", success(ids(11)))
+        anki.answer("notesInfo", success(notesInfo(11L to "fr:antichambre")))
+
+        val result = AnkiConnectBridge(anki.transport()).send(request(cards = AnkiCards.RECOGNITION))
+
+        assertEquals(AnkiSendResult.AlreadyThere, result)
+        assertEquals(
+            listOf("createDeck", "deckNameFromId", "findModelsByName", "findNotes", "notesInfo"),
+            anki.actions(),
         )
     }
 }

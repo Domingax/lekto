@@ -47,6 +47,9 @@ internal const val ANKI_RESULT_ABORTED_TAG: String = "anki-result-aborted"
 /** The test tag on the line that counts the words the context setting sent as recognition. */
 internal const val ANKI_RESULT_FALLBACK_TAG: String = "anki-result-fallback"
 
+/** The test tag on the one line that says how many cards could not be suspended (ticket #434). */
+internal const val ANKI_RESULT_LEFT_ACTIVE_TAG: String = "anki-result-left-active"
+
 /** The test tag on one named failure, in the batch's own order. */
 internal fun ankiResultFailureTag(index: Int): String = "anki-result-failure-$index"
 
@@ -66,7 +69,9 @@ internal const val ANKI_RESULT_MAX_HEIGHT_FRACTION: Float = 0.8f
  *
  * When the batch stopped at a whole-batch condition — a denied permission, an
  * unreachable bridge — the sheet says that once, as one line, instead of naming
- * every word that was never attempted (ticket #353).
+ * every word that was never attempted (ticket #353). A batch whose note landed
+ * but whose unwanted card stayed active says that once too, in the muted ink,
+ * because the word is in Anki and the addition is real (ticket #434).
  */
 @Composable
 internal fun AnkiResultSheet(result: AnkiBatchResult?, onDismiss: () -> Unit) {
@@ -83,7 +88,7 @@ internal fun AnkiResultSheet(result: AnkiBatchResult?, onDismiss: () -> Unit) {
     }
 }
 
-/** The sheet's body: its title and close, the three counts, the abort line, then each failure. */
+/** The body: title and close, the counts, the two fact lines, the abort line, then each failure. */
 @Composable
 private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
     val texts = LocalAppTexts.current
@@ -105,6 +110,7 @@ private fun ColumnScope.Body(result: AnkiBatchResult, onDismiss: () -> Unit) {
     ) {
         Counts(result, texts)
         if (result.fallbacks.isNotEmpty()) FallbackLine(result.fallbacks.size, texts)
+        if (result.leftActive.isNotEmpty()) LeftActiveLine(result.leftActive.size, texts)
         result.aborted?.let { reason -> AbortedLine(reason, texts) }
         result.failures.forEachIndexed { index, failure -> FailureLine(failure, index, texts) }
     }
@@ -157,6 +163,24 @@ private fun FallbackLine(count: Int, texts: AppTexts) {
             .fillMaxWidth()
             .padding(top = LektoSpacing.InsideLabelPair)
             .testTag(ANKI_RESULT_FALLBACK_TAG),
+    )
+}
+
+/**
+ * `1 card couldn't be suspended and is still active.`: the note landed, so the
+ * batch states the fact once, in the muted ink, rather than failing the word or
+ * repeating the line for each card (ticket #434).
+ */
+@Composable
+private fun LeftActiveLine(count: Int, texts: AppTexts) {
+    Text(
+        text = texts.count(count, TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE, TextKey.ANKI_RESULT_LEFT_ACTIVE),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = LektoSpacing.InsideLabelPair)
+            .testTag(ANKI_RESULT_LEFT_ACTIVE_TAG),
     )
 }
 

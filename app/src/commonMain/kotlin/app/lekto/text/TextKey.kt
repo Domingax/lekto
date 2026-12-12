@@ -549,6 +549,12 @@ enum class TextKey {
     ANKI_RESULT_FALLBACK,
     ANKI_RESULT_FALLBACK_ANNOUNCED,
 
+    // The cards an unwanted suspension left active: one line in the sheet,
+    // because the note landed and the fact is stated once, not once per card
+    // (ticket #434).
+    ANKI_RESULT_LEFT_ACTIVE_ONE,
+    ANKI_RESULT_LEFT_ACTIVE,
+
     // The Anki settings surface (issue #344; ticket #352): the card choice and
     // its two detail lines, the read-only target deck and note type, and the two
     // notes that say what the choice covers. Route label is SECTION_ANKI.
