@@ -238,7 +238,7 @@ class SettingsScreenSemanticsTest {
     }
 
     @Test
-    fun theTranslationRowSaysThePhoneCannotRunTheModel() = runComposeUiTest {
+    fun theTranslationRowSaysTheDeviceCannotRunTheModel() = runComposeUiTest {
         settings(
             translation = TranslationUiState(
                 available = true,
@@ -248,7 +248,7 @@ class SettingsScreenSemanticsTest {
             ),
         )
 
-        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this phone")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this device")
     }
 
     @Test

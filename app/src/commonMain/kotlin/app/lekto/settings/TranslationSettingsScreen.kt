@@ -246,7 +246,7 @@ private fun ConfigurationRows(state: TranslationUiState, actions: TranslationSet
  * The offline row's value: the model's live status, short enough for a row. The
  * seven card states collapse to the few facts a reader chooses from — not
  * downloaded, arriving, being checked, installed, failed, out of room, or this
- * phone cannot run it — and an installed older version reads `Update available`.
+ * device cannot run it — and an installed older version reads `Update available`.
  */
 @Composable
 private fun offlineStatus(state: TranslationUiState): String {

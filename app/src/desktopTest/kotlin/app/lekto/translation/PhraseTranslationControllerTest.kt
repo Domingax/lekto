@@ -235,7 +235,7 @@ class PhraseTranslationControllerTest {
     }
 
     @Test
-    fun `a phone below the memory floor reports the floor without calling the engine`() = runTest {
+    fun `a device below the memory floor reports the floor without calling the engine`() = runTest {
         val translator = FakeOfflineTranslator(
             availability = OfflineAvailability.BelowMemoryFloor(6_000_000_000L),
         )

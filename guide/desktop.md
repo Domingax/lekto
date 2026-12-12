@@ -53,7 +53,7 @@ Settings row is inert. See [Anki](/anki).
 The **Offline translator** is also Android first: the engine runtime does not cover
 every desktop target yet. On the desktop, **Settings → Translation** still shows the
 segmented choice and both configuration rows, but the offline row is inert and
-reads **Not available on this phone**, and no model can be downloaded. Reach a
+reads **Not available on this device**, and no model can be downloaded. Reach a
 phrase through your **LLM provider** or the translation shortcut instead.
 Everything else — reading, vocabulary, export, sync — works the same on both. See
 [LLM provider and privacy](/llm-provider).

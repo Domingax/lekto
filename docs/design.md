@@ -621,7 +621,7 @@ gone; the live region speaks the same counts, or that one refusal, once.
 An **index**, not a form: a row per area, its name in the title style and its current value under
 it in the muted ink — `Appearance · Sepia`, `App language · French`, `Reading languages · English,
 Spanish`, `Translation · Offline translator` (or `Your provider`, `Set up`, or `Not available on
-this phone`), `Vault and sync · Synced 2 minutes ago`, `Anki · Both · Lekto::Français` (or `Anki ·
+this device`), `Vault and sync · Synced 2 minutes ago`, `Anki · Both · Lekto::Français` (or `Anki ·
 Both · 2 decks` when the library reads in several languages), then `Attribution` and `About ·
 version`. A `chevron-right` closes each row, and a hairline parts two rows of one group, never one
 after the last. **Translation is the single door to both engines**: the provider screen is reached
@@ -676,7 +676,7 @@ endpoint answered.
   segments are parted by a 1 dp hairline inside the control's rounded border: the chosen one is
   filled with ink and paper text, an available but unchosen one is bare paper with ink text, and
   an engine that cannot answer is faded to 38 % over a muted surface and takes no press. A
-  segment is inert until its engine is usable: offline once a model is installed and the phone is
+  segment is inert until its engine is usable: offline once a model is installed and the device is
   above the **Memory floor**, the provider once one is configured (a stored key or a complete
   keyless provider). The selected segment is the stored engine only while that engine is usable;
   a stored choice whose engine has gone away leaves both unselected. Deleting the model hands the
@@ -685,7 +685,7 @@ endpoint answered.
   missing engine again enables its segment, and a stored choice that matches it is selected again.
   The rows never select an engine; they configure one. The offline row carries the model's status
   — `Not downloaded`, `Downloading…`, `Checking…`, `Installed`, `Failed`, `Not enough space`,
-  `Not available on this phone`, or `Update available` — and opens the **Offline model** screen;
+  `Not available on this device`, or `Update available` — and opens the **Offline model** screen;
   the provider row carries `Anthropic · claude-3` or `Configure a provider` and opens the **LLM
   provider** screen. Both rows stay reachable while their engine is not usable, so the reader can
   set it up from here; only a platform with no offline services makes the offline row inert.
@@ -694,10 +694,10 @@ endpoint answered.
   and one of exactly seven states: `Not downloaded` with `Download 1.26 GB`, `Downloading · 43 %`
   with the bytes written and a progress rule, `Checking the file…` while the download verifies,
   `Installed` with `Delete`, `Download failed.` with `Try again`, `Not enough space.` naming what
-  is needed and what is free, and `Unavailable on this phone.` naming the 6 GB phone the feature
-  needs. It never says when the model is loaded or released, never mentions a fingerprint, and
-  shows the licence even before the download. Below the memory floor the card and the segment say
-  so — the segment is disabled and the Settings index reads `Not available on this phone`. An
+  is needed and what is free, and `Unavailable on this device.` naming the 5 GB of memory the
+  feature needs. It never says when the model is loaded or released, never mentions a fingerprint,
+  and shows the licence even before the download. Below the memory floor the card and the segment
+  say so — the segment is disabled and the Settings index reads `Not available on this device`. An
   installed card whose catalogue version has moved adds the quiet line `A newer version is
   available.` and `Download again`, within **Installed** rather than as an eighth state. Deleting
   asks first, and the dialog promises the provider only when one is configured; with no key it
