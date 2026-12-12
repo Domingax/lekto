@@ -303,31 +303,6 @@ class AnkiConnectBridgeTest {
     }
 }
 
-/** A transport whose answers are scripted per action, recording every call in order. */
-private class ScriptedAnkiConnect {
-
-    private val handlers: MutableMap<String, (AnkiConnectRequest) -> AnkiConnectReply> = mutableMapOf()
-    private val seen: MutableList<AnkiConnectRequest> = mutableListOf()
-
-    fun answer(action: String, reply: AnkiConnectReply) {
-        handlers[action] = { reply }
-    }
-
-    fun transport(): AnkiConnectTransport = AnkiConnectTransport { request ->
-        seen += request
-        handlers[request.action]?.invoke(request)
-            ?: error("unscripted AnkiConnect action '${request.action}'")
-    }
-
-    fun actions(): List<String> = seen.map(AnkiConnectRequest::action)
-
-    fun request(action: String): AnkiConnectRequest = seen.single { it.action == action }
-
-    fun requests(): List<AnkiConnectRequest> = seen.toList()
-}
-
-private fun success(value: JsonElement): AnkiConnectReply = AnkiConnectReply.Success(value)
-
 private fun assertNoteTypeCreated(anki: ScriptedAnkiConnect) {
     val model = anki.request("createModel").params
     assertEquals(
@@ -382,7 +357,60 @@ private fun standardAnki(noteId: Long = 42): ScriptedAnkiConnect = ScriptedAnkiC
     answer("addNote", success(JsonPrimitive(noteId)))
 }
 
-private fun cardsInfo(vararg cards: Pair<Int, Long>): JsonArray = buildJsonArray {
+/**
+ * The scripted AnkiConnect surface the driver tests share (tickets #432, #435):
+ * an answer per action, every call recorded in order, and the peak number of
+ * exchanges in flight so a test can prove a batch keeps its requests sequential.
+ *
+ * A behaviour that differs per call — the second note is the duplicate, say —
+ * is scripted with [answerInTurn], so a test never needs a socket or a real Anki.
+ */
+internal class ScriptedAnkiConnect {
+
+    private val handlers: MutableMap<String, (AnkiConnectRequest) -> AnkiConnectReply> = mutableMapOf()
+    private val seen: MutableList<AnkiConnectRequest> = mutableListOf()
+    private var inFlight = 0
+
+    /** The most exchanges this transport ever had in flight at once. */
+    var peakInFlight: Int = 0
+        private set
+
+    fun answer(action: String, reply: AnkiConnectReply) {
+        answer(action) { reply }
+    }
+
+    fun answer(action: String, replier: (AnkiConnectRequest) -> AnkiConnectReply) {
+        handlers[action] = replier
+    }
+
+    /** Answers the next calls to [action] with [replies] in order. */
+    fun answerInTurn(action: String, vararg replies: AnkiConnectReply) {
+        val remaining = ArrayDeque(replies.toList())
+        answer(action) { remaining.removeFirst() }
+    }
+
+    fun transport(): AnkiConnectTransport = AnkiConnectTransport { request ->
+        seen += request
+        inFlight++
+        peakInFlight = maxOf(peakInFlight, inFlight)
+        try {
+            handlers[request.action]?.invoke(request)
+                ?: error("unscripted AnkiConnect action '${request.action}'")
+        } finally {
+            inFlight--
+        }
+    }
+
+    fun actions(): List<String> = seen.map(AnkiConnectRequest::action)
+
+    fun request(action: String): AnkiConnectRequest = seen.single { it.action == action }
+
+    fun requests(): List<AnkiConnectRequest> = seen.toList()
+}
+
+internal fun success(value: JsonElement): AnkiConnectReply = AnkiConnectReply.Success(value)
+
+internal fun cardsInfo(vararg cards: Pair<Int, Long>): JsonArray = buildJsonArray {
     cards.forEach { (ordinal, id) ->
         addJsonObject {
             put("cardId", id)
@@ -391,12 +419,12 @@ private fun cardsInfo(vararg cards: Pair<Int, Long>): JsonArray = buildJsonArray
     }
 }
 
-private fun ids(vararg values: Long): JsonArray = buildJsonArray {
+internal fun ids(vararg values: Long): JsonArray = buildJsonArray {
     values.forEach { value -> add(JsonPrimitive(value)) }
 }
 
 /** The `notesInfo` reply: one note per id, with the `Key` field the driver reads back. */
-private fun notesInfo(vararg entries: Pair<Long, String>): JsonArray = buildJsonArray {
+internal fun notesInfo(vararg entries: Pair<Long, String>): JsonArray = buildJsonArray {
     entries.forEach { (id, key) ->
         addJsonObject {
             put("noteId", id)
@@ -411,7 +439,7 @@ private fun notesInfo(vararg entries: Pair<Long, String>): JsonArray = buildJson
 }
 
 /** The `findModelsByName` entry of a note type with the wanted shape, as AnkiConnect returns it. */
-private fun compatibleModel(
+internal fun compatibleModel(
     fields: List<String> = LektoNoteType.FIELD_NAMES,
     templates: List<AnkiCardTemplate> = LektoNoteType.TEMPLATES,
 ): JsonObject = buildJsonObject {
@@ -437,7 +465,7 @@ private fun compatibleModel(
     }
 }
 
-private fun request(
+internal fun request(
     surface: String = "antichambre",
     language: String = "fr",
     cards: AnkiCards = AnkiCards.BOTH,

@@ -162,36 +162,50 @@ interface AnkiBridge {
      * unreachable bridge, an unusable note type — stops the batch and lands in
      * [AnkiBatchResult.aborted], because every later word would report the same
      * line. The default folds [send]; a driver may override it to share setup (a
-     * deck lookup, a note-type check) across the whole batch.
+     * deck lookup, a note-type check) across the whole batch, and reuses
+     * [sendEach] so the per-word rules stay in this one place.
      */
-    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
-        var added = 0
-        var skipped = 0
-        val failures = mutableListOf<AnkiWordFailure>()
-        val fallbacks = mutableListOf<String>()
-        for (request in requests) {
-            when (val result = send(request)) {
-                is AnkiSendResult.Added -> {
-                    added++
-                    if (result.fallbackToRecognition) fallbacks += request.entry.surface
-                }
+    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult =
+        sendEach(requests) { request -> send(request) }
+}
 
-                AnkiSendResult.AlreadyThere -> skipped++
-
-                is AnkiSendResult.Failed ->
-                    if (result.reason.abortsBatch) {
-                        return AnkiBatchResult(
-                            added = added,
-                            skipped = skipped,
-                            failures = failures,
-                            fallbacks = fallbacks,
-                            aborted = result.reason,
-                        )
-                    } else {
-                        failures += AnkiWordFailure(request.entry.surface, result.reason)
-                    }
+/**
+ * The batch rules every driver shares: each word's result is counted or named,
+ * a per-word failure is kept and stepped over, and a whole-batch condition stops
+ * the batch with its one refusal. A driver whose only difference is preparation
+ * — the desktop note type and deck ensured once — passes its own per-word
+ * [send] and inherits exactly this reporting (ticket #435).
+ */
+internal suspend fun sendEach(
+    requests: List<AnkiSendRequest>,
+    send: suspend (AnkiSendRequest) -> AnkiSendResult,
+): AnkiBatchResult {
+    var added = 0
+    var skipped = 0
+    val failures = mutableListOf<AnkiWordFailure>()
+    val fallbacks = mutableListOf<String>()
+    for (request in requests) {
+        when (val result = send(request)) {
+            is AnkiSendResult.Added -> {
+                added++
+                if (result.fallbackToRecognition) fallbacks += request.entry.surface
             }
+
+            AnkiSendResult.AlreadyThere -> skipped++
+
+            is AnkiSendResult.Failed ->
+                if (result.reason.abortsBatch) {
+                    return AnkiBatchResult(
+                        added = added,
+                        skipped = skipped,
+                        failures = failures,
+                        fallbacks = fallbacks,
+                        aborted = result.reason,
+                    )
+                } else {
+                    failures += AnkiWordFailure(request.entry.surface, result.reason)
+                }
         }
-        return AnkiBatchResult(added = added, skipped = skipped, failures = failures, fallbacks = fallbacks)
     }
+    return AnkiBatchResult(added = added, skipped = skipped, failures = failures, fallbacks = fallbacks)
 }

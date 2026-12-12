@@ -24,6 +24,10 @@ import kotlinx.serialization.json.putJsonObject
  * reached right now, and the session's sticky availability belongs to the app
  * (ticket #433). A send therefore always tries, and reports the failure it met.
  *
+ * A batch shares that preparation across the selection (ticket #435): the note
+ * type is checked once and each deck ensured once, then each word still gets its
+ * own note and its own outcome.
+ *
  * [transport] is internal so this module's tests can script AnkiConnect without a
  * socket; the public constructor uses the JDK transport on the real endpoint.
  */
@@ -34,6 +38,9 @@ class AnkiConnectBridge internal constructor(
 
     /** The production driver: `java.net.http` to `127.0.0.1:8765`. */
     constructor() : this(JvmAnkiConnectTransport())
+
+    /** The get-or-create steps a send performs before it writes the note. */
+    private val preparation = AnkiPreparation(::call)
 
     /**
      * The smallest pair of calls that proves a usable Anki: `version` proves the
@@ -53,19 +60,51 @@ class AnkiConnectBridge internal constructor(
     }
 
     override suspend fun send(request: AnkiSendRequest): AnkiSendResult = withContext(ioDispatcher) {
-        try {
-            sendNote(request)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (failure: AnkiStepFailure) {
-            AnkiSendResult.Failed(failure.reason)
+        attempt {
+            val mapping = noteFor(request.entry, request.bookTitle, request.target)
+            val deckName = preparation.deckName(request.target)
+            preparation.noteType()
+            sendPrepared(mapping, deckName)
         }
     }
 
-    private fun sendNote(request: AnkiSendRequest): AnkiSendResult {
-        val mapping = noteFor(request.entry, request.bookTitle, request.target)
-        val deckName = ensureDeckName(request.target)
-        ensureNoteType()
+    /**
+     * A batch prepares what every word needs once (ticket #435): the note type is
+     * checked before anything is written, each distinct target deck is ensured
+     * the first time it is needed, and only then does every word get its own
+     * note, in the selection's order. One `addNote` per word is deliberate —
+     * `addNotes` is an atomic batch, which would lose the port's per-word
+     * failures (ADR-0067).
+     *
+     * The requests stay sequential: AnkiConnect serialises native work, so a
+     * second connection would only queue behind the first. A preparation failure
+     * is the whole batch's refusal and no word is attempted, because the same
+     * line would repeat for each of them.
+     */
+    override suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult = withContext(ioDispatcher) {
+        if (requests.isEmpty()) return@withContext AnkiBatchResult(added = 0, skipped = 0, failures = emptyList())
+        val decks = try {
+            preparation.prepare(requests.map(AnkiSendRequest::target))
+        } catch (failure: AnkiStepFailure) {
+            return@withContext AnkiBatchResult(
+                added = 0,
+                skipped = 0,
+                failures = emptyList(),
+                aborted = failure.reason,
+            )
+        }
+        sendEach(requests) { request ->
+            attempt {
+                sendPrepared(
+                    mapping = noteFor(request.entry, request.bookTitle, request.target),
+                    deckName = decks.getValue(request.target.deckName),
+                )
+            }
+        }
+    }
+
+    /** The duplicate check and the add, once the deck and note type are known to be usable. */
+    private fun sendPrepared(mapping: AnkiNoteMapping, deckName: String): AnkiSendResult {
         if (isDuplicate(mapping.note, deckName)) return AnkiSendResult.AlreadyThere
         addNote(deckName, mapping)
         return AnkiSendResult.Added(
@@ -75,41 +114,6 @@ class AnkiConnectBridge internal constructor(
             context = mapping.note.hasContextCard,
             fallbackToRecognition = mapping.fallbackToRecognition,
         )
-    }
-
-    /**
-     * The target deck, created on first use. `createDeck` is Anki's get-or-create
-     * and is idempotent, so it is safe when the deck already exists; the returned
-     * id is then resolved to the name Anki actually stored, because a new child
-     * adopts its existing parent's casing (`Lekto::Français` may be stored as
-     * `lekto::Français`, spike §4).
-     */
-    private fun ensureDeckName(target: AnkiTarget): String {
-        val deckId = call(ACTION_CREATE_DECK, buildJsonObject { put("deck", target.deckName) }).longOrNull()
-            ?: throw AnkiStepFailure(AnkiFailure.FAILED)
-        return call(ACTION_DECK_NAME_FROM_ID, buildJsonObject { put("deckId", deckId) }).stringOrNull()
-            ?: throw AnkiStepFailure(AnkiFailure.FAILED)
-    }
-
-    /**
-     * The global note type: created only when absent, reused when its full shape
-     * matches, and refused with [AnkiFailure.INCOMPATIBLE_NOTE_TYPE] when it does
-     * not. `createModel` is never used to repair an existing type.
-     */
-    private fun ensureNoteType() {
-        val found = call(
-            ACTION_FIND_MODELS,
-            buildJsonObject {
-                putJsonArray("modelNames") { add(JsonPrimitive(LektoNoteType.NAME)) }
-            },
-        )
-        val models = found as? JsonArray ?: throw AnkiStepFailure(AnkiFailure.FAILED)
-        val existing = models.firstOrNull { it is JsonObject } as? JsonObject
-        when {
-            existing == null -> call(ACTION_CREATE_MODEL, LektoModelShape.createParams())
-            !LektoModelShape.matches(existing) -> throw AnkiStepFailure(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)
-            else -> Unit
-        }
     }
 
     /**
@@ -203,6 +207,73 @@ class AnkiConnectBridge internal constructor(
             is AnkiConnectReply.Success -> reply.value
             is AnkiConnectReply.Failure -> throw AnkiStepFailure(reply.reason.toAnkiFailure())
         }
+}
+
+/** The port's one-word result, with a step failure turned into its typed reason. */
+private inline fun attempt(block: () -> AnkiSendResult): AnkiSendResult = try {
+    block()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (failure: AnkiStepFailure) {
+    AnkiSendResult.Failed(failure.reason)
+}
+
+/**
+ * The get-or-create steps a send must not repeat per word (ticket #435): the
+ * per-language deck and the global note type. A single send runs them for its one
+ * target; a batch runs the note type once and each distinct deck once, so a large
+ * selection is not slow for no reason.
+ *
+ * [call] is the bridge's guarded transport exchange; every step may throw
+ * [AnkiStepFailure], which the caller turns into the batch's refusal.
+ */
+private class AnkiPreparation(private val call: (String, JsonObject) -> JsonElement) {
+
+    /**
+     * The whole batch's one-time work: the note type first, so an incompatible
+     * type never leaves empty decks behind, then each distinct deck in first-use
+     * order. The result maps the requested deck name to the name Anki stored.
+     */
+    fun prepare(targets: List<AnkiTarget>): Map<String, String> {
+        noteType()
+        return targets.distinctBy(AnkiTarget::deckName)
+            .associate { target -> target.deckName to deckName(target) }
+    }
+
+    /**
+     * The target deck, created on first use. `createDeck` is Anki's get-or-create
+     * and is idempotent, so it is safe when the deck already exists; the returned
+     * id is then resolved to the name Anki actually stored, because a new child
+     * adopts its existing parent's casing (`Lekto::Français` may be stored as
+     * `lekto::Français`, spike §4).
+     */
+    fun deckName(target: AnkiTarget): String {
+        val deckId = call(ACTION_CREATE_DECK, buildJsonObject { put("deck", target.deckName) }).longOrNull()
+            ?: throw AnkiStepFailure(AnkiFailure.FAILED)
+        return call(ACTION_DECK_NAME_FROM_ID, buildJsonObject { put("deckId", deckId) }).stringOrNull()
+            ?: throw AnkiStepFailure(AnkiFailure.FAILED)
+    }
+
+    /**
+     * The global note type: created only when absent, reused when its full shape
+     * matches, and refused with [AnkiFailure.INCOMPATIBLE_NOTE_TYPE] when it does
+     * not. `createModel` is never used to repair an existing type.
+     */
+    fun noteType() {
+        val found = call(
+            ACTION_FIND_MODELS,
+            buildJsonObject {
+                putJsonArray("modelNames") { add(JsonPrimitive(LektoNoteType.NAME)) }
+            },
+        )
+        val models = found as? JsonArray ?: throw AnkiStepFailure(AnkiFailure.FAILED)
+        val existing = models.firstOrNull { it is JsonObject } as? JsonObject
+        when {
+            existing == null -> call(ACTION_CREATE_MODEL, LektoModelShape.createParams())
+            !LektoModelShape.matches(existing) -> throw AnkiStepFailure(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)
+            else -> Unit
+        }
+    }
 }
 
 /** A step the send cannot continue past; [reason] is already port vocabulary. */
