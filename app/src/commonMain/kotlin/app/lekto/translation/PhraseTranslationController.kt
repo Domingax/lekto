@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 /**
  * What the phrase panel is doing for the selected phrase (issues #89, #371, #372):
  * no engine is wired or usable [NoEngine], the **Offline translator** has no model
- * [NoModel] or cannot run on this phone [BelowMemoryFloor], a translation is
+ * [NoModel] or cannot run on this device [BelowMemoryFloor], a translation is
  * loading [Loading], streaming [Streaming], being repaired [Redownloading], it
  * finished [Done], it stopped at the reader's request [Stopped], or the offline
  * model reported a failure with its own next step ([Corrupt], [LoadFailed],
@@ -52,7 +52,7 @@ sealed interface PhraseTranslationState {
     /** The **Offline translator** is selected but its model is not installed. */
     data object NoModel : PhraseTranslationState
 
-    /** The **Offline translator**'s model is installed but the phone cannot run it. */
+    /** The **Offline translator**'s model is installed but the device cannot run it. */
     data object BelowMemoryFloor : PhraseTranslationState
 
     /** The offline model is being loaded for this translation; no text has arrived yet. */
@@ -494,7 +494,7 @@ private fun offlineFailureState(reason: OfflineFailure): PhraseTranslationState 
 }
 
 /**
- * A failure reported while a file is installed and the phone clears the floor.
+ * A failure reported while a file is installed and the device clears the floor.
  * The engine could not use the file it has, which is the damaged-model case; the
  * other reasons keep their own next step.
  */

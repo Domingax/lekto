@@ -493,7 +493,7 @@ class PhraseLookupPanelSemanticsTest {
     }
 
     @Test
-    fun aPhoneBelowTheFloorExplainsTheNeedAndKeepsTheShortcut() = runComposeUiTest {
+    fun aDeviceBelowTheFloorExplainsTheNeedAndKeepsTheShortcut() = runComposeUiTest {
         setContent {
             Panel(
                 translation = PhraseTranslationUiState(
@@ -503,7 +503,7 @@ class PhraseLookupPanelSemanticsTest {
             )
         }
 
-        onNodeWithText("needs a phone with 6 GB of memory", substring = true).assertIsDisplayed()
+        onNodeWithText("needs a device with 5 GB of memory", substring = true).assertIsDisplayed()
         onNodeWithTag(TRANSLATION_PROVIDER_TAG).assertDoesNotExist()
         onNodeWithTag(TRANSLATION_SHORTCUT_TAG).assertIsDisplayed()
     }

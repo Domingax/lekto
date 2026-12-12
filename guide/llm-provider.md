@@ -67,14 +67,14 @@ verifies them, then **Installed**, and the row under Translation carries that sa
 short status. A download that was interrupted or damaged says so; **Delete**
 removes the file and reclaims the space whenever you want it back.
 
-The model needs a phone with 6 GB of memory. Below that floor the model screen
-reads **Unavailable on this phone.** and offers no download, while the row under
-Translation reads **Not available on this phone**; the model could not run there. Word lookup is untouched: a single word still comes from the
+The model needs a device with 5 GB of memory. Below that floor the model screen
+reads **Unavailable on this device.** and offers no download, while the row under
+Translation reads **Not available on this device**; the model could not run there. Word lookup is untouched: a single word still comes from the
 **Dictionary pack**.
 
 The offline translator ships on Android first. On the desktop, **Settings →
 Translation** still shows the segmented control and the provider row, but the
-offline row is inert and reads **Not available on this phone**, and no model can be
+offline row is inert and reads **Not available on this device**, and no model can be
 downloaded; use your **LLM provider** or the translation shortcut there. See
 [Lekto on the desktop](/desktop).
 

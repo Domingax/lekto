@@ -222,7 +222,7 @@ private fun readingLanguagesValue(state: SettingsUiState): String {
  * The **Translation** row's value (issues #370, #377; spec #367): the engine that
  * can actually answer. A stored choice whose engine is unusable is not reported
  * as if it were live — the screen keeps it only to explain what is missing — so
- * the row reads **Set up** instead. Below the memory floor it names the phone's
+ * the row reads **Set up** instead. Below the memory floor it names the device's
  * limit, and while the stored choice is still being read it shows no value, so
  * the default never flashes over it.
  */
