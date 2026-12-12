@@ -440,6 +440,8 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_FALLBACK to "{0} words had no context and used recognition cards.",
     TextKey.ANKI_RESULT_FALLBACK_ANNOUNCED to
         "{0} added, {1} already there, {2} failed, {3} without a context used recognition.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE to "1 card couldn't be suspended and is still active.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE to "{0} cards couldn't be suspended and are still active.",
     TextKey.SECTION_ANKI to "Anki",
     TextKey.ANKI_CARDS_TITLE to "Cards created",
     TextKey.ANKI_CARDS_BOTH to "Both",

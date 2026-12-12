@@ -18,7 +18,7 @@ import kotlinx.serialization.json.putJsonObject
  * legacy action protocol on the fixed loopback listener, in the order the spike
  * proved — ensure the per-language deck, ensure the global note type, skip an
  * exact `Key` duplicate, add one note, then suspend the card the setting did not
- * ask for.
+ * ask for — reporting a card that stayed active without calling the note failed.
  *
  * There is no availability cache here: the port only asks whether Anki can be
  * reached right now, and the session's sticky availability belongs to the app
@@ -67,13 +67,14 @@ class AnkiConnectBridge internal constructor(
         val deckName = ensureDeckName(request.target)
         ensureNoteType()
         if (isDuplicate(mapping.note, deckName)) return AnkiSendResult.AlreadyThere
-        addNote(deckName, mapping)
+        val noteId = addNote(deckName, mapping)
         return AnkiSendResult.Added(
             recognition = true,
             // Suspension changes which card is active, not which cards the note
             // has: an empty context prompt is the only reason there is no ord-1.
             context = mapping.note.hasContextCard,
             fallbackToRecognition = mapping.fallbackToRecognition,
+            suspendFailed = suspendUnwantedCard(noteId, mapping),
         )
     }
 
@@ -134,7 +135,7 @@ class AnkiConnectBridge internal constructor(
     }
 
     /** One note, in one request; `addNotes` is atomic on current AnkiConnect. */
-    private fun addNote(deckName: String, mapping: AnkiNoteMapping) {
+    private fun addNote(deckName: String, mapping: AnkiNoteMapping): Long {
         val note = mapping.note
         val fields = buildJsonObject {
             LektoNoteType.FIELD_NAMES.forEachIndexed { index, name -> put(name, note.fields[index]) }
@@ -146,29 +147,35 @@ class AnkiConnectBridge internal constructor(
             putJsonArray("tags") { note.tags.forEach { tag -> add(JsonPrimitive(tag)) } }
             putJsonObject("options") { put("allowDuplicate", true) }
         }
-        val noteId = call(ACTION_ADD_NOTE, buildJsonObject { put("note", noteObject) }).longOrNull()
+        return call(ACTION_ADD_NOTE, buildJsonObject { put("note", noteObject) }).longOrNull()
             ?: throw AnkiStepFailure(AnkiFailure.FAILED)
-        suspendUnwantedCard(noteId, mapping)
     }
 
     /**
-     * Keeps only the cards the setting asked for by suspending the other one.
-     * The card is found through `findCards`/`cardsInfo` rather than assumed from
-     * the note id, and ord 1 is never touched when the note has no context
-     * prompt. Suspension is best-effort: the note is already in Anki, so a
-     * failure here still reports the note as added (ticket #434 adds the flag).
+     * Keeps only the cards the setting asked for by suspending the other one, and
+     * returns true when that card is still active. The card is found through
+     * `findCards`/`cardsInfo` rather than assumed from the note id, and ord 1 is
+     * never touched when the note has no context prompt. The note has already
+     * landed, so a refusal or an unreadable reply is one fact to the reader: the
+     * note was added and the unwanted card was left active, never that the send
+     * failed (ticket #434).
      */
-    private fun suspendUnwantedCard(noteId: Long, mapping: AnkiNoteMapping) {
-        val unwantedOrdinal = unwantedOrdinal(mapping) ?: return
-        try {
-            noteCards(noteId)
+    private fun suspendUnwantedCard(noteId: Long, mapping: AnkiNoteMapping): Boolean {
+        val unwantedOrdinal = unwantedOrdinal(mapping) ?: return false
+        return try {
+            val cardId = noteCards(noteId)
                 ?.filterIsInstance<JsonObject>()
                 ?.firstOrNull { card -> card["ord"].intOrNull() == unwantedOrdinal }
                 ?.get("cardId")
                 ?.longOrNull()
-                ?.let(::suspendCard)
+            if (cardId == null) {
+                true
+            } else {
+                suspendCard(cardId)
+                false
+            }
         } catch (_: AnkiStepFailure) {
-            // The note landed; the card left active is ticket #434's report.
+            true
         }
     }
 

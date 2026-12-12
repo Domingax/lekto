@@ -457,6 +457,8 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_RESULT_FALLBACK to "{0} mots sans contexte ont utilisé des cartes de reconnaissance.",
     TextKey.ANKI_RESULT_FALLBACK_ANNOUNCED to
         "{0} ajoutés, {1} déjà dans ce paquet, {2} échecs, {3} sans contexte en reconnaissance.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE_ONE to "1 carte n'a pas pu être suspendue et reste active.",
+    TextKey.ANKI_RESULT_LEFT_ACTIVE to "{0} cartes n'ont pas pu être suspendues et restent actives.",
     TextKey.SECTION_ANKI to "Anki",
     TextKey.ANKI_CARDS_TITLE to "Cartes créées",
     TextKey.ANKI_CARDS_BOTH to "Les deux",

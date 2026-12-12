@@ -59,6 +59,31 @@ class AnkiBridgeTest {
     }
 
     @Test
+    fun `a batch names the words whose unwanted card was left active`() = runBlocking {
+        // The note landed but its suspension did not: it is still an addition, and
+        // the batch says which word once so the result sheet can state it once
+        // (ticket #434).
+        val bridge = FakeAnkiBridge()
+        bridge.willAnswer(
+            AnkiSendResult.Added(
+                recognition = true,
+                context = true,
+                fallbackToRecognition = false,
+                suspendFailed = true,
+            ),
+            AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
+            AnkiSendResult.AlreadyThere,
+        )
+
+        val result = bridge.sendAll(listOf(request("un"), request("deux"), request("trois")))
+
+        assertEquals(2, result.added, "a landed note is never counted as a failure")
+        assertEquals(listOf("un"), result.leftActive)
+        assertTrue(result.failures.isEmpty())
+        assertEquals(null, result.aborted)
+    }
+
+    @Test
     fun `an empty batch does nothing`() = runBlocking {
         val result = FakeAnkiBridge().sendAll(emptyList())
 
