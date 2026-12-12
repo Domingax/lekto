@@ -62,13 +62,43 @@ class AnkiControllerTest {
 
     @Test
     fun `an unimplemented platform stays unavailable`() = runTest {
-        val bridge = FakeAnkiBridge(availability = AnkiAvailability.NOT_INSTALLED)
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
         val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
 
         controller.refreshAvailability()
 
         assertFalse(controller.state.value.available)
-        assertEquals(AnkiAvailability.NOT_INSTALLED, controller.state.value.availability)
+        assertEquals(AnkiAvailability.UNAVAILABLE, controller.state.value.availability)
+    }
+
+    @Test
+    fun `a probe that fails after a success never takes the affordances back`() = runTest {
+        // Anki may close while the reader reads; the send action must not vanish
+        // and reappear, so only a higher probe changes the session (ticket #433).
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.AVAILABLE)
+        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
+        controller.refreshAvailability()
+        bridge.availability = AnkiAvailability.UNAVAILABLE
+
+        controller.refreshAvailability()
+
+        assertEquals(AnkiAvailability.AVAILABLE, controller.state.value.availability)
+        assertTrue(controller.state.value.available)
+    }
+
+    @Test
+    fun `a probe that names an Android API as disabled promotes the more precise reason`() = runTest {
+        // API_DISABLED is not a fall: it names *why* the same absence exists, and
+        // the Android row says so. A later UNAVAILABLE still cannot take it back.
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.API_DISABLED)
+        val controller = AnkiController(bridge, StandardTestDispatcher(testScheduler))
+
+        controller.refreshAvailability()
+        bridge.availability = AnkiAvailability.UNAVAILABLE
+        controller.refreshAvailability()
+
+        assertEquals(AnkiAvailability.API_DISABLED, controller.state.value.availability)
+        assertFalse(controller.state.value.available)
     }
 
     @Test

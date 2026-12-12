@@ -19,10 +19,13 @@ import kotlinx.coroutines.withContext
 /**
  * What the app renders about the Anki bridge (issue #344; tickets #350, #352).
  *
- * [availability] starts [AnkiAvailability.NOT_INSTALLED] and is read at
- * composition, so a bridge that is never wired and an absent AnkiDroid look the
- * same: every send affordance stays hidden, with no nag and no explanation, and
- * the Settings row is visible but inert.
+ * [availability] starts [AnkiAvailability.UNAVAILABLE] and is read at
+ * composition, so a bridge that is never wired and an absent Anki look the same:
+ * every send affordance stays hidden, with no nag and no explanation, and the
+ * Settings row is visible but inert. Within a session it only ever rises
+ * (ticket #433): a failed probe changes nothing, because on desktop Anki is
+ * closed and reopened while the reader reads, and an action that vanished would
+ * be worse than one whose send reports the failure it met.
  * [cards] is the device's card choice, loaded from the app-private store and
  * applied to new sends only. [cardsLoaded] says whether that read has landed: a
  * slow disk must not flash the wrong choice, so the surfaces show nothing until
@@ -31,7 +34,7 @@ import kotlinx.coroutines.withContext
  * fills it from the reader's languages, so it never enters the **Vault**.
  */
 data class AnkiUiState(
-    val availability: AnkiAvailability = AnkiAvailability.NOT_INSTALLED,
+    val availability: AnkiAvailability = AnkiAvailability.UNAVAILABLE,
     val cards: AnkiCards = AnkiCards.BOTH,
     /** Whether [cards] was read from the store; false until the read lands. */
     val cardsLoaded: Boolean = false,
@@ -46,7 +49,8 @@ data class AnkiUiState(
 /**
  * The app's Anki state holder (issue #344; tickets #350, #352): it exposes the
  * bridge's availability, holds the card choice and forwards sends, off the UI
- * thread because the Android driver makes blocking binder calls.
+ * thread because both drivers block — a binder call on Android, an HTTP
+ * exchange on desktop.
  *
  * It deliberately does not own a send's inline feedback: that is transient view
  * state, hosted beside the panel that raised it, so a send in the reader never
@@ -79,12 +83,20 @@ class AnkiController(
      * Reads whether the bridge can reach Anki and publishes it. The check is a
      * cheap platform read, but it is still a platform call, so it runs on
      * [dispatcher] rather than the composition thread. The app reads it again
-     * whenever it returns to the foreground, because AnkiDroid's API can be
-     * enabled or disabled mid-session (ticket #353).
+     * whenever it returns to the foreground — AnkiDroid's API can be enabled
+     * mid-session and Anki can be opened while the reader reads.
+     *
+     * A probe only promotes (ticket #433): a driver that cannot answer reports
+     * [AnkiAvailability.UNAVAILABLE], which never takes back an affordance the
+     * session has already shown. A later send reports the failure it met in
+     * place. [AnkiAvailability.API_DISABLED] sits between the two because it is
+     * more specific than "no usable Anki" and only AnkiDroid can report it.
      */
     suspend fun refreshAvailability() {
-        val availability = withContext(dispatcher) { bridge.availability() }
-        _state.update { current -> current.copy(availability = availability) }
+        val probed = withContext(dispatcher) { bridge.availability() }
+        _state.update { current ->
+            if (probed.rank > current.availability.rank) current.copy(availability = probed) else current
+        }
     }
 
     /**
@@ -126,3 +138,15 @@ class AnkiController(
     suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult =
         withContext(dispatcher) { bridge.sendAll(requests) }
 }
+
+/**
+ * How far each value has risen, so a probe can only move the session up. "No
+ * usable Anki" is the floor, an Android API switched off names the same absence
+ * more precisely, and a reachable bridge is the top.
+ */
+private val AnkiAvailability.rank: Int
+    get() = when (this) {
+        AnkiAvailability.UNAVAILABLE -> 0
+        AnkiAvailability.API_DISABLED -> 1
+        AnkiAvailability.AVAILABLE -> 2
+    }

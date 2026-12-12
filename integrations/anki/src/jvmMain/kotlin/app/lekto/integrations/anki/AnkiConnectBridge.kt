@@ -45,11 +45,11 @@ class AnkiConnectBridge internal constructor(
         val version = transport.execute(
             AnkiConnectRequest(ACTION_VERSION, timeout = ANKI_CONNECT_PROBE_TIMEOUT),
         )
-        if (version !is AnkiConnectReply.Success) return AnkiAvailability.NOT_INSTALLED
+        if (version !is AnkiConnectReply.Success) return AnkiAvailability.UNAVAILABLE
         val decks = transport.execute(
             AnkiConnectRequest(ACTION_DECK_NAMES, timeout = ANKI_CONNECT_PROBE_TIMEOUT),
         )
-        return if (decks is AnkiConnectReply.Success) AnkiAvailability.AVAILABLE else AnkiAvailability.NOT_INSTALLED
+        return if (decks is AnkiConnectReply.Success) AnkiAvailability.AVAILABLE else AnkiAvailability.UNAVAILABLE
     }
 
     override suspend fun send(request: AnkiSendRequest): AnkiSendResult = withContext(ioDispatcher) {

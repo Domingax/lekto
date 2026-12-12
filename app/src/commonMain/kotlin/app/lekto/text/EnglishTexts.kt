@@ -417,6 +417,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.ANKI_DECKS to "{0} decks",
     TextKey.ANKI_APP_UNAVAILABLE to "App not available",
     TextKey.ANKI_API_DISABLED to "AnkiDroid API disabled",
+    TextKey.ANKI_UNAVAILABLE to "Anki can't be reached",
     TextKey.ANKI_SELECTED_COUNT_ONE to "1 selected",
     TextKey.ANKI_SELECTED_COUNT to "{0} selected",
     TextKey.ANKI_SEND_COUNT to "Send ({0})",

@@ -58,3 +58,12 @@ enum class AnkiFeedback(val key: TextKey, val failed: Boolean = false) {
         }
     }
 }
+
+/**
+ * The line [this] renders with [unavailable]: the unreachable bridge is the one
+ * outcome whose wording belongs to the platform, because AnkiDroid and
+ * AnkiConnect are unreachable for different reasons (ticket #433). Every other
+ * line is the same on both.
+ */
+internal fun AnkiFeedback.messageKey(unavailable: AnkiUnavailable): TextKey =
+    if (this == AnkiFeedback.FAILED_UNAVAILABLE) unavailable.sendFailed else key

@@ -21,6 +21,7 @@ import app.lekto.anki.AnkiPanel
 import app.lekto.anki.AnkiResultSheet
 import app.lekto.anki.AnkiUiState
 import app.lekto.anki.AnkiWordSend
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.anki.ankiPanel
 import app.lekto.anki.bulkAnnouncement
 import app.lekto.core.MasteryLevel
@@ -170,8 +171,9 @@ internal fun VocabularyDestination(
     // (ticket #350; the same trap the writer's raise avoids).
     val openStored = openKey?.let { key -> session.mastery?.entryFor(key) }
     val latestAnkiLibrary = rememberUpdatedState(session.ankiLibrary)
-    val send = remember(session.anki, session.scope, announce, texts) {
-        AnkiWordSend(session.anki, { latestAnkiLibrary.value }, session.scope, announce, texts)
+    val ankiUnavailable = LocalAnkiUnavailable.current
+    val send = remember(session.anki, session.scope, announce, texts, ankiUnavailable) {
+        AnkiWordSend(session.anki, { latestAnkiLibrary.value }, session.scope, announce, texts, ankiUnavailable)
     }
     val openAnki = openStored?.let { entry ->
         ankiPanel(session.ankiState, session.ankiLibrary, entry, send.sending, send.feedback, send::invoke)
@@ -216,7 +218,7 @@ internal fun VocabularyDestination(
             // The result is the receipt: leaving selection here means closing the
             // sheet lands on the ordinary list.
             selection.exit()
-            announce?.announce(bulkAnnouncement(texts, result))
+            announce?.announce(bulkAnnouncement(texts, result, ankiUnavailable))
         },
     )
     val actions = VocabularyActions(

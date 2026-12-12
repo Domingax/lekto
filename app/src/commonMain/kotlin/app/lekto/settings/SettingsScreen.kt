@@ -15,9 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.TranslationEngine
-import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.navigation.ShellSection
 import app.lekto.offline.TranslationUiState
 import app.lekto.text.AppMessage
@@ -261,8 +261,10 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
  * card choice and the target deck — `Les deux · Lekto::Français` — or a count of
  * decks when the library reads in several languages (`Les deux · 2 paquets`),
  * because naming one of them would hide the others. When it cannot, the row says
- * why — **App not available**, **AnkiDroid API disabled** — so the dimmed row
- * tells the reader what to change instead of only showing that it is inert.
+ * why in the platform's own words — **App not available**, **AnkiDroid API
+ * disabled** on Android; **Anki can't be reached** on desktop — so the dimmed
+ * row tells the reader what to check instead of only showing that it is inert
+ * (ticket #433).
  *
  * While the choice is being read from the store the enabled row shows no value
  * (ticket #353): a slow disk must not flash the default and then replace it with
@@ -272,11 +274,7 @@ private fun syncValue(state: SyncUiState, now: Instant): String {
 private fun ankiValue(state: AnkiUiState): String? {
     val texts = LocalAppTexts.current
     return when {
-        !state.available -> when (state.availability) {
-            AnkiAvailability.NOT_INSTALLED -> texts[TextKey.ANKI_APP_UNAVAILABLE]
-            AnkiAvailability.API_DISABLED -> texts[TextKey.ANKI_API_DISABLED]
-            AnkiAvailability.AVAILABLE -> null
-        }
+        !state.available -> LocalAnkiUnavailable.current.row(state.availability)?.let(texts::get)
 
         !state.cardsLoaded -> null
 

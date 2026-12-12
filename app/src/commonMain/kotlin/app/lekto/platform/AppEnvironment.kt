@@ -1,6 +1,7 @@
 package app.lekto.platform
 
 import app.lekto.LocalChanges
+import app.lekto.anki.AnkiUnavailable
 import app.lekto.catalogue.CatalogueCoverLoader
 import app.lekto.core.MasteryLookup
 import app.lekto.core.book.BookSessions
@@ -155,10 +156,10 @@ data class AppEnvironment(
     val offlineTranslation: OfflineTranslationServices? = null,
     val sync: SyncServices? = null,
     /**
-     * The outbound Anki bridge (issue #344; ticket #350): `null` where the
-     * platform wires no driver — desktop until AnkiConnect has its own spec, and
-     * a build without the integration — so every send affordance stays hidden
-     * and the app behaves as if Anki were not installed.
+     * The outbound Anki bridge (issue #344; ticket #350): the AnkiDroid driver on
+     * Android and the AnkiConnect driver on desktop (ticket #433). `null` where a
+     * build wires no driver, so every send affordance stays hidden and the app
+     * behaves as if Anki were unavailable.
      */
     val anki: AnkiBridge? = null,
     /**
@@ -167,6 +168,14 @@ data class AppEnvironment(
      * the platform wires none, so the choice lives in memory for this run.
      */
     val ankiSettings: AnkiSettingsStore? = null,
+    /**
+     * The words that platform shows when its Anki bridge cannot reach Anki
+     * (ticket #433). A driver reports a typed availability; the entry point
+     * supplies the nouns the reader sees, so Android says AnkiDroid and desktop
+     * says neither Anki's name nor its add-on's. Defaults to the AnkiDroid lines
+     * a build without its own copy has always shown.
+     */
+    val ankiUnavailable: AnkiUnavailable = AnkiUnavailable.Default,
     /**
      * A signal the app returned to the foreground (issue #121): each emission asks
      * sync to run if it is on. Desktop raises it on window focus; a platform with

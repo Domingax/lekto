@@ -88,7 +88,7 @@ internal fun AnkiSendAction(panel: AnkiPanel, modifier: Modifier = Modifier, sho
 internal fun AnkiFeedbackLine(panel: AnkiPanel?, modifier: Modifier = Modifier) {
     val feedback = panel?.feedback ?: return
     Text(
-        text = LocalAppTexts.current[feedback.key],
+        text = LocalAppTexts.current[feedback.messageKey(LocalAnkiUnavailable.current)],
         style = MaterialTheme.typography.bodySmall,
         color = if (feedback.failed) {
             MaterialTheme.colorScheme.error

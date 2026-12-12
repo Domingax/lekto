@@ -1189,8 +1189,8 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun notInstalledHidesEverySendAffordanceAndLeavesSettingsInert() {
-        assertAnkiUnavailable(AnkiAvailability.NOT_INSTALLED)
+    fun unavailableHidesEverySendAffordanceAndLeavesSettingsInert() {
+        assertAnkiUnavailable(AnkiAvailability.UNAVAILABLE)
     }
 
     @Test
@@ -1443,7 +1443,7 @@ class AppSemanticsTest {
         // Enabling AnkiDroid's API mid-session must show the affordances without a
         // relaunch (ticket #353).
         val vocabulary = inMemoryVocabulary()
-        val bridge = FakeAnkiBridge(availability = AnkiAvailability.NOT_INSTALLED)
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
         val resumes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
         compose.setContent { App(environment(library, vocabulary = vocabulary, anki = bridge, onResume = resumes)) }
@@ -1466,9 +1466,9 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun availabilityDroppingWhileSelectingLeavesSelectionAndHidesTheHint() {
-        // Disabling the API mid-session retracts the affordances, and selection
-        // cannot outlive the bridge it belongs to (ticket #353).
+    fun availabilityFallingWhileSelectingKeepsTheAffordances() {
+        // Availability only rises within a session (ticket #433): the API turning
+        // off mid-selection must not retract the bar or the hint under the reader.
         val vocabulary = inMemoryVocabularyForBulkSend()
         val lantern = WordKey("en", "lantern")
         val bridge = FakeAnkiBridge()
@@ -1479,7 +1479,8 @@ class AppSemanticsTest {
 
         compose.tapSection(ShellSection.VOCABULARY)
         compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+            bridge.availabilityReads > 0 &&
+                compose.onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
             down(center)
@@ -1490,12 +1491,10 @@ class AppSemanticsTest {
 
         bridge.availability = AnkiAvailability.API_DISABLED
         resumes.tryEmit(Unit)
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 1 }
 
-        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            compose.onAllNodesWithTag(VOCABULARY_SELECTION_BAR_TAG).fetchSemanticsNodes().isEmpty()
-        }
-        compose.onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
-        assertEquals(0, compose.onAllNodesWithTag(VOCABULARY_SEND_SELECTED_TAG).fetchSemanticsNodes().size)
+        compose.onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertIsDisplayed()
     }
 
     @Test

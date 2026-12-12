@@ -512,9 +512,12 @@ enum class TextKey {
     ANKI_DECKS,
 
     // Why the Settings index's Anki row cannot be used, in place of the card
-    // choice: AnkiDroid itself is missing, or its API is switched off.
+    // choice: AnkiDroid itself is missing, or its API is switched off. The
+    // desktop line names neither cause, because AnkiConnect cannot tell a closed
+    // Anki from a missing add-on (ticket #433).
     ANKI_APP_UNAVAILABLE,
     ANKI_API_DISABLED,
+    ANKI_UNAVAILABLE,
 
     // Bulk send by long-press selection (issue #344; ticket #351): the selection
     // bar's count and send action, the select-all row with what it covers, the

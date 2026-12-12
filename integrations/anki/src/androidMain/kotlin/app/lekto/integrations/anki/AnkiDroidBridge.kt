@@ -206,7 +206,7 @@ private const val CONTEXT_ORDINAL = 1
 
 /** Distinguishes an installed AnkiDroid with its API off from an absent one; never prompts. */
 private fun unavailableAvailability(packageManager: PackageManager): AnkiAvailability =
-    if (isAnkiDroidInstalled(packageManager)) AnkiAvailability.API_DISABLED else AnkiAvailability.NOT_INSTALLED
+    if (isAnkiDroidInstalled(packageManager)) AnkiAvailability.API_DISABLED else AnkiAvailability.UNAVAILABLE
 
 @Suppress("DEPRECATION") // The flags overload needs API 33; minSdk is 27.
 private fun isAnkiDroidInstalled(packageManager: PackageManager): Boolean = try {

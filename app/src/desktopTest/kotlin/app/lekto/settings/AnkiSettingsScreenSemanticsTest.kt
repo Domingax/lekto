@@ -131,7 +131,7 @@ class AnkiSettingsScreenSemanticsTest {
     fun theChoicesAreInertWithoutAnAvailableBridge() = runComposeUiTest {
         var chosen: AnkiCards? = null
         anki(
-            AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED),
+            AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
             AnkiSettingsActions(onSelectCards = { cards -> chosen = cards }),
         )
 

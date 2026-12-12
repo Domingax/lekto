@@ -43,7 +43,7 @@ internal fun ankiPanel(
  * reason instead of counts that would hide why (ticket #353). A fallback the
  * sheet states is spoken too, so the two receipts say the same thing.
  */
-internal fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String {
+internal fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult, unavailable: AnkiUnavailable): String {
     val aborted = result.aborted
         ?: return if (result.fallbacks.isEmpty()) {
             texts.message(AppMessage.of(TextKey.ANKI_RESULT_ANNOUNCED, result.added, result.skipped, result.failed))
@@ -58,5 +58,5 @@ internal fun bulkAnnouncement(texts: AppTexts, result: AnkiBatchResult): String 
                 ),
             )
         }
-    return texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).key]
+    return texts[AnkiFeedback.of(AnkiSendResult.Failed(aborted)).messageKey(unavailable)]
 }

@@ -16,6 +16,8 @@ import app.lekto.core.vault.DeviceIdFile
 import app.lekto.core.vault.JsonVaultStore
 import app.lekto.core.vault.JvmVaultFileSystem
 import app.lekto.core.vault.VaultStore
+import app.lekto.integrations.anki.AnkiSettingsStore
+import app.lekto.integrations.anki.JsonAnkiSettingsStore
 import app.lekto.platform.PickedFile
 import app.lekto.settings.VaultTransfer
 import java.io.File
@@ -100,6 +102,18 @@ fun desktopReadingPreferences(root: File = File(appDataDirectory("lekto"), "sett
  */
 fun desktopGuideProgress(root: File = File(appDataDirectory("lekto"), "settings")): GuideProgressStore =
     JsonGuideProgressStore(JvmVaultFileSystem(root))
+
+/**
+ * The desktop Anki card choice (ticket #433; ADR-0067) over [root], defaulting to
+ * the app-private settings folder the other device-local documents use. It is a
+ * device setting, never a vault record, so a card choice survives a restart
+ * without entering an export.
+ *
+ * @param root the settings root, defaulting to the app-data directory; the
+ *   parameter is the test seam, so production never passes one.
+ */
+fun desktopAnkiSettings(root: File = File(appDataDirectory("lekto"), "settings")): AnkiSettingsStore =
+    JsonAnkiSettingsStore(JvmVaultFileSystem(root))
 
 /**
  * The vault's whole-file transfer (issue #20) over [root], with the platform's

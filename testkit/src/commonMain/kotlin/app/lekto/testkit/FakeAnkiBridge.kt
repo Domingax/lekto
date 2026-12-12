@@ -8,9 +8,9 @@ import app.lekto.integrations.anki.AnkiSendResult
 
 /**
  * An in-memory [AnkiBridge] the app and integration tests drive: every send is
- * recorded, the availability is mutable so a resume test can enable or disable
- * AnkiDroid mid-session, and the results are scripted so a test can name what
- * each word does (ticket #350; the queue is ticket #353's).
+ * recorded, the availability is mutable so a resume test can change what the
+ * platform reports mid-session, and the results are scripted so a test can name
+ * what each word does (ticket #350; the queue is ticket #353's).
  *
  * The default [sendAll] runs the port's own fold, so a test that wants a partial
  * batch exercises the same rule a driver inherits; set [batch] to pin a whole

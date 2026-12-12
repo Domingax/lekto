@@ -140,7 +140,7 @@ class AnkiSettingsScreenSemanticsTest {
         var chosen: AnkiCards? = null
         compose.setContent {
             Anki(
-                AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED),
+                AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
                 AnkiSettingsActions(onSelectCards = { cards -> chosen = cards }),
             )
         }

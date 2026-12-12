@@ -262,7 +262,7 @@ class SettingsScreenSemanticsTest {
 
     @Test
     fun theAnkiRowSaysWhyItCannotBeUsedWithoutABridge() {
-        render(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
+        render(anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE))
 
         compose.onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed()
         // The disabled row says why, in place of a choice that cannot be made.

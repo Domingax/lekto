@@ -22,12 +22,14 @@ import kotlinx.coroutines.launch
  * [library] is read when the send is built, so a listing that catches up
  * mid-session is the one the request resolves against.
  */
+@Suppress("LongParameterList") // The controller, library, scope, announcer, texts and platform words are independent.
 internal class AnkiWordSend(
     private val controller: AnkiController?,
     private val library: () -> AnkiLibrary,
     private val scope: CoroutineScope,
     private val announce: Announcer?,
     private val texts: AppTexts,
+    private val unavailable: AnkiUnavailable,
 ) {
 
     /** Whether a send is in flight; the action keeps its place and greys rather than disappearing. */
@@ -53,7 +55,7 @@ internal class AnkiWordSend(
             val line = AnkiFeedback.of(controller.send(library().sendRequest(word, controller.cards)))
             feedback = line
             sending = false
-            announce?.announce(texts[line.key])
+            announce?.announce(texts[line.messageKey(unavailable)])
         }
     }
 }

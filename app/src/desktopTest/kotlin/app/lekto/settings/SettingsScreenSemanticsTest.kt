@@ -19,11 +19,14 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.lekto.APP_VERSION
 import app.lekto.anki.AnkiUiState
+import app.lekto.anki.AnkiUnavailable
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.core.offline.OFFLINE_TRANSLATOR_MEMORY_FLOOR_BYTES
 import app.lekto.core.offline.OfflineModelState
 import app.lekto.core.offline.TranslationEngine
 import app.lekto.core.sync.SyncSettings
 import app.lekto.core.theme.AppTheme
+import app.lekto.desktopAnkiUnavailable
 import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiCards
 import app.lekto.offline.TranslationUiState
@@ -253,11 +256,23 @@ class SettingsScreenSemanticsTest {
 
     @Test
     fun theAnkiRowSaysWhyItCannotBeUsedWithoutABridge() = runComposeUiTest {
-        settings(anki = AnkiUiState(availability = AnkiAvailability.NOT_INSTALLED))
+        settings(anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE))
 
         onNodeWithTag(ANKI_LINK_TAG).performScrollTo().assertIsDisplayed()
         // The disabled row says why, in place of a choice that cannot be made.
         onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "App not available")
+    }
+
+    @Test
+    fun theAnkiRowSpeaksTheDesktopsOwnUnavailabilityLine() = runComposeUiTest {
+        // AnkiConnect cannot tell a closed Anki from a missing add-on, so the
+        // desktop line says neither and never borrows AnkiDroid's (ticket #433).
+        settings(
+            anki = AnkiUiState(availability = AnkiAvailability.UNAVAILABLE),
+            ankiUnavailable = desktopAnkiUnavailable,
+        )
+
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "Anki can't be reached")
     }
 
     @Test
@@ -331,6 +346,7 @@ class SettingsScreenSemanticsTest {
         translation: TranslationUiState = TranslationUiState(),
         sync: SyncUiState = SyncUiState(),
         anki: AnkiUiState = AnkiUiState(),
+        ankiUnavailable: AnkiUnavailable = AnkiUnavailable.Default,
         actions: SettingsActions = SettingsActions(),
         texts: AppTexts? = null,
         now: Instant = Instant.fromEpochMilliseconds(TWO_MINUTES_MILLIS),
@@ -353,7 +369,13 @@ class SettingsScreenSemanticsTest {
         }
         setContent {
             MaterialTheme {
-                if (texts == null) screen() else CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+                CompositionLocalProvider(LocalAnkiUnavailable provides ankiUnavailable) {
+                    if (texts == null) {
+                        screen()
+                    } else {
+                        CompositionLocalProvider(LocalAppTexts provides texts) { screen() }
+                    }
+                }
             }
         }
     }

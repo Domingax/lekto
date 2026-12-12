@@ -165,7 +165,7 @@ private fun FallbackLine(count: Int, texts: AppTexts) {
 private fun FailureLine(failure: AnkiWordFailure, index: Int, texts: AppTexts) {
     val reason = AnkiFeedback.of(AnkiSendResult.Failed(failure.reason))
     Text(
-        text = "${failure.word} — ${texts[reason.key]}",
+        text = "${failure.word} — ${texts[reason.messageKey(LocalAnkiUnavailable.current)]}",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier
@@ -184,7 +184,7 @@ private fun FailureLine(failure: AnkiWordFailure, index: Int, texts: AppTexts) {
 private fun AbortedLine(reason: AnkiFailure, texts: AppTexts) {
     val feedback = AnkiFeedback.of(AnkiSendResult.Failed(reason))
     Text(
-        text = texts[feedback.key],
+        text = texts[feedback.messageKey(LocalAnkiUnavailable.current)],
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier

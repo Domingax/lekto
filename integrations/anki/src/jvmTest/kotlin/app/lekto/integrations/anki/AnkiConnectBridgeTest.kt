@@ -212,8 +212,8 @@ class AnkiConnectBridgeTest {
         )
 
         assertEquals(AnkiAvailability.AVAILABLE, available)
-        assertEquals(AnkiAvailability.NOT_INSTALLED, tooEarly)
-        assertEquals(AnkiAvailability.NOT_INSTALLED, noCollection)
+        assertEquals(AnkiAvailability.UNAVAILABLE, tooEarly)
+        assertEquals(AnkiAvailability.UNAVAILABLE, noCollection)
         assertEquals(listOf("version", "deckNames"), ready.actions())
         assertEquals(listOf("version"), early.actions())
         assertEquals(

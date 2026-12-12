@@ -202,6 +202,7 @@ private fun LektoApp(
             sync = sync,
             anki = anki,
             ankiSettings = ankiSettings,
+            ankiUnavailable = androidAnkiUnavailable,
         ),
         onWindowBackgroundChange = onWindowBackgroundChange,
     )

@@ -3,22 +3,27 @@ package app.lekto.integrations.anki
 import app.lekto.core.vocabulary.VocabularyEntry
 
 /**
- * Whether Lekto may offer to send a word to Anki (issue #344).
+ * Whether Lekto may offer to send a word to Anki (issue #344; ticket #433).
  *
  * The product treats everything except [AVAILABLE] the same way: the send
  * affordances are hidden and the Settings row is visible but inert, with no nag
- * and no explanation. The three values stay distinct because the Settings row
- * and the failure copy may later want to say why a send cannot happen.
+ * and no explanation. The values are named for what the bridge can do, not for
+ * what is installed: desktop has no AnkiDroid, so "not installed" would describe
+ * the wrong platform. [API_DISABLED] is the one remaining Android-only state,
+ * because only AnkiDroid has an API a reader switches off.
  */
 enum class AnkiAvailability {
-    /** AnkiDroid is installed, its API is enabled and the provider speaks spec 2. */
+    /** The platform bridge can reach a usable Anki right now. */
     AVAILABLE,
 
     /** AnkiDroid is installed but its API is disabled, so the provider cannot be resolved. */
     API_DISABLED,
 
-    /** AnkiDroid is not installed; the bridge has nothing to talk to. */
-    NOT_INSTALLED,
+    /**
+     * No usable Anki answers: AnkiDroid is absent on Android, Anki or AnkiConnect
+     * is not answering on desktop, or the platform wires no driver at all.
+     */
+    UNAVAILABLE,
 }
 
 /**
@@ -65,7 +70,7 @@ data class AnkiSendRequest(val entry: VocabularyEntry, val bookTitle: String?, v
  * line. A per-note [FAILED] leaves the rest of the batch alone.
  */
 enum class AnkiFailure(val abortsBatch: Boolean = false) {
-    /** AnkiDroid is absent or its API is disabled; the send never reached the provider. */
+    /** The platform bridge could not reach a usable Anki; the send never reached it. */
     UNAVAILABLE(abortsBatch = true),
 
     /** The provider was reachable but answered that its API is off. */

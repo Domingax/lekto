@@ -13,6 +13,7 @@ import app.lekto.core.catalogue.JvmBookDownloader
 import app.lekto.core.catalogue.shippedCatalogue
 import app.lekto.core.speech.JvmPronouncer
 import app.lekto.core.text.IcuTextSegmenter
+import app.lekto.integrations.anki.AnkiConnectBridge
 import app.lekto.platform.AppEnvironment
 import app.lekto.text.appTextsFor
 import kotlinx.coroutines.CoroutineDispatcher
@@ -54,6 +55,11 @@ fun main() {
         val secrets = remember { desktopSecretStore() }
         val llm = remember { desktopLlm() }
         val sync = remember { desktopSync() }
+        // The local AnkiConnect driver and the device's card choice (ticket #433;
+        // ADR-0067). Both are composed once for the window's life: availability
+        // rises within the session and a probe is never repeated per screen.
+        val anki = remember { AnkiConnectBridge() }
+        val ankiSettings = remember { desktopAnkiSettings() }
         // The desktop "the app came back" signal (issue #121): a shared flow the
         // window's focus listener raises, so sync runs when the user returns to the
         // app rather than only on its bounded timer.
@@ -116,6 +122,9 @@ fun main() {
                     secrets = secrets,
                     llm = llm,
                     sync = sync,
+                    anki = anki,
+                    ankiSettings = ankiSettings,
+                    ankiUnavailable = desktopAnkiUnavailable,
                     onResume = resumes,
                 ),
                 onWindowBackgroundChange = { paper ->

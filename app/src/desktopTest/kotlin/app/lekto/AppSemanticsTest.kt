@@ -1215,8 +1215,21 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun notInstalledHidesEverySendAffordanceAndLeavesSettingsInert() = runComposeUiTest {
-        assertAnkiUnavailable(AnkiAvailability.NOT_INSTALLED)
+    fun unavailableHidesEverySendAffordanceAndLeavesSettingsInert() = runComposeUiTest {
+        assertAnkiUnavailable(AnkiAvailability.UNAVAILABLE)
+    }
+
+    @Test
+    fun anUnreachableAnkiConnectRowSaysAnkiCannotBeReached() = runComposeUiTest {
+        // The composition root hands the common app the desktop words (ticket
+        // #433): no AnkiDroid noun reaches the desktop Settings row.
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
+        setContent { App(environment(InMemoryLibrary(), anki = bridge)) }
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 0 }
+        tapSection(ShellSection.SETTINGS)
+
+        onNodeWithTag(ANKI_LINK_TAG).assertTextEquals("Anki", "Anki can't be reached")
     }
 
     @Test
@@ -1328,6 +1341,28 @@ class AppSemanticsTest {
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
         onNodeWithText("Couldn't send to Anki.").assertIsDisplayed()
         assertEquals(before, vocabulary.all(), "a failed send must not change the vocabulary")
+    }
+
+    @Test
+    fun aSendWhileAnkiIsClosedReportsTheDesktopsLineAndKeepsTheAction() = runComposeUiTest {
+        // Once Anki has answered, closing it must not retract the send action: the
+        // attempt reports the failure in place, in desktop words (ticket #433).
+        val vocabulary = inMemoryVocabulary()
+        val key = WordKey("en", "lantern")
+        vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
+        val bridge = FakeAnkiBridge(result = AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE))
+        setContent { App(environment(InMemoryLibrary(), vocabulary = vocabulary, anki = bridge)) }
+
+        tapSection(ShellSection.VOCABULARY)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            onAllNodesWithTag(vocabularyRowTag(key)).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(vocabularyRowTag(key)).performClick()
+        onNodeWithTag(ANKI_SEND_TAG).performClick()
+
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
+        onNodeWithText("Anki can't be reached").assertIsDisplayed()
+        onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
     }
 
     @Test
@@ -1469,7 +1504,7 @@ class AppSemanticsTest {
         // Enabling AnkiDroid's API mid-session must show the affordances without a
         // relaunch (ticket #353).
         val vocabulary = inMemoryVocabulary()
-        val bridge = FakeAnkiBridge(availability = AnkiAvailability.NOT_INSTALLED)
+        val bridge = FakeAnkiBridge(availability = AnkiAvailability.UNAVAILABLE)
         val resumes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
         setContent { App(environment(library, vocabulary = vocabulary, anki = bridge, onResume = resumes)) }
@@ -1492,9 +1527,9 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun availabilityDroppingWhileSelectingLeavesSelectionAndHidesTheHint() = runComposeUiTest {
-        // Disabling the API mid-session retracts the affordances, and selection
-        // cannot outlive the bridge it belongs to (ticket #353).
+    fun availabilityFallingWhileSelectingKeepsTheAffordances() = runComposeUiTest {
+        // Availability only rises within a session (ticket #433): Anki closing
+        // mid-selection must not retract the bar or the hint under the reader.
         val vocabulary = inMemoryVocabularyForBulkSend()
         val lantern = WordKey("en", "lantern")
         val bridge = FakeAnkiBridge()
@@ -1503,7 +1538,8 @@ class AppSemanticsTest {
 
         tapSection(ShellSection.VOCABULARY)
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
+            bridge.availabilityReads > 0 &&
+                onAllNodesWithTag(vocabularyRowTag(lantern)).fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag(vocabularyRowTag(lantern)).performTouchInput {
             down(center)
@@ -1512,14 +1548,12 @@ class AppSemanticsTest {
         }
         onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
 
-        bridge.availability = AnkiAvailability.API_DISABLED
+        bridge.availability = AnkiAvailability.UNAVAILABLE
         resumes.tryEmit(Unit)
+        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.availabilityReads > 1 }
 
-        waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
-            onAllNodesWithTag(VOCABULARY_SELECTION_BAR_TAG).fetchSemanticsNodes().isEmpty()
-        }
-        onNodeWithTag(VOCABULARY_SELECTION_HINT_TAG).assertDoesNotExist()
-        assertEquals(0, onAllNodesWithTag(VOCABULARY_SEND_SELECTED_TAG).fetchSemanticsNodes().size)
+        onNodeWithTag(VOCABULARY_SELECTION_BAR_TAG).assertIsDisplayed()
+        onNodeWithTag(VOCABULARY_SEND_SELECTED_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -2906,6 +2940,7 @@ internal fun environment(
         sync = sync,
         anki = anki,
         ankiSettings = ankiSettings,
+        ankiUnavailable = desktopAnkiUnavailable,
         onResume = onResume,
     )
 }

@@ -1,5 +1,6 @@
 package app.lekto.anki
 
+import app.lekto.desktopAnkiUnavailable
 import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.text.TextKey
@@ -52,5 +53,16 @@ class AnkiFeedbackTest {
             },
         )
         assertEquals(TextKey.ANKI_SENT, AnkiFeedback.SENT.key)
+    }
+
+    @Test
+    fun `the unreachable line is the platform's, and every other line is shared`() {
+        // The driver cannot know whether AnkiDroid or AnkiConnect is missing, so
+        // the composition root supplies that one sentence (ticket #433).
+        val unreachable = AnkiFeedback.of(AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE))
+
+        assertEquals(TextKey.ANKI_FAILED_UNAVAILABLE, unreachable.key)
+        assertEquals(TextKey.ANKI_UNAVAILABLE, unreachable.messageKey(desktopAnkiUnavailable))
+        assertEquals(TextKey.ANKI_SENT, AnkiFeedback.SENT.messageKey(desktopAnkiUnavailable))
     }
 }

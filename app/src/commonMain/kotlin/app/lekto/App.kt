@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.type
 import app.lekto.anki.AnkiController
 import app.lekto.anki.AnkiLibrary
 import app.lekto.anki.AnkiUiState
+import app.lekto.anki.LocalAnkiUnavailable
 import app.lekto.artifact.ArtifactInstallController
 import app.lekto.catalogue.CatalogueBookDestination
 import app.lekto.catalogue.CatalogueController
@@ -500,6 +501,7 @@ fun App(
         Box(Modifier.fillMaxSize().windowInsetsPadding(windowInsets)) {
             CompositionLocalProvider(
                 LocalAppTexts provides appTextsFor(languageSettings?.appLanguage),
+                LocalAnkiUnavailable provides environment.ankiUnavailable,
                 LocalAnnouncer provides announcer,
             ) {
                 if (activeGuide != null) {
