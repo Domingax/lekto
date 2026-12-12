@@ -49,6 +49,7 @@ fun main() {
         val languageSettings = remember { desktopLanguageSettings() }
         val readingPreferences = remember { desktopReadingPreferences() }
         val appTheme = remember { desktopAppTheme() }
+        val masteryPalette = remember { desktopMasteryPalette() }
         val dictionary = remember { desktopDictionary() }
         val difficulty = remember { desktopDifficulty() }
         val languages = remember { desktopLanguage() }
@@ -114,6 +115,7 @@ fun main() {
                     systemLanguage = systemLanguage,
                     readingPreferences = readingPreferences,
                     appTheme = appTheme,
+                    masteryPalette = masteryPalette,
                     pickFile = {
                         withContext(dialogDispatcher()) {
                             pickFileToImport(window, appTextsFor(languageSettings.load().appLanguage))

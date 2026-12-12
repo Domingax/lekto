@@ -27,6 +27,7 @@ import app.lekto.core.speech.Pronouncer
 import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.TextSegmenter
 import app.lekto.core.theme.AppThemeStore
+import app.lekto.core.theme.MasteryPaletteStore
 import app.lekto.core.vocabulary.Vocabulary
 import app.lekto.dictionary.DictionaryServices
 import app.lekto.difficulty.DifficultyServices
@@ -127,6 +128,13 @@ data class AppEnvironment(
      * the app follows the platform.
      */
     val appTheme: AppThemeStore? = null,
+    /**
+     * The app-private **Mastery palette** store (ADR-0068): the reader's own
+     * colours, one optional choice per highlighted level per **App theme**,
+     * device-local and never a **Vault** record. `null` when the platform wires
+     * none, so every level keeps its **Default ramp**.
+     */
+    val masteryPalette: MasteryPaletteStore? = null,
     /**
      * The language the platform reports for this device (ADR-0034): the first-launch
      * suggestion for the **app language**. `null` when the platform reports none —

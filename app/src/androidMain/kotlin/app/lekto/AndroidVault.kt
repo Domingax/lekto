@@ -14,6 +14,8 @@ import app.lekto.core.readinglevel.VaultReaderLevels
 import app.lekto.core.sync.JsonTombstoneStore
 import app.lekto.core.theme.AppThemeStore
 import app.lekto.core.theme.JsonAppThemeStore
+import app.lekto.core.theme.JsonMasteryPaletteStore
+import app.lekto.core.theme.MasteryPaletteStore
 import app.lekto.core.vault.DeviceIdFile
 import app.lekto.core.vault.JsonVaultStore
 import app.lekto.core.vault.JvmVaultFileSystem
@@ -69,6 +71,16 @@ fun androidLanguageSettings(context: Context): LanguageSettingsStore =
  */
 fun androidAppTheme(context: Context): AppThemeStore =
     JsonAppThemeStore(JvmVaultFileSystem(File(context.filesDir, "settings")))
+
+/**
+ * The Android **Mastery palette** (ADR-0068) under `Context.filesDir`: the
+ * reader's own colours, one optional choice per highlighted level per paper, in
+ * the same `settings` root as the app theme. It is device-local app configuration
+ * (ADR-0023's pattern), not a vault record, so it never enters an export and does
+ * not move between devices.
+ */
+fun androidMasteryPalette(context: Context): MasteryPaletteStore =
+    JsonMasteryPaletteStore(JvmVaultFileSystem(File(context.filesDir, "settings")))
 
 /**
  * The Android reading preference (ADR-0035) under `Context.filesDir`: the device's

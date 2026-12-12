@@ -34,9 +34,10 @@ import app.lekto.theme.FeedbackInk
  *
  * The [horizontalMargin] rides along, because the page's margin is the same
  * reading preference and the reader must paginate against the width it leaves.
- * [mastery] is the active paper's measured ramp (`docs/design.md` §2.2), carried
- * here so the word layer and the golden preview paint the same hues the screen
- * does — a colour cannot change a glyph's width, so it cannot change a page.
+ * [mastery] is the palette in effect on the active paper (`docs/design.md` §2.2;
+ * ADR-0068), carried here so the word layer and the golden preview paint the
+ * same hues the screen does — a colour cannot change a glyph's width, so it
+ * cannot change a page.
  */
 data class ReaderStyles(
     val body: TextStyle,
@@ -77,10 +78,10 @@ data class ReaderStyles(
         /** One quote level's indent, in body-line units: wider than a list step, so a quote reads as set in. */
         private const val QUOTE_INDENT_RATIO: Float = 2f
 
-        /** [preferences] on [theme]'s paper: its ink, its mastery ramp and its selected wash all from one theme. */
-        fun of(preferences: ReadingPreferences, theme: ColorScheme): ReaderStyles = of(
+        /** [preferences] on [theme]'s paper, painted with [mastery] — the palette in effect. */
+        fun of(preferences: ReadingPreferences, theme: ColorScheme, mastery: MasteryRamp): ReaderStyles = of(
             preferences = preferences,
-            mastery = MasteryPalette.of(theme),
+            mastery = mastery,
             ink = theme.onBackground,
             selectedWash = FeedbackInk.of(theme).selected(theme.onBackground),
         )

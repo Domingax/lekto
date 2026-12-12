@@ -12,6 +12,8 @@ import app.lekto.core.readinglevel.VaultReaderLevels
 import app.lekto.core.sync.JsonTombstoneStore
 import app.lekto.core.theme.AppThemeStore
 import app.lekto.core.theme.JsonAppThemeStore
+import app.lekto.core.theme.JsonMasteryPaletteStore
+import app.lekto.core.theme.MasteryPaletteStore
 import app.lekto.core.vault.DeviceIdFile
 import app.lekto.core.vault.JsonVaultStore
 import app.lekto.core.vault.JvmVaultFileSystem
@@ -78,6 +80,18 @@ fun desktopLanguageSettings(root: File = File(appDataDirectory("lekto"), "settin
  */
 fun desktopAppTheme(root: File = File(appDataDirectory("lekto"), "settings")): AppThemeStore =
     JsonAppThemeStore(JvmVaultFileSystem(root))
+
+/**
+ * The desktop **Mastery palette** (ADR-0068) over [root], defaulting to an
+ * app-private folder beside the vault: the reader's own colours, one optional
+ * choice per highlighted level per paper. It is device-local app configuration
+ * (ADR-0023's pattern), not a vault record, so it never enters an export.
+ *
+ * @param root the settings root, defaulting to the app-data directory; the
+ *   parameter is the test seam, so production never passes one.
+ */
+fun desktopMasteryPalette(root: File = File(appDataDirectory("lekto"), "settings")): MasteryPaletteStore =
+    JsonMasteryPaletteStore(JvmVaultFileSystem(root))
 
 /**
  * The desktop reading preference (ADR-0035) over [root], defaulting to an
