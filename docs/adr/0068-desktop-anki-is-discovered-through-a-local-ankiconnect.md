@@ -7,10 +7,12 @@ status: accepted
 ADR-0054 decides that desktop reaches **Anki** through **AnkiConnect** but
 leaves the desktop experience unstated; this ADR fixes it. The desktop driver
 speaks the legacy action protocol (`version` 6) to `127.0.0.1:8765` only, with no
-address or key setting; availability rises within a desktop session and is never
-re-hidden when Anki closes; and because AnkiConnect is a user-installed add-on
-rather than an installed application, **Réglages ▸ Anki** explains what Anki is
-and links to `apps.ankiweb.net` and the add-on page instead of staying mute.
+address or key setting; availability rises within a desktop session on every
+probe and is never re-hidden because a probe failed, while a send that meets an
+unreachable bridge takes the actions back; and because AnkiConnect is a
+user-installed add-on rather than an installed application, **Réglages ▸ Anki**
+explains what Anki is and links to `apps.ankiweb.net` and the add-on page instead
+of staying mute.
 
 ## Considered options
 
@@ -30,10 +32,23 @@ listener is an IPv4 socket, so the driver dials `127.0.0.1` and never resolves
 **Hiding every affordance until Anki answers** (the Android rule). On desktop
 Anki is an application the reader opens and closes while reading, so a failed
 probe usually means "Anki is closed" — a state that would make the send action
-vanish and reappear. Availability therefore only ever rises within a desktop
-session: a send that fails afterwards reports the failure itself. Android keeps
-the opposite rule, since AnkiDroid is an app that can be removed or disabled
-while Lekto runs.
+vanish and reappear. A probe therefore only ever raises the session; the send
+action does not follow Anki's door as it opens and closes. The action still has
+to stop promising what it cannot do: a send the reader actually made, and which
+met an unreachable bridge, lowers availability, because that is evidence the
+reader produced rather than a probe they did not see. A per-note failure or an
+unusable note type does not lower it — Anki answered, so the next send may work.
+Android keeps the opposite rule, since AnkiDroid is an app that can be removed or
+disabled while Lekto runs.
+
+**`modelNames` as the existence probe.** The driver must create its note
+type only when it is absent, but asking AnkiConnect `findModelsByName` for a type
+it does not have is an error envelope (`model was not found`), not an empty list.
+Reading that message would be exactly the provider-text matching ADR-0065
+forbids. The driver therefore asks the outbound `modelNames` list first: absent
+means `createModel` without a lookup, present means `findModelsByName` and the
+full shape comparison. A present type with a different shape is
+`INCOMPATIBLE_NOTE_TYPE`, never repaired.
 
 **Native duplicate detection** (`duplicateScope: "deck"`). It compares the first
 field, `Word`, while the identity ADR-0054 defines is the note's `Key` in the
@@ -49,6 +64,10 @@ duplicate.
   in the app changes, and no send affordance appears outside **Réglages ▸ Anki**.
 - **The add-on install steps live in one place**, the info box in **Réglages ▸
   Anki**; `guide/anki.md` keeps the behaviour and stops restating them.
+- **Availability rises on a probe and falls on a failed send**: opening Anki
+  reveals the actions without the reader re-entering the screen, and a send that
+  meets a closed Anki takes them back instead of leaving a promise the next send
+  cannot keep. A probe after that can raise them again.
 - **Sends are one note at a time**: current AnkiConnect's `addNotes` is an atomic
   batch, which contradicts `AnkiBridge.sendAll`'s per-word failures.
 - **No per-card creation exists**, so "recognition only" is add-then-suspend. A

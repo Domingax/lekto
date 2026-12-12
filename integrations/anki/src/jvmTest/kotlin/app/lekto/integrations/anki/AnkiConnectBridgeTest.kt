@@ -19,6 +19,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The desktop driver behind [AnkiBridge] (ticket #432): a saved word becomes one
@@ -33,9 +34,9 @@ class AnkiConnectBridgeTest {
     @Test
     fun `a send creates the deck and note type, adds the mapped note, and reports both cards`() = runBlocking {
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", success(buildJsonArray { }))
         anki.answer("createDeck", success(JsonPrimitive(7)))
         anki.answer("deckNameFromId", success(JsonPrimitive("lekto::Français")))
-        anki.answer("findModelsByName", success(buildJsonArray { }))
         anki.answer("createModel", success(JsonPrimitive(1)))
         anki.answer("findNotes", success(buildJsonArray { }))
         anki.answer("addNote", success(JsonPrimitive(42)))
@@ -47,9 +48,10 @@ class AnkiConnectBridgeTest {
             result,
         )
         assertEquals(
-            listOf("findModelsByName", "createModel", "createDeck", "deckNameFromId", "findNotes", "addNote"),
+            listOf("modelNames", "createModel", "createDeck", "deckNameFromId", "findNotes", "addNote"),
             anki.actions(),
         )
+        assertTrue("findModelsByName" !in anki.actions(), "an absent type is created without a lookup")
         assertNoteTypeCreated(anki)
         assertSentNote(anki)
     }
@@ -57,6 +59,7 @@ class AnkiConnectBridgeTest {
     @Test
     fun `an existing note type with the same shape is reused without being recreated`() = runBlocking {
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", modelNames(LektoNoteType.NAME))
         anki.answer("createDeck", success(JsonPrimitive(7)))
         anki.answer("deckNameFromId", success(JsonPrimitive("Lekto::Français")))
         anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
@@ -70,9 +73,10 @@ class AnkiConnectBridgeTest {
             result,
         )
         assertEquals(
-            listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"),
+            listOf("modelNames", "findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"),
             anki.actions(),
         )
+        assertTrue("createModel" !in anki.actions(), "a matching type is never recreated")
     }
 
     @Test
@@ -92,6 +96,7 @@ class AnkiConnectBridgeTest {
 
         mismatches.forEach { model ->
             val anki = ScriptedAnkiConnect()
+            anki.answer("modelNames", modelNames(LektoNoteType.NAME))
             anki.answer("createDeck", success(JsonPrimitive(7)))
             anki.answer("deckNameFromId", success(JsonPrimitive("Lekto::Français")))
             anki.answer("findModelsByName", success(buildJsonArray { add(model) }))
@@ -99,13 +104,18 @@ class AnkiConnectBridgeTest {
             val result = AnkiConnectBridge(anki.transport()).send(request())
 
             assertEquals(AnkiSendResult.Failed(AnkiFailure.INCOMPATIBLE_NOTE_TYPE), result)
-            assertEquals(listOf("findModelsByName"), anki.actions(), "an incompatible type never creates a deck")
+            assertEquals(
+                listOf("modelNames", "findModelsByName"),
+                anki.actions(),
+                "an incompatible type never creates a deck",
+            )
         }
     }
 
     @Test
     fun `an exact key in the target deck is a duplicate and adds nothing`() = runBlocking {
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", modelNames(LektoNoteType.NAME))
         anki.answer("createDeck", success(JsonPrimitive(7)))
         anki.answer("deckNameFromId", success(JsonPrimitive("lekto::Français")))
         anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
@@ -120,7 +130,7 @@ class AnkiConnectBridgeTest {
             anki.request("findNotes").params.getValue("query").jsonPrimitive.content,
         )
         assertEquals(
-            listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "notesInfo"),
+            listOf("modelNames", "findModelsByName", "createDeck", "deckNameFromId", "findNotes", "notesInfo"),
             anki.actions(),
         )
     }
@@ -128,6 +138,7 @@ class AnkiConnectBridgeTest {
     @Test
     fun `a key that only shares a prefix with the search result still adds`() = runBlocking {
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", modelNames(LektoNoteType.NAME))
         anki.answer("createDeck", success(JsonPrimitive(7)))
         anki.answer("deckNameFromId", success(JsonPrimitive("lekto::Français")))
         anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
@@ -147,6 +158,7 @@ class AnkiConnectBridgeTest {
     @Test
     fun `the same word sent to another language queries that deck and still adds`() = runBlocking {
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", modelNames(LektoNoteType.NAME))
         anki.answer("createDeck", success(JsonPrimitive(8)))
         anki.answer("deckNameFromId", success(JsonPrimitive("lekto::Español")))
         anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
@@ -180,6 +192,7 @@ class AnkiConnectBridgeTest {
 
         mappings.forEach { (transportFailure, portReason) ->
             val anki = ScriptedAnkiConnect()
+            anki.answer("modelNames", modelNames(LektoNoteType.NAME))
             anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
             anki.answer("createDeck", AnkiConnectReply.Failure(transportFailure))
 
@@ -187,7 +200,7 @@ class AnkiConnectBridgeTest {
 
             assertEquals(AnkiSendResult.Failed(portReason), result, "$transportFailure")
             assertEquals(
-                listOf("findModelsByName", "createDeck"),
+                listOf("modelNames", "findModelsByName", "createDeck"),
                 anki.actions(),
                 "$transportFailure stopped the send before the note",
             )
@@ -278,7 +291,10 @@ class AnkiConnectBridgeTest {
             AnkiSendResult.Added(recognition = true, context = true, fallbackToRecognition = false),
             result,
         )
-        assertEquals(listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"), anki.actions())
+        assertEquals(
+            listOf("modelNames", "findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"),
+            anki.actions(),
+        )
     }
 
     @Test
@@ -291,7 +307,10 @@ class AnkiConnectBridgeTest {
             AnkiSendResult.Added(recognition = true, context = false, fallbackToRecognition = true),
             result,
         )
-        assertEquals(listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"), anki.actions())
+        assertEquals(
+            listOf("modelNames", "findModelsByName", "createDeck", "deckNameFromId", "findNotes", "addNote"),
+            anki.actions(),
+        )
     }
 
     @Test
@@ -358,6 +377,7 @@ class AnkiConnectBridgeTest {
         // The choice only shapes a new note: a duplicate stops before addNote,
         // findCards and suspend, so nothing the reader edited in Anki moves.
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", modelNames(LektoNoteType.NAME))
         anki.answer("createDeck", success(JsonPrimitive(7)))
         anki.answer("deckNameFromId", success(JsonPrimitive("lekto::Français")))
         anki.answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
@@ -368,7 +388,7 @@ class AnkiConnectBridgeTest {
 
         assertEquals(AnkiSendResult.AlreadyThere, result)
         assertEquals(
-            listOf("findModelsByName", "createDeck", "deckNameFromId", "findNotes", "notesInfo"),
+            listOf("modelNames", "findModelsByName", "createDeck", "deckNameFromId", "findNotes", "notesInfo"),
             anki.actions(),
         )
     }
@@ -421,6 +441,7 @@ private fun assertSentNote(anki: ScriptedAnkiConnect) {
 
 /** The actions a normal send answers before the card step. */
 private fun standardAnki(noteId: Long = 42): ScriptedAnkiConnect = ScriptedAnkiConnect().apply {
+    answer("modelNames", modelNames(LektoNoteType.NAME))
     answer("createDeck", success(JsonPrimitive(7)))
     answer("deckNameFromId", success(JsonPrimitive("lekto::Français")))
     answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
@@ -508,6 +529,11 @@ internal fun notesInfo(vararg entries: Pair<Long, String>): JsonArray = buildJso
         }
     }
 }
+
+/** The `modelNames` reply: every note type Anki holds, as AnkiConnect returns it. */
+internal fun modelNames(vararg names: String): AnkiConnectReply = success(
+    buildJsonArray { names.forEach { name -> add(JsonPrimitive(name)) } },
+)
 
 /** The `findModelsByName` entry of a note type with the wanted shape, as AnkiConnect returns it. */
 internal fun compatibleModel(

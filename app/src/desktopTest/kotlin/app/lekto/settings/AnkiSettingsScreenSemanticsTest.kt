@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -13,11 +14,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.lekto.ANKI_ANKICONNECT_URL
 import app.lekto.ANKI_DOWNLOAD_URL
@@ -30,6 +33,7 @@ import app.lekto.integrations.anki.AnkiCards
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
 import app.lekto.text.appTextsFor
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -185,6 +189,35 @@ class AnkiSettingsScreenSemanticsTest {
     }
 
     @Test
+    fun theTwoInstallLinksShareOneCompactRow() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        val first = onNodeWithTag(ankiInstallLinkTag(0)).getUnclippedBoundsInRoot()
+        val second = onNodeWithTag(ankiInstallLinkTag(1)).getUnclippedBoundsInRoot()
+
+        assertTrue(
+            abs(first.top.value - second.top.value) < 1f,
+            "the two links stand on one row: $first then $second",
+        )
+        assertTrue(second.left > first.left, "the second link follows the first")
+    }
+
+    @Test
+    fun theInstallBoxEmphasisesTheNamesAndTheAddOnCode() = runComposeUiTest {
+        anki(AnkiUiState(availability = AnkiAvailability.UNAVAILABLE), ankiUnavailable = desktopAnkiUnavailable)
+
+        assertBold(
+            text = "On a computer: Anki + the AnkiConnect add-on (code 2055492159). On Android: AnkiDroid.",
+            tokens = listOf("Anki", "AnkiConnect", "AnkiDroid", "2055492159"),
+        )
+        assertBold(
+            text = "Anki is free software for learning and reviewing cards through spaced repetition. " +
+                "Lekto can send it the words you discover in your reading.",
+            tokens = listOf("Anki"),
+        )
+    }
+
+    @Test
     fun theInstallBoxIsGoneOnceTheBridgeAnswers() = runComposeUiTest {
         anki(available(), ankiUnavailable = desktopAnkiUnavailable)
 
@@ -221,6 +254,26 @@ class AnkiSettingsScreenSemanticsTest {
         onNodeWithText("Contexte").performScrollTo().assertIsDisplayed()
         onNodeWithText("Paquet cible").performScrollTo().assertIsDisplayed()
         onNodeWithText("Type de note").performScrollTo().assertIsDisplayed()
+    }
+}
+
+/** Asserts every [token] in [text] carries a bold span, the one emphasis the box adds. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.assertBold(text: String, tokens: List<String>) {
+    val annotated = onNodeWithText(text).fetchSemanticsNode()
+        .config[SemanticsProperties.Text]
+        .first()
+    tokens.forEach { token ->
+        val start = annotated.text.indexOf(token)
+        assertTrue(start >= 0, "'$token' must be part of the box's sentence")
+        assertTrue(
+            annotated.spanStyles.any { span ->
+                span.item.fontWeight == FontWeight.Bold &&
+                    span.start <= start &&
+                    span.end >= start + token.length
+            },
+            "'$token' must be bold",
+        )
     }
 }
 

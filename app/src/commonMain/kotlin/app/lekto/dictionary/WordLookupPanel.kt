@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,9 +22,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import app.lekto.anki.ANKI_SEND_TAG
 import app.lekto.anki.AnkiFeedbackLine
 import app.lekto.anki.AnkiPanel
-import app.lekto.anki.AnkiSendAction
 import app.lekto.core.MasteryLevel
 import app.lekto.core.dictionary.DictionaryEntry
 import app.lekto.core.dictionary.DictionaryShortcut
@@ -46,6 +44,7 @@ import app.lekto.ui.PanelCloseButton
 import app.lekto.ui.Pressable
 import app.lekto.ui.Sheet
 import app.lekto.ui.SheetDivider
+import app.lekto.ui.TextAction
 import app.lekto.ui.icons.LektoIcons
 import app.lekto.ui.icons.Volume2
 
@@ -290,7 +289,9 @@ private fun Meta(entries: List<DictionaryEntry>) {
  *
  * In the context column there is no room for the line beside five chips (issue
  * #199), so it stands above them: the same blocks, stacked, rather than a line
- * broken mid-word.
+ * broken mid-word. A footer that also carries **Send to Anki** gives the line the
+ * same room on a phone: the action joins the chips row, so the receipt keeps its
+ * width instead of being squeezed to a column of letters (ticket #438).
  */
 @Composable
 private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
@@ -302,10 +303,9 @@ private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
         chipTag = ::masteryTag,
         levelTag = LOOKUP_LEVEL_TAG,
         modifier = Modifier.padding(horizontal = LektoSpacing.InsidePanel),
-        // The send action stands beside the state line, so the line needs the
-        // whole width: the chips move under it rather than squeezing both.
         stacked = inColumn || anki != null,
-        name = { StateLine(vocabulary, anki) },
+        name = { StateLine(vocabulary) },
+        trailing = anki?.let { panel -> { SendAction(panel) } },
     )
     AnkiFeedbackLine(
         // `null` when the word is not saved, so feedback never outlives its word.
@@ -315,35 +315,44 @@ private fun Footer(vocabulary: VocabularyPanel, inColumn: Boolean) {
 }
 
 /**
+ * **Send to Anki** on the chips row: a quiet text action, never a filled button,
+ * because the level chip is the save and sending is a second, deliberate tap
+ * (ticket #350; ADR-0059). It keeps its place and greys while sending; the
+ * outlined frame of the Vocabulary panel would not fit beside five level chips in
+ * the context column (ticket #438).
+ */
+@Composable
+private fun SendAction(panel: AnkiPanel) {
+    TextAction(
+        onClick = panel.onSend,
+        modifier = Modifier.testTag(ANKI_SEND_TAG),
+        enabled = !panel.sending,
+    ) {
+        Text(
+            text = LocalAppTexts.current[TextKey.ANKI_SEND],
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/**
  * The footer's sentence: `Saved · <level>` in the ink once the vault holds the
  * word, `Couldn't save` after a refused write, `Likely <level>` for a suggestion,
  * and `Not saved` when there is none. A suggestion is never marked like a fact,
  * so the level is muted until it is true.
- *
- * When a send is wired, **Send to Anki** sits at the trailing edge of the same
- * line (ticket #350): the saved state and the deliberate second action are read
- * together, and the action never appears before the word is saved.
  *
  * The line is the receipt a sighted reader sees. It is **not** its own live
  * region: a level write is announced once, by the app's one region (issue #339),
  * so the sheet does not say the same thing a second time.
  */
 @Composable
-private fun StateLine(vocabulary: VocabularyPanel, anki: AnkiPanel?) {
-    if (anki == null) {
-        StateText(vocabulary)
-        return
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        StateText(vocabulary, Modifier.weight(1f, fill = false))
-        Spacer(Modifier.weight(1f))
-        AnkiSendAction(anki)
-    }
+private fun StateLine(vocabulary: VocabularyPanel) {
+    StateText(vocabulary)
 }
 
-/** The state line's words and ink, shared by both footer arrangements. */
+/** The state line's words and ink. */
 @Composable
-private fun StateText(vocabulary: VocabularyPanel, modifier: Modifier = Modifier) {
+private fun StateText(vocabulary: VocabularyPanel) {
     val saved = vocabulary.savedLevel
     Text(
         text = stateText(vocabulary, saved),
@@ -353,7 +362,6 @@ private fun StateText(vocabulary: VocabularyPanel, modifier: Modifier = Modifier
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        modifier = modifier,
     )
 }
 

@@ -428,7 +428,7 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
-    fun aSavedWordSendsFromBesideItsSavedState() = runComposeUiTest {
+    fun aSavedWordSendsFromTheLevelChipsRow() = runComposeUiTest {
         var sent = false
         setContent {
             Panel(
@@ -440,16 +440,42 @@ class WordLookupPanelSemanticsTest {
 
         onNodeWithText("Saved · Learned").assertIsDisplayed()
         onNodeWithText("Send to Anki").assertIsDisplayed()
-        val state = onNodeWithTag(LOOKUP_LEVEL_TAG).getUnclippedBoundsInRoot()
+        val lastChip = onNodeWithTag(masteryTag(MasteryLevel.KNOWN)).getUnclippedBoundsInRoot()
         val action = onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
         assertTrue(
-            action.top >= state.top && action.bottom <= state.bottom,
-            "the action sits on the state line: $state then $action",
+            action.left >= lastChip.right,
+            "the action follows the chips at the row's trailing edge: $lastChip then $action",
+        )
+        val chipCentre = (lastChip.top.value + lastChip.bottom.value) / 2
+        val actionCentre = (action.top.value + action.bottom.value) / 2
+        assertTrue(
+            actionCentre - chipCentre in -1f..1f,
+            "the action is centred with the chips: $lastChip and $action",
         )
 
         onNodeWithTag(ANKI_SEND_TAG).performClick()
 
         assertTrue(sent, "the action must reach the send seam")
+    }
+
+    @Test
+    fun aSavedWordSendsFromTheChipsRowInTheContextColumn() = runComposeUiTest {
+        // The 320 dp column has the least room: the action still trails the chips
+        // and stays inside the panel (ticket #438).
+        setContent {
+            Panel(
+                WordLookup.NotInDictionary("zzzz", "en"),
+                entry = blorpleEntry(MasteryLevel.LEARNED),
+                anki = ankiPanel(),
+                width = 320.dp,
+                inColumn = true,
+            )
+        }
+
+        val lastChip = onNodeWithTag(masteryTag(MasteryLevel.KNOWN)).getUnclippedBoundsInRoot()
+        val action = onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
+        assertTrue(action.left >= lastChip.right, "the action follows the chips: $lastChip then $action")
+        assertTrue(action.right <= 320.dp, "the action stays inside the column: $action")
     }
 
     @Test
@@ -491,8 +517,8 @@ class WordLookupPanelSemanticsTest {
 
     @Test
     fun theSendActionStaysASecondaryAction() = runComposeUiTest {
-        // The action is a quiet text action beside the saved state, never a filled
-        // button competing with the level chips (ticket #350; plate C1).
+        // The action is a quiet text action on the level chips row, never a filled
+        // button competing with the chips (ticket #350; plate C1).
         setContent {
             Panel(
                 WordLookup.NotInDictionary("zzzz", "en"),

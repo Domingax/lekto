@@ -92,6 +92,97 @@ class AnkiControllerTest {
     }
 
     @Test
+    fun `a send that meets an unreachable bridge hides the affordances`() = runTest {
+        // A failed probe still changes nothing, so opening Anki cannot make the
+        // action flicker; a send that meets a closed Anki is a fact the reader
+        // acted on, so the next look tells the truth (ticket #438; ADR-0068).
+        val bridge = FakeAnkiBridge(
+            availability = AnkiAvailability.AVAILABLE,
+            result = AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE),
+        )
+        val controller = AnkiController(
+            bridge,
+            StandardTestDispatcher(testScheduler),
+            policy = AnkiAvailabilityPolicy.STICKY,
+        )
+        controller.refreshAvailability()
+        assertTrue(controller.state.value.available)
+
+        val result = controller.send(request)
+
+        assertEquals(AnkiSendResult.Failed(AnkiFailure.UNAVAILABLE), result)
+        assertEquals(AnkiAvailability.UNAVAILABLE, controller.state.value.availability)
+        assertFalse(controller.state.value.available)
+    }
+
+    @Test
+    fun `a send that fails for its own reason leaves the affordances up`() = runTest {
+        // Only an unreachable bridge is proof Anki is gone: a per-note refusal or
+        // an unusable note type says nothing about the next send (ticket #438).
+        val failures = listOf(AnkiFailure.FAILED, AnkiFailure.INCOMPATIBLE_NOTE_TYPE)
+
+        failures.forEach { failure ->
+            val bridge = FakeAnkiBridge(
+                availability = AnkiAvailability.AVAILABLE,
+                result = AnkiSendResult.Failed(failure),
+            )
+            val controller = AnkiController(
+                bridge,
+                StandardTestDispatcher(testScheduler),
+                policy = AnkiAvailabilityPolicy.STICKY,
+            )
+            controller.refreshAvailability()
+
+            controller.send(request)
+
+            assertEquals(AnkiAvailability.AVAILABLE, controller.state.value.availability, "$failure")
+            assertTrue(controller.state.value.available, "$failure")
+        }
+    }
+
+    @Test
+    fun `a batch aborted by an unreachable bridge hides the affordances`() = runTest {
+        val bridge = FakeAnkiBridge(
+            availability = AnkiAvailability.AVAILABLE,
+            batch = AnkiBatchResult(added = 0, skipped = 0, failures = emptyList(), aborted = AnkiFailure.UNAVAILABLE),
+        )
+        val controller = AnkiController(
+            bridge,
+            StandardTestDispatcher(testScheduler),
+            policy = AnkiAvailabilityPolicy.STICKY,
+        )
+        controller.refreshAvailability()
+
+        controller.sendAll(listOf(request))
+
+        assertEquals(AnkiAvailability.UNAVAILABLE, controller.state.value.availability)
+        assertFalse(controller.state.value.available)
+    }
+
+    @Test
+    fun `a batch with only per-word failures leaves the affordances up`() = runTest {
+        val bridge = FakeAnkiBridge(
+            availability = AnkiAvailability.AVAILABLE,
+            batch = AnkiBatchResult(
+                added = 0,
+                skipped = 0,
+                failures = listOf(AnkiWordFailure("lanterne", AnkiFailure.FAILED)),
+            ),
+        )
+        val controller = AnkiController(
+            bridge,
+            StandardTestDispatcher(testScheduler),
+            policy = AnkiAvailabilityPolicy.STICKY,
+        )
+        controller.refreshAvailability()
+
+        controller.sendAll(listOf(request))
+
+        assertEquals(AnkiAvailability.AVAILABLE, controller.state.value.availability)
+        assertTrue(controller.state.value.available)
+    }
+
+    @Test
     fun `a replacing probe lets a vanished AnkiDroid hide the affordances`() = runTest {
         // Android runs the other rule (issue #353; ADR-0068): a probe reports what
         // is installed now, so removing AnkiDroid or disabling its API retracts the

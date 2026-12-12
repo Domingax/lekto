@@ -63,7 +63,8 @@ fun main() {
         val anki = remember { AnkiConnectBridge() }
         val ankiSettings = remember { desktopAnkiSettings() }
         // Anki is an app the reader closes and reopens while reading, so a probe
-        // that fails after Anki answered must not retract the send action.
+        // that fails after Anki answered must not retract the send action; a send
+        // that meets a closed Anki is the one fact that takes it back (ticket #438).
         val ankiAvailability = AnkiAvailabilityPolicy.STICKY
         // The desktop "the app came back" signal (issue #121): a shared flow the
         // window's focus listener raises, so sync runs when the user returns to the

@@ -281,22 +281,38 @@ private class AnkiPreparation(private val call: (String, JsonObject) -> JsonElem
     /**
      * The global note type: created only when absent, reused when its full shape
      * matches, and refused with [AnkiFailure.INCOMPATIBLE_NOTE_TYPE] when it does
-     * not. `createModel` is never used to repair an existing type.
+     * not. Existence is the cheap `modelNames` list, never `findModelsByName`:
+     * asking for a model Anki does not have is an error envelope, and only the
+     * outbound name list answers "absent" without a message to interpret
+     * (ADR-0065). `createModel` is never used to repair an existing type.
      */
     fun noteType() {
+        if (LektoNoteType.NAME in modelNames()) {
+            verifyModel()
+        } else {
+            call(ACTION_CREATE_MODEL, LektoModelShape.createParams())
+        }
+    }
+
+    /** Every note type's name, the one existence probe that cannot answer with an error. */
+    private fun modelNames(): List<String> {
+        val names = call(ACTION_MODEL_NAMES, buildJsonObject { }) as? JsonArray
+            ?: throw AnkiStepFailure(AnkiFailure.FAILED)
+        return names.mapNotNull { name -> name.stringOrNull() }
+    }
+
+    /** An existing type is usable only at its exact shape; a mismatch is never repaired. */
+    private fun verifyModel() {
         val found = call(
             ACTION_FIND_MODELS,
             buildJsonObject {
                 putJsonArray("modelNames") { add(JsonPrimitive(LektoNoteType.NAME)) }
             },
         )
-        val models = found as? JsonArray ?: throw AnkiStepFailure(AnkiFailure.FAILED)
-        val existing = models.firstOrNull { it is JsonObject } as? JsonObject
-        when {
-            existing == null -> call(ACTION_CREATE_MODEL, LektoModelShape.createParams())
-            !LektoModelShape.matches(existing) -> throw AnkiStepFailure(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)
-            else -> Unit
-        }
+        val existing = (found as? JsonArray)
+            ?.firstOrNull { it is JsonObject } as? JsonObject
+            ?: throw AnkiStepFailure(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)
+        if (!LektoModelShape.matches(existing)) throw AnkiStepFailure(AnkiFailure.INCOMPATIBLE_NOTE_TYPE)
     }
 }
 
@@ -336,6 +352,7 @@ private const val ACTION_DECK_NAMES = "deckNames"
 private const val ACTION_CREATE_DECK = "createDeck"
 private const val ACTION_DECK_NAME_FROM_ID = "deckNameFromId"
 private const val ACTION_FIND_MODELS = "findModelsByName"
+private const val ACTION_MODEL_NAMES = "modelNames"
 private const val ACTION_CREATE_MODEL = "createModel"
 private const val ACTION_FIND_NOTES = "findNotes"
 private const val ACTION_NOTES_INFO = "notesInfo"

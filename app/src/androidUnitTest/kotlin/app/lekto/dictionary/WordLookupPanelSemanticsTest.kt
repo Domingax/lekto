@@ -583,7 +583,7 @@ class WordLookupPanelSemanticsTest {
     }
 
     @Test
-    fun `a saved word sends from beside its saved state`() {
+    fun `a saved word sends from the level chips row`() {
         var sent = false
         compose.setContent {
             Panel(
@@ -595,11 +595,17 @@ class WordLookupPanelSemanticsTest {
 
         compose.onNodeWithText("Saved · Learned").assertIsDisplayed()
         compose.onNodeWithText("Send to Anki").assertIsDisplayed()
-        val state = compose.onNodeWithTag(LOOKUP_LEVEL_TAG).getUnclippedBoundsInRoot()
+        val lastChip = compose.onNodeWithTag(masteryTag(MasteryLevel.KNOWN)).getUnclippedBoundsInRoot()
         val action = compose.onNodeWithTag(ANKI_SEND_TAG).getUnclippedBoundsInRoot()
         assertTrue(
-            "the action sits on the state line: $state then $action",
-            action.top >= state.top && action.bottom <= state.bottom,
+            "the action follows the chips at the row's trailing edge: $lastChip then $action",
+            action.left >= lastChip.right,
+        )
+        assertEquals(
+            "the action is centred with the chips: $lastChip and $action",
+            (lastChip.top.value + lastChip.bottom.value) / 2f,
+            (action.top.value + action.bottom.value) / 2f,
+            1f,
         )
 
         compose.onNodeWithTag(ANKI_SEND_TAG).performClick()

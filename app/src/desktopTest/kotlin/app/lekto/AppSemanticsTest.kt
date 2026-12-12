@@ -1359,9 +1359,10 @@ class AppSemanticsTest {
     }
 
     @Test
-    fun aSendWhileAnkiIsClosedReportsTheDesktopsLineAndKeepsTheAction() = runComposeUiTest {
-        // Once Anki has answered, closing it must not retract the send action: the
-        // attempt reports the failure in place, in desktop words (ticket #433).
+    fun aSendWhileAnkiIsClosedReportsTheDesktopsLineAndTakesTheActionBack() = runComposeUiTest {
+        // A probe never retracts the action, but a send the reader made and that
+        // met no bridge does: the live region still says so, and the action stops
+        // promising what the next send cannot do (ticket #438; ADR-0068).
         val vocabulary = inMemoryVocabulary()
         val key = WordKey("en", "lantern")
         vocabulary.save(VocabularyEntry(key, "lantern", translation = "lanterne", mastery = MasteryLevel.RECOGNIZED))
@@ -1376,8 +1377,11 @@ class AppSemanticsTest {
         onNodeWithTag(ANKI_SEND_TAG).performClick()
 
         waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) { bridge.requests.size == 1 }
-        onNodeWithText("Anki isn't running, or the AnkiConnect add-on isn't installed.").assertIsDisplayed()
-        onNodeWithTag(ANKI_SEND_TAG).assertIsDisplayed().assertIsEnabled()
+        assertEquals(
+            "Anki isn't running, or the AnkiConnect add-on isn't installed.",
+            onNodeWithTag(ANNOUNCEMENTS_TAG).fetchSemanticsNode().config[AnnouncementMessage],
+        )
+        onNodeWithTag(ANKI_SEND_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -1611,7 +1615,7 @@ class AppSemanticsTest {
 
     @Test
     fun availabilityFallingWhileSelectingKeepsTheAffordances() = runComposeUiTest {
-        // Availability only rises within a session (ticket #433): Anki closing
+        // A probe only raises within a session (ticket #433): Anki closing
         // mid-selection must not retract the bar or the hint under the reader.
         val vocabulary = inMemoryVocabularyForBulkSend()
         val lantern = WordKey("en", "lantern")

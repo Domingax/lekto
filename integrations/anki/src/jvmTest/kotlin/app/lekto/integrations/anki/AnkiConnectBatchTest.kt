@@ -38,7 +38,7 @@ class AnkiConnectBatchTest {
         assertEquals(AnkiBatchResult(added = 3, skipped = 0, failures = emptyList()), result)
         assertEquals(
             listOf(
-                "findModelsByName",
+                "modelNames", "findModelsByName",
                 "createDeck", "deckNameFromId",
                 "createDeck", "deckNameFromId",
                 "findNotes", "addNote",
@@ -149,6 +149,7 @@ class AnkiConnectBatchTest {
     @Test
     fun `an incompatible note type stops the batch before any deck or note`() = runBlocking {
         val anki = ScriptedAnkiConnect()
+        anki.answer("modelNames", modelNames(LektoNoteType.NAME))
         anki.answer(
             "findModelsByName",
             success(buildJsonArray { add(compatibleModel(fields = LektoNoteType.FIELD_NAMES - "Key")) }),
@@ -159,7 +160,7 @@ class AnkiConnectBatchTest {
         assertEquals(0, result.added)
         assertEquals(AnkiFailure.INCOMPATIBLE_NOTE_TYPE, result.aborted)
         assertTrue(result.failures.isEmpty())
-        assertEquals(listOf("findModelsByName"), anki.actions())
+        assertEquals(listOf("modelNames", "findModelsByName"), anki.actions())
     }
 
     @Test
@@ -231,6 +232,7 @@ private const val SPANISH_DECK_ID = 8L
  * duplicates.
  */
 private fun preparedAnki(): ScriptedAnkiConnect = ScriptedAnkiConnect().apply {
+    answer("modelNames", modelNames(LektoNoteType.NAME))
     answer("findModelsByName", success(buildJsonArray { add(compatibleModel()) }))
     answer("createDeck") { request ->
         success(JsonPrimitive(if (request.requestedDeck() == "Lekto::Español") SPANISH_DECK_ID else FRENCH_DECK_ID))

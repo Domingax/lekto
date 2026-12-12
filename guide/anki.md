@@ -19,9 +19,9 @@ turned off while the app is open, the row and the actions follow it. On the
 desktop the row says Anki isn't running or the AnkiConnect add-on isn't
 installed, and still opens **Settings → Anki**: while Anki cannot be reached, a
 box there explains what Anki is and what to install, with links to the official
-downloads and the AnkiConnect page. Once Anki has answered on the desktop, the
-send actions stay for the rest of the session even if Anki is closed later.
-Nothing else in the app changes.
+downloads and the AnkiConnect page. On the desktop the actions appear once Anki
+answers; a send that meets Anki closed says so and takes them back until Anki
+answers again. Nothing else in the app changes.
 
 ## On the desktop
 
@@ -30,15 +30,15 @@ cannot be reached, the box there links to the official downloads and to
 AnkiConnect, prints the add-on's code (`2055492159`), and says to leave the
 add-on's API key empty because Lekto does not send one.
 
-Once Anki is open and answers, the send actions appear and stay for the rest of
-the session, even if you close Anki later. A send that meets Anki closed says so
-rather than pretending the word landed.
+Once Anki is open and answers, the send actions appear. If a send meets Anki
+closed, it says so rather than pretending the word landed, and the action goes
+away until Anki answers again — **Settings → Anki** explains what to reopen.
 
 ## Sending one word
 
 Save the word first: the level chip in the lookup panel is the save. Once the
 word is saved and Anki can be reached, the panel offers a **Send to Anki**
-button beside the saved state, and the **Vocabulary** panel names the target
+button beside the level chips, and the **Vocabulary** panel names the target
 **Deck**. One tap sends it.
 
 On Android, the first send asks for AnkiDroid's database permission. Denying it
@@ -59,8 +59,8 @@ reading `n selected`, with **Send (n)** disabled while nothing is picked, and
 **Select all** takes the words the search, the level filter and the book leave —
 never every word you have saved. Tap rows to add or remove them, and the close
 icon leaves selection. The long-press hint appears once Anki can be reached on
-this device: it follows AnkiDroid's availability on Android and stays for the
-session on the desktop.
+this device: it follows AnkiDroid's availability on Android, and on the desktop
+it stays until a send meets a closed Anki.
 
 The result is a sheet: how many notes were added, how many were already there and
 how many failed, one line for the words that had to fall back to recognition, one

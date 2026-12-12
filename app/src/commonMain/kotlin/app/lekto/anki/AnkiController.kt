@@ -4,6 +4,7 @@ import app.lekto.integrations.anki.AnkiAvailability
 import app.lekto.integrations.anki.AnkiBatchResult
 import app.lekto.integrations.anki.AnkiBridge
 import app.lekto.integrations.anki.AnkiCards
+import app.lekto.integrations.anki.AnkiFailure
 import app.lekto.integrations.anki.AnkiSendRequest
 import app.lekto.integrations.anki.AnkiSendResult
 import app.lekto.integrations.anki.AnkiSettings
@@ -25,7 +26,9 @@ enum class AnkiAvailabilityPolicy {
 
     /**
      * A probe may only raise the session: once Anki has answered, closing it
-     * leaves the send affordances in place and a send reports its own failure.
+     * changes nothing because the next probe could catch it reopening. A send
+     * that meets an unreachable bridge is a fact the reader acted on, so it may
+     * lower the session and take the action back (ticket #438; ADR-0068).
      * Desktop uses this because Anki is an application the reader closes and
      * reopens while reading.
      */
@@ -49,7 +52,9 @@ enum class AnkiAvailabilityPolicy {
  * install. The platform's [AnkiAvailabilityPolicy] decides whether a later probe
  * can lower that state, so desktop keeps its actions once Anki has answered
  * (ticket #433) while Android follows AnkiDroid as it is removed or disabled
- * (issue #353).
+ * (issue #353). A send that meets an unreachable bridge lowers [availability] on
+ * either policy: an action the reader already took is the strongest evidence
+ * Anki is gone (ticket #438).
  * [cards] is the device's card choice, loaded from the app-private store and
  * applied to new sends only. [cardsLoaded] says whether that read has landed: a
  * slow disk must not flash the wrong choice, so the surfaces show nothing until
@@ -171,11 +176,35 @@ class AnkiController(
     }
 
     /** Sends one saved word and reports what happened to its note. */
-    suspend fun send(request: AnkiSendRequest): AnkiSendResult = withContext(dispatcher) { bridge.send(request) }
+    suspend fun send(request: AnkiSendRequest): AnkiSendResult {
+        val result = withContext(dispatcher) { bridge.send(request) }
+        if (result is AnkiSendResult.Failed && result.reason == AnkiFailure.UNAVAILABLE) demote()
+        return result
+    }
 
     /** Sends [requests] in order, keeping a partial batch's failures (ticket #351). */
-    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult =
-        withContext(dispatcher) { bridge.sendAll(requests) }
+    suspend fun sendAll(requests: List<AnkiSendRequest>): AnkiBatchResult {
+        val batch = withContext(dispatcher) { bridge.sendAll(requests) }
+        if (batch.aborted == AnkiFailure.UNAVAILABLE) demote()
+        return batch
+    }
+
+    /**
+     * Takes the send affordances back after a send met no reachable bridge. It
+     * runs on the caller's dispatcher because it only updates the state flow; the
+     * send itself already ran off the UI thread. A state that is already below
+     * [AnkiAvailability.AVAILABLE] is left alone, so a more precise Android reason
+     * is never replaced by the generic one.
+     */
+    private fun demote() {
+        _state.update { current ->
+            if (current.availability == AnkiAvailability.AVAILABLE) {
+                current.copy(availability = AnkiAvailability.UNAVAILABLE)
+            } else {
+                current
+            }
+        }
+    }
 }
 
 /**

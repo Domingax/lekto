@@ -38,6 +38,9 @@ import app.lekto.theme.LektoSpacing
  * desktop context column has no room for both on one line (issue #199). The same
  * two blocks, stacked, rather than a name broken mid-word.
  *
+ * [trailing] stands after the chips, on their row and centred with them, for the
+ * lookup footer's **Send to Anki** (ticket #438). The chips keep one row.
+ *
  * [chipTag] and [levelTag] are the call site's test tags: the two surfaces prove
  * the same control from different screens. [name] replaces the default level
  * name; the reader's footer states its own line there.
@@ -52,16 +55,17 @@ fun MasterySelector(
     modifier: Modifier = Modifier,
     stacked: Boolean = false,
     name: @Composable () -> Unit = { level?.let { current -> LevelName(current) } },
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     if (stacked) {
         Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             Name(levelTag, name, Modifier.padding(bottom = LektoSpacing.InsideLabelPair))
-            Chips(level, onSelect, chipTag)
+            Chips(level, onSelect, chipTag, trailing)
         }
     } else {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Name(levelTag, name, Modifier.weight(1f))
-            Chips(level, onSelect, chipTag)
+            Chips(level, onSelect, chipTag, trailing)
         }
     }
 }
@@ -72,12 +76,17 @@ private fun Name(levelTag: String, name: @Composable () -> Unit, modifier: Modif
     Box(modifier.testTag(levelTag), contentAlignment = Alignment.CenterStart) { name() }
 }
 
-/** The five chips, emitted into whichever arrangement the call site asked for. */
+/** The five chips, emitted into whichever arrangement the call site asked for, then its trailing slot. */
 @Composable
-private fun Chips(level: MasteryLevel?, onSelect: (MasteryLevel) -> Unit, chipTag: (MasteryLevel) -> String) {
+private fun Chips(
+    level: MasteryLevel?,
+    onSelect: (MasteryLevel) -> Unit,
+    chipTag: (MasteryLevel) -> String,
+    trailing: (@Composable () -> Unit)?,
+) {
     // Each chip's 48 dp target already leaves 8 dp on each side of its 32 dp
     // frame; a gap between targets would wrap the row on a 360 dp phone.
-    Row {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         MasteryLevel.entries.forEach { entry ->
             MasteryChip(
                 level = entry,
@@ -88,6 +97,7 @@ private fun Chips(level: MasteryLevel?, onSelect: (MasteryLevel) -> Unit, chipTa
                 compact = true,
             )
         }
+        trailing?.invoke()
     }
 }
 
