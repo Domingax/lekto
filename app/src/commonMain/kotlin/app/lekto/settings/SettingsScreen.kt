@@ -233,7 +233,7 @@ private fun translationValue(state: TranslationUiState): String? {
     return when {
         state.engine == TranslationEngine.OFFLINE -> offlineIndexValue(state, texts)
         state.providerConfigured -> texts[TextKey.YOUR_PROVIDER]
-        !state.available -> texts[TextKey.SETTINGS_NOT_AVAILABLE]
+        !state.available -> texts[TextKey.TRANSLATION_INDEX_UNAVAILABLE]
         else -> texts[TextKey.TRANSLATION_INDEX_CONFIGURE]
     }
 }

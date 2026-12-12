@@ -125,11 +125,10 @@ at `Translation stopped.`; your page does not move. See
 
 ### Why can't I choose the offline translator?
 
-Check **Settings → Translation**. On a desktop, the offline translator is offered
-on Linux x86-64, Windows x86-64 and macOS arm64; a macOS Intel Mac or a Linux arm64
-source build reports **Unavailable on this device** because the shipped engine
-runtime cannot load there, and nothing is offered to download. A device below the
-model's **Memory floor** shows
+Check **Settings → Translation**. On a desktop, whether the offline translator is
+offered depends on the engine the build ships; [Lekto on the desktop](/desktop#the-offline-translator-runs-on-three-desktop-systems)
+names the systems it covers and what an unsupported one shows, where nothing is
+offered to download. A device below the model's **Memory floor** shows
 the option as **Unavailable on this device** and names the 5 GB of memory the feature
 needs; nothing is downloaded on a device that could not run it. On a device that
 meets the floor, the **Offline translator** segment becomes available only after

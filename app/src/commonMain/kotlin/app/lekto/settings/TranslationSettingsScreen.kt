@@ -252,7 +252,7 @@ private fun ConfigurationRows(state: TranslationUiState, actions: TranslationSet
 private fun offlineStatus(state: TranslationUiState): String {
     val texts = LocalAppTexts.current
     return when {
-        !state.available -> texts[TextKey.SETTINGS_NOT_AVAILABLE]
+        !state.available -> texts[TextKey.TRANSLATION_INDEX_UNAVAILABLE]
         state.updateAvailable -> texts[TextKey.TRANSLATION_MODEL_STATUS_UPDATE]
         state.modelState is OfflineModelState.BelowMemoryFloor -> texts[TextKey.TRANSLATION_INDEX_BELOW_FLOOR]
         state.modelState == OfflineModelState.Installed -> texts[TextKey.MODEL_INSTALLED]

@@ -159,6 +159,7 @@ class AppTextsTest {
         val offlineKeys = listOf(
             TextKey.OFFLINE_BELOW_FLOOR,
             TextKey.TRANSLATION_INDEX_BELOW_FLOOR,
+            TextKey.TRANSLATION_INDEX_UNAVAILABLE,
             TextKey.MODEL_BELOW_FLOOR,
             TextKey.MODEL_BELOW_FLOOR_DETAIL,
         )
@@ -172,6 +173,7 @@ class AppTextsTest {
             english[TextKey.OFFLINE_BELOW_FLOOR],
         )
         assertEquals("Not available on this device", english[TextKey.TRANSLATION_INDEX_BELOW_FLOOR])
+        assertEquals("Not available on this device", english[TextKey.TRANSLATION_INDEX_UNAVAILABLE])
         assertEquals("Unavailable on this device.", english[TextKey.MODEL_BELOW_FLOOR])
         assertEquals("This needs a device with 5 GB of memory.", english[TextKey.MODEL_BELOW_FLOOR_DETAIL])
 
@@ -180,6 +182,7 @@ class AppTextsTest {
             french[TextKey.OFFLINE_BELOW_FLOOR],
         )
         assertEquals("Indisponible sur cet appareil", french[TextKey.TRANSLATION_INDEX_BELOW_FLOOR])
+        assertEquals("Indisponible sur cet appareil", french[TextKey.TRANSLATION_INDEX_UNAVAILABLE])
         assertEquals("Indisponible sur cet appareil.", french[TextKey.MODEL_BELOW_FLOOR])
         assertEquals("Il faut un appareil avec 5 Go de mémoire.", french[TextKey.MODEL_BELOW_FLOOR_DETAIL])
     }

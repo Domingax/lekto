@@ -82,6 +82,11 @@ class DesktopOfflineModelCatalog(models: DerivedAssetStore) :
  * The machine's total physical memory in bytes, as the JVM reports it, or `null`
  * when the operating-system bean cannot answer. The **Memory floor** is compared
  * with this figure, not with the marketing number on the box (spec #367).
+ *
+ * The cast needs `com.sun.management.OperatingSystemMXBean` from `jdk.management`,
+ * which `app/build.gradle.kts` ships in `nativeDistributions.modules`: a jpackage
+ * image without it returns the base bean, this cast yields `null`, and every
+ * machine is treated as above the floor.
  */
 internal fun totalPhysicalMemoryBytes(): Long? = runCatching {
     (ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean)

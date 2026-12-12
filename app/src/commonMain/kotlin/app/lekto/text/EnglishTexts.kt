@@ -185,6 +185,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.YOUR_PROVIDER to "Your provider",
     TextKey.TRANSLATION_INDEX_OFFLINE to "Offline translator",
     TextKey.TRANSLATION_INDEX_BELOW_FLOOR to "Not available on this device",
+    TextKey.TRANSLATION_INDEX_UNAVAILABLE to "Not available on this device",
     TextKey.TRANSLATION_INDEX_CONFIGURE to "Set up",
     TextKey.TRANSLATION_PROVIDER_NOT_CONFIGURED to "Configure a provider",
     TextKey.TRANSLATION_CONFIGURE_PROVIDER to "Configure the provider",

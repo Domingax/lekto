@@ -173,7 +173,7 @@ class SettingsScreenSemanticsTest {
     fun anUnwiredAreaSaysSoRatherThanNamingAFakeValue() = runComposeUiTest {
         settings(provider = ProviderUiState(), sync = SyncUiState(), translation = TranslationUiState(loaded = true))
 
-        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available")
+        onNodeWithTag(TRANSLATION_LINK_TAG).assertTextContains("Not available on this device")
         onNodeWithTag(VAULT_LINK_TAG).assertTextContains("Not available")
     }
 

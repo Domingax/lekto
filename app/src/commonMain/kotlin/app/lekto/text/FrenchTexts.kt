@@ -188,6 +188,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.YOUR_PROVIDER to "Votre fournisseur",
     TextKey.TRANSLATION_INDEX_OFFLINE to "Traducteur hors ligne",
     TextKey.TRANSLATION_INDEX_BELOW_FLOOR to "Indisponible sur cet appareil",
+    TextKey.TRANSLATION_INDEX_UNAVAILABLE to "Indisponible sur cet appareil",
     TextKey.TRANSLATION_INDEX_CONFIGURE to "À configurer",
     TextKey.TRANSLATION_PROVIDER_NOT_CONFIGURED to "Configurer un fournisseur",
     TextKey.TRANSLATION_CONFIGURE_PROVIDER to "Configurer le fournisseur",
