@@ -257,6 +257,30 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.THEME_DARK to "Sombre",
     TextKey.THEME_SEPIA to "Sépia",
 
+    // Mastery colours screen (ADR-0068).
+    TextKey.SECTION_MASTERY_COLOURS to "Couleurs de maîtrise",
+    TextKey.MASTERY_COLOURS_PAPER to "Papier : {0}",
+    TextKey.MASTERY_COLOURS_SYSTEM_PAPER to "{0} ({1})",
+    TextKey.MASTERY_COLOURS_PREVIEW to "Aperçu",
+    TextKey.MASTERY_COLOURS_LEVEL to "{0} · {1}",
+    TextKey.MASTERY_COLOURS_DEFAULT to "Par défaut",
+    TextKey.MASTERY_COLOURS_DEFAULTS to "Couleurs par défaut",
+    TextKey.MASTERY_COLOURS_CUSTOM to "Vos couleurs",
+    TextKey.MASTERY_COLOURS_RESET_LEVEL to "Réinitialiser ce niveau",
+    TextKey.MASTERY_COLOURS_RESET_ALL to "Tout réinitialiser",
+    TextKey.MASTERY_COLOURS_COPY to "Les mêmes couleurs sur les autres papiers",
+    TextKey.MASTERY_COLOURS_HEX to "Hex",
+    TextKey.MASTERY_COLOURS_HEX_INVALID to "Saisissez six chiffres hexadécimaux, par exemple #09347C",
+    TextKey.MASTERY_COLOURS_PICKER to "Couleur : {0}, {1}",
+    TextKey.MASTERY_COLOURS_HUE to "Teinte : {0}, {1}",
+    TextKey.MASTERY_SAMPLE_UNKNOWN to "lueur",
+    TextKey.MASTERY_SAMPLE_RECOGNIZED to "lanterne",
+    TextKey.MASTERY_SAMPLE_FAMILIAR to "port",
+    TextKey.MASTERY_SAMPLE_LEARNED to "prairie",
+    TextKey.MASTERY_SAMPLE_KNOWN to "soir",
+    TextKey.MASTERY_PREVIEW_SENTENCE to
+        "Le {4}, une {0} brillait près de la {1}, au-delà du {2} et de la {3}.",
+
     // Sync.
     TextKey.SYNC_UNAVAILABLE to "La synchronisation n'est pas disponible dans cette version.",
     TextKey.SERVER_ADDRESS to "Adresse du serveur",

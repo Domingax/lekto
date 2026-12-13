@@ -9,8 +9,11 @@ import app.lekto.core.artifact.ArtifactState
 import app.lekto.core.catalogue.CatalogueEntry
 import app.lekto.core.language.OfferedLanguage
 import app.lekto.core.theme.AppTheme
+import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.language.LanguageSettingsController
 import app.lekto.offline.OfflineTranslationController
+import app.lekto.reader.MasteryPaletteController
+import app.lekto.reader.ReadingPreferencesController
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -45,6 +48,8 @@ internal class SettingsSession(
     val sync: SyncController?,
     val languageSettings: LanguageSettingsController?,
     val appTheme: AppThemeController?,
+    val masteryPalette: MasteryPaletteController?,
+    val readingPreferences: ReadingPreferencesController?,
     val anki: AnkiController?,
     val state: SettingsUiState,
     val catalogue: List<CatalogueEntry>,
@@ -62,6 +67,7 @@ internal class SettingsSession(
 @Suppress("LongParameterList") // Every push a settings screen raises, in one bag.
 internal class SettingsNavigation(
     val onOpenAppearance: () -> Unit,
+    val onOpenMasteryColours: () -> Unit,
     val onOpenAppLanguage: () -> Unit,
     val onOpenLanguages: () -> Unit,
     val onOpenGuide: () -> Unit,
@@ -85,6 +91,8 @@ internal fun rememberSettingsSession(
     sync: SyncController?,
     languageSettings: LanguageSettingsController?,
     appTheme: AppThemeController?,
+    masteryPalette: MasteryPaletteController?,
+    readingPreferences: ReadingPreferencesController?,
     anki: AnkiController?,
     state: SettingsUiState,
     catalogue: List<CatalogueEntry>,
@@ -100,6 +108,8 @@ internal fun rememberSettingsSession(
     sync,
     languageSettings,
     appTheme,
+    masteryPalette,
+    readingPreferences,
     anki,
     state,
     catalogue,
@@ -116,6 +126,8 @@ internal fun rememberSettingsSession(
         sync = sync,
         languageSettings = languageSettings,
         appTheme = appTheme,
+        masteryPalette = masteryPalette,
+        readingPreferences = readingPreferences,
         anki = anki,
         state = state,
         catalogue = catalogue,
@@ -254,15 +266,18 @@ internal fun AnkiSettingsDestination(session: SettingsSession, navigation: Setti
     )
 }
 
-/** The **Appearance** screen (ADR-0036): the four papers, each shown on itself. */
+/** The **Appearance** screen (ADR-0036): the four papers, each shown on itself, and the palette editor below. */
 @Composable
 internal fun AppearanceDestination(session: SettingsSession, navigation: SettingsNavigation) {
     val announce = LocalAnnouncer.current
     val texts = LocalAppTexts.current
     AppearanceScreen(
         current = session.appTheme?.theme ?: AppTheme.DEFAULT,
+        hasMasteryColours = (session.masteryPalette?.choices ?: MasteryPaletteChoices.None)
+            .hasChoices(activePaper()),
         actions = AppearanceActions(
             onSelect = { chosen -> chooseTheme(session.appTheme, chosen, announce, texts) },
+            onOpenMasteryColours = navigation.onOpenMasteryColours,
             onBack = navigation.onBack,
         ),
     )

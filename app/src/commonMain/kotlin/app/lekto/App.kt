@@ -50,6 +50,7 @@ import app.lekto.core.language.sampleRosterLanguages
 import app.lekto.core.readinglevel.ReaderLevels
 import app.lekto.core.text.LemmaLookup
 import app.lekto.core.theme.AppTheme
+import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.core.vocabulary.Vocabulary
 import app.lekto.guide.GuideActions
 import app.lekto.guide.GuideController
@@ -77,7 +78,11 @@ import app.lekto.offline.OfflineTranslationController
 import app.lekto.offline.TranslationProviderStatus
 import app.lekto.offline.TranslationUiState
 import app.lekto.platform.AppEnvironment
+import app.lekto.reader.LocalMasteryPalette
 import app.lekto.reader.MasteryController
+import app.lekto.reader.MasteryPalette
+import app.lekto.reader.MasteryPaletteController
+import app.lekto.reader.MasteryPaletteSource
 import app.lekto.reader.ReaderDestination
 import app.lekto.reader.ReaderNavigation
 import app.lekto.reader.ReadingPreferencesController
@@ -88,6 +93,7 @@ import app.lekto.settings.AnkiSettingsDestination
 import app.lekto.settings.AppLanguageDestination
 import app.lekto.settings.AppearanceDestination
 import app.lekto.settings.AttributionDestination
+import app.lekto.settings.MasteryColoursDestination
 import app.lekto.settings.ProviderController
 import app.lekto.settings.ProviderSettingsDestination
 import app.lekto.settings.ProviderUiState
@@ -274,6 +280,16 @@ fun App(
     // still follows the platform rather than pinning a paper.
     val appTheme = remember(environment.appTheme) {
         environment.appTheme?.let { store -> AppThemeController(store) }
+    }
+    // The reader's own **Mastery palette** (ADR-0068): the device-local colours,
+    // read once and observed as state, so a choice repaints every surface that
+    // shows a level at once. An unwired store keeps the shipped Default ramps.
+    val masteryPalette = remember(environment.masteryPalette) {
+        environment.masteryPalette?.let { store -> MasteryPaletteController(store) }
+    }
+    val masteryPaletteInEffect = remember(masteryPalette?.choices) {
+        val choices = masteryPalette?.choices ?: MasteryPaletteChoices.None
+        MasteryPaletteSource { paper -> MasteryPalette.of(paper, choices) }
     }
     val theme = appThemeScheme(appTheme?.theme ?: AppTheme.DEFAULT, systemInDarkTheme)
     // The window is the platform's, so it learns the paper from here: the strip
@@ -468,6 +484,8 @@ fun App(
         sync = sync,
         languageSettings = languageSettings,
         appTheme = appTheme,
+        masteryPalette = masteryPalette,
+        readingPreferences = readingPreferences,
         anki = anki,
         catalogue = environment.catalogue,
         offered = offered,
@@ -505,6 +523,7 @@ fun App(
             CompositionLocalProvider(
                 LocalAppTexts provides appTextsFor(languageSettings?.appLanguage),
                 LocalAnkiUnavailable provides environment.ankiUnavailable,
+                LocalMasteryPalette provides masteryPaletteInEffect,
                 LocalAnnouncer provides announcer,
             ) {
                 if (activeGuide != null) {
@@ -678,6 +697,7 @@ private fun AppScreens(
     // sections share the same pushes and the same back.
     val settingsNavigation = SettingsNavigation(
         onOpenAppearance = { stack = stack.push(Destination.Appearance) },
+        onOpenMasteryColours = { stack = stack.push(Destination.MasteryColours) },
         onOpenAppLanguage = { stack = stack.push(Destination.AppLanguage) },
         onOpenLanguages = { stack = stack.push(Destination.Languages) },
         onOpenGuide = onOpenGuide,
@@ -732,6 +752,8 @@ private fun AppScreens(
                             Destination.AnkiSettings -> AnkiSettingsDestination(settings, settingsNavigation)
 
                             Destination.Appearance -> AppearanceDestination(settings, settingsNavigation)
+
+                            Destination.MasteryColours -> MasteryColoursDestination(settings, settingsNavigation)
 
                             Destination.Languages -> LanguagesDestination(
                                 session = languagesSession,

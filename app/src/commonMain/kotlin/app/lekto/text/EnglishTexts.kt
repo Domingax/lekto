@@ -252,6 +252,30 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.THEME_DARK to "Dark",
     TextKey.THEME_SEPIA to "Sepia",
 
+    // Mastery colours screen (ADR-0068).
+    TextKey.SECTION_MASTERY_COLOURS to "Mastery colours",
+    TextKey.MASTERY_COLOURS_PAPER to "Paper: {0}",
+    TextKey.MASTERY_COLOURS_SYSTEM_PAPER to "{0} ({1})",
+    TextKey.MASTERY_COLOURS_PREVIEW to "Preview",
+    TextKey.MASTERY_COLOURS_LEVEL to "{0} · {1}",
+    TextKey.MASTERY_COLOURS_DEFAULT to "Default",
+    TextKey.MASTERY_COLOURS_DEFAULTS to "Default colours",
+    TextKey.MASTERY_COLOURS_CUSTOM to "Your colours",
+    TextKey.MASTERY_COLOURS_RESET_LEVEL to "Reset this level",
+    TextKey.MASTERY_COLOURS_RESET_ALL to "Reset all",
+    TextKey.MASTERY_COLOURS_COPY to "Same colours on the other papers",
+    TextKey.MASTERY_COLOURS_HEX to "Hex",
+    TextKey.MASTERY_COLOURS_HEX_INVALID to "Use six hex digits, like #09347C",
+    TextKey.MASTERY_COLOURS_PICKER to "{0} colour, {1}",
+    TextKey.MASTERY_COLOURS_HUE to "{0} hue, {1}",
+    TextKey.MASTERY_SAMPLE_UNKNOWN to "glimmer",
+    TextKey.MASTERY_SAMPLE_RECOGNIZED to "lantern",
+    TextKey.MASTERY_SAMPLE_FAMILIAR to "harbour",
+    TextKey.MASTERY_SAMPLE_LEARNED to "meadow",
+    TextKey.MASTERY_SAMPLE_KNOWN to "evening",
+    TextKey.MASTERY_PREVIEW_SENTENCE to
+        "At {4}, a {0} crossed the {1} and reached the {2} beyond the {3}.",
+
     // Sync.
     TextKey.SYNC_UNAVAILABLE to "Sync isn't available in this build.",
     TextKey.SERVER_ADDRESS to "Server address",

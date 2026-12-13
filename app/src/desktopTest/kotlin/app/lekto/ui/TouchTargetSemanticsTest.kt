@@ -219,8 +219,9 @@ class TouchTargetSemanticsTest {
             Phone {
                 LektoTheme {
                     AppearanceScreen(
-                        actions = AppearanceActions(),
                         current = AppTheme.SYSTEM,
+                        hasMasteryColours = false,
+                        actions = AppearanceActions(),
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

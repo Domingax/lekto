@@ -151,6 +151,7 @@ private fun LektoApp(
     val languageSettings = remember { androidLanguageSettings(context) }
     val readingPreferences = remember { androidReadingPreferences(context) }
     val appTheme = remember { androidAppTheme(context) }
+    val masteryPalette = remember { androidMasteryPalette(context) }
     val ankiSettings = remember { androidAnkiSettings(context) }
     // The model's installer reads the device's memory once and the engine choice is
     // read back through it, so the bundle is held for the composition's lifetime.
@@ -184,6 +185,7 @@ private fun LektoApp(
             systemLanguage = systemLanguage,
             readingPreferences = readingPreferences,
             appTheme = appTheme,
+            masteryPalette = masteryPalette,
             pickFile = {
                 // Arm the picker before launching, then park the import until
                 // it answers — the order closes the resolve-before-await race.

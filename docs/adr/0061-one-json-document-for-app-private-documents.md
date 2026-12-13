@@ -112,3 +112,11 @@ needs a binding test, not a duplicated contract.
   but it changes behaviour and deserves its own change with its own tests.
 - **Keeping the contract suites.** After the extraction they test the same
   delegation eleven times over two filesystems.
+
+## Update — the mastery palette is the twelfth document
+
+ADR-0068 adds the reader's **Mastery palette** as a twelfth app-private document,
+`mastery-palette.json` under the settings root. It is an ordinary caller of this
+module — a path, a serializer and a default — so neither the decision nor the
+implementation above changes. The counts in the history above record the state
+ADR-0061 was accepted in; the current number is twelve.

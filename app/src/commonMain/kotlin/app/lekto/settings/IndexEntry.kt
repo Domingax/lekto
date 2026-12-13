@@ -79,7 +79,7 @@ internal fun SettingsGroup(label: String, rows: List<IndexEntry>) {
  * test can click.
  */
 @Composable
-private fun IndexRow(row: IndexEntry) {
+internal fun IndexRow(row: IndexEntry) {
     val padding = Modifier.padding(vertical = LektoSpacing.BetweenRows)
     if (!row.enabled) {
         IndexRowLine(

@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -80,6 +81,7 @@ import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.WordKey
 import app.lekto.core.theme.AppTheme
 import app.lekto.core.theme.AppThemeStore
+import app.lekto.core.theme.MasteryPaletteStore
 import app.lekto.core.vault.DerivedAssetStore
 import app.lekto.core.vault.DeviceId
 import app.lekto.core.vault.JsonVaultStore
@@ -150,6 +152,7 @@ import app.lekto.settings.ANKI_SETTINGS_BACK_TAG
 import app.lekto.settings.ANKI_SETTINGS_TITLE_TAG
 import app.lekto.settings.API_KEY_FIELD_TAG
 import app.lekto.settings.APPEARANCE_LINK_TAG
+import app.lekto.settings.APPEARANCE_TITLE_TAG
 import app.lekto.settings.APP_LANGUAGE_BACK_TAG
 import app.lekto.settings.APP_LANGUAGE_LINK_TAG
 import app.lekto.settings.ATTRIBUTION_BACK_TAG
@@ -157,6 +160,8 @@ import app.lekto.settings.ATTRIBUTION_LINK_TAG
 import app.lekto.settings.GUIDE_LINK_TAG
 import app.lekto.settings.LANGUAGES_LINK_TAG
 import app.lekto.settings.LEKTO_SOURCE_URL
+import app.lekto.settings.MASTERY_COLOURS_BACK_TAG
+import app.lekto.settings.MASTERY_COLOURS_LINK_TAG
 import app.lekto.settings.MODEL_FIELD_TAG
 import app.lekto.settings.PROVIDER_CONNECT_TAG
 import app.lekto.settings.PROVIDER_PICKER_TAG
@@ -178,6 +183,8 @@ import app.lekto.settings.VaultTransfer
 import app.lekto.settings.ankiCardsOptionTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
+import app.lekto.settings.masteryColoursHexTag
+import app.lekto.settings.masteryColoursRowTag
 import app.lekto.testkit.FakeAnkiBridge
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.FakeDifficultyFiles
@@ -191,6 +198,7 @@ import app.lekto.testkit.InMemoryLanguageCatalog
 import app.lekto.testkit.InMemoryLanguageSettingsStore
 import app.lekto.testkit.InMemoryLibrary
 import app.lekto.testkit.InMemoryLlmSettingsStore
+import app.lekto.testkit.InMemoryMasteryPaletteStore
 import app.lekto.testkit.InMemoryReaderLevels
 import app.lekto.testkit.InMemoryReadingPreferencesStore
 import app.lekto.testkit.InMemoryRemoteIndexStore
@@ -511,6 +519,46 @@ class AppSemanticsTest {
         // paper: choosing one writes through and marks it, with no toast (ADR-0036).
         assertEquals(AppTheme.DARK, appTheme.load())
         compose.onNodeWithTag(appearanceOptionTag(AppTheme.DARK)).assertIsSelected()
+    }
+
+    @Test
+    fun theMasteryColoursScreenWritesAColourAndTheReaderFollowsIt() {
+        val palette = InMemoryMasteryPaletteStore()
+        val vocabulary = inMemoryVocabulary()
+        val library = InMemoryLibrary().apply { import("lantern.epub", byteArrayOf(1)) }
+        compose.setContent {
+            App(
+                environment(library, vocabulary = vocabulary, masteryPalette = palette),
+                systemInDarkTheme = false,
+            )
+        }
+
+        compose.tapSection(ShellSection.SETTINGS)
+        compose.onNodeWithTag(APPEARANCE_LINK_TAG).performScrollTo().performClick()
+        compose.onNodeWithText("Default colours").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(masteryColoursRowTag(MasteryLevel.FAMILIAR)).performScrollTo().performClick()
+
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performScrollTo().performTextClearance()
+        compose.onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performTextInput("#C81E7A")
+
+        assertEquals("#C81E7A", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.FAMILIAR))
+
+        compose.onNodeWithTag(MASTERY_COLOURS_BACK_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(APPEARANCE_TITLE_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Your colours").performScrollTo().assertIsDisplayed()
+
+        // The colour edited in Appearance reaches the reader: the word saved as
+        // Familiar there is painted from the same palette (the desktop lane reads
+        // the painted pixel; Robolectric's window capture cannot).
+        compose.tapSection(ShellSection.LIBRARY)
+        compose.openBook()
+        compose.tapFirstWord()
+        compose.onNodeWithTag(masteryTag(MasteryLevel.FAMILIAR)).performClick()
+        compose.waitUntil(timeoutMillis = AWAIT_DISPATCHED_WORK_MILLIS) {
+            compose.onAllNodesWithText("Saved · Familiar").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("#C81E7A", palette.load().colourOf(AppTheme.LIGHT, MasteryLevel.FAMILIAR))
     }
 
     @Test
@@ -2825,6 +2873,18 @@ private fun difficultyServices(): DifficultyServices {
     }
 }
 
+/** [library] with the sample catalogue's books shipped into it, when it is the in-memory shelf. */
+private fun shelfWithSamples(library: Library, samples: SampleCatalogContent?): Library = library.let { target ->
+    if (target is InMemoryLibrary && samples != null) target.apply { shipSamples(samples) } else target
+}
+
+/**
+ * The reader's seam over the same fake, built the way the composition root builds
+ * it over the real owners (issue #408).
+ */
+private fun readerSessions(shelf: Library, changes: LocalChanges): BookSessions =
+    (shelf as? BookSessions)?.let { seam -> bookSessions(seam, null, changes) } ?: BookSessions.None
+
 @Suppress("LongParameterList") // The environment's inputs are independent; a bundle would only hide that.
 internal fun environment(
     library: Library,
@@ -2846,6 +2906,7 @@ internal fun environment(
     systemLanguage: String? = null,
     readingPreferences: ReadingPreferencesStore? = null,
     appTheme: AppThemeStore? = null,
+    masteryPalette: MasteryPaletteStore? = null,
     lemmas: LemmaLookup = LemmaLookup.None,
     secrets: SecretStore? = null,
     llm: LlmServices? = null,
@@ -2856,12 +2917,8 @@ internal fun environment(
     onResume: Flow<Unit> = emptyFlow(),
 ): AppEnvironment {
     val changes = LocalChanges()
-    val shelf = library.let { target ->
-        if (target is InMemoryLibrary && samples != null) target.apply { shipSamples(samples) } else target
-    }
-    // The reader's seam over the same fake, built the way the composition root
-    // builds it over the real owners (issue #408).
-    val sessions = (shelf as? BookSessions)?.let { seam -> bookSessions(seam, null, changes) } ?: BookSessions.None
+    val shelf = shelfWithSamples(library, samples)
+    val sessions = readerSessions(shelf, changes)
     return AppEnvironment(
         segmenter = WhitespaceTextSegmenter(),
         library = shelf,
@@ -2879,6 +2936,7 @@ internal fun environment(
         systemLanguage = systemLanguage,
         readingPreferences = readingPreferences,
         appTheme = appTheme,
+        masteryPalette = masteryPalette,
         pickFile = pickFile,
         dictionary = dictionary,
         languages = languages,

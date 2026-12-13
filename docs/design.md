@@ -57,9 +57,9 @@ measured ratio against that theme's paper.
 | 3 | learned | `#006B3C` · 6.2:1 | `#006538` · 6.2:1 | `#73E19A` · 11.5:1 |
 | 4 | known | normal text | normal text | normal text |
 
-Any two **coloured** levels must also clear a minimum **against each other**, not only the neighbours
-of the scale, because a page puts any two words side by side. The bar is **1.25:1**; the measured
-pairs are:
+In the **Default ramp**, any two **coloured** levels must also clear a minimum **against each
+other**, not only the neighbours of the scale, because a page puts any two words side by side. The
+bar is **1.25:1**; the measured pairs are:
 
 | Pair | Light | Sepia | Dark |
 | ---- | ----- | ----- | ---- |
@@ -77,10 +77,17 @@ Unknown is blue, recognized gold, familiar red and learned green: four hue famil
 name. Sepia keeps its own four tokens rather than borrowing Light's: its warmer ink leaves less room
 between the paper and normal text, so this ramp is the tightest of the three.
 
-**The rule that is not negotiable**: a coloured word is 18 sp of running text, so its bar is
-**4.5:1 against its own paper**, measured, not estimated. The palette as first delivered fails it —
-the yellow was 1.5:1, the orange and green 2.3:1 — and that is a defect, not a style. Level 4 carries
-no colour because "known" is normal text, and the absence is the reward.
+**The rule that is not negotiable for the ramps Lekto ships**: a coloured word is 18 sp of running
+text, so its bar is **4.5:1 against its own paper**, measured, not estimated. The palette as first
+delivered fails it — the yellow was 1.5:1, the orange and green 2.3:1 — and that is a defect, not a
+style. Level 4 carries no colour because "known" is normal text, and the absence is the reward.
+
+**The reader's own palette is exempt** (ADR-0068). A reader may replace any of the four coloured
+levels, paper by paper, and those choices are theirs: the app measures nothing, warns about nothing,
+shows no ratio and blocks nothing. What the measurements still promise is the **Default ramp**, and a
+reader who changes nothing sees it. The single underline is what survives every choice — it still
+carries "this is a word you are learning" to a reader who cannot read the hue — and level 4 stays
+colourless, so no page can lose the calm of its known words.
 
 **The feedback washes sit under a coloured word too.** A press, a hover and the selected word all
 paint the paper's ink behind the text, so the hue is measured again on the composite rather than on
@@ -663,11 +670,24 @@ costs a network call or writes a secret gets an explicit action; anything irreve
 in red. `Connection` is the explicit action for a secret: it tests first and writes only when the
 endpoint answered.
 
-### 7.6 Appearance, App language, Languages, Translation, LLM provider, Vault and sync, Anki, About
+### 7.6 Appearance, Mastery colours, App language, Languages, Translation, LLM provider, Vault and sync, Anki, About
 
 - **Appearance** — the four theme entries, each *shown on its own paper*: a 48 × 34 preview with two
   lines of ink, System split down the middle. A theme is chosen by looking at it, and the current one
-  carries a check rather than a word.
+  carries a check rather than a word. Below the four, the index row **Mastery colours** opens the
+  palette editor.
+- **Mastery colours** — reached from **Appearance**, and always naming the paper it edits. Above the
+  rows, one sample sentence in the **App language**, in a framed block of the paper in effect and at
+  the reader's size, painted with all four levels and a normal word — a colour is chosen as a word,
+  not as a chip. Then one row per highlighted level, closed at rest: its swatch, its name and number,
+  its sample word, and whether the level is the reader's own or on its **Default ramp**. A press opens
+  the row in place — one row at a time — to the visual picker, the hex field and `Reset this level`,
+  which appears only once the level is the reader's. The two paper-wide actions sit at the foot of
+  the form as outlined buttons, the shape the Vault and sync forms already give a secondary act:
+  `Same colours on the other papers` copies this paper's choices to the other two, replacing theirs,
+  and is disabled while the paper has none; `Reset all` clears the paper. The body keeps a readable
+  measure on a wide window instead of stretching a row to the window's edges. The screen shows no
+  ratio, warns about nothing and blocks nothing (ADR-0068).
 - **App language** — the languages the app ships, by name, the current one checked; the choice
   re-renders the whole interface at once.
 - **Languages** — two sections. The **Translation language** is a printed-form row at the top, on its
@@ -917,8 +937,9 @@ highlighted table cell, and the text keeps air on every side. Hover is a hint, n
 press with a mouse still presses. `HandCursor.kt` (§10) is the one modifier that asks for the hand.
 
 Each wash is composited over its own paper and measured, not estimated. Interface ink is the
-paper's `onBackground`; the hues are §2.2's ramps. The bars are **4.5:1** for interface ink and
-**3:1** for a coloured word under a transient tint.
+paper's `onBackground`; the hues are §2.2's **Default ramp**s. The bars are **4.5:1** for interface
+ink and **3:1** for a shipped coloured word under a transient tint; the reader's own colours are
+exempt (ADR-0068).
 
 | Paper | Wash | Composite | Interface ink | Unknown | Recognized | Familiar | Learned |
 | ----- | ---- | --------- | ------------- | ------- | ---------- | -------- | ------- |
@@ -981,8 +1002,9 @@ the page behind it.
 
 ## 9. Accessibility
 
-- **4.5:1** for any coloured word (§2.2), measured per theme, and **1.25:1** between any two
-  coloured levels — a page puts any two words side by side, not only the neighbours of the scale.
+- **4.5:1** for any coloured word of the shipped **Default ramp** (§2.2), measured per theme, and
+  **1.25:1** between any two of its coloured levels — a page puts any two words side by side, not
+  only the neighbours of the scale. The reader's own colours are exempt (ADR-0068).
 - A **non-colour indicator** for every highlighted level: the underline.
 - A **pale tint** behind a highlighted word on the daylight papers is the second cue; on Dark the
   lifted hues stand alone. The tint is tonal, not a pattern — a per-level pattern is the separate
@@ -1027,7 +1049,9 @@ the page behind it.
   delete), `ConfirmationDialog.kt` (the irreversible action's question, with its outlined
   `Cancel` and filled red confirm) and `LookupSheet.kt` (the sheet header and its close). There is
   no second press primitive: no screen clicks without an answer.
-- The mastery ramps — one file, three ramps (§2.2).
+- The mastery ramps — `reader/MasteryPalette.kt`: the three shipped **Default ramp**s. The reader's
+  own colours arrive as a device-local app-private document and are applied on top, level by level
+  (§2.2, ADR-0068).
 - The desktop's figures — `app/src/commonMain/kotlin/app/lekto/theme/DesktopLayout.kt`: the width at
   which a window has room to spare (`WIDE_WINDOW_BREAKPOINT`, 1100 dp) and the reserved column's
   width (`WIDE_COLUMN_WIDTH`, 320 dp), read by the reader's column and the Vocabulary list's (§6).

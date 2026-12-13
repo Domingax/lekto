@@ -60,6 +60,9 @@ class AppTexts internal constructor(
     /** A **Mastery level**'s readable name, so the list and filter name it, not only its colour. */
     fun masteryName(level: MasteryLevel): String = this[MASTERY_KEYS.getValue(level)]
 
+    /** The sample word the **Mastery colours** screen paints at [level] (ADR-0068). */
+    fun masterySampleWord(level: MasteryLevel): String = this[MASTERY_SAMPLE_KEYS.getValue(level)]
+
     /** A **Reader level**'s readable name (issue #277): the CEFR band the guide offers. */
     fun bandName(level: CefrLevel): String = this[BAND_KEYS.getValue(level)]
 
@@ -135,6 +138,14 @@ class AppTexts internal constructor(
             MasteryLevel.FAMILIAR to TextKey.MASTERY_FAMILIAR,
             MasteryLevel.LEARNED to TextKey.MASTERY_LEARNED,
             MasteryLevel.KNOWN to TextKey.MASTERY_KNOWN,
+        )
+
+        val MASTERY_SAMPLE_KEYS: Map<MasteryLevel, TextKey> = mapOf(
+            MasteryLevel.UNKNOWN to TextKey.MASTERY_SAMPLE_UNKNOWN,
+            MasteryLevel.RECOGNIZED to TextKey.MASTERY_SAMPLE_RECOGNIZED,
+            MasteryLevel.FAMILIAR to TextKey.MASTERY_SAMPLE_FAMILIAR,
+            MasteryLevel.LEARNED to TextKey.MASTERY_SAMPLE_LEARNED,
+            MasteryLevel.KNOWN to TextKey.MASTERY_SAMPLE_KNOWN,
         )
 
         val BAND_KEYS: Map<CefrLevel, TextKey> = mapOf(

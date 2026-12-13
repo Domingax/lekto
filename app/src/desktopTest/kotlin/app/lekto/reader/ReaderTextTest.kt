@@ -19,9 +19,13 @@ import app.lekto.core.text.StructuredText
 import app.lekto.core.text.TextBlock
 import app.lekto.core.text.TextRun
 import app.lekto.core.text.WordKey
+import app.lekto.core.theme.AppTheme
+import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.testkit.InMemoryLemmaLookup
+import app.lekto.testkit.InMemoryMasteryPaletteStore
 import app.lekto.testkit.WhitespaceTextSegmenter
 import app.lekto.theme.FeedbackInk
+import app.lekto.theme.Light
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -387,6 +391,32 @@ class ReaderTextTest {
         val titleSpan = tokens.text.spanStyles.first { span -> span.start == 0 && span.end == 7 }
         assertEquals(styles.heading.fontSize, titleSpan.item.fontSize)
         assertEquals(FontWeight.Bold, styleOf(tokens, "loud").fontWeight)
+    }
+
+    @Test
+    @Suppress("MagicNumber") // The reader's chosen colour is the test's own parameter.
+    fun aSeededChoiceRepaintsItsWordAndLeavesTheRestOnTheDefaultRamp() {
+        val store = InMemoryMasteryPaletteStore(
+            MasteryPaletteChoices.None.choosing(AppTheme.LIGHT, MasteryLevel.UNKNOWN, "#123456"),
+        )
+        val seeded = ReaderStyles.of(
+            ReadingPreferences.DEFAULT,
+            mastery = MasteryPalette.of(Light, MasteryPaletteController(store).choices),
+        )
+        val chapterText = buildChapterText(chapter, seeded)
+        val tokens = buildPageTokens(chapterText, ReaderPage(0, chapterText.length), renderer, chapter, seeded)
+
+        assertEquals(Color(0xFF123456), styleOf(tokens, "lantern").color, "the reader's own colour")
+        assertEquals(MasteryPalette.Light.recognized, styleOf(tokens, "glows").color, "the untouched default")
+    }
+
+    @Test
+    fun withNoChoicesTheWordTokensCarryTheShippedRamp() {
+        val chapterText = buildChapterText(chapter, styles)
+        val tokens = buildPageTokens(chapterText, ReaderPage(0, chapterText.length), renderer, chapter, styles)
+
+        assertEquals(MasteryPalette.Light.unknown, styleOf(tokens, "lantern").color)
+        assertEquals(MasteryPalette.Light.recognized, styleOf(tokens, "glows").color)
     }
 
     @Test

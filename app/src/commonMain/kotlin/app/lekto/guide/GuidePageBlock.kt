@@ -24,6 +24,7 @@ import app.lekto.reader.WordTap
 import app.lekto.reader.buildChapterText
 import app.lekto.reader.buildPageTokens
 import app.lekto.reader.readerTapInput
+import app.lekto.reader.rememberMasteryRamp
 import app.lekto.reader.wordAt
 import app.lekto.reader.wordTapOf
 
@@ -52,7 +53,10 @@ internal fun GuidePageBlock(
     onWordTap: (WordTap) -> Unit = {},
 ) {
     val theme = MaterialTheme.colorScheme
-    val styles = remember(document.preferences, theme) { ReaderStyles.of(document.preferences, theme) }
+    val ramp = rememberMasteryRamp()
+    val styles = remember(document.preferences, theme, ramp) {
+        ReaderStyles.of(document.preferences, theme, ramp)
+    }
     val chapterText = remember(document.text, styles) { buildChapterText(document.text, styles) }
     val page = remember(chapterText) { ReaderPage(0, chapterText.length) }
     val tokens = remember(document, chapterText, styles, selectedRange) {

@@ -27,6 +27,7 @@ import app.lekto.core.speech.Pronouncer
 import app.lekto.core.text.LemmaLookup
 import app.lekto.core.text.TextSegmenter
 import app.lekto.core.theme.AppThemeStore
+import app.lekto.core.theme.MasteryPaletteStore
 import app.lekto.core.vocabulary.Vocabulary
 import app.lekto.dictionary.DictionaryServices
 import app.lekto.difficulty.DifficultyServices
@@ -49,7 +50,8 @@ import kotlinx.coroutines.flow.emptyFlow
  * colours by and the lookup panel saves into (issue #22), the [readerLevels] the
  * reader declares per language and the [difficulty] table its words are banded by
  * (issue #64), the [secrets] store an
- * API key is kept in and never in the vault (issue #24; ADR-0021), the [lemmas]
+ * API key is kept in and never in the vault (issue #24; ADR-0021), the
+ * [masteryPalette] store the reader's own colours live in (ADR-0068), the [lemmas]
  * that give each word its identity, the [sync] services that reconcile the vault
  * with a WebDAV server (issue #28), and the [dispatcher] blocking work runs on.
  * Bundled so the root composable's signature stays small and grows in one named
@@ -127,6 +129,13 @@ data class AppEnvironment(
      * the app follows the platform.
      */
     val appTheme: AppThemeStore? = null,
+    /**
+     * The app-private **Mastery palette** store (ADR-0068): the reader's own
+     * colours, one optional choice per highlighted level per **App theme**,
+     * device-local and never a **Vault** record. `null` when the platform wires
+     * none, so every level keeps its **Default ramp**.
+     */
+    val masteryPalette: MasteryPaletteStore? = null,
     /**
      * The language the platform reports for this device (ADR-0034): the first-launch
      * suggestion for the **app language**. `null` when the platform reports none —

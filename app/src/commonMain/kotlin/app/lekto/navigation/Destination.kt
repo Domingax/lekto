@@ -98,6 +98,14 @@ sealed interface Destination {
     }
 
     /**
+     * The **Mastery colours** screen (ADR-0068): the palette editor one tap below
+     * **Appearance**, so Back returns to the paper it belongs to.
+     */
+    data object MasteryColours : Destination {
+        override val section: ShellSection = ShellSection.SETTINGS
+    }
+
+    /**
      * The **App language** screen (ADR-0034; issue #214): the languages the app
      * ships, chosen a screen away from the index.
      */

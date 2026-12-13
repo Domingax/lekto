@@ -19,8 +19,8 @@ _Avoid_: Cache, generated data
 
 **App-private document**:
 Device-local state Lekto keeps for itself rather than for the reader's library or
-as a regenerable asset: the device's own configuration — **App theme**, **App
-language**, **Translation language**, **Reading preference**, provider and sync
+as a regenerable asset: the device's own configuration — **App theme**, **Mastery
+palette**, **App language**, **Translation language**, **Reading preference**, provider and sync
 endpoints — and its bookkeeping, such as the **Guide**'s progress, the last
 **Sync** outcome, the installed artifact choices, and the marks that let a
 deletion sync. Neither a **Vault** record nor a **Derived asset**: it enters no
@@ -377,6 +377,23 @@ Levels 0–3 are highlighted; level 4 is invisible
 (normal text). Held per **Word key**, so inflected forms share one level, and stored on
 the **Vocabulary entry** that key names.
 _Avoid_: Confidence level, difficulty, proficiency
+
+**Mastery palette**:
+The four colours that carry the highlighted **Mastery levels** on a page: blue
+unknown, gold recognized, red familiar, green learned. Level 4 has none, because
+a known word is normal text. Every **App theme** has its own palette, because a
+colour is read against the paper it sits on, and Lekto ships a measured **Default
+ramp** for each. A reader may replace any coloured level's colour on this device,
+paper by paper, so the palette in effect is that paper's ramp with their choices
+applied.
+_Avoid_: Colour scheme, theme, highlight colour, colour map
+
+**Default ramp**:
+The **Mastery palette** Lekto ships for one paper, measured so every coloured
+level reads against that paper and any two levels stay distinguishable. It is
+what a reader who has changed nothing sees, what resetting a level returns to,
+and the only palette whose measurements the app promises.
+_Avoid_: Base palette, original colours, factory colours
 
 **Word difficulty**:
 How hard a word is for a learner of its language: the frequency band it falls in,

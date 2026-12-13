@@ -1,8 +1,10 @@
 package app.lekto
 
 import app.lekto.core.CefrLevel
+import app.lekto.core.MasteryLevel
 import app.lekto.core.book.BookRecord
 import app.lekto.core.theme.AppTheme
+import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.core.vault.VaultCodec
 import app.lekto.testkit.testVaultRecord
 import kotlinx.coroutines.runBlocking
@@ -84,6 +86,20 @@ class DesktopVaultTest {
 
             // A fresh store over the same root reads the chosen paper back.
             assertEquals(AppTheme.SEPIA, desktopAppTheme(root).load())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun theMasteryPaletteRoundTripsToDisk() {
+        val root = Files.createTempDirectory("lekto-desktop-mastery").toFile()
+        try {
+            val choices = MasteryPaletteChoices.None.choosing(AppTheme.LIGHT, MasteryLevel.UNKNOWN, "#123456")
+            desktopMasteryPalette(root).save(choices)
+
+            // A fresh store over the same root reads the reader's colours back.
+            assertEquals(choices, desktopMasteryPalette(root).load())
         } finally {
             root.deleteRecursively()
         }

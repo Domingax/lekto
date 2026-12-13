@@ -53,12 +53,12 @@ import app.lekto.dictionary.Pronunciation
 import app.lekto.dictionary.VocabularyPanel
 import app.lekto.dictionary.WordLookupActions
 import app.lekto.dictionary.WordLookupPanel
-import app.lekto.reader.MasteryPalette
 import app.lekto.reader.PageSwipe
 import app.lekto.reader.ReaderDocument
 import app.lekto.reader.WordTap
 import app.lekto.reader.readerColor
 import app.lekto.reader.readerSwipeInput
+import app.lekto.reader.rememberMasteryRamp
 import app.lekto.text.AppMessage
 import app.lekto.text.AppTexts
 import app.lekto.text.LocalAppTexts
@@ -773,7 +773,7 @@ private fun BandRow(level: CefrLevel, selected: Boolean, name: String, line: Str
 @Composable
 private fun GuideNotes(notes: List<GuideNote>, modifier: Modifier = Modifier) {
     val texts = LocalAppTexts.current
-    val ramp = MasteryPalette.of(MaterialTheme.colorScheme)
+    val ramp = rememberMasteryRamp()
     Column(
         modifier.fillMaxWidth().testTag(GUIDE_NOTES_TAG),
         verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows),

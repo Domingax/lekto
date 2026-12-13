@@ -159,9 +159,14 @@ fun ReaderScreen(
 ) {
     // The reader builds its typography from the preference (ADR-0035), so a change
     // recomposes the text and repaginates at once, the way a Reader level change
-    // recolours it.
+    // recolours it. Its ramp comes from the palette in effect (ADR-0068), so the
+    // reader's own colour for a level repaints the page without the page reading a
+    // store.
     val theme = MaterialTheme.colorScheme
-    val styles = remember(document.preferences, theme) { ReaderStyles.of(document.preferences, theme) }
+    val mastery = rememberMasteryRamp()
+    val styles = remember(document.preferences, theme, mastery) {
+        ReaderStyles.of(document.preferences, theme, mastery)
+    }
     val entries = remember(document.text) { document.text.chapterEntries() }
     val chapterStarts = remember(document.text) { document.text.chapterStartOffsets() }
     BoxWithConstraints(modifier.fillMaxSize()) {

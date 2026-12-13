@@ -221,6 +221,7 @@ private fun placeSentence(texts: AppTexts, destination: Destination): String = w
     Destination.Settings -> texts[TextKey.SETTINGS]
     Destination.Languages -> texts[TextKey.LANGUAGES]
     Destination.Appearance -> texts[TextKey.SECTION_APPEARANCE]
+    Destination.MasteryColours -> texts[TextKey.SECTION_MASTERY_COLOURS]
     Destination.AppLanguage -> texts[TextKey.SECTION_APP_LANGUAGE]
     Destination.ProviderSettings -> texts[TextKey.SECTION_LLM_PROVIDER]
     Destination.TranslationSettings -> texts[TextKey.SECTION_TRANSLATION]

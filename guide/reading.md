@@ -144,6 +144,15 @@ Levels 0–3 are highlighted so unfamiliar words stand out. Level 4 is invisible
 a word you know sits in the text like any other. As you save words and raise their
 levels, the page slowly clears.
 
+Those colours are the **Mastery palette**, and every **App theme** has its own
+**Default ramp** — measured so each level reads against that paper. The palette is
+yours to change: each highlighted level's colour can be replaced, paper by paper,
+on the **Mastery colours** screen, reached from **Appearance** in Settings. A
+level you have not changed keeps its **Default ramp**, and `Reset this level` or
+`Reset all` is the way back to it. Level 4 stays normal text whatever you choose: a
+known word keeps no colour. Every highlighted word also keeps its underline, so the
+level still reads without the hue. See [Settings and FAQ](/settings-and-faq).
+
 ## Your reader level
 
 You can tell Lekto the level you read at in a language — one of the CEFR bands

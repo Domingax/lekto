@@ -81,3 +81,13 @@ climbing. **Any two** of every theme's four coloured levels are now measured aga
 remains the documented fallback rather than the default. `docs/design.md` §2.2 carries the tokens and
 the measured values (issue #300). Colour still carries the level; the per-level non-colour pattern
 WCAG 1.4.1 asks for is its own issue.
+
+## Update — the reader may replace the palette
+
+The measured ramps now describe the **Default ramp** rather than a floor the app enforces (ADR-0068).
+A reader may replace any of the four coloured levels, paper by paper, on the device: their choices
+are exempt from the 4.5:1 paper bar, the 1.25:1 pair bar and every goldens' colours, and the app
+shows no ratio, warning or correction. The rest of this record stands unchanged — the palette stays
+per paper, level 4 stays colourless, the single underline stays the non-colour indicator, the icon
+keeps the canonical mark, and the choices remain app-private and never enter the **Vault**, like the
+theme they sit beside. `docs/design.md` §2.2 and §7.6 state it; the shipped ramps keep their tests.

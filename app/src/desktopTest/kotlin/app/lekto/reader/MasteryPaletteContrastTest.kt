@@ -5,6 +5,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import app.lekto.core.MasteryLevel
+import app.lekto.core.theme.AppTheme
+import app.lekto.core.theme.MasteryPaletteChoices
 import app.lekto.theme.Dark
 import app.lekto.theme.FeedbackInk
 import app.lekto.theme.Light
@@ -87,6 +89,29 @@ class MasteryPaletteContrastTest {
                 "${paper.name} paints a known word",
             )
         }
+    }
+
+    /**
+     * The reader's own colour is exempt (ADR-0068): none of the bars above reads
+     * it. They measure [MasteryPalette.of] with no choices, so a deliberately
+     * unreadable choice may fail a bar without ever changing the ramp the bars
+     * answer for — the exemption cannot quietly become a regression of the
+     * shipped **Default ramp**.
+     */
+    @Test
+    fun aReaderOverrideNeverEntersTheMeasuredRamp() {
+        val override = MasteryPaletteChoices.None.choosing(AppTheme.LIGHT, MasteryLevel.UNKNOWN, "#FFFFFF")
+
+        val chosen = MasteryPalette.of(Light, override).unknown
+
+        assertTrue(
+            contrast(chosen, Light.background) < MINIMUM_PAPER_CONTRAST,
+            "the reader's white should fail this paper's bar, so the test is meaningful",
+        )
+        assertTrue(
+            contrast(MasteryPalette.of(Light).unknown, Light.background) >= MINIMUM_PAPER_CONTRAST,
+            "the shipped Light ramp stays measured whatever a reader chose",
+        )
     }
 
     @Test
