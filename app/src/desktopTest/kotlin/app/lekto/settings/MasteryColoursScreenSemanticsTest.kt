@@ -57,13 +57,19 @@ class MasteryColoursScreenSemanticsTest {
 
     private val highlighted = MasteryLevel.entries.filter { level -> level.highlighted }
 
+    /** Opens [level]'s row, closed at rest, so its editor is composed. */
+    private fun ComposeUiTest.open(level: MasteryLevel) {
+        onNodeWithTag(masteryColoursRowTag(level)).performScrollTo().performClick()
+    }
+
     @Test
     fun itOffersARowPerHighlightedLevel() = runComposeUiTest {
         masteryColours()
 
         highlighted.forEach { level ->
             onNodeWithTag(masteryColoursRowTag(level)).performScrollTo().assertIsDisplayed()
-            onNodeWithTag(masteryColoursSwatchTag(level)).assertIsDisplayed()
+            onNodeWithTag(masteryColoursSwatchTag(level), useUnmergedTree = true).assertIsDisplayed()
+            open(level)
             onNodeWithTag(masteryColoursHexTag(level)).performScrollTo().assertIsDisplayed()
             onNodeWithTag(masteryColoursPickerTag(level)).performScrollTo().assertIsDisplayed()
             onNodeWithTag(masteryColoursHueTag(level)).assertIsDisplayed()
@@ -77,11 +83,27 @@ class MasteryColoursScreenSemanticsTest {
     }
 
     @Test
+    fun openingARowClosesThePreviousOne() = runComposeUiTest {
+        masteryColours()
+
+        open(MasteryLevel.UNKNOWN)
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN)).assertIsDisplayed()
+
+        open(MasteryLevel.RECOGNIZED)
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.RECOGNIZED)).assertIsDisplayed()
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN)).assertDoesNotExist()
+
+        open(MasteryLevel.RECOGNIZED)
+        onNodeWithTag(masteryColoursPickerTag(MasteryLevel.RECOGNIZED)).assertDoesNotExist()
+    }
+
+    @Test
     fun aRowWithNoChoiceSaysSoAndOffersNoReset() = runComposeUiTest {
         masteryColours()
 
         onAllNodesWithText("Default").assertCountEquals(highlighted.size)
         highlighted.forEach { level ->
+            open(level)
             onNodeWithTag(masteryColoursResetTag(level)).assertDoesNotExist()
         }
     }
@@ -93,6 +115,7 @@ class MasteryColoursScreenSemanticsTest {
         )
         masteryColours(choices = unreadable)
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
             .performScrollTo()
             .assertTextContains("#09347C", substring = true)
@@ -103,6 +126,7 @@ class MasteryColoursScreenSemanticsTest {
     fun aChosenRowOffersItsResetAndMarksTheOthersAsDefault() = runComposeUiTest {
         masteryColours(choices = choices(MasteryLevel.UNKNOWN to "#123456"))
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursResetTag(MasteryLevel.UNKNOWN)).performScrollTo().assertIsDisplayed()
         onAllNodesWithText("Default").assertCountEquals(highlighted.size - 1)
     }
@@ -112,6 +136,7 @@ class MasteryColoursScreenSemanticsTest {
         var chosen: Pair<MasteryLevel, String>? = null
         masteryColours(actions = MasteryColoursActions(onChooseColour = { level, hex -> chosen = level to hex }))
 
+        open(MasteryLevel.RECOGNIZED)
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.RECOGNIZED)).performScrollTo().performTextClearance()
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.RECOGNIZED)).performTextInput("abcdef")
 
@@ -123,6 +148,7 @@ class MasteryColoursScreenSemanticsTest {
         var chosen: Pair<MasteryLevel, String>? = null
         masteryColours(actions = MasteryColoursActions(onChooseColour = { level, hex -> chosen = level to hex }))
 
+        open(MasteryLevel.UNKNOWN)
         listOf("#12345678", "#12345", "not-a-colour").forEach { input ->
             onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
             onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput(input)
@@ -135,6 +161,7 @@ class MasteryColoursScreenSemanticsTest {
     fun aMalformedHexShowsAnErrorAndAValidValueClearsIt() = runComposeUiTest {
         masteryColours()
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("#12345")
 
@@ -151,6 +178,7 @@ class MasteryColoursScreenSemanticsTest {
     fun theFieldAlwaysShowsTheCurrentColour() = runComposeUiTest {
         masteryColours()
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN))
             .performScrollTo()
             .assertTextContains("#09347C", substring = true)
@@ -160,6 +188,7 @@ class MasteryColoursScreenSemanticsTest {
     fun thePickerAnnouncesTheLevelAndItsCurrentColour() = runComposeUiTest {
         masteryColours()
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
             .performScrollTo()
             .assertContentDescriptionEquals("Unknown colour, #09347C")
@@ -188,6 +217,7 @@ class MasteryColoursScreenSemanticsTest {
             }
         }
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performScrollTo().performTextClearance()
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.UNKNOWN)).performTextInput("ff0000")
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
@@ -212,6 +242,7 @@ class MasteryColoursScreenSemanticsTest {
             actions = MasteryColoursActions(onChooseColour = { level, hex -> chosen = level to hex }),
         )
 
+        open(MasteryLevel.UNKNOWN)
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN)).performScrollTo().requestFocus()
         onNodeWithTag(masteryColoursPickerTag(MasteryLevel.UNKNOWN))
             .performKeyInput { pressKey(Key.DirectionLeft) }
@@ -227,6 +258,7 @@ class MasteryColoursScreenSemanticsTest {
             actions = MasteryColoursActions(onChooseColour = { level, hex -> chosen = level to hex }),
         )
 
+        open(MasteryLevel.RECOGNIZED)
         onNodeWithTag(masteryColoursHueTag(MasteryLevel.RECOGNIZED)).performScrollTo()
             .performTouchInput { click(center) }
 
@@ -241,6 +273,7 @@ class MasteryColoursScreenSemanticsTest {
             actions = MasteryColoursActions(onResetLevel = { level -> reset = level }),
         )
 
+        open(MasteryLevel.FAMILIAR)
         onNodeWithTag(masteryColoursResetTag(MasteryLevel.FAMILIAR)).performScrollTo().performClick()
 
         assertEquals(MasteryLevel.FAMILIAR, reset)

@@ -195,6 +195,7 @@ import app.lekto.settings.ankiInstallLinkTag
 import app.lekto.settings.appLanguageOptionTag
 import app.lekto.settings.appearanceOptionTag
 import app.lekto.settings.masteryColoursHexTag
+import app.lekto.settings.masteryColoursRowTag
 import app.lekto.testkit.FakeAnkiBridge
 import app.lekto.testkit.FakeDictionaryPackFiles
 import app.lekto.testkit.FakeDifficultyFiles
@@ -528,6 +529,7 @@ class AppSemanticsTest {
         onNodeWithTag(APPEARANCE_LINK_TAG).performScrollTo().performClick()
         onNodeWithText("Default colours").performScrollTo().assertIsDisplayed()
         onNodeWithTag(MASTERY_COLOURS_LINK_TAG).performScrollTo().performClick()
+        onNodeWithTag(masteryColoursRowTag(MasteryLevel.FAMILIAR)).performScrollTo().performClick()
 
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performScrollTo().performTextClearance()
         onNodeWithTag(masteryColoursHexTag(MasteryLevel.FAMILIAR)).performTextInput("#C81E7A")

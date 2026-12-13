@@ -256,6 +256,7 @@ internal val EnglishTable: Map<TextKey, String> = mapOf(
     TextKey.SECTION_MASTERY_COLOURS to "Mastery colours",
     TextKey.MASTERY_COLOURS_PAPER to "Paper: {0}",
     TextKey.MASTERY_COLOURS_SYSTEM_PAPER to "{0} ({1})",
+    TextKey.MASTERY_COLOURS_PREVIEW to "Preview",
     TextKey.MASTERY_COLOURS_LEVEL to "{0} · {1}",
     TextKey.MASTERY_COLOURS_DEFAULT to "Default",
     TextKey.MASTERY_COLOURS_DEFAULTS to "Default colours",

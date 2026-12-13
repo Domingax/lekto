@@ -676,15 +676,17 @@ endpoint answered.
   lines of ink, System split down the middle. A theme is chosen by looking at it, and the current one
   carries a check rather than a word. Below the four, the index row **Mastery colours** opens the
   palette editor.
-- **Mastery colours** — reached from **Appearance**, and always naming the paper it edits. One row per
-  highlighted level: the level's name and number, a sample word, the swatch, the visual picker and a
-  hex field; a level carrying no choice of its own says so and offers no reset, and `Reset this level`
-  appears once it has one. Above the rows, one sample sentence in the **App language**, set at the
-  reader's size and painted with all four levels and a normal word, on the paper of the **App theme**
-  in effect — a colour is chosen as a word, not as a chip. `Same colours on the other papers` copies
-  this paper's choices to the other two, replacing theirs; a paper with no choices copies nothing.
-  `Reset all` clears the paper. The screen shows no ratio, warns about nothing and blocks nothing
-  (ADR-0068).
+- **Mastery colours** — reached from **Appearance**, and always naming the paper it edits. Above the
+  rows, one sample sentence in the **App language**, in a framed block of the paper in effect and at
+  the reader's size, painted with all four levels and a normal word — a colour is chosen as a word,
+  not as a chip. Then one row per highlighted level, closed at rest: its swatch, its name and number,
+  its sample word, and whether the level is the reader's own or on its **Default ramp**. A press opens
+  the row in place — one row at a time — to the visual picker, the hex field and `Reset this level`,
+  which appears only once the level is the reader's. `Same colours on the other papers` copies this
+  paper's choices to the other two, replacing theirs; a paper with no choices copies nothing.
+  `Reset all` clears the paper. The body keeps a readable measure on a wide window instead of
+  stretching a row to the window's edges. The screen shows no ratio, warns about nothing and blocks
+  nothing (ADR-0068).
 - **App language** — the languages the app ships, by name, the current one checked; the choice
   re-renders the whole interface at once.
 - **Languages** — two sections. The **Translation language** is a printed-form row at the top, on its

@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -107,7 +108,7 @@ private fun SaturationValueField(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(PICKER_FIELD_HEIGHT)
+            .aspectRatio(SV_ASPECT)
             .clip(LektoRadii.Control)
             .border(HAIRLINE_WIDTH, MaterialTheme.colorScheme.outline, LektoRadii.Control)
             .drawBehind {
@@ -227,8 +228,8 @@ private val HUE_SWEEP = listOf(
     Color(0xFFFF0000),
 )
 
-/** The field's height, small enough to sit beside a hex field (docs/design.md §7.6). */
-private val PICKER_FIELD_HEIGHT = 64.dp
+/** The saturation/value field's shape: wide enough to aim in, not a letterbox. */
+private const val SV_ASPECT = 1.8f
 
 /** The hue bar's drawn stroke inside its touch target. */
 private val HUE_BAR_HEIGHT = 10.dp

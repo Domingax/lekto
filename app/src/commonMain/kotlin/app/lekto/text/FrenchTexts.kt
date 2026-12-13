@@ -261,6 +261,7 @@ private val FrenchTable: Map<TextKey, String> = mapOf(
     TextKey.SECTION_MASTERY_COLOURS to "Couleurs de maîtrise",
     TextKey.MASTERY_COLOURS_PAPER to "Papier : {0}",
     TextKey.MASTERY_COLOURS_SYSTEM_PAPER to "{0} ({1})",
+    TextKey.MASTERY_COLOURS_PREVIEW to "Aperçu",
     TextKey.MASTERY_COLOURS_LEVEL to "{0} · {1}",
     TextKey.MASTERY_COLOURS_DEFAULT to "Par défaut",
     TextKey.MASTERY_COLOURS_DEFAULTS to "Couleurs par défaut",
