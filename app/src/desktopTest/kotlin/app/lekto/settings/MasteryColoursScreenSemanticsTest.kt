@@ -12,8 +12,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
@@ -306,7 +306,7 @@ class MasteryColoursScreenSemanticsTest {
     fun copyingIsInertWithoutChoices() = runComposeUiTest {
         masteryColours()
 
-        onNodeWithTag(MASTERY_COLOURS_COPY_TAG).performScrollTo().assertHasNoClickAction()
+        onNodeWithTag(MASTERY_COLOURS_COPY_TAG).performScrollTo().assertIsNotEnabled()
     }
 
     @Test

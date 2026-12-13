@@ -682,11 +682,12 @@ endpoint answered.
   not as a chip. Then one row per highlighted level, closed at rest: its swatch, its name and number,
   its sample word, and whether the level is the reader's own or on its **Default ramp**. A press opens
   the row in place — one row at a time — to the visual picker, the hex field and `Reset this level`,
-  which appears only once the level is the reader's. `Same colours on the other papers` copies this
-  paper's choices to the other two, replacing theirs; a paper with no choices copies nothing.
-  `Reset all` clears the paper. The body keeps a readable measure on a wide window instead of
-  stretching a row to the window's edges. The screen shows no ratio, warns about nothing and blocks
-  nothing (ADR-0068).
+  which appears only once the level is the reader's. The two paper-wide actions sit at the foot of
+  the form as outlined buttons, the shape the Vault and sync forms already give a secondary act:
+  `Same colours on the other papers` copies this paper's choices to the other two, replacing theirs,
+  and is disabled while the paper has none; `Reset all` clears the paper. The body keeps a readable
+  measure on a wide window instead of stretching a row to the window's edges. The screen shows no
+  ratio, warns about nothing and blocks nothing (ADR-0068).
 - **App language** — the languages the app ships, by name, the current one checked; the choice
   re-renders the whole interface at once.
 - **Languages** — two sections. The **Translation language** is a printed-form row at the top, on its

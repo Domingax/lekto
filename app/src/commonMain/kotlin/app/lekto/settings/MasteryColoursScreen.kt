@@ -33,8 +33,8 @@ import app.lekto.text.LocalAppTexts
 import app.lekto.text.TextKey
 import app.lekto.theme.LektoSpacing
 import app.lekto.ui.HAIRLINE_THICKNESS
+import app.lekto.ui.OutlinedAction
 import app.lekto.ui.ScreenHeader
-import app.lekto.ui.TextAction
 
 /**
  * The **Mastery colours** screen (ADR-0068; docs/design.md §7.6): the paper it
@@ -126,23 +126,27 @@ private fun LevelList(screen: Screen, open: MasteryLevel?, onToggle: (MasteryLev
     }
 }
 
-/** The two paper-wide actions, the copy first because it is the one that can be inert. */
+/**
+ * The two paper-wide actions, as the outlined buttons the other settings forms
+ * use: the copy first, because it is the one that can be inert, then the reset.
+ */
 @Composable
 private fun PaperActions(screen: Screen) {
     val texts = LocalAppTexts.current
-    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRelatedLines)) {
-        PaperAction(
-            enabled = screen.colours.paperHasChoices,
+    Column(verticalArrangement = Arrangement.spacedBy(LektoSpacing.BetweenRows)) {
+        OutlinedAction(
             onClick = screen.actions.onCopyToOtherPapers,
-            tag = MASTERY_COLOURS_COPY_TAG,
-            text = texts[TextKey.MASTERY_COLOURS_COPY],
-        )
-        PaperAction(
-            enabled = true,
+            enabled = screen.colours.paperHasChoices,
+            modifier = Modifier.fillMaxWidth().testTag(MASTERY_COLOURS_COPY_TAG),
+        ) {
+            Text(texts[TextKey.MASTERY_COLOURS_COPY])
+        }
+        OutlinedAction(
             onClick = screen.actions.onResetAll,
-            tag = MASTERY_COLOURS_RESET_ALL_TAG,
-            text = texts[TextKey.MASTERY_COLOURS_RESET_ALL],
-        )
+            modifier = Modifier.fillMaxWidth().testTag(MASTERY_COLOURS_RESET_ALL_TAG),
+        ) {
+            Text(texts[TextKey.MASTERY_COLOURS_RESET_ALL])
+        }
     }
 }
 
@@ -185,28 +189,6 @@ private fun Preview(colours: Colours) {
                 ),
             )
         }
-    }
-}
-
-/**
- * One paper-wide action — `Same colours on the other papers` or `Reset all`: a
- * quiet text action when there is something to do, and the same words muted when
- * not. Only the copy is muted without choices; `Reset all` is always offered,
- * because resetting a paper that has none is a harmless no-op.
- */
-@Composable
-private fun PaperAction(enabled: Boolean, onClick: () -> Unit, tag: String, text: String) {
-    if (enabled) {
-        TextAction(onClick = onClick, modifier = Modifier.testTag(tag)) {
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-        }
-    } else {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(tag),
-        )
     }
 }
 
