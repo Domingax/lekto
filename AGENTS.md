@@ -12,6 +12,7 @@ The build is Gradle: `./gradlew`.
 | Document | Answers | Normative |
 | -------- | ------- | --------- |
 | [`README.md`](README.md) | What is the project, and how do I build and run it? | Yes, for the landing page |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How do I start contributing? | Yes, as the front door to `docs/` |
 | [`CONTEXT.md`](CONTEXT.md) | What does this domain term mean? | Yes, for vocabulary |
 | [`docs/adr/`](docs/adr/) | Why was this decision made, and what did we reject? | Yes, for decisions |
 | [`docs/research/`](docs/research/) | What did we investigate? | No |
