@@ -2871,6 +2871,18 @@ private fun difficultyServices(): DifficultyServices {
     }
 }
 
+/** [library] with the sample catalogue's books shipped into it, when it is the in-memory shelf. */
+private fun shelfWithSamples(library: Library, samples: SampleCatalogContent?): Library = library.let { target ->
+    if (target is InMemoryLibrary && samples != null) target.apply { shipSamples(samples) } else target
+}
+
+/**
+ * The reader's seam over the same fake, built the way the composition root builds
+ * it over the real owners (issue #408).
+ */
+private fun readerSessions(shelf: Library, changes: LocalChanges): BookSessions =
+    (shelf as? BookSessions)?.let { seam -> bookSessions(seam, null, changes) } ?: BookSessions.None
+
 @Suppress("LongParameterList") // The environment's inputs are independent; a bundle would only hide that.
 internal fun environment(
     library: Library,
@@ -2903,12 +2915,8 @@ internal fun environment(
     onResume: Flow<Unit> = emptyFlow(),
 ): AppEnvironment {
     val changes = LocalChanges()
-    val shelf = library.let { target ->
-        if (target is InMemoryLibrary && samples != null) target.apply { shipSamples(samples) } else target
-    }
-    // The reader's seam over the same fake, built the way the composition root
-    // builds it over the real owners (issue #408).
-    val sessions = (shelf as? BookSessions)?.let { seam -> bookSessions(seam, null, changes) } ?: BookSessions.None
+    val shelf = shelfWithSamples(library, samples)
+    val sessions = readerSessions(shelf, changes)
     return AppEnvironment(
         segmenter = WhitespaceTextSegmenter(),
         library = shelf,
