@@ -1,0 +1,32 @@
+# The Vocabulary half of the README row: a saved word's sheet is opened and the
+# word is sent to AnkiDroid.
+#
+# `vocabulary-row-fr-*` is keyed by the saved word, so a fresh vault needs its
+# own id here. AnkiDroid must be installed and its local API enabled, or the
+# sheet hides Send to Anki.
+appId: app.lekto
+---
+- launchApp
+- tapOn:
+    id: "lookup-close"
+    optional: true
+- tapOn:
+    id: "reader-back"
+    optional: true
+- tapOn:
+    id: "shell-section-vocabulary"
+- tapOn:
+    id: "vocabulary-row-fr-tempête"
+- extendedWaitUntil:
+    visible:
+      id: "anki-send"
+    timeout: 6000
+
+- tapOn:
+    id: "anki-send"
+# A word already in the deck is reported as such; both outcomes prove the send
+# reached AnkiDroid.
+- extendedWaitUntil:
+    visible:
+      text: "Added to Anki|Already in this deck"
+    timeout: 10000
