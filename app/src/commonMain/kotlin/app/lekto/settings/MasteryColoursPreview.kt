@@ -47,5 +47,9 @@ private val PLACEHOLDER_LEVELS: Map<String, MasteryLevel> = mapOf(
     "4" to MasteryLevel.KNOWN,
 )
 
-/** A placeholder in the sample sentence, `{0}` through `{4}`. */
-private val PLACEHOLDER = Regex("""\{(\d)}""")
+/**
+ * A placeholder in the sample sentence, `{0}` through `{4}`. Both braces are
+ * escaped: Android's ICU engine rejects a bare closing brace that the desktop
+ * JVM's pattern compiler happens to tolerate.
+ */
+private val PLACEHOLDER = Regex("""\{(\d)\}""")
