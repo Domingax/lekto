@@ -152,8 +152,8 @@ client.
 ## Contributing
 
 Lekto is built in the open and contributions are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md): it points at the commit rules, the pull
-request template and the ADR process.
+[CONTRIBUTING.md](CONTRIBUTING.md): it covers commits, pull requests, ADRs and
+`CONTEXT.md`.
 
 ```sh
 ./gradlew check          # build, JVM suites, ktlint and detekt

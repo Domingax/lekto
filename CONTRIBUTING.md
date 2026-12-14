@@ -4,28 +4,35 @@ Lekto is built in the open. Issues and pull requests live on
 [GitHub](https://github.com/Domingax/lekto), and the rules agents and humans
 follow are the same.
 
-This page is the front door. The canonical documents are:
-
-| Document | Answers |
-| -------- | ------- |
-| [`docs/development.md`](docs/development.md) | How the project is built, tested and gated |
-| [`docs/contributing.md`](docs/contributing.md) | Commits, pull requests, ADRs and `CONTEXT.md` |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Which modules exist and which dependencies are allowed |
-| [`docs/dependencies.md`](docs/dependencies.md) | Which licences are accepted and how alerts are triaged |
-| [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) | Where issues and specs live |
-| [`guide/AGENTS.md`](guide/AGENTS.md) | How the end-user guide is kept in step |
-
-## Before you start
-
 Install the commit hook once per clone:
 
 ```sh
 ./scripts/setup.sh
 ```
 
-Commits are [Conventional Commits](https://www.conventionalcommits.org/), in the
-shape `<type>(<scope>): <description>`; the hook checks the shape and a reviewer
-reads the prose.
+The reference documents:
+
+| Document | Answers |
+| -------- | ------- |
+| [`docs/development.md`](docs/development.md) | How the project is built, tested and gated |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Which modules exist and which dependencies are allowed |
+| [`docs/dependencies.md`](docs/dependencies.md) | Which licences are accepted and how alerts are triaged |
+| [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) | Where issues and specs live |
+| [`guide/AGENTS.md`](guide/AGENTS.md) | How the end-user guide is kept in step |
+
+## Commits
+
+Conventional Commits, enforced by `.githooks/commit-msg`:
+
+```text
+<type>(<scope>): <description>
+```
+
+Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`,
+`chore`, `revert`. The scope is optional and names the module or area. A breaking
+change takes `!` before the colon and a `BREAKING CHANGE:` footer. The subject is
+imperative, lower-case and has no trailing period; the hook checks the shape, a
+reviewer checks the prose.
 
 ## Build and check
 
@@ -36,12 +43,36 @@ reads the prose.
 ```
 
 `check` is the landing gate. Run it on the final diff of a pull request: CI's
-`fast` lane also verifies the Roborazzi goldens, which a local `check` alone does
-not. Without an Android SDK the project builds as a desktop/JVM project.
+`fast` lane also runs `koverXmlReport` and verifies the Roborazzi goldens, which
+a local `check` alone does not. Without an Android SDK the project builds as a
+desktop/JVM project. See
+[docs/development.md#commands](docs/development.md#commands) for the rest of the
+commands.
 
-## A pull request
+## Pull requests
 
-Keep the change small and single-purpose, link the issue with `Closes #<n>`, and
-open it with evidence: the smallest view that makes the change clear, and the red
-→ green that proves it works. The pull request title becomes the squash commit, so
-it keeps the commit shape.
+A pull request's title becomes its commit when the branch is squash-merged, so it
+keeps the same `<type>(<scope>): <description>` shape as a commit.
+
+Keep the change small and single-purpose. Link the issue with `Closes #<n>` and
+follow `.github/pull_request_template.md`:
+
+- **Summary** — the smallest view that makes the change clear.
+- **Evidence** — the red → green.
+- **Merge Danger** — one-way or two-way door, and blast radius.
+
+The pull request is ready when CI is green.
+
+## ADRs
+
+Write an ADR in `docs/adr/NNNN-slug.md` when a decision is hard to reverse,
+surprising without context, and the result of a real trade-off: a module
+boundary, the on-disk format, the sync contract, the reader substrate, the
+licence, or a reversal of an existing ADR. Number new ADRs in sequence (the next
+free number); supersede a merged ADR rather than editing it.
+
+## CONTEXT.md
+
+Update `CONTEXT.md` in the same change that resolves or renames a domain term.
+It holds definitions only, never implementation detail. If code uses a term the
+glossary does not define, one of the two is wrong.
