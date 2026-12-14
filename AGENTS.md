@@ -12,6 +12,7 @@ The build is Gradle: `./gradlew`.
 | Document | Answers | Normative |
 | -------- | ------- | --------- |
 | [`README.md`](README.md) | What is the project, and how do I build and run it? | Yes, for the landing page |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How do commits, pull requests, ADRs and `CONTEXT.md` work? | Yes |
 | [`CONTEXT.md`](CONTEXT.md) | What does this domain term mean? | Yes, for vocabulary |
 | [`docs/adr/`](docs/adr/) | Why was this decision made, and what did we reject? | Yes, for decisions |
 | [`docs/research/`](docs/research/) | What did we investigate? | No |
@@ -20,7 +21,6 @@ The build is Gradle: `./gradlew`.
 | [`docs/platforms.md`](docs/platforms.md) | How are the Android and desktop clients built and packaged? | Yes |
 | [`docs/dictionary-pipeline.md`](docs/dictionary-pipeline.md) | How are dictionary packs and the sample catalogue produced? | Yes |
 | [`docs/catalogue-pipeline.md`](docs/catalogue-pipeline.md) | How is the bundled Catalogue asset produced from its sources? | Yes |
-| [`docs/contributing.md`](docs/contributing.md) | How do commits, pull requests, ADRs and `CONTEXT.md` work? | Yes |
 | [`docs/dependencies.md`](docs/dependencies.md) | Which licences are allowed, and how are alerts triaged? | Yes |
 | [`docs/design.md`](docs/design.md) | What does the product look and feel like? | Yes |
 | [`guide/AGENTS.md`](guide/AGENTS.md) | How do agents update the end-user guide? | Yes, for the guide |

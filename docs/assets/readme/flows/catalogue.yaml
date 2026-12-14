@@ -1,0 +1,44 @@
+# The Catalogue row of the README: a public-domain book is found, its page is
+# opened, the book is downloaded, and it lands on the Library shelf.
+#
+# Pick a book that is not already downloaded; "A Bid for Fortune" is the one the
+# shipped GIF used.
+appId: app.lekto
+---
+- launchApp
+- tapOn:
+    id: "lookup-close"
+    optional: true
+- tapOn:
+    id: "reader-back"
+    optional: true
+- tapOn:
+    id: "shell-section-catalogue"
+- scrollUntilVisible:
+    element:
+      text: "A Bid for Fortune"
+    direction: DOWN
+- tapOn:
+    text: "A Bid for Fortune"
+- extendedWaitUntil:
+    visible:
+      id: "catalogue-download"
+    timeout: 8000
+
+- tapOn:
+    id: "catalogue-download"
+# The button turns into Read once the text is parsed; a slow network makes this
+# the longest wait in the flow.
+- extendedWaitUntil:
+    visible:
+      text: "Read"
+    timeout: 120000
+
+- tapOn:
+    id: "catalogue-back"
+- extendedWaitUntil:
+    visible:
+      id: "catalogue-title"
+    timeout: 8000
+- tapOn:
+    id: "shell-section-library"

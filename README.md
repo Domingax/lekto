@@ -1,76 +1,175 @@
-# Lekto
+<h1 align="center">
+  <img src="docs/assets/readme/app-mark.png" alt="" width="72" /><br />
+  Lekto
+</h1>
 
-An open-source, local-first immersive reading app for language learning. Android
-first, desktop second. All user data lives on the device in a vault; there is no
-server behind the product.
+<p align="center">
+  Read your own books. Learn the words.<br />
+  An open-source, local-first immersive reader for language learners.
+</p>
 
-The Kotlin Multiplatform skeleton, the test harness and the CI lanes are in
-place; feature work is written against that loop. The internal documentation
-starts at [`ARCHITECTURE.md`](ARCHITECTURE.md) and
-[`docs/development.md`](docs/development.md); decisions are in [`docs/adr/`](docs/adr/).
+<p align="center">
+  <a href="LICENSE"><img alt="Licence: AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-1C1A17?labelColor=FAF7F2" /></a>
+  <img alt="Platforms: Android, macOS, Windows, Linux" src="https://img.shields.io/badge/Android%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-1C1A17?labelColor=FAF7F2" />
+</p>
 
-## Build and test
+<p align="center">
+  <a href="https://github.com/Domingax/lekto/actions/workflows/ci.yml"><img alt="CI: passing" src="https://github.com/Domingax/lekto/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://sonarcloud.io/project/overview?id=Domingax_lekto"><img alt="Quality gate: passed" src="https://sonarcloud.io/api/project_badges/measure?project=Domingax_lekto&amp;metric=alert_status" /></a>
+  <a href="https://sonarcloud.io/project/overview?id=Domingax_lekto"><img alt="Coverage: 87.9%" src="https://sonarcloud.io/api/project_badges/measure?project=Domingax_lekto&amp;metric=coverage" /></a>
+  <a href="https://sonarcloud.io/project/overview?id=Domingax_lekto"><img alt="Maintainability: A" src="https://sonarcloud.io/api/project_badges/measure?project=Domingax_lekto&amp;metric=sqale_rating" /></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme/journey.gif" alt="Reading Le Tour du monde en quatre-vingts jours in Lekto: a word is tapped, its lookup panel opens, and the word is saved at a mastery level" width="420" />
+</p>
+
+## Why Lekto?
+
+Three decisions shape the app.
+
+**The Vault is the only store.** Your books, your reading positions and your
+vocabulary sit in one folder on your device. There is no account to create, no
+Lekto server to reach, and a backup is a copy of that folder.
+
+**Colour carries your progress.** Every word is drawn at your **Mastery level**,
+so the page shows what you know: unfamiliar words are blue, and the ones you save
+return to ordinary text.
+
+**The reference material is downloaded once.** A dictionary pack, a difficulty
+table and the **Offline translator** arrive on first use and answer offline. A
+tunnel changes nothing about a lookup.
+
+## Getting started
+
+Lekto runs on Android and on the desktop. The first launch creates your Vault,
+asks which language you want to read, and colours a short Sample of it, so you
+can see a page before you import anything.
+
+**Android** — download [the latest APK](https://github.com/Domingax/lekto/releases/latest)
+and open it. Android asks you to allow installs from your browser the first time.
+
+**Desktop** — [the latest release](https://github.com/Domingax/lekto/releases/latest)
+carries an `.msi` and an `.exe` for Windows, a `.dmg` for Apple Silicon and Intel
+Macs, and a portable `.AppImage` for Linux.
+
+The [user guide](https://domingax.github.io/lekto/) walks through the first
+launch, importing, reading, lookup and sync, screen by screen.
+
+## Features
+
+<table>
+<tr>
+<td width="50%" valign="middle">
+
+### Read your own books
+
+Import an EPUB, a TXT or a PDF and read it page by page, in Light, Dark or Sepia.
+Headings, chapters and pictures stay where the book put them.
+
+</td>
+<td width="50%" align="center">
+  <img src="docs/assets/readme/reader.png" alt="A page of Le Tour du monde en quatre-vingts jours set in the sepia theme, its words coloured by mastery level" width="340" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### See what you know
+
+Every word is coloured by your Mastery level. Tap one to read its meaning, hear
+its pronunciation and save it, and the page follows.
+
+</td>
+<td width="50%" align="center">
+  <img src="docs/assets/readme/lookup.png" alt="The lookup panel open on a French word, with its meanings, pronunciation button and mastery level chips" width="340" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Find something to read
+
+The Catalogue gathers public-domain books. Download one and it lands in your
+Library, ready to read like a book you imported.
+
+</td>
+<td width="50%" align="center">
+  <img src="docs/assets/readme/catalogue.gif" alt="Browsing the Catalogue, opening a book's page and downloading it into the Library" width="340" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Keep the words
+
+Saved words collect in Vocabulary, where you can search them and filter by level.
+Send one to Anki and review it where you already study.
+
+</td>
+<td width="50%" align="center">
+  <img src="docs/assets/readme/vocabulary.gif" alt="Sending a saved word to AnkiDroid from the Vocabulary list, then seeing the note in Anki" width="340" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Translate a phrase
+
+Read the senses of a word with their translations, from the offline dictionary.
+Select a phrase and the **Offline translator**, or a provider of your own, answers
+a whole sentence in context.
+
+</td>
+<td width="50%" align="center">
+  <img src="docs/assets/readme/translation.png" alt="The lookup panel showing a French word's senses with their English translations" width="340" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Read on your computer
+
+The desktop client runs the same reader, library and vocabulary, and reads the
+same Vault format. Export on one device and import on the other, or sync through
+your own WebDAV server.
+
+</td>
+<td width="50%" align="center">
+  <img src="docs/assets/readme/desktop.png" alt="Lekto on the desktop, reading a French novel in the sepia theme with the chapter list beside the page" width="100%" />
+</td>
+</tr>
+</table>
+
+**Also in the box:** [WebDAV sync](https://domingax.github.io/lekto/vault-and-sync)
+through your own server, the [Vault export and
+import](https://domingax.github.io/lekto/vault-and-sync) bundle, [pronunciation](https://domingax.github.io/lekto/pronunciation)
+through your device's speech engine, and a screen-reader accessible Android
+client.
+
+## Documentation
+
+- [User guide](https://domingax.github.io/lekto/) — the app, screen by screen.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — modules and their allowed dependencies.
+- [docs/adr/](docs/adr/) — the decisions and what they rejected.
+- [CONTEXT.md](CONTEXT.md) — the domain vocabulary.
+- [docs/development.md](docs/development.md) — the build, the test harness and the
+  quality gates.
+
+## Contributing
+
+Lekto is built in the open and contributions are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md): it covers commits, pull requests, ADRs and
+`CONTEXT.md`.
 
 ```sh
-./gradlew check
+./gradlew check          # build, JVM suites, ktlint and detekt
+./gradlew :app:run       # the desktop client
 ```
-
-This builds every module, runs the JVM suites and enforces ktlint and detekt. The
-Gradle wrapper is committed and the JDK is provisioned by the build, so a clean
-checkout needs only a JVM to run the wrapper. The Android SDK is optional;
-without one the project builds as a desktop/JVM project. See
-[`docs/development.md`](docs/development.md) for the pinned toolchain, the test
-harness and the quality gates.
-
-Run the desktop client with `./gradlew :app:run`, and build the Android debug APK
-with `./gradlew :app:assembleDebug`. Packaging for Windows, macOS and Linux is in
-[`docs/platforms.md`](docs/platforms.md); the desktop's screen-reader limitation
-is in [the user guide](guide/desktop.md).
-
-## Where things live
-
-Modules and their allowed dependencies: [`ARCHITECTURE.md`](ARCHITECTURE.md).
-The end-user guide is the `guide/` VitePress site; its commands and feature→page
-map are in [`guide/AGENTS.md`](guide/AGENTS.md). Decisions are in
-[`docs/adr/`](docs/adr/), investigations in [`docs/research/`](docs/research/),
-and the domain vocabulary in [`CONTEXT.md`](CONTEXT.md).
-
-## Phrase translation
-
-A phrase can be translated by one of two engines (ADR-0059, ADR-0067). The
-**Offline translator** downloads Hy-MT3-1.8B once and answers on Android and on
-the desktop client's Linux x86-64, Windows x86-64 and macOS arm64 builds, with no
-account, key or network. A macOS Intel or Linux arm64 build keeps the honest
-**Not available on this device** state instead of offering a model it could not
-load. The other engine is your own **LLM provider**, called directly from the
-device with your API key, with no Lekto server in between (ADR-0002, ADR-0022).
-Read the guide ([`guide/llm-provider.md`](guide/llm-provider.md)) for both paths
-and
-[`docs/adr/0059-offline-translator-sits-beside-the-provider.md`](docs/adr/0059-offline-translator-sits-beside-the-provider.md)
-for why they sit beside each other;
-[`docs/adr/0067-offline-translator-ships-on-three-desktop-targets.md`](docs/adr/0067-offline-translator-ships-on-three-desktop-targets.md)
-records the desktop targets and the Intel limitation.
-
-To use a provider, connect one in settings, load the models it offers and choose one
-(or type a name where a provider has no list). Any service that speaks
-the OpenAI chat-completions API works through the **Custom** preset.
-
-| Provider          | Notes                                          |
-| ----------------- | ---------------------------------------------- |
-| OpenAI            | API key                                        |
-| Anthropic (Claude) | API key                                       |
-| Google Gemini     | API key                                        |
-| OpenCode Zen      | API key                                        |
-| OpenCode Go       | subscription API key                           |
-| Ollama            | local; desktop only                            |
-| Custom            | any OpenAI-compatible base URL                 |
-
-Keys are stored in the platform keystore or keychain, never in the vault and never in
-an export (ADR-0021); the chosen provider, model and base URL are app-private settings
-outside the vault (ADR-0023). Settings offers a connection test, so a provider can be
-checked before you read.
 
 ## Licence
 
-AGPL-3.0. The dictionary pack is a separate CC BY-SA 4.0 artifact and is never
-committed here (ADR-0011). See [`docs/dependencies.md`](docs/dependencies.md).
+Lekto is released under the [AGPL-3.0](LICENSE). The dictionary pack is a
+separate CC BY-SA 4.0 artifact and is never committed here (ADR-0011). Accepted
+licences and the triage of alerts are in
+[docs/dependencies.md](docs/dependencies.md).

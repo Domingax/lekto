@@ -1,0 +1,40 @@
+# The README hero: a word is tapped in the French Sample, its lookup panel
+# opens, and the word is saved at Learned, so the page recolours behind it.
+appId: app.lekto
+---
+- launchApp
+# Any open panel or reading session is left first, so the flow can start from
+# wherever the app was.
+- tapOn:
+    id: "lookup-close"
+    optional: true
+- tapOn:
+    id: "reader-back"
+    optional: true
+- tapOn:
+    id: "shell-section-library"
+- tapOn:
+    id: "library-row-sample:fr"
+- extendedWaitUntil:
+    visible:
+      id: "reader-page"
+    timeout: 8000
+
+# The reader resolves the word under the finger from its text layout, so the
+# tap is a point: this one lands on "tempête" in the first paragraph.
+- tapOn:
+    point: "36%,27%"
+- extendedWaitUntil:
+    visible:
+      id: "lookup-panel"
+    timeout: 6000
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "lookup-mastery-LEARNED"
+- extendedWaitUntil:
+    visible:
+      text: "Saved · Learned"
+    timeout: 6000
+- tapOn:
+    id: "lookup-close"

@@ -1,0 +1,13 @@
+# The AnkiDroid half of the README row: open the deck Lekto writes to, then
+# reveal the card's answer. Run it after vocabulary-anki.yaml.
+appId: com.ichi2.anki
+---
+- launchApp
+- tapOn:
+    text: "Lekto"
+- extendedWaitUntil:
+    visible:
+      text: "Show answer"
+    timeout: 8000
+- tapOn:
+    text: "Show answer"
