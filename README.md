@@ -14,6 +14,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Domingax/lekto/actions/workflows/ci.yml"><img alt="CI: passing" src="https://github.com/Domingax/lekto/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://sonarcloud.io/project/overview?id=Domingax_lekto"><img alt="Quality gate: passed" src="https://sonarcloud.io/api/project_badges/measure?project=Domingax_lekto&amp;metric=alert_status" /></a>
+  <a href="https://sonarcloud.io/project/overview?id=Domingax_lekto"><img alt="Coverage: 87.9%" src="https://sonarcloud.io/api/project_badges/measure?project=Domingax_lekto&amp;metric=coverage" /></a>
+  <a href="https://sonarcloud.io/project/overview?id=Domingax_lekto"><img alt="Maintainability: A" src="https://sonarcloud.io/api/project_badges/measure?project=Domingax_lekto&amp;metric=sqale_rating" /></a>
+</p>
+
+<p align="center">
   <img src="docs/assets/readme/journey.gif" alt="Reading Le Tour du monde en quatre-vingts jours in Lekto: a word is tapped, its lookup panel opens, and the word is saved at a mastery level" width="420" />
 </p>
 
