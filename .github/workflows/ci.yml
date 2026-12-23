@@ -158,4 +158,4 @@ jobs:
           path: build/reports
       - name: Analyse with SonarCloud
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
